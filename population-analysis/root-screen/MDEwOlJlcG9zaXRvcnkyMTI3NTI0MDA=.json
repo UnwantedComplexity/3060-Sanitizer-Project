@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTI3NTI0MDA=",
+    "nameWithOwner": "pgbigm/pg_bigm",
+    "url": "https://github.com/pgbigm/pg_bigm",
+    "stargazerCount": 159,
+    "pushedAt": "2026-11-08T16:38:25Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "44f6f9fc6e31f393cb844dd09e7d8a53c1aff47d",
+        "tree": {
+          "oid": "1cc0991c40a4555bb88cac902fe4cdf260318edb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "44ed3e45c1999d369e47511dee7e01539b5e3bea"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bb24f17c3f27f955810d23d2b561cd72a70352d8"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "80960a06e5aeb1784c826fb1a74658a6c6266c97"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "de988ab809cd79befd7be89b72cabaebc59f217b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "db09e2195817d0e94ca26a7bea31be05079a4719"
+        },
+        {
+          "name": "bigm.h",
+          "type": "blob",
+          "oid": "5a982f7669e43f504576420ca532ada669c7a1f2"
+        },
+        {
+          "name": "bigm_gin.c",
+          "type": "blob",
+          "oid": "2d5e7debcce6ee877ba9559ddcce08eba3a55294"
+        },
+        {
+          "name": "bigm_op.c",
+          "type": "blob",
+          "oid": "9a417158fbcc9ee1e516d7b8af24ab6d95780791"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "a39fdc9b501f9014c7d6b400894817fb65ee438b"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "482c461fa6b005c7e5c38d97dd78e27d21e25d1f"
+        },
+        {
+          "name": "expected",
+          "type": "tree",
+          "oid": "cb0f4901040f02065a75520ccc90dec714658281"
+        },
+        {
+          "name": "pg_bigm--1.0--1.1.sql",
+          "type": "blob",
+          "oid": "d72d77643c1e62412b17f5f99039fccbde6b4261"
+        },
+        {
+          "name": "pg_bigm--1.1--1.2.sql",
+          "type": "blob",
+          "oid": "e6322929332a8d6d7e5ebe52e20d1897798db73a"
+        },
+        {
+          "name": "pg_bigm--1.2.sql",
+          "type": "blob",
+          "oid": "50fe0861e022a11baa5db846d74169ccb65be730"
+        },
+        {
+          "name": "pg_bigm.control",
+          "type": "blob",
+          "oid": "17c81f047a6c5233458915e987b5b4d05d7d738a"
+        },
+        {
+          "name": "sql",
+          "type": "tree",
+          "oid": "34adaf83c73f4a4712164da1656a5e13beb9eb5b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "67fc7913e5956d26100d1e60bba7ad6c2d1ad4ba",
+          "object": {
+            "text": "name: test\n\non:\n  push:\n    branches:\n      - \"**\"\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  test:\n    name: regression test\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    strategy:\n      fail-fast: true\n      matrix:\n        pgbranch:\n          - master\n          - REL_19_STABLE\n          - REL_18_STABLE\n          - REL_17_STABLE\n          - REL_16_STABLE\n          - REL_15_STABLE\n          - REL_14_STABLE\n          - REL_13_STABLE\n          - REL_12_STABLE\n          - REL_11_STABLE\n          - REL_10_STABLE\n          - REL9_6_STABLE\n          - REL9_5_STABLE\n          - REL9_4_STABLE\n          - REL9_3_STABLE\n          - REL9_2_STABLE\n    env:\n      PGBRANCH: ${{ matrix.pgbranch }}\n    steps:\n    - uses: actions/checkout@v5\n    - name: apt\n      run: |\n        sudo apt-get --yes update\n        sudo apt-get --yes install libreadline-dev\n    - name: set_env\n      run: |\n        echo \"PGHOME=${HOME}/${PGBRANCH}\" >> $GITHUB_ENV\n        echo \"PGDATA=${HOME}/pgdata\" >> $GITHUB_ENV\n    - name: add_path\n      run: |\n        echo \"${PGHOME}/bin\" >> $GITHUB_PATH\n    - name: Build and start PostgreSQL\n      run: |\n        git clone -b ${PGBRANCH} --depth 1 https://github.com/postgres/postgres.git\n        cd postgres\n        git log -1 --format='%H %s'\n        ./configure --prefix=${PGHOME} --enable-debug --enable-cassert\n        make -j 2 -s\n        make -s install\n        cd contrib/pg_trgm\n        make -j 2 -s\n        make -s install\n        cd ../..\n        initdb -D ${PGDATA} --locale=C --encoding=UTF8\n        pg_ctl -D \"${PGDATA}\" -l \"${GITHUB_WORKSPACE}/postgres.log\" -w start\n    - name: Build and install pg_bigm\n      run: |\n        cd ${GITHUB_WORKSPACE}\n        make USE_PGXS=1 PG_CONFIG=${PGHOME}/bin/pg_config\n        make USE_PGXS=1 PG_CONFIG=${PGHOME}/bin/pg_config install\n    - name: Run regression tests\n      timeout-minutes: 5\n      run: |\n        make USE_PGXS=1 PG_CONFIG=${PGHOME}/bin/pg_config installcheck\n        make USE_PGXS=1 PG_CONFIG=${PGHOME}/bin/pg_config installcheck-trgm\n    - name: Collect failure logs\n      if: failure()\n      run: |\n        for logfile in postgres/config.log postgres.log regression.diffs regression.out; do\n          if [ -f \"${logfile}\" ]; then\n            echo \"::group::${logfile}\"\n            cat \"${logfile}\"\n            echo \"::endgroup::\"\n          fi\n        done\n    - name: Upload failure logs\n      if: failure()\n      uses: actions/upload-artifact@v6\n      with:\n        name: failure-logs-${{ matrix.pgbranch }}-${{ github.run_attempt }}\n        path: |\n          postgres/config.log\n          postgres.log\n          regression.diffs\n          regression.out\n          results/\n        if-no-files-found: ignore\n",
+            "byteSize": 2791
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

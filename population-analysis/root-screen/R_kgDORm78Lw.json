@@ -1,0 +1,133 @@
+{
+  "repository": {
+    "id": "R_kgDORm78Lw",
+    "nameWithOwner": "zanfranceschi/rinha-de-backend-2026",
+    "url": "https://github.com/zanfranceschi/rinha-de-backend-2026",
+    "stargazerCount": 784,
+    "pushedAt": "2026-06-22T15:25:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "cc744065b917ef7385d0c4ddb29a6bba920f412d",
+        "tree": {
+          "oid": "0eee4e84709a8e50038ebdd36226f3e31a4fd6ea"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1ede5ea02b911483f50cf59d8cbdaf5615ce8f78"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "924f6ff862d12bc882e4f27d6016e0858a71888e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9044bb6c831092d54a10c10118083e2b37b76f08"
+        },
+        {
+          "name": "config.json",
+          "type": "blob",
+          "oid": "d36213dfe94dde7a7ba7cf85b0fa2cb2fd2cc122"
+        },
+        {
+          "name": "data-generator",
+          "type": "tree",
+          "oid": "0fc214ae28a373abf2a76e6cb94b876dc55c46e5"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "971c556dd8172dc4da8effa99b8745949214377d"
+        },
+        {
+          "name": "estimated-requests.sh",
+          "type": "blob",
+          "oid": "1acab5fa74d5cd2cbac019dbdb7359cac2342bfa"
+        },
+        {
+          "name": "generate-data.sh",
+          "type": "blob",
+          "oid": "6901414a4dab7e2b2bfb9f3c13f7466a02cec082"
+        },
+        {
+          "name": "misc",
+          "type": "tree",
+          "oid": "efd902dfc93228f53b84290a3c579b5812ba97f4"
+        },
+        {
+          "name": "participants",
+          "type": "tree",
+          "oid": "c7c0c014b0ea1255493a4586a08229699bcee94b"
+        },
+        {
+          "name": "post-run-preview.sh",
+          "type": "blob",
+          "oid": "b62ca80f45b01759144d2f2a3a2d2025be92a12d"
+        },
+        {
+          "name": "post-run.sh",
+          "type": "blob",
+          "oid": "2ad0d23c9bd3fcd5df64e15cfbb0511b14cf7dc8"
+        },
+        {
+          "name": "resources",
+          "type": "tree",
+          "oid": "54667bce08de393a6a89c43a51423d13cff8ecef"
+        },
+        {
+          "name": "run.sh",
+          "type": "blob",
+          "oid": "5e738f75db0d7440bd59ff63deb49a24158ec26b"
+        },
+        {
+          "name": "shell.nix",
+          "type": "blob",
+          "oid": "d2600c1807983a6b18cb3c8891721cd60914d7a4"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "23f1c336af9cc3f1573e6403c1a767ab4059bfeb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "auto-merge-participant.yml",
+          "type": "blob",
+          "oid": "6206dee54cddb317e2156dc50e91af5d271768a0",
+          "object": {
+            "text": "name: Auto-merge participant submission\n\non:\n  pull_request_target:\n    types: [opened, synchronize, reopened, ready_for_review]\n    branches: [main]\n\n# Permiss\u00f5es s\u00e3o concedidas por job. O job `smoke-test` executa o\n# docker-compose do participante e por isso roda SEM permiss\u00f5es elevadas \u2014\n# assim o token/secrets n\u00e3o ficam ao alcance de c\u00f3digo n\u00e3o confi\u00e1vel.\npermissions: {}\n\n# Cancela runs anteriores do mesmo PR ao abrir uma nova \u2014 evita pilha de\n# runners executando compose do participante em paralelo a cada push.\nconcurrency:\n  group: auto-merge-participant-${{ github.event.pull_request.number }}\n  cancel-in-progress: true\n\njobs:\n  validate:\n    if: github.event.pull_request.draft == false\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      pull-requests: write\n      issues: write\n    outputs:\n      should_merge: ${{ steps.validate.outputs.should_merge }}\n      repos: ${{ steps.validate.outputs.repos }}\n    steps:\n      - name: Validate PR structure\n        id: validate\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          PR_NUMBER: ${{ github.event.pull_request.number }}\n          PR_AUTHOR: ${{ github.event.pull_request.user.login }}\n          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n          REPO: ${{ github.repository }}\n        run: |\n          set -euo pipefail\n\n          gh label create \"needs human review\" \\\n            --repo \"$REPO\" \\\n            --color \"FBCA04\" \\\n            --force >/dev/null 2>&1 || true\n\n          touches_participants=0\n          COMMENT_MARKER=\"<!-- auto-merge-bot -->\"\n\n          skip() {\n            echo \"$1\"\n            gh pr edit \"$PR_NUMBER\" --repo \"$REPO\" --add-label \"needs human review\" || true\n            if [ \"$touches_participants\" = \"1\" ]; then\n              gh api \"repos/$REPO/issues/$PR_NUMBER/comments\" --paginate \\\n                --jq \".[] | select(.body | contains(\\\"$COMMENT_MARKER\\\")) | .id\" \\\n                | while read -r cid; do\n                    gh api -X DELETE \"repos/$REPO/issues/comments/$cid\" >/dev/null 2>&1 || true\n                  done\n              printf -v body '%s\\n:warning: **Auto-merge pulou este PR:** %s\\n\\nEste PR foi marcado com a label `needs human review`. Ap\u00f3s corrigir, um novo push vai re-executar a valida\u00e7\u00e3o automaticamente.' \"$COMMENT_MARKER\" \"$1\"\n              gh pr comment \"$PR_NUMBER\" --repo \"$REPO\" --body \"$body\" || true\n            fi\n            echo \"should_merge=false\" >> \"$GITHUB_OUTPUT\"\n            echo \"repos=[]\" >> \"$GITHUB_OUTPUT\"\n            exit 0\n          }\n\n          files=$(gh api \"repos/$REPO/pulls/$PR_NUMBER/files\" --paginate --jq '.[].filename')\n          file_count=$(printf '%s\\n' \"$files\" | grep -c . || true)\n\n          if printf '%s\\n' \"$files\" | grep -qE '^participants/.+\\.json$'; then\n            touches_participants=1\n          fi\n\n          echo \"Changed files ($file_count):\"\n          printf '%s\\n' \"$files\"\n\n          if [ \"$file_count\" -ne 1 ]; then\n            skip \"Expected exactly 1 changed file, got $file_count. Skipping auto-merge.\"\n          fi\n\n          expected=\"participants/${PR_AUTHOR}.json\"\n          if [ \"$files\" != \"$expected\" ]; then\n            skip \"Expected file '$expected', got '$files'. Skipping auto-merge.\"\n          fi\n\n          content=$(gh api \"repos/$REPO/contents/$expected?ref=$PR_HEAD_SHA\" --jq '.content' | base64 -d)\n\n          if ! printf '%s' \"$content\" | jq empty 2>/dev/null; then\n            skip \"File is not valid JSON.\"\n          fi\n\n          if ! printf '%s' \"$content\" | jq -e '\n            type == \"array\"\n            and length > 0\n            and all(.[];\n              type == \"object\"\n              and (keys | sort) == [\"id\", \"repo\"]\n              and (.id | type == \"string\")\n              and (.id | length > 0)\n              and (.repo | type == \"string\")\n              and (.repo | test(\"^(https?://|git@)\"))\n            )\n          ' >/dev/null 2>&1; then\n            skip \"JSON does not match expected schema: [{id: string, repo: git-url}, ...].\"\n          fi\n\n          total=$(printf '%s' \"$content\" | jq 'length')\n          unique=$(printf '%s' \"$content\" | jq '[.[].id] | unique | length')\n          if [ \"$total\" != \"$unique\" ]; then\n            skip \"Duplicate 'id' values in JSON.\"\n          fi\n\n          # Cap no n\u00famero de repos \u2014 cada um vira uma entrada no matrix do\n          # smoke-test (runner por entrada). Evita abuso via JSON enorme.\n          if [ \"$total\" -gt 5 ]; then\n            skip \"Too many repos in JSON ($total); maximum is 5.\"\n          fi\n\n          while IFS= read -r repo_url; do\n            if ! heads=$(timeout 15 git ls-remote --heads \"$repo_url\" 2>/dev/null); then\n              skip \"Repo '$repo_url' is unreachable, timed out, or not a valid git repository.\"\n            fi\n            if [ -z \"$heads\" ]; then\n              skip \"Repo '$repo_url' has no branches.\"\n            fi\n            branch_count=$(printf '%s\\n' \"$heads\" | wc -l | tr -d ' ')\n            if [ \"$branch_count\" -lt 2 ]; then\n              skip \"Repo '$repo_url' has only $branch_count branch; needs at least 2.\"\n            fi\n            if ! printf '%s\\n' \"$heads\" | grep -q 'refs/heads/submission$'; then\n              skip \"Repo '$repo_url' does not contain a 'submission' branch.\"\n            fi\n          done < <(printf '%s' \"$content\" | jq -r '.[].repo')\n\n          repos_json=$(printf '%s' \"$content\" | jq -c '[.[].repo]')\n          echo \"All checks passed. Repos to smoke-test: $repos_json\"\n          echo \"should_merge=true\" >> \"$GITHUB_OUTPUT\"\n          echo \"repos=$repos_json\" >> \"$GITHUB_OUTPUT\"\n\n  smoke-test:\n    needs: validate\n    if: needs.validate.outputs.should_merge == 'true'\n    runs-on: ubuntu-latest\n    # Cap total de minutos de runner por entrada do matrix \u2014 cont\u00e9m compose\n    # malicioso com sleep infinito, build travado ou loop no init.\n    timeout-minutes: 10\n    permissions: {}\n    strategy:\n      fail-fast: false\n      matrix:\n        repo: ${{ fromJson(needs.validate.outputs.repos) }}\n    steps:\n      - name: Checkout rinha repo (for test/smoke.js)\n        uses: actions/checkout@v4\n        with:\n          # N\u00e3o persistir o GITHUB_TOKEN em .git/config \u2014 o docker compose do\n          # participante pode bind-mountar o host filesystem e ler o workspace.\n          persist-credentials: false\n\n      - name: Clone participant submission branch\n        env:\n          REPO_URL: ${{ matrix.repo }}\n        run: |\n          set -euo pipefail\n          timeout 120 git clone --branch submission --depth 1 \"$REPO_URL\" participant-repo\n          ls -la participant-repo\n          # Docker Compose procura, nessa ordem: compose.yaml, compose.yml,\n          # docker-compose.yaml, docker-compose.yml. Basta UM deles existir.\n          found=0\n          for f in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do\n            if [ -f \"participant-repo/$f\" ]; then\n              echo \"Using compose file: $f\"\n              found=1\n              break\n            fi\n          done\n          if [ \"$found\" = \"0\" ]; then\n            echo \"No compose file found at submission branch root (expected one of: compose.yaml, compose.yml, docker-compose.yaml, docker-compose.yml)\"\n            exit 1\n          fi\n\n      - name: Start participant stack\n        working-directory: participant-repo\n        # Cap em build+pull+up. Se estourar, o teardown final ainda roda.\n        run: timeout 300 docker compose up -d\n\n      - name: Wait for /ready\n        run: |\n          set -euo pipefail\n          for i in $(seq 1 30); do\n            if curl -sf -o /dev/null http://localhost:9999/ready; then\n              echo \"/ready is up (attempt $i)\"\n              exit 0\n            fi\n            echo \"Attempt $i: /ready not ready yet\"\n            sleep 3\n          done\n          echo \"Backend never became ready on http://localhost:9999/ready\"\n          (cd participant-repo && docker compose logs) || true\n          exit 1\n\n      - name: Setup k6\n        uses: grafana/setup-k6-action@v1\n\n      - name: Run smoke test\n        run: k6 run test/smoke.js\n\n      - name: Dump participant logs on failure\n        if: failure()\n        working-directory: participant-repo\n        run: docker compose logs || true\n\n      - name: Teardown participant stack\n        if: always()\n        working-directory: participant-repo\n        run: docker compose down -v || true\n\n  smoke-test-report:\n    needs: [validate, smoke-test]\n    if: always() && needs.validate.outputs.should_merge == 'true' && needs.smoke-test.result == 'failure'\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      pull-requests: write\n      issues: write\n    steps:\n      - name: Label and comment smoke failure\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          PR_NUMBER: ${{ github.event.pull_request.number }}\n          REPO: ${{ github.repository }}\n          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\n        run: |\n          set -euo pipefail\n          SMOKE_MARKER=\"<!-- smoke-test-bot -->\"\n\n          gh label create \"smoke test failed\" \\\n            --repo \"$REPO\" \\\n            --color \"D93F0B\" \\\n            --force >/dev/null 2>&1 || true\n\n          gh pr edit \"$PR_NUMBER\" --repo \"$REPO\" --add-label \"smoke test failed\" || true\n\n          gh api \"repos/$REPO/issues/$PR_NUMBER/comments\" --paginate \\\n            --jq \".[] | select(.body | contains(\\\"$SMOKE_MARKER\\\")) | .id\" \\\n            | while read -r cid; do\n                gh api -X DELETE \"repos/$REPO/issues/comments/$cid\" >/dev/null 2>&1 || true\n              done\n\n          printf -v body '%s\\n:x: **Smoke test failed.** The backend did not respond correctly on `/ready` + `/fraud-score` from the `submission` branch.\\n\\nSee the full log: %s\\n\\nFix the issue and push again \u2014 the validation will run automatically.' \"$SMOKE_MARKER\" \"$RUN_URL\"\n          gh pr comment \"$PR_NUMBER\" --repo \"$REPO\" --body \"$body\" || true\n\n  merge:\n    needs: [validate, smoke-test]\n    if: needs.validate.outputs.should_merge == 'true' && needs.smoke-test.result == 'success'\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      contents: write\n      pull-requests: write\n    steps:\n      - name: Squash merge\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          PR_NUMBER: ${{ github.event.pull_request.number }}\n          REPO: ${{ github.repository }}\n        run: |\n          set -euo pipefail\n          echo \"Smoke test passed. Merging PR #$PR_NUMBER.\"\n          gh pr merge \"$PR_NUMBER\" --repo \"$REPO\" --squash\n\n  # \u00danico job que toca NOTIFYME_ACCESSCODE. Rodar AP\u00d3S todo o pipeline e\n  # NUNCA no mesmo job em que c\u00f3digo do participante \u00e9 executado. `environment:\n  # default` for\u00e7a opt-in: se o secret estiver guardado no Environment (e n\u00e3o\n  # no repo), nenhum outro job consegue l\u00ea-lo por engano.\n  notify:\n    needs: [validate, merge]\n    # TEMPORARIAMENTE DESABILITADO \u2014 trocar `if: false` pela condi\u00e7\u00e3o original abaixo para reativar.\n    if: false\n    # if: >\n    #   always()\n    #   && (needs.merge.result == 'success'\n    #       || (needs.validate.result == 'success' && needs.validate.outputs.should_merge == 'false'))\n    runs-on: ubuntu-latest\n    timeout-minutes: 3\n    environment: default\n    permissions: {}\n    steps:\n      - name: Send notification\n        env:\n          NOTIFYME_ACCESSCODE: ${{ secrets.NOTIFYME_ACCESSCODE }}\n          PR_NUMBER: ${{ github.event.pull_request.number }}\n          PR_AUTHOR: ${{ github.event.pull_request.user.login }}\n          PR_TITLE: ${{ github.event.pull_request.title }}\n          PR_URL: ${{ github.event.pull_request.html_url }}\n          MERGE_RESULT: ${{ needs.merge.result }}\n          PARTICIPANTS_API: https://api.github.com/repos/${{ github.repository }}/contents/participants?ref=main\n        run: |\n          set -euo pipefail\n          if [ \"$MERGE_RESULT\" = \"success\" ]; then\n            # Conta arquivos *.json em participants/ no main p\u00f3s-merge.\n            # API p\u00fablica + repo p\u00fablico \u2192 sem auth, logo sem expor GITHUB_TOKEN.\n            # Fallback \"?\" se a chamada falhar (rate-limit, rede): notifica\u00e7\u00e3o ainda sai.\n            total=$(curl -sSf \"$PARTICIPANTS_API\" 2>/dev/null \\\n              | jq '[.[] | select(.name | endswith(\".json\"))] | length' 2>/dev/null \\\n              || echo \"?\")\n            msg=\"PR auto-mergeado na Rinha de Backend por ${PR_AUTHOR}, n\u00famero ${PR_NUMBER} \u2014 total de participantes: ${total}\"\n          else\n            msg=\"PR de ${PR_AUTHOR}, n\u00famero ${PR_NUMBER} precisa de review humano na Rinha\"\n          fi\n          payload=$(jq -n \\\n            --arg n \"$msg\" \\\n            --arg c \"$NOTIFYME_ACCESSCODE\" \\\n            '{notification: $n, accessCode: $c}')\n          curl -sS --fail-with-body -X POST \\\n            -H \"Content-Type: application/json\" \\\n            -d \"$payload\" \\\n            https://api.notifymyecho.com/v1/NotifyMe\n",
+            "byteSize": 12968
+          }
+        },
+        {
+          "name": "repo-lockdown.yml",
+          "type": "blob",
+          "oid": "d3cd92a4bed98c2779a92e49dbc97284cdc21860",
+          "object": {
+            "text": "name: 'Repo Lockdown'\n\non:\n  issues:\n    types: opened\n  pull_request_target:\n    types: opened\n\npermissions:\n  issues: write\n  pull-requests: write\n\njobs:\n  action:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: dessant/repo-lockdown@v5\n        with:\n          exclude-issue-created-before: '2026-06-06T00:00:00-03:00'\n          exclude-pr-created-before: '2026-06-06T00:00:00-03:00'\n          pr-labels: 'fora do prazo'\n          issue-labels: 'fora do prazo'\n          pr-comment: >\n            Sinto muito, sua submiss\u00e3o foi feita ap\u00f3s o prazo.\n            PRs enviados ap\u00f3s o prazo s\u00e3o automaticamente fechados.\n          issue-comment: >\n            Sinto muito, mas o reposit\u00f3rio n\u00e3o est\u00e1 aceitando mais issues.",
+            "byteSize": 730
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

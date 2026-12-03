@@ -1,0 +1,130 @@
+{
+  "repository": {
+    "id": "R_kgDOQmNPaA",
+    "nameWithOwner": "Rouyashiki/Kasumi",
+    "url": "https://github.com/Rouyashiki/Kasumi",
+    "stargazerCount": 143,
+    "pushedAt": "2026-11-11T10:06:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "94c20ca1dcc603b428ab9946777448845d6fa60c",
+        "tree": {
+          "oid": "c475a2699032be94c5405b96c40c56296e96baab"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".devcontainer",
+          "type": "tree",
+          "oid": "30d0093310d544456d3dfebacda13e4943ae1f6a"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "00a3c3cab689eafc1fc9c858fb1f34f4fef537ce"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6d2d86324e27cfae87a833080ece7c1b39d49338"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e11a1d181324da3ae4cd81fc1d28752d7b9175b6"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "3319cc25b0eec0950709dea35b38032e454712f5"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "92b8ffe51d033b6be96dc07917a7e2e8b9c680f7"
+        },
+        {
+          "name": "LICENSE-GPL-2.0",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "769d871efed888d9f33743dd3f660e8c3e49736f"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "5bd44748adc36a3fd87af368b1874a1bb2ce8b3b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0ce42a1e6bd7e017ce27d1d78e8961278f477d20"
+        },
+        {
+          "name": "README.zh-CN.md",
+          "type": "blob",
+          "oid": "ee65af0456a467e24759ec5a441463d088760f4c"
+        },
+        {
+          "name": "envsetup.sh",
+          "type": "blob",
+          "oid": "095c6ee4cc4177a01d7cdc90a361dbb3eaa875e9"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "de296c0c0462ad33c035766044f4ec45fb5e53b2"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "41248c15827a09aa9771e54c20404751da393499"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "befd6dee4e3b88930dbdb05ac373e51d0fdffb2b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-lkm.yml",
+          "type": "blob",
+          "oid": "71695c4a7269c62fdb55cf95bae2302e0c53dd3d",
+          "object": {
+            "text": "name: Build LKM for Kasumi\n\non:\n  workflow_call:\n  workflow_dispatch:\n  pull_request:\n    branches:\n      - main\n  push:\n    branches:\n      - main\n      - feat/**\n      - dev\n\njobs:\n  build-lkm:\n    strategy:\n      fail-fast: false\n      matrix:\n        arch:\n          - arm64\n        kmi:\n          - android12-5.10\n          - android13-5.10\n          - android13-5.15\n          - android14-5.15\n          - android14-6.1\n          - android15-6.6\n          - android16-6.12\n          - android17-6.18\n    uses: ./.github/workflows/ddk-lkm.yml\n    secrets: inherit\n    with:\n      arch: ${{ matrix.arch }}\n      kmi: ${{ matrix.kmi }}\n\n  merge-lkm:\n    name: Merge all LKM artifacts\n    needs: build-lkm\n    if: github.event_name != 'pull_request'\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download all LKM artifacts\n        uses: actions/download-artifact@v5\n\n      - name: Merge into lkm folder\n        run: |\n          mkdir -p lkm\n          find . -name \"*.ko\" -path \"*kasumi_lkm*\" -exec cp {} lkm/ \\;\n          ls -la lkm/\n\n      - name: Import GPG key\n        if: github.actor == 'Anatdx'\n        env:\n          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}\n        run: |\n          gpg --batch --import <<< \"$GPG_PRIVATE_KEY\"\n          gpg --list-secret-keys --keyid-format long\n\n      - name: Sign all LKM .ko files with GPG\n        if: github.actor == 'Anatdx'\n        env:\n          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}\n        run: |\n          for ko in lkm/*.ko; do\n            [ -f \"$ko\" ] || continue\n            name=$(basename \"$ko\")\n            echo \"Signing $name...\"\n            gpg --detach-sign --local-user 0x942F2C75D1DC540F --batch --yes --pinentry-mode loopback \\\n              --passphrase \"$GPG_PASSPHRASE\" \\\n              --output \"lkm/${name}.asc\" \"$ko\"\n          done\n          ls -la lkm/*.asc 2>/dev/null || echo \"No .ko.asc files\"\n\n      - name: Upload combined LKM artifact\n        uses: actions/upload-artifact@v6\n        with:\n          name: kasumi-lkm-all\n          path: lkm/\n\n      - name: Create zip archive\n        run: |\n          zip -r kasumi-lkm.zip lkm/\n          ls -la kasumi-lkm.zip\n\n      - name: Sign zip with GPG\n        if: github.actor == 'Anatdx'\n        env:\n          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}\n        run: |\n          echo \"Signing kasumi-lkm.zip...\"\n          gpg --detach-sign --local-user 0x942F2C75D1DC540F --batch --yes --pinentry-mode loopback \\\n            --passphrase \"$GPG_PASSPHRASE\" \\\n            --output \"kasumi-lkm.zip.asc\" \"kasumi-lkm.zip\"\n          ls -la kasumi-lkm.zip.asc\n\n      - name: Prepare and upload zip artifact\n        run: |\n          mkdir -p dist\n          cp kasumi-lkm.zip dist/\n          [ -f kasumi-lkm.zip.asc ] && cp kasumi-lkm.zip.asc dist/ || true\n\n      - name: Upload zip artifact\n        uses: actions/upload-artifact@v6\n        with:\n          name: kasumi-lkm-zip\n          path: dist/\n\n  post-lkm-tg:\n    name: Post LKM zip to Telegram\n    needs: merge-lkm\n    if: github.event_name != 'pull_request'\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repo (for scripts)\n        uses: actions/checkout@v5\n        with:\n          sparse-checkout: scripts\n\n      - name: Download LKM zip\n        uses: actions/download-artifact@v5\n        with:\n          name: kasumi-lkm-zip\n          path: dist\n\n      - name: Post zip to Telegram\n        env:\n          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}\n          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}\n          MESSAGE_THREAD_ID: ${{ secrets.KPM_MESSAGE_THREAD_ID }}\n          SESSION_STRING: ${{ secrets.TELEGRAM_SESSION_STRING }}\n          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}\n          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}\n          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\n          TITLE: \"Kasumi LKM (all KMI)\"\n          VERSION: ${{ github.sha }}\n          BRANCH: ${{ github.ref_name }}\n        run: |\n          if [ -z \"$BOT_TOKEN\" ] || [ -z \"$CHAT_ID\" ]; then\n            echo \"BOT_TOKEN/CHAT_ID not set, skipping.\"\n            exit 0\n          fi\n          pip install telethon==1.34.0\n          ZIP=\"dist/kasumi-lkm.zip\"\n          FILES=\"$ZIP\"\n          [ -f \"dist/kasumi-lkm.zip.asc\" ] && FILES=\"$FILES dist/kasumi-lkm.zip.asc\"\n          if [ -f \"$ZIP\" ]; then\n            python3 scripts/kasumibot.py $FILES\n          else\n            echo \"No zip to upload\"\n          fi\n",
+            "byteSize": 4515
+          }
+        },
+        {
+          "name": "ddk-lkm.yml",
+          "type": "blob",
+          "oid": "1f8b495d91a1e3ee3ffdca279905f364688e934b",
+          "object": {
+            "text": "name: Build Kasumi Kernel Module\n\non:\n  workflow_call:\n    inputs:\n      arch:\n        description: \"Target architecture (DDK currently supports arm64 only)\"\n        required: true\n        type: string\n      kmi:\n        description: \"KMI version\"\n        required: true\n        type: string\n      ddk_release:\n        description: \"DDK release version\"\n        required: false\n        default: \"20260828\"\n        type: string\n\njobs:\n  build-kasumi-ko:\n    name: Build kasumi_lkm.ko for ${{ inputs.kmi }}\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/ylarod/ddk:${{ inputs.kmi }}-${{ inputs.ddk_release }}\n      options: --privileged\n    env:\n      TARGET_ARCH: ${{ inputs.arch }}\n      KMI: ${{ inputs.kmi }}\n      OUT: ${{ github.workspace }}/out\n\n    steps:\n      - name: Checkout source code\n        uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n\n      - name: Fix git safe.directory\n        run: git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      - name: Validate target arch\n        run: |\n          if [ \"$TARGET_ARCH\" != \"arm64\" ]; then\n            echo \"DDK workflow currently supports arm64 only, got: $TARGET_ARCH\"\n            exit 1\n          fi\n\n      - name: Generate version\n        id: parse_version\n        run: |\n          COMMIT_NUM=$(git rev-list --count HEAD)\n          VERSION=$((COMMIT_NUM + 200))\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Build kasumi_lkm.ko\n        run: |\n          set -euo pipefail\n          if [ -z \"${KDIR:-}\" ] || [ ! -f \"$KDIR/Makefile\" ]; then\n            echo \"KDIR is not available inside DDK container: ${KDIR:-<empty>}\"\n            exit 1\n          fi\n\n          VERSION=\"${{ steps.parse_version.outputs.VERSION }}\"\n          echo \"Building kasumi_lkm.ko with KDIR=$KDIR\"\n          (\n            make -j\"$(nproc --all)\" CC=clang \\\n              CFLAGS_MODULE=\"-DKASUMI_VERSION=\\\\\\\"0.1.${VERSION}\\\\\\\"\"\n          )\n\n          mkdir -p \"$OUT\"\n          KO_FILE=\"${KMI}_${TARGET_ARCH}_kasumi_lkm.ko\"\n          cp \"src/kasumi_lkm.ko\" \"$OUT/$KO_FILE\"\n          llvm-strip -d \"$OUT/$KO_FILE\" 2>/dev/null || true\n          ls -la \"$OUT/\"\n\n      - name: Upload .ko\n        uses: actions/upload-artifact@v6\n        with:\n          name: ${{ inputs.kmi }}_${{env.TARGET_ARCH }}_kasumi_lkm.ko\n          path: ${{ env.OUT }}/${{ inputs.kmi }}_${{ env.TARGET_ARCH }}_kasumi_lkm.ko\n",
+            "byteSize": 2400
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

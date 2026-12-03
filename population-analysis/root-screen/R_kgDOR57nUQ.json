@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "R_kgDOR57nUQ",
+    "nameWithOwner": "codegraph-ai/CodeGraph",
+    "url": "https://github.com/codegraph-ai/CodeGraph",
+    "stargazerCount": 153,
+    "pushedAt": "2026-10-06T02:50:37Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "590c2ca7dd7b37bd1d41caf45fac535b6522f969",
+        "tree": {
+          "oid": "8f96761dfe8ee14c2d76c6387a65247ac6a08468"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".cargo",
+          "type": "tree",
+          "oid": "6953e0ee2058d4cfe2a257fe1243baeedc67419c"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "29664ef83f206bd821accb3bee28e95427043d1e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a78edd1903091dbe95873699268d74b9e0190ca1"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "c5910865b793501973a6f36ef15a74d96a99b6e9"
+        },
+        {
+          "name": "Cargo.lock",
+          "type": "blob",
+          "oid": "2bd6e00550e803da3b0d55d013d9c68395399fce"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "4ced4bed7c386072f6ed8cc05a832f74f4698d85"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "517815a0973b49a8786ee689e77068adacaef1bd"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "e7fa4a30e7cadca85bd859f9da779872104cdfd7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4150b3e1379613f6861247ea7d330a2e99e4c4c1"
+        },
+        {
+          "name": "crates",
+          "type": "tree",
+          "oid": "8e4622b591739602220b3bfa525483ccbadf95c2"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "cc21f23254378f4cdeaddf6ebccdd666ecdd8d84"
+        },
+        {
+          "name": "jetbrains",
+          "type": "tree",
+          "oid": "a4d8e5f796f73ed0bd87c980cd02183fbc0dec18"
+        },
+        {
+          "name": "mcp-package",
+          "type": "tree",
+          "oid": "44fdb6fd27e22ea8d17240db86155e0b42285f48"
+        },
+        {
+          "name": "rust-toolchain.toml",
+          "type": "blob",
+          "oid": "7eaaa41a67194d55effa24179892739a30525a79"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "a39c4371e7b794ea798a0e5d05c8514005fca3d7"
+        },
+        {
+          "name": "vs-extension",
+          "type": "tree",
+          "oid": "82f6d8c80f7177dd1a2b5dcc08204aa62116ff07"
+        },
+        {
+          "name": "vscode",
+          "type": "tree",
+          "oid": "ac60bab1397a285aca9717f2e6817f6489d5538a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "codegraph-pr.yml",
+          "type": "blob",
+          "oid": "6754ea8f8ab112b418f76fd92bbb456c747b9105",
+          "object": {
+            "text": "# CodeGraph PR Review \u2014 posts a code-graph analysis comment on every PR.\n#\n# Runs graph-only (no embeddings, no ONNX model) so it's fast and light:\n# typically completes in well under a minute even on large repos.\n#\n# Copy this file into your own repo at .github/workflows/codegraph-pr.yml\n# No secrets or API keys required \u2014 uses the built-in GITHUB_TOKEN.\nname: CodeGraph PR Review\n\non:\n  pull_request:\n    types: [opened, synchronize, reopened]\n\npermissions:\n  contents: read\n  pull-requests: write\n\njobs:\n  review:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout (full history)\n        uses: actions/checkout@v4\n        with:\n          # fetch-depth: 0 is REQUIRED \u2014 pr_context runs\n          # `git diff <base>...HEAD`, which needs the base branch history.\n          # The default shallow clone breaks the diff.\n          fetch-depth: 0\n\n      - name: Install CodeGraph\n        run: npm install -g @astudioplus/codegraph-mcp\n\n      - name: Run PR review\n        id: review\n        run: |\n          # Resolve the npm-installed binary for this platform\n          BIN=\"$(npm root -g)/@astudioplus/codegraph-mcp/bin/codegraph-server-linux-x64\"\n          # stderr \u2192 log (visible in the Actions run); stdout \u2192 comment body\n          # Use origin/<base> \u2014 in a PR checkout the base branch exists as\n          # a remote-tracking ref, not a local branch. (codegraph 0.17.6+\n          # auto-resolves this, but origin/ works on all versions.)\n          if \"$BIN\" \\\n              --graph-only \\\n              --run-tool codegraph_pr_context \\\n              --tool-args \"{\\\"baseBranch\\\":\\\"origin/${{ github.base_ref }}\\\",\\\"format\\\":\\\"markdown\\\"}\" \\\n              > review.md 2> review.err; then\n            echo \"CodeGraph review succeeded\"\n          else\n            echo \"::warning::CodeGraph review failed \u2014 see stderr below\"\n            cat review.err\n            {\n              echo \"## \ud83d\udd0d CodeGraph PR Review\"\n              echo \"\"\n              echo \"Review could not be generated for this PR. <sub>(CodeGraph)</sub>\"\n            } > review.md\n          fi\n\n      - name: Post or update PR comment\n        uses: actions/github-script@v7\n        with:\n          script: |\n            const fs = require('fs');\n            const body = fs.readFileSync('review.md', 'utf8');\n            const marker = '## \ud83d\udd0d CodeGraph PR Review';\n\n            // Find an existing CodeGraph comment to update (avoids comment spam)\n            const { data: comments } = await github.rest.issues.listComments({\n              owner: context.repo.owner,\n              repo: context.repo.repo,\n              issue_number: context.issue.number,\n            });\n            const existing = comments.find(c => c.body.startsWith(marker));\n\n            if (existing) {\n              await github.rest.issues.updateComment({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                comment_id: existing.id,\n                body,\n              });\n            } else {\n              await github.rest.issues.createComment({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                issue_number: context.issue.number,\n                body,\n              });\n            }\n",
+            "byteSize": 3260
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

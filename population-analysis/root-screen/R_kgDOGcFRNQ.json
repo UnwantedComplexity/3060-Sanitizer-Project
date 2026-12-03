@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "R_kgDOGcFRNQ",
+    "nameWithOwner": "complexlogic/flex-launcher",
+    "url": "https://github.com/complexlogic/flex-launcher",
+    "stargazerCount": 546,
+    "pushedAt": "2026-07-07T13:57:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Unlicense"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "cc0d98734518af897f6c2af86abd94d0790c0661",
+        "tree": {
+          "oid": "ef745d141cd7594c2c9b1ea2c10e980a88cfd424"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "79165ff2e1cfb916925385b6180daa85bb1157ee"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c94817cdc97cd8eda5f084ae07ab1334b12e5553"
+        },
+        {
+          "name": "CHANGELOG",
+          "type": "blob",
+          "oid": "a56d5991699e9a9e557c564b0f8bfa4ba1ae4638"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "de4e4ba41edb96521ae3396f75f63e9c2b7d6863"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "12e188a09f461bc16061eedbe6d9158297222ad1"
+        },
+        {
+          "name": "UNLICENSE",
+          "type": "blob",
+          "oid": "7032416b118003a915c99937897c99f7ae645945"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "cee6003c43c33f9b756f0f856bd2ffdedd96fc2f"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "1bbeb0bfe3331fbbd0a896756aa9c3d7c6d5419a"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "1fe75d9f237b10bc9365f8172aded0b4ebc13200"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "5be506025a79ce625b48245ec55ad2604b7e99e0"
+        },
+        {
+          "name": "vcpkg.json",
+          "type": "blob",
+          "oid": "c39abf0727c3962afb699e9b99264b23405815b9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "a1ecdd88909fe65080045025089c82ea7a89f753",
+          "object": {
+            "text": "name: Build\non:\n  push:\n    paths-ignore:\n      [\n        \"**/**.md\"\n      ]\n\n  pull_request:\n    branches:\n      - master\n    paths-ignore:\n      [\n        \"**/**.md\"\n      ]\n\n  workflow_dispatch:\n\ndefaults:\n  run:\n    shell: bash\nenv:\n  VCPKG_COMMITTISH: 10b7a178346f3f0abef60cecd5130e295afd8da4\n\npermissions:\n  actions: none\n  checks: none\n  contents: write\n  deployments: none\n  issues: none\n  packages: read\n  pull-requests: none\n  repository-projects: none\n  security-events: none\n  statuses: read\n\njobs:\n  build_windows:\n    name: Windows\n    runs-on: windows-2022\n    strategy:\n      fail-fast: false\n\n    env:\n      CMAKE_BUILD_TYPE: Release\n      CMAKE_GENERATOR: Visual Studio 17 2022\n      VCPKG_TRIPLET: x64-windows-static\n\n    steps:\n      - name: Checkout Git repository\n        uses: actions/checkout@v3\n        with:\n          submodules: true\n\n      - uses: friendlyanon/setup-vcpkg@v1\n        with:\n          committish: ${{env.VCPKG_COMMITTISH}}\n\n      - name: Configure\n        run: cmake -B build -G \"${{env.CMAKE_GENERATOR}}\" -D \"CMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake\" -DVCPKG_TARGET_TRIPLET=${{env.VCPKG_TRIPLET}}\n\n      - name: Build\n        run: cmake --build build --target package --config ${{ env.CMAKE_BUILD_TYPE }}\n\n      - uses: actions/upload-artifact@v4\n        name: Upload package\n        with:\n          name: Windows build\n          path: build/*.zip\n\n      - name: Release\n        uses: softprops/action-gh-release@v1\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          files: build/*.zip\n\n  build_linux:\n    name: Linux\n    runs-on: ubuntu-latest\n    permissions:\n      packages: write\n    strategy:\n      fail-fast: false\n      matrix:\n        config:\n          - name: Debian\n            docker_image: debian:bullseye\n            package_ext: .deb\n\n    container:\n      image: ${{matrix.config.docker_image}}\n\n    env:\n      CMAKE_BUILD_TYPE: Release\n\n    steps:\n      - name: Checkout Git repository\n        uses: actions/checkout@v3\n\n      - name: \"Install dependencies\"\n        run: |\n          if [[ \"${{matrix.config.name}}\" == \"Debian\" ]]; then\n            apt update && apt install -y build-essential git cmake pkg-config libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libinih-dev\n          fi\n\n      - name: Build\n        run: |\n          if [[ \"${{matrix.config.name}}\" == \"Debian\" ]]; then\n            cmake -B build -DCMAKE_BUILD_TYPE=${{env.CMAKE_BUILD_TYPE}} -DCMAKE_INSTALL_PREFIX=/usr -DPACKAGE=DEB -DCPACK_DEBIAN_PACKAGE_ARCHITECTURE=amd64\n            cmake --build build --target package --config ${{env.CMAKE_BUILD_TYPE}}\n          fi\n\n      - uses: actions/upload-artifact@v4\n        name: Upload Package\n        with:\n          name: Debian build\n          path: build/*.deb\n\n      - name: Release\n        uses: softprops/action-gh-release@v1\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          files: build/*${{matrix.config.package_ext}}\n          token: ${{secrets.ACTIONS_SECRET}}\n\n  build_rpi:\n    name: Raspberry Pi\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n\n    env:\n      CMAKE_BUILD_TYPE: Release\n      IMAGE_VERSION: \"2022-10-30\"\n\n    steps:\n      - name: Setup\n        run: |\n          REPO=${{github.repository}}\n          echo \"REPO_TITLE=${REPO#*/}\" >> ${GITHUB_ENV}\n          sudo apt update && sudo apt-get install -y qemu-system-aarch64 qemu-user-static binfmt-support wget tar\n          mkdir root\n\n      - name: Cache Image\n        id: image-cache\n        uses: actions/cache@v3\n        with:\n          path: image.tar.xz\n          key: ${{env.IMAGE_VERSION}}\n\n      - name: Download Image\n        if: steps.image-cache.outputs.cache-hit != 'true'   \n        run: wget -q https://github.com/complexlogic/rpi_image/releases/download/${{env.IMAGE_VERSION}}/image.tar.xz\n\n      - name: Extract Image\n        run: tar -xf image.tar.xz\n\n      - name: Checkout Git repository\n        uses: actions/checkout@v3\n        with:\n          path: ${{env.REPO_TITLE}}\n\n      - name: Generate Build Script\n        run: |\n          echo '#!/bin/bash' >> rpi\n          echo \"sudo apt update &&\" >> rpi\n          echo \"sudo apt install -y libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libinih-dev &&\" >> rpi\n          echo \"cd ${{env.REPO_TITLE}} &&\" >> rpi\n          echo \"cmake -B build -DCMAKE_BUILD_TYPE=${{env.CMAKE_BUILD_TYPE}} -DCMAKE_INSTALL_PREFIX=/usr -DPACKAGE=DEB -DCPACK_DEBIAN_PACKAGE_ARCHITECTURE=arm64 -DRPI=1 &&\" >> rpi\n          echo \"cmake --build build --target package --config ${{env.CMAKE_BUILD_TYPE}}\" >> rpi\n          sudo chmod +x rpi\n\n      - name: Build\n        run: |\n          LOOPBACK=$(sudo losetup -f -P --show rpi.img)\n          sudo mount ${LOOPBACK}p2 -o rw root\n          sudo cp /usr/bin/qemu-aarch64-static root/usr/bin\n          sudo cp -r ${{env.REPO_TITLE}} root\n          sudo cp rpi root/usr/bin\n          sudo chroot root rpi\n\n      - uses: actions/upload-artifact@v4\n        name: Upload package\n        with:\n          name: Raspberry Pi build\n          path: root/${{env.REPO_TITLE}}/build/*.deb\n\n      - name: Release\n        uses: softprops/action-gh-release@v1\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          files: root/${{env.REPO_TITLE}}/build/*.deb\n          token: ${{secrets.ACTIONS_SECRET}}\n",
+            "byteSize": 5328
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# Project info\ncmake_minimum_required(VERSION 3.18)\nproject(\"Flex Launcher\" \n  LANGUAGES C\n  VERSION 2.2\n  DESCRIPTION \"Customizable HTPC Application Launcher\"\n  HOMEPAGE_URL \"https://github.com/complexlogic/flex-launcher\"\n)\nset(EXECUTABLE_TITLE \"flex-launcher\")\nset(EXECUTABLE_OUTPUT_PATH \"${PROJECT_BINARY_DIR}\")\ninclude_directories(${PROJECT_BINARY_DIR})\n\noption(EXTRA_WARNINGS \"Enable extra compiler warnings\" OFF)\nif (EXTRA_WARNINGS)\n  if (MSVC)\n    add_compile_options(/W4 /WX)\n  else ()\n    add_compile_options(-Wall -Wextra -Wpedantic -Wconversion)\n  endif ()\nendif ()\n\n# Set Visual Studio solution startup project\nif (WIN32)\n  set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ${EXECUTABLE_TITLE})\nendif ()\n\n# Minimum library versions for Linux\nset(MIN_SDL_VERSION \"2.0.14\")\nset(MIN_SDL_IMAGE_VERSION \"2.0.5\")\nset(MIN_SDL_TTF_VERSION \"2.0.15\")\nset(MIN_GLIBC_VERSION \"2.31\") # Enforced for .deb packages only\n\n# Generate PKGBUILD script for Arch packages\nif (PACKAGE STREQUAL \"ARCH\")\n  configure_file(\"${PROJECT_SOURCE_DIR}/config/PKGBUILD.in\" \"${PROJECT_BINARY_DIR}/PKGBUILD\")\n  return()\nendif ()\n        \n# Import settings\ninclude(${PROJECT_SOURCE_DIR}/config/config_settings.cmake)\n\n# Find dependencies - Linux\nif (UNIX)\n  find_package(PkgConfig MODULE REQUIRED)\n  pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2>=${MIN_SDL_VERSION})\n  pkg_check_modules(SDL2_IMAGE REQUIRED IMPORTED_TARGET SDL2_image>=${MIN_SDL_IMAGE_VERSION})\n  pkg_check_modules(SDL2_TTF REQUIRED IMPORTED_TARGET SDL2_ttf>=${MIN_SDL_TTF_VERSION})\n  pkg_check_modules(INIH REQUIRED IMPORTED_TARGET inih)\nendif ()\n\n# Find dependencies - Windows\nif (WIN32)\n  find_package(SDL2 CONFIG REQUIRED)\n  find_package(sdl2_image CONFIG REQUIRED)\n  find_package(SDL2_ttf CONFIG REQUIRED)\n  \n  find_path(INIH_INCLUDE_DIR \"ini.h\" REQUIRED)\n  find_library(INIH inih REQUIRED)\n  find_path(GETOPT_INCLUDE_DIR \"getopt.h\" REQUIRED)\n  find_library(GETOPT getopt REQUIRED)\nendif () \n\n# Build configuration - Linux\nif (UNIX)\n  if (NOT CMAKE_BUILD_TYPE MATCHES \"Debug\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -O2 -s\")\n  endif ()\n  set(CMAKE_SHARED_LINKER_FLAGS \"--as-needed\")\nendif ()\n\n# Build configuration - Windows\nif (WIN32)\n  set(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} /FORCE:MULTIPLE\") # Workaround for Nanosvg and SDL_image header conflicts\n endif ()\n \n # Configure default applications - Linux\n if (UNIX)\n  set(DESKTOP_PATH \"/usr/share/applications\")\n  set(CMD_KODI \"${DESKTOP_PATH}/kodi.desktop\")\n  set(CMD_PLEX \"${DESKTOP_PATH}/plexmediaplayer.desktop;TVF\")\n  if (RPI)\n    set(TITLE_GAMES \"RetroArch\")\n    set(ICON_GAMES \"retroarch.png\")\n    set(CMD_GAMES \"${DESKTOP_PATH}/retroarch.desktop\")\n  else ()\n    set(TITLE_GAMES \"Steam\")\n    set(ICON_GAMES \"steam.png\")\n    set(CMD_GAMES \"${DESKTOP_PATH}/steam.desktop;BigPicture\")\n  endif ()\nendif ()\n\n# Configure default applications - Windows\nif (WIN32)\n  set(CMD_KODI \"\\\"C:\\\\Program Files\\\\Kodi\\\\kodi.exe\\\"\")\n  set(CMD_PLEX \"\\\"C:\\\\Program Files\\\\Plex\\\\Plex Media Player\\\\PlexMediaPlayer.exe\\\"\")\n  set(TITLE_GAMES \"Steam\")\n  set(ICON_GAMES \"steam.png\")\n  set(CMD_GAMES \"\\\"C:\\\\Program Files (x86)\\\\Steam\\\\steam.exe\\\" steam://open/bigpicture\")\nendif ()\n\n# Generate Windows application manifest\nif (WIN32)\n  set(VERSION_M ${PROJECT_VERSION_MAJOR})\n  if (PROJECT_VERSION_MINOR)\n    set(VERSION_N ${PROJECT_VERSION_MINOR})\n  else ()\n    set(VERSION_N 0)\n  endif()\n  if (PROJECT_VERSION_PATCH)\n    set(VERSION_O ${PROJECT_VERSION_PATCH})\n  else ()\n    set(VERSION_O 0)\n  endif()\n  if (PROJECT_VERSION_TWEAK)\n    set(VERSION_P ${PROJECT_VERSION_TWEAK})\n  else ()\n    set(VERSION_P 0)\n  endif()\n  configure_file(\n    ${PROJECT_SOURCE_DIR}/config/${EXECUTABLE_TITLE}.manifest.in \n\t${PROJECT_BINARY_DIR}/${EXECUTABLE_TITLE}.manifest\n  )\nendif()\n\n# Set time format strings\nif (WIN32)\n  set(REMOVE_ZERO \"#\")\nelse()\n  set(REMOVE_ZERO \"-\")\nendif ()\nset(TIME_STRING_12HR \"%${REMOVE_ZERO}I:%M %p\")\nset(TIME_STRING_24HR \"%H:%M\")\nset(DATE_STRING_LITTLE \"%d %b\")\nset(DATE_STRING_BIG \"%b %${REMOVE_ZERO}d\")\n\n# Configure main header file  \nconfigure_file(\"${PROJECT_SOURCE_DIR}/config/launcher_config.h.in\" \"${PROJECT_BINARY_DIR}/launcher_config.h\")\n\n#Build source files\nadd_subdirectory(\"src\")\n\n# Installation - Linux\nif (UNIX)\n  set(INSTALL_DIR_BIN \"${CMAKE_INSTALL_PREFIX}/bin\")\n  set(INSTALL_DIR_SHARE \"${CMAKE_INSTALL_PREFIX}/share/${EXECUTABLE_TITLE}\")\n  set(INSTALL_DIR_DESKTOP \"${CMAKE_INSTALL_PREFIX}/share/applications\")\n  set(INSTALL_DIR_CONFIGFILE \"${INSTALL_DIR_SHARE}\")\n  set(INSTALL_DIR_ASSETS \"${INSTALL_DIR_SHARE}\")\n  \n  # Configure Debian packages\n  if (PACKAGE STREQUAL \"DEB\")\n    set(CPACK_DEBIAN_PACKAGE_NAME ${EXECUTABLE_TITLE})\n    set(CPACK_DEBIAN_FILE_NAME \"DEB-DEFAULT\")\n    set(CPACK_DEBIAN_PACKAGE_VERSION ${CMAKE_PROJECT_VERSION})\n    if (NOT CPACK_DEBIAN_PACKAGE_ARCHITECTURE)\n      set (CPACK_DEBIAN_PACKAGE_ARCHITECTURE \"amd64\")\n    endif ()\n    set(CPACK_DEBIAN_PACKAGE_DEPENDS \"libsdl2-2.0-0 (>= ${MIN_SDL_VERSION}), libsdl2-image-2.0-0 (>= ${MIN_SDL_IMAGE_VERSION}), libsdl2-ttf-2.0-0 (>= ${MIN_SDL_TTF_VERSION}), libc6 (>= ${MIN_GLIBC_VERSION}), libinih1\")\n    set(CPACK_DEBIAN_PACKAGE_MAINTAINER \"complexlogic\")\n    set(CPACK_DEBIAN_PACKAGE_SECTION \"video\")\n    set(CPACK_DEBIAN_ARCHIVE_TYPE \"gnutar\")\n    set(CPACK_DEBIAN_COMPRESSION_TYPE \"gzip\")\n    set(CPACK_DEBIAN_PACKAGE_PRIORITY \"optional\")\n  endif ()\nendif ()\n\n# Installation - Windows\nif (WIN32)\n  set(INSTALL_DIR_BIN \"./\")\n  set(INSTALL_DIR_CONFIGFILE \"./\")\n  set(INSTALL_DIR_ASSETS \"./\")\n\n  configure_file(${PROJECT_SOURCE_DIR}/CHANGELOG ${PROJECT_BINARY_DIR}/CHANGELOG.txt)\n  install(FILES ${PROJECT_BINARY_DIR}/CHANGELOG.txt DESTINATION \"${INSTALL_DIR_BIN}\")\n  \n  # Copy the VC Runtime DLL in case user doesn't have it installed\n  set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)\n  include(InstallRequiredSystemLibraries)\n  foreach(lib ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS})\n    string(FIND ${lib} \"vcruntime140.dll\" vcruntime)\n    if (NOT vcruntime EQUAL -1)\n      install(FILES ${lib} DESTINATION \"./\")\n    endif ()\n  endforeach()\n  \n  # Set package\n  if (NOT PACKAGE)\n    set(PACKAGE \"ZIP\")\n  endif ()\nendif ()\n\n# Installation - Common\ninstall(TARGETS ${EXECUTABLE_TITLE} DESTINATION \"${INSTALL_DIR_BIN}\")\ninstall(FILES \"${PROJECT_BINARY_DIR}/install/config.ini\" DESTINATION \"${INSTALL_DIR_CONFIGFILE}\")\ninstall(DIRECTORY \"${PROJECT_SOURCE_DIR}/assets\" DESTINATION \"${INSTALL_DIR_ASSETS}\")\nif (PACKAGE)\n  set(CPACK_PACKAGE_NAME ${EXECUTABLE_TITLE})\n  set(CPACK_GENERATOR ${PACKAGE})\n  include(CPack)\nendif ()\n\n#Configure Linux application icons and .desktop file\nif (UNIX)\n  configure_file(\"${PROJECT_SOURCE_DIR}/config/launcher.desktop.in\" \"${PROJECT_BINARY_DIR}/install/${EXECUTABLE_TITLE}.desktop\")\n  install(FILES \"${PROJECT_BINARY_DIR}/install/${EXECUTABLE_TITLE}.desktop\" DESTINATION \"${INSTALL_DIR_DESKTOP}\")\n  set(INSTALL_DIR_ICONS \"${CMAKE_INSTALL_PREFIX}/share/icons\")\n  install(FILES \"${PROJECT_SOURCE_DIR}/docs/flex-launcher.png\" DESTINATION \"${INSTALL_DIR_ICONS}/hicolor/48x48/apps\")\n  install(FILES \"${PROJECT_SOURCE_DIR}/docs/flex-launcher.svg\" DESTINATION \"${INSTALL_DIR_ICONS}/hicolor/scalable/apps\")\nendif ()\n  \n# Set paths for config files\nset(FONT_PREFIX \"${PROJECT_BINARY_DIR}/assets/fonts/\")\nset(ICONS_PREFIX \"${PROJECT_BINARY_DIR}/assets/icons/\")\nfile(COPY \"${PROJECT_SOURCE_DIR}/assets\" DESTINATION ${PROJECT_BINARY_DIR})\n\n# Generate build config file\nif (WIN32)\n  string(REPLACE \"/\" \"\\\\\" FONT_PREFIX ${FONT_PREFIX})\n  string(REPLACE \"/\" \"\\\\\" ICONS_PREFIX ${ICONS_PREFIX})\nendif ()\nconfigure_file(\"${PROJECT_SOURCE_DIR}/config/config.ini.in\" \"${PROJECT_BINARY_DIR}/config.ini\")\n\n# Generate install config file\nif (WIN32)\n  set(PATH_ASSETS_RELATIVE \"./assets\")\n  set(FONT_PREFIX \"${PATH_ASSETS_RELATIVE}/fonts/\")\n  set(ICONS_PREFIX \"${PATH_ASSETS_RELATIVE}/icons/\")\nelse ()\n  set(FONT_PREFIX \"${INSTALL_DIR_ASSETS}/assets/fonts/\")\n  set(ICONS_PREFIX \"${INSTALL_DIR_ASSETS}/assets/icons/\")\nendif ()\n  \nif (WIN32)\n  string(REPLACE \"/\" \"\\\\\" FONT_PREFIX ${FONT_PREFIX})\n  string(REPLACE \"/\" \"\\\\\" ICONS_PREFIX ${ICONS_PREFIX})\nendif ()\nconfigure_file(\"${PROJECT_SOURCE_DIR}/config/config.ini.in\" \"${PROJECT_BINARY_DIR}/install/config.ini\")\n",
+      "byteSize": 8198
+    }
+  }
+}

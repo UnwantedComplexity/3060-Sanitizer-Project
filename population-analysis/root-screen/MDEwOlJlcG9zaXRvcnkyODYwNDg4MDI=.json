@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyODYwNDg4MDI=",
+    "nameWithOwner": "ADD-SP/ngx_waf",
+    "url": "https://github.com/ADD-SP/ngx_waf",
+    "stargazerCount": 1637,
+    "pushedAt": "2026-09-26T12:56:00Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "458b6a62e26c201bc72e1366e87e775fab7d9efa",
+        "tree": {
+          "oid": "4c2ee976f9138f9bbaaf88e56e7133dc5f290582"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2b48bc4740acef88f43fafef73059c5684b56337"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bf77b5adce90e6eec430a3866a62c202e3f60b2a"
+        },
+        {
+          "name": "CHANGES-ZH-CN.md",
+          "type": "blob",
+          "oid": "cd7be6be81d4b285bea5a52d251e61a99c1ac083"
+        },
+        {
+          "name": "CHANGES.md",
+          "type": "blob",
+          "oid": "6366034bcb27c51635d09e86758eda2b4f6bb8f3"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d1e48e06866d06849bbdc13978914db15a54b099"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "439c2c74f84a6ff323061961bba837e121b71b4e"
+        },
+        {
+          "name": "README-ZH-CN.md",
+          "type": "blob",
+          "oid": "83bb0d5621c90c1a160331ba4645466546cd30e8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7ca742089cb245811d3d76f15d3664f7326cfc17"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "0afcb97a061651767a4ac73e07d281b9c266f2bd"
+        },
+        {
+          "name": "bison",
+          "type": "tree",
+          "oid": "ebb5e831f178d568ea4ab2a91c0596926d703878"
+        },
+        {
+          "name": "config",
+          "type": "blob",
+          "oid": "398846cd6a785540e423ee823e85842ec154f8ba"
+        },
+        {
+          "name": "flex",
+          "type": "tree",
+          "oid": "74f04071438ef97bc28facea831b689ccc7cd0a7"
+        },
+        {
+          "name": "inc",
+          "type": "tree",
+          "oid": "a14d49b9a9c161917de8c1f6b8226603e17e470e"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d3dc71eb6610a2eac30c36ebd3940969c9f9c64b"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "1bff03bb64f49795cc4f2ee76dc8600cd9568203"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "89ee74cc00bd937bc7eabb83721dfe3979c6263c",
+          "object": {
+            "text": "name: test\n\non:\n  push:\n    branches:\n      - master\n      - lts*\n      - current*\n  pull_request:\n  schedule:\n    - cron: '0 0 * * SUN'\n  workflow_dispatch:\n\n\ndefaults:\n  run:\n    shell: bash\n\njobs:\n  native:\n    runs-on: ubuntu-latest\n\n    strategy:\n      matrix:\n        nginx-version:\n          - '1.18.0'\n          - '1.20.2'\n          - '1.22.1'\n          - '1.24.0'\n          - '1.26.2'\n          - '1.27.3'\n        install-type:  ['static module', 'dynamic module']\n\n    env:\n      LIB_INJECTION: ${{ github.workspace }}/libinjection\n\n    steps:\n      - name: Checkout sources\n        uses: actions/checkout@v2\n\n      - name: Checkout libinjection sources\n        uses: actions/checkout@v2\n        with:\n          repository: 'libinjection/libinjection'\n          path: 'libinjection-src'\n\n      - uses: actions/setup-python@v2\n        with:\n          python-version: '3.x'\n          architecture: 'x64'\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get --yes update\n          sudo apt-get install --yes libsodium23 libsodium-dev build-essential zlib1g-dev libpcre3 libpcre3-dev libssl-dev libxslt1-dev libxml2-dev libgeoip-dev libgd-dev libperl-dev uthash-dev flex bison\n          sudo apt-get remove --yes python3-urllib3\n          sudo pip install lastversion\n\n      - name: Install libinjection\n        run: |\n          cd libinjection-src\n          ./autogen.sh\n          ./configure --prefix=${{ env.LIB_INJECTION }}\n          make -j$(nproc)\n          sudo make install\n\n      - name: Download nginx-${{ matrix.nginx-version }}\n        run: |\n          wget https://nginx.org/download/nginx-${{ matrix.nginx-version }}.tar.gz\n          mkdir nginx-src\n          tar zxf nginx-*.tar.gz --directory nginx-src --strip-components=1\n\n      - name: Configure nginx-${{ matrix.install-type }}\n        run: |\n          make parser\n          cd nginx-src\n          if [ ${{ matrix.install-type }} = 'static module' ] ; then \\\n            opt='--add-module' ;\\\n          else \\\n            opt='--add-dynamic-module' ;\\\n          fi\n          LIB_INJECTION=${{ env.LIB_INJECTION }} ./configure ${opt}=.. --with-cc-opt='-Wno-unused-but-set-variable -Wno-unused-function -fstack-protector-strong -Wno-sign-compare' --with-http_realip_module\n\n      - name: Install ${{ matrix.nginx-version }}\n        run: |\n          cd nginx-src\n          make -j$(nproc)\n          sudo make install\n          sudo useradd nginx -s /sbin/nologin -M\n          sudo chmod 777 -R /usr/local/nginx\n          sudo ln -s /usr/local/nginx/sbin/nginx /usr/local/bin/nginx\n\n      - name: Install Test::Nginx\n        run: |\n          sudo cpan Test::Nginx\n\n      - name: Test\n        run: |\n          sudo chmod 777 -R /tmp\n          cd test/test-nginx\n          export MODULE_TEST_PATH=/tmp/module_test\n          sh ./init.sh\n          exec sudo sh start.sh t/*.t\n",
+            "byteSize": 2866
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

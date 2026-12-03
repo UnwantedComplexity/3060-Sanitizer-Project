@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "R_kgDOSP_chw",
+    "nameWithOwner": "MinorGlitch/zerofido",
+    "url": "https://github.com/MinorGlitch/zerofido",
+    "stargazerCount": 105,
+    "pushedAt": "2026-08-15T19:27:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "358ef94d1047bc98e189c68f350c1e45010598f9",
+        "tree": {
+          "oid": "255ca5a0c1685ed539ccc6107544d90d1e057dba"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "70c4a875b7c93a649c64c142d32f1d8b110152ee"
+        },
+        {
+          "name": ".clang-tidy",
+          "type": "blob",
+          "oid": "607a6d2008eb584033515e484971a0ba1fe88dcd"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "85cecc2273b547b470ba79004f35b06ddfc50973"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5b21322ec27e4cd53605b63fd8fcc545b4bb9528"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "dc9eadd7198ed94fcc286705d23004ab94c685b3"
+        },
+        {
+          "name": "THIRD_PARTY_NOTICES.md",
+          "type": "blob",
+          "oid": "8464bbf110e0544f678b59bcfd9532036cbfd66e"
+        },
+        {
+          "name": "application.fam",
+          "type": "blob",
+          "oid": "b0f1b3edc7278a731c7d4505fb9398561e8ed888"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "67f3c7b7d4457848375e358e68c38e2ed0e867f5"
+        },
+        {
+          "name": "host_tools",
+          "type": "tree",
+          "oid": "9dacb539a07cda1f768bfdfdd71631265a646eae"
+        },
+        {
+          "name": "icon.png",
+          "type": "blob",
+          "oid": "8fd644c59582e32531e9c849db04f4e59b59f66f"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "3b46df9b587e8eae653f35e27a244a6cc15cc828"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0637ff6ece4b44ae2dcdb649f5f928de525a09b1"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "8738195ebc22732611e6982b3de5753da5486bba"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "f733edc88db93507cc7556edf086d1612c8d8f74"
+        },
+        {
+          "name": "uv.lock",
+          "type": "blob",
+          "oid": "cae9326fbc0a736b5388c818dedafdff398b3795"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-profiles.yml",
+          "type": "blob",
+          "oid": "7d9f978d36cedf9c7cb3801ad01bbfc58ba88a68",
+          "object": {
+            "text": "name: Build profiles\n\non:\n  push:\n    branches:\n      - main\n      - master\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: build-profiles-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    name: build ${{ matrix.profile }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    strategy:\n      fail-fast: false\n      matrix:\n        profile:\n          - nfc\n          - usb\n          - full\n    env:\n      UV_PYTHON: \"3.14\"\n      ZEROFIDO_PROFILE: ${{ matrix.profile }}\n      ZEROFIDO_RELEASE_DIAGNOSTICS: \"0\"\n      ZEROFIDO_USB_DIAGNOSTICS: \"0\"\n      ZEROFIDO_AUTO_ACCEPT_REQUESTS: \"0\"\n      ZEROFIDO_DEV_SCREENSHOT: \"0\"\n      ZEROFIDO_DEV_FIDO2_1: \"0\"\n      ZEROFIDO_PACKED_ATTESTATION: \"1\"\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v6.0.2\n\n      - name: Set up uv\n        uses: astral-sh/setup-uv@v8.1.0\n        with:\n          enable-cache: true\n          cache-dependency-glob: uv.lock\n\n      - name: Install Python\n        run: uv python install 3.14\n\n      - name: Sync tools\n        run: uv sync --locked\n\n      - name: Check release build defaults\n        run: uv run python -m unittest tests.app.test_application_manifest\n\n      - name: Build profile\n        run: uv run python -m ufbt\n\n      - name: Package release FAP\n        run: >\n          uv run python host_tools/package_release.py\n          --skip-build\n          --allow-prebuilt-input\n          --fap dist/zerofido.fap\n          --output-fap dist/zerofido-${{ matrix.profile }}-release.fap\n\n      - name: Upload FAP artifacts\n        uses: actions/upload-artifact@v7.0.1\n        with:\n          name: zerofido-${{ matrix.profile }}-release\n          if-no-files-found: error\n          path: dist/zerofido-${{ matrix.profile }}-release.fap\n",
+            "byteSize": 1804
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "d5147d29b8e1a67631c8fb8a1e95891459ae0278",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - \"v*\"\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"Existing release tag to publish, for example v1.0.0\"\n        required: true\n        type: string\n      prerelease:\n        description: \"Mark the GitHub release as a prerelease\"\n        required: false\n        type: boolean\n        default: false\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}\n  cancel-in-progress: false\n\njobs:\n  release:\n    name: publish release\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n    env:\n      UV_PYTHON: \"3.14\"\n      ZEROFIDO_RELEASE_DIAGNOSTICS: \"0\"\n      ZEROFIDO_USB_DIAGNOSTICS: \"0\"\n      ZEROFIDO_AUTO_ACCEPT_REQUESTS: \"0\"\n      ZEROFIDO_DEV_SCREENSHOT: \"0\"\n      ZEROFIDO_DEV_FIDO2_1: \"0\"\n      ZEROFIDO_PACKED_ATTESTATION: \"1\"\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v6.0.2\n        with:\n          fetch-depth: 0\n\n      - name: Resolve release tag\n        id: release\n        env:\n          EVENT_NAME: ${{ github.event_name }}\n          DISPATCH_TAG: ${{ inputs.tag }}\n          DISPATCH_PRERELEASE: ${{ inputs.prerelease }}\n        run: |\n          set -euo pipefail\n          if [[ \"${EVENT_NAME}\" == \"workflow_dispatch\" ]]; then\n            tag=\"${DISPATCH_TAG}\"\n            prerelease=\"${DISPATCH_PRERELEASE}\"\n          else\n            tag=\"${GITHUB_REF_NAME}\"\n            prerelease=\"false\"\n          fi\n\n          if [[ ! \"${tag}\" =~ ^v[0-9]+(\\.[0-9]+){1,2}([-.][0-9A-Za-z.-]+)?$ ]]; then\n            echo \"::error::Release tag must look like v1.0.0 or v1.0.0-rc.1\"\n            exit 1\n          fi\n          if [[ \"${prerelease}\" != \"true\" && \"${prerelease}\" != \"false\" ]]; then\n            echo \"::error::Prerelease must be true or false\"\n            exit 1\n          fi\n\n          git fetch --force --tags\n          git rev-parse --verify --quiet \"refs/tags/${tag}\" >/dev/null || {\n            echo \"::error::Tag ${tag} does not exist\"\n            exit 1\n          }\n          git checkout --detach \"${tag}\"\n\n          printf 'tag=%s\\n' \"${tag}\" >> \"${GITHUB_OUTPUT}\"\n          printf 'prerelease=%s\\n' \"${prerelease}\" >> \"${GITHUB_OUTPUT}\"\n\n      - name: Set up uv\n        uses: astral-sh/setup-uv@v8.1.0\n        with:\n          enable-cache: true\n          cache-dependency-glob: uv.lock\n\n      - name: Install Python\n        run: uv python install 3.14\n\n      - name: Sync tools\n        run: uv sync --locked\n\n      - name: Check release build defaults\n        run: uv run python -m unittest tests.app.test_application_manifest\n\n      - name: Build release profiles\n        run: |\n          set -euo pipefail\n          mkdir -p release\n          for profile in nfc usb full; do\n            echo \"Building ${profile}\"\n            ZEROFIDO_PROFILE=\"${profile}\" uv run python -m ufbt\n            uv run python host_tools/package_release.py \\\n              --skip-build \\\n              --allow-prebuilt-input \\\n              --fap dist/zerofido.fap \\\n              --output-fap \"release/zerofido-${profile}-release.fap\"\n          done\n\n      - name: Generate release metadata\n        run: |\n          set -euo pipefail\n          cd release\n          sha256sum zerofido-*-release.fap > SHA256SUMS\n          {\n            echo \"# ZeroFIDO ${{ steps.release.outputs.tag }}\"\n            echo\n            echo \"Release-default profile builds:\"\n            echo\n            echo \"| Profile | Release FAP bytes |\"\n            echo \"| --- | ---: |\"\n            for profile in nfc usb full; do\n              size=\"$(wc -c < \"zerofido-${profile}-release.fap\")\"\n              echo \"| ${profile} | ${size} |\"\n            done\n            echo\n            echo \"Build flags:\"\n            echo\n            echo \"- ZEROFIDO_RELEASE_DIAGNOSTICS=${ZEROFIDO_RELEASE_DIAGNOSTICS}\"\n            echo \"- ZEROFIDO_USB_DIAGNOSTICS=${ZEROFIDO_USB_DIAGNOSTICS}\"\n            echo \"- ZEROFIDO_AUTO_ACCEPT_REQUESTS=${ZEROFIDO_AUTO_ACCEPT_REQUESTS}\"\n            echo \"- ZEROFIDO_DEV_SCREENSHOT=${ZEROFIDO_DEV_SCREENSHOT}\"\n            echo \"- ZEROFIDO_DEV_FIDO2_1=${ZEROFIDO_DEV_FIDO2_1}\"\n            echo \"- ZEROFIDO_PACKED_ATTESTATION=${ZEROFIDO_PACKED_ATTESTATION}\"\n          } > RELEASE_NOTES.md\n\n      - name: Upload workflow artifacts\n        uses: actions/upload-artifact@v7.0.1\n        with:\n          name: zerofido-release-${{ steps.release.outputs.tag }}\n          if-no-files-found: error\n          path: |\n            release/zerofido-*-release.fap\n            release/SHA256SUMS\n            release/RELEASE_NOTES.md\n\n      - name: Publish GitHub release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          RELEASE_TAG: ${{ steps.release.outputs.tag }}\n          PRERELEASE: ${{ steps.release.outputs.prerelease }}\n        run: |\n          set -euo pipefail\n          args=(--title \"ZeroFIDO ${RELEASE_TAG}\" --notes-file release/RELEASE_NOTES.md --verify-tag)\n          if [[ \"${PRERELEASE}\" == \"true\" ]]; then\n            args+=(--prerelease)\n          fi\n\n          if gh release view \"${RELEASE_TAG}\" >/dev/null 2>&1; then\n            gh release edit \"${RELEASE_TAG}\" \\\n              --title \"ZeroFIDO ${RELEASE_TAG}\" \\\n              --notes-file release/RELEASE_NOTES.md \\\n              --verify-tag\n            gh release upload \"${RELEASE_TAG}\" \\\n              release/zerofido-*-release.fap \\\n              release/SHA256SUMS \\\n              --clobber\n          else\n            gh release create \"${RELEASE_TAG}\" \\\n              release/zerofido-*-release.fap \\\n              release/SHA256SUMS \\\n              \"${args[@]}\"\n          fi\n",
+            "byteSize": 5644
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

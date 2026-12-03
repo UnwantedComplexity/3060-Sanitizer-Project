@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3MzY2NDQ=",
+    "nameWithOwner": "fragglet/c-algorithms",
+    "url": "https://github.com/fragglet/c-algorithms",
+    "stargazerCount": 3617,
+    "pushedAt": "2026-11-11T15:57:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "90c1c80a2907cc098308a8cc519c1adef657f82c",
+        "tree": {
+          "oid": "0a95a7cc88869c34e0eb5179c69d1031e86eeb11"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "ef2225cba41b545a8e304efa8d13b5200012a0fa"
+        },
+        {
+          "name": ".git-blame-ignore-revs",
+          "type": "blob",
+          "oid": "fd736fb1cd52bcc29e1349b2cad2c3f8c39e7dc7"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e3904ae853011a7a3441e50d47ef030ed97c9710"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "532dc2202634e5df5af111952e6570242cc7ccbf"
+        },
+        {
+          "name": ".lvimrc",
+          "type": "blob",
+          "oid": "83b237a36a45459bc644e8c85bd031c5a1608beb"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "9e6a3c2b1e62c58da7b57e005bfc5f2f5bdcf893"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "457c52026bc6b7d6e98c60297792be668d6e8b05"
+        },
+        {
+          "name": "COPYING.md",
+          "type": "blob",
+          "oid": "bbcd965967d96d26a04710d59029dc96f63e30f4"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "2904061ce72fb3544fc64dbb3123e3661e3e23a7"
+        },
+        {
+          "name": "NEWS.md",
+          "type": "blob",
+          "oid": "e4be8097c599f2a6d051d1e6fca9ab734e5a33dd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "317e5d09aab346bad84c27903882cf85e7d55be9"
+        },
+        {
+          "name": "STYLE.md",
+          "type": "blob",
+          "oid": "cfd0fe3da2f903aa619966079e1df4f1f8ea3acb"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "32285a8d89d90e085cd7565095210a03ec93e16c"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "9b9098732ed5134884cdefa7f668551a7abd6865"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "853f313c4f9d29bca76b5163068930021a314697"
+        },
+        {
+          "name": "libcalg-1.0.pc.in",
+          "type": "blob",
+          "oid": "2ef20da98b402a32b3a8e0c42858474d043c2216"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0b94f53325358ec9f26ae3658f3ec0996ae44a38"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "bc425b40038975d6a87b9ea2c63e2726d8b4a2c6"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "make.yml",
+          "type": "blob",
+          "oid": "330ea679b5d352a28a10d6a672f08812635113e6",
+          "object": {
+            "text": "name: Continuous Integration\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n  schedule:  # Nightly build\n    - cron: \"0 3 * * *\"\n    \njobs:\n  check_style_etc:\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Install dependencies\n      run: |\n        sudo apt update\n        sudo apt -q install clang-format\n    - uses: actions/checkout@v6\n    - name: Check formatting\n      if: '!cancelled()'\n      run: |\n        clang-format -i */*.[ch]\n        git diff > formatting-fixes.diff\n        if ! grep \"\" formatting-fixes.diff; then\n          rm -f formatting-fixes.diff\n        else\n          (echo \"Formatting errors detected by clang-format. Please run\" \\\n                \"\\`make format\\` or apply formatting-fixes.diff below.\";\n           echo) >> $GITHUB_STEP_SUMMARY\n          false\n        fi\n    - uses: actions/upload-artifact@v6\n      if: '!cancelled()'\n      with:\n        if-no-files-found: ignore\n        name: formatting-fixes.diff\n        path: formatting-fixes.diff\n    - name: Check C89 compliance\n      if: '!cancelled()'\n      env:\n        CFLAGS: \"-O0 -Werror -std=c89 -pedantic -Isrc\"\n      run: |\n        if ! gcc $CFLAGS -c */*.c; then\n          (echo \"Code does not conform to ANSI C. Make sure not to use\" \\\n                \"features from later standards, including C++-style \" \\\n                \"// comments.\";\n           echo) >> $GITHUB_STEP_SUMMARY\n          false\n        fi\n    - name: Check value types can be redefined\n      if: '!cancelled()'\n      env:\n        CFLAGS: \"-O0 -Werror -DTEST_ALTERNATE_VALUE_TYPES\"\n      run: |\n        if ! gcc $CFLAGS -c src/*.c; then\n          (echo \"Compile failed when key/value types were redefined to\" \\\n                \"something different from a void pointer. Compile with\" \\\n                \"-DTEST_ALTERNATE_VALUE_TYPES to see the error.\";\n           echo) >> $GITHUB_STEP_SUMMARY\n          false\n        fi\n\n  build_and_coverage:\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Install dependencies\n      run: |\n        sudo apt update\n        sudo apt -q install doxygen\n    - uses: actions/checkout@v6\n    - name: configure\n      run: |\n        LDFLAGS=\"$CFLAGS\" ./autogen.sh  \\\n            --enable-coverage\n    - name: make\n      run: make -j\n    - name: make check\n      run: |\n        make -j check || (cat test/test-suite.log; false)\n    - name: Generate coverage reports\n      run: |\n        mkdir artifacts\n        tar cf - src/*.gcov | tar -C artifacts -xf -\n    - name: Upload coverage-annotated source files\n      uses: actions/upload-artifact@v6\n      with:\n        path: \"artifacts\"\n        name: coverage_reports\n    - name: make dist\n      run: |\n        make distcheck\n        make dist\n    - name: Make documentation zip\n      uses: actions/upload-artifact@v6\n      with:\n        path: \"doc/html\"\n        name: documentation\n\n  valgrind_build:\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Install dependencies\n      run: |\n        sudo apt update\n        sudo apt -q install valgrind\n    - uses: actions/checkout@v6\n    - name: configure\n      run: |\n        LDFLAGS=\"$CFLAGS\" ./autogen.sh  \\\n            --enable-valgrind\n    - name: make\n      run: make -j\n    - name: make check\n      run: |\n        make -j check || (cat test/test-suite.log; false)\n\n  ubsan_build:\n    runs-on: ubuntu-latest\n    env:\n      CC: clang\n      # TODO: Add -fsanitize=address and memory too.\n      CFLAGS: \"-fsanitize=undefined\n               -fno-omit-frame-pointer\n               -fno-sanitize-recover=all\n               -fno-sanitize=shift-base\"\n\n    steps:\n    - uses: actions/checkout@v6\n    - name: configure\n      run: |\n        LDFLAGS=\"$CFLAGS\" ./autogen.sh\n    - name: make check\n      run: |\n        make -j check || (cat test/test-suite.log; false)\n",
+            "byteSize": 3748
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

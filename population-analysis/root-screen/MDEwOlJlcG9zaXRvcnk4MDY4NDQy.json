@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4MDY4NDQy",
+    "nameWithOwner": "storpipfugl/pykdtree",
+    "url": "https://github.com/storpipfugl/pykdtree",
+    "stargazerCount": 255,
+    "pushedAt": "2026-11-02T18:18:56Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "cde1cf99c09f72246aa7a5cc10c033e8699ec2c9",
+        "tree": {
+          "oid": "2a635a821ad92687fa8b3df5d171b77845d4f3b2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2bc1c24c558bac278393fad2392b18842ad18ff4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4949ad90b61299902524dc70177f71ce2954d46e"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "c72545dcf103a41beb76a3f2ae2fc7172f6d0f53"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "e3acbd587e60b4416358cf2d70708c7788d3f2ff"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "1a4cd7d0e87e68a616c69d487569d0c321052095"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "ed21862b8c3ee43e525926c88acd21d32b02d7e7"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "92cacd285355271487b7e379dba6ca60f9a554a4"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "2059782f8301de2286542b501dcc30df486ad37b"
+        },
+        {
+          "name": "RELEASING.md",
+          "type": "blob",
+          "oid": "715d95ee6c3853abdb68ca05b4b56dc7fa15f762"
+        },
+        {
+          "name": "pykdtree",
+          "type": "tree",
+          "oid": "ee3f3be1e956232bbd288d93c46c9d45bbde6f6e"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "529e93f7e2ebea48824c7bfbd8f141513936b2a6"
+        },
+        {
+          "name": "setup.cfg",
+          "type": "blob",
+          "oid": "89b63f806878d931a167746e8cfdd173cc7691fb"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "b985cb5d91da322e07a27297f0e46fd045a81635"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "deploy-wheels.yml",
+          "type": "blob",
+          "oid": "45ef58817108a4ac65c9f6d6c62e678c709ec5e4",
+          "object": {
+            "text": "---\nname: Build sdist and wheels\n\non:\n  push:\n  pull_request:\n  release:\n    types:\n      - published\njobs:\n  build_sdist:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout source\n        uses: actions/checkout@v7\n\n      - name: Create sdist\n        shell: bash -l {0}\n        run: |\n          python -m pip install -q build\n          python -m build -s\n\n      - name: Upload sdist to build artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: sdist\n          path: dist/*.tar.gz\n\n  build_wheels:\n    name: \"Build wheels on ${{ matrix.os }} ${{ matrix.cibw_archs }}\"\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: windows-latest\n            cibw_archs: \"AMD64\"\n          - os: windows-latest\n            cibw_archs: \"ARM64\"\n          - os: macos-15-intel\n            cibw_archs: \"x86_64\"\n            deploy_target: \"13\"\n          - os: macos-14\n            cibw_archs: \"arm64\"\n            deploy_target: \"14\"\n          - os: ubuntu-24.04-arm\n            cibw_archs: \"aarch64\"\n          - os: ubuntu-22.04\n            cibw_archs: \"x86_64\"\n\n    steps:\n      - uses: actions/checkout@v7\n      - run: |\n          git fetch --prune --unshallow\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.3.5\n        env:\n          CIBW_SKIP: \"*i686 *-musllinux_aarch64\"\n          CIBW_ARCHS: \"${{ matrix.cibw_archs }}\"\n          CIBW_TEST_COMMAND: \"pytest -v --pyargs pykdtree\"\n          CIBW_TEST_REQUIRES: \"pytest mypy\"\n          CIBW_TEST_SKIP: \"*-win_arm64\"\n          CIBW_BUILD_VERBOSITY: 1\n          # we use openmp (libomp) from homebrew which has a current limit of\n          # macos 14 (Sonoma) on intel: https://formulae.brew.sh/formula/libomp\n          CIBW_ENVIRONMENT_MACOS: \"MACOSX_DEPLOYMENT_TARGET=14\"\n          CIBW_BEFORE_BUILD_MACOS: \"brew install libomp\"\n          CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: \"\"\n\n      - name: Upload wheel(s) as build artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: \"wheels-${{ matrix.os }}-${{ matrix.cibw_archs }}\"\n          path: ./wheelhouse/*.whl\n\n  upload_pypi:\n    needs: [build_sdist, build_wheels]\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download sdist artifact\n        uses: actions/download-artifact@v8\n        with:\n          name: sdist\n          path: dist\n      - name: Download wheels artifacts\n        uses: actions/download-artifact@v8\n        with:\n          pattern: wheels-*\n          merge-multiple: true\n          path: dist\n      - name: Publish package to PyPI\n        if: github.event.action == 'published'\n        uses: pypa/gh-action-pypi-publish@v1.14.3\n        with:\n          user: ${{ secrets.pypi_username }}\n          password: ${{ secrets.pypi_password }}\n          skip-existing: true\n",
+            "byteSize": 2815
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

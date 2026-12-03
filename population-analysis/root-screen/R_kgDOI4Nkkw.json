@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "R_kgDOI4Nkkw",
+    "nameWithOwner": "opa334/Dopamine",
+    "url": "https://github.com/opa334/Dopamine",
+    "stargazerCount": 7301,
+    "pushedAt": "2026-11-03T16:28:04Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "3.x",
+      "target": {
+        "oid": "5b1d2c1c3bf54dd8e3641d29c60cd3a0c13cde88",
+        "tree": {
+          "oid": "259659633c0fc6f02c449a64f7080e4f39733ffd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "fed0a7299d96da910f3bb0a9936e99f189595b17"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bd35ccfe4d1abc002b5135e0e6de2c4330d4c454"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "763b93397d853f0b20807698a4f2931db366066a"
+        },
+        {
+          "name": "Application",
+          "type": "tree",
+          "oid": "0c196de5e3bb911e492759e014cd35124752eae1"
+        },
+        {
+          "name": "BaseBin",
+          "type": "tree",
+          "oid": "ffbb21b136f11406d180ad7a3e44df52a027e9ad"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "3e876146d9287f0d38f8ecd9199f59829d9939c4"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "465786ed2fc149ae0993d2ae684833d836e5d4a0"
+        },
+        {
+          "name": "Packages",
+          "type": "tree",
+          "oid": "5e29caf5bb7ad512e1ae3d31a0af52b382cda313"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b6fea8a2586578d9a334b3392e0e7043e80c8681"
+        },
+        {
+          "name": "Standalone",
+          "type": "tree",
+          "oid": "4df22b9b3f33027d4d778bf198fd08574fd09ca0"
+        },
+        {
+          "name": "sign_and_install.sh",
+          "type": "blob",
+          "oid": "374a56a34e75ef572484f1e6959117077113811c"
+        },
+        {
+          "name": "sort_localizations.sh",
+          "type": "blob",
+          "oid": "7cee90312b396f9c1e3f2f295bc745af2d320b22"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "cb1f331ccf568dc88b1e37115c9a28e7cdad5d41",
+          "object": {
+            "text": "name: \"Dopamine: build and upload\"\n\non:\n  push:\n    branches:\n      - '*'\n    paths-ignore:\n      - \".gitignore\"\n  pull_request:\n    branches:\n      - '*'\n    paths-ignore:\n      - \".gitignore\"\n  workflow_dispatch:\n  schedule:\n    - cron: '0 0 1 1 *'\n    - cron: '0 0 1 4 *'\n    - cron: '0 0 30 6 *'\n    - cron: '0 0 28 9 *'\n    - cron: '0 0 27 12 *'\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: macos-latest\n    steps:\n      - name: Xcode Setup\n        uses: maxim-lobanov/setup-xcode@v1\n        with:\n          xcode-version: latest-stable\n\n      - name: Checkout\n        uses: actions/checkout@main\n        with:\n            submodules: recursive\n\n      - name: Install Procursus\n        uses: dhinakg/procursus-action@main\n        with:\n          packages: ldid findutils sed coreutils make\n\n      - name: Install better GNU Make\n        run: |\n          brew install make\n          echo \"PATH=$(brew --prefix make)/libexec/gnubin:$PATH\" >> $GITHUB_ENV\n\n      - name: Install THEOS\n        run: |\n          set -x\n          export BASEDIR=\"$(pwd)\"\n          export THEOS=\"${BASEDIR}/theos\"\n          mkdir -p $THEOS\n          curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos >> install-theos.sh\n          gsed -E \"/^\\s*get_theos\\s*$/,+1 s/^(\\s*)(get_sdks)\\s*$/\\1mkdir -p \\${THEOS}\\/sdks\\n\\1touch \\${THEOS}\\/sdks\\/sdk\\n\\1\\2/g\" -i install-theos.sh\n          bash install-theos.sh\n          curl -L https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz --output $THEOS/sdks/iPhoneOS16.5.sdk.tar.xz\n          gunzip $THEOS/sdks/iPhoneOS16.5.sdk.tar.xz\n          tar -xf $THEOS/sdks/iPhoneOS16.5.sdk.tar -C $THEOS/sdks\n          rm $THEOS/sdks/iPhoneOS16.5.sdk.tar\n          cd $BASEDIR\n\n      - name: Build and Install trustcache\n        run: |\n          set -x\n          git clone https://github.com/CRKatri/trustcache\n          cd trustcache\n          export CFLAGS=\"$CFLAGS -I$(brew --prefix openssl)/include -arch arm64\"\n          export LDFLAGS=\"$LDFLAGS -L$(brew --prefix openssl)/lib -arch arm64\"\n          gmake -j$(sysctl -n hw.logicalcpu) OPENSSL=1\n          sudo cp trustcache /opt/procursus/bin/\n\n      - name: Set Environment Variables\n        run: |\n          set -x\n          T2=$(TZ=UTC-2 date +'%Y%m%d_%H%M%S')\n          TS=$(date -j -f \"%Y%m%d_%H%M%S\" \"${T2}\" +%s)\n          SHASH=$(git rev-parse --short HEAD)\n          echo \"ctime=${T2}\" >> $GITHUB_ENV\n          echo \"ctimestamp=${TS}\" >> $GITHUB_ENV\n          echo \"shorthash=${SHASH}\" >> $GITHUB_ENV\n\n      - name: Install libarchive\n        run: |\n          brew install libarchive\n\n      - name: Download Bootstraps\n        run: |\n            set -x\n            cd Application/Dopamine/Resources\n            ./download_bootstraps.sh\n\n      - name: Build\n        run: |\n          set -x\n          export BASEDIR=\"$(pwd)\"\n          export THEOS=\"${BASEDIR}/theos\"\n          gmake -j$(sysctl -n hw.logicalcpu) NIGHTLY=1\n\n      - name: Upload Artifact\n        id: dopamine-latest-upload\n        uses: actions/upload-artifact@main\n        with:\n          name: Dopamine\n          path: |\n            ${{ github.workspace }}/Application/Dopamine.ipa",
+            "byteSize": 3251
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

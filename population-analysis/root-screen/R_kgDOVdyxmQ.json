@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "R_kgDOVdyxmQ",
+    "nameWithOwner": "FlashCat-Jordan/Flashduck",
+    "url": "https://github.com/FlashCat-Jordan/Flashduck",
+    "stargazerCount": 182,
+    "pushedAt": "2026-11-03T04:59:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "6d611f213f8c8c01888f6cd6bada629dd16143ba",
+        "tree": {
+          "oid": "d6ae081174b7fe56f60d3cc20d604d7ed91f62cb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "9b71362d3e60e08528c01756840d3a270efb0e21"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "966896eddfcf1c4bd1834fc5c50535052ed884a0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "52817109500b7304ad49c06ad0ea908cb51440c7"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "0783871a265ab91e35f25145dd5b1654cbceb344"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "0eebd3d4914867d77542d1a47da571d2a6f385fe"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "b298e6d887d3fa131aed89ba78585007cdc3e251"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e90b55454056bdf5b7c7a48565ef7bf2893bd1e1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4ee56c0824c30084c328b65304098326e544f619"
+        },
+        {
+          "name": "README_EN.md",
+          "type": "blob",
+          "oid": "47804478915df637f268e20c09b3eba780931c3d"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "1877a2897ab3d77da5574d607a7be628628583b8"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "86120b581526657841ca0a8c1445a946c8a64011"
+        },
+        {
+          "name": "llms.txt",
+          "type": "blob",
+          "oid": "1dd1250ab7b1fd0ae87007b7ab332362e586b7fd"
+        },
+        {
+          "name": "skills",
+          "type": "tree",
+          "oid": "d62dbb6249aef61a975a91dd7c8556889a932e81"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "66e1fecefa4aef7a5cfbb5d63ee13b2fff6f57ca",
+          "object": {
+            "text": "name: Build Boards\n\non:\n  # Manual runs exercise the full matrix, including CI-specific options.\n  workflow_dispatch:\n  push:\n    branches:\n      - main\n      - ci/* # for ci test\n  pull_request:\n    branches:\n      - main\n\npermissions:\n  contents: read\n\njobs:\n  prepare:\n    name: Determine variants to build\n    runs-on: ubuntu-latest\n    container:\n      image: espressif/idf:release-v6.1\n    outputs:\n      variants: ${{ steps.select.outputs.variants }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n\n      - name: Test build tooling\n        working-directory: firmware/voice\n        run: python -m unittest discover -s scripts/tests -v\n\n      - id: select\n        name: Select variants based on changes\n        shell: bash\n        env:\n          EVENT_NAME: ${{ github.event_name }}\n          BEFORE_SHA: ${{ github.event.before }}\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n          CHANGED_FILE=\"$RUNNER_TEMP/changed-files.txt\"\n          if [[ \"$EVENT_NAME\" == \"workflow_dispatch\" ]]; then\n            git ls-files > \"$CHANGED_FILE\"\n          elif [[ \"$EVENT_NAME\" == \"pull_request\" ]]; then\n            # Checkout is the synthetic merge commit. Compare the PR branch\n            # from its merge base, excluding unrelated updates on main.\n            git diff --name-only --no-renames HEAD^1...HEAD^2 > \"$CHANGED_FILE\"\n          elif [[ \"$BEFORE_SHA\" =~ ^0+$ && \"$GITHUB_REF\" != \"refs/heads/main\" ]] && \\\n               BASE_SHA=$(git merge-base HEAD origin/main); then\n            # First push of a ci/* branch has an all-zero before SHA.\n            git diff --name-only --no-renames \"$BASE_SHA\" HEAD > \"$CHANGED_FILE\"\n          elif [[ -n \"$BEFORE_SHA\" && ! \"$BEFORE_SHA\" =~ ^0+$ ]] && \\\n               git cat-file -e \"$BEFORE_SHA^{commit}\" 2>/dev/null; then\n            git diff --name-only --no-renames \"$BEFORE_SHA\" HEAD > \"$CHANGED_FILE\"\n          else\n            # A missing baseline (e.g. an unavailable force-pushed commit)\n            # must not silently omit changed boards.\n            git ls-files > \"$CHANGED_FILE\"\n          fi\n\n          cat \"$CHANGED_FILE\"\n\n          # Keep the full manual matrix out of environment variables.\n          sed 's#^firmware/voice/##' \"$CHANGED_FILE\" | \\\n            python firmware/voice/scripts/build.py --select-changed > \"$RUNNER_TEMP/variants.json\"\n          {\n            printf 'variants='\n            cat \"$RUNNER_TEMP/variants.json\"\n          } >> \"$GITHUB_OUTPUT\"\n\n  build:\n    name: Build ${{ matrix.ci_name || matrix.full_name }}\n    needs: prepare\n    if: ${{ needs.prepare.outputs.variants != '[]' }}\n    strategy:\n      fail-fast: false  # \u5355\u4e2a\u53d8\u4f53\u5931\u8d25\u4e0d\u5f71\u54cd\u5176\u5b83\u53d8\u4f53\n      matrix:\n        include: ${{ fromJson(needs.prepare.outputs.variants) }}\n    runs-on: ubuntu-latest\n    container:\n      image: espressif/idf:release-v6.1\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Build current variant\n        shell: bash\n        working-directory: firmware/voice\n        env:\n          BOARD: ${{ matrix.board }}\n          VARIANT: ${{ matrix.name }}\n          BUILD_OPTIONS_JSON: ${{ toJSON(matrix.ci_build_options) }}\n        run: |\n          source \"$IDF_PATH/export.sh\"\n          OPTIONS=()\n          if [[ \"$BUILD_OPTIONS_JSON\" != \"null\" && -n \"$BUILD_OPTIONS_JSON\" ]]; then\n            OPTIONS+=(--build-options-json \"$BUILD_OPTIONS_JSON\")\n          fi\n          python scripts/build.py \"$BOARD\" --name \"$VARIANT\" \"${OPTIONS[@]}\"\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: xiaozhi_${{ matrix.ci_name || matrix.full_name }}_${{ github.sha }}\n          path: firmware/voice/build/merged-binary.bin\n          if-no-files-found: error\n",
+            "byteSize": 3819
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "07a87ba41eee590b6dc8dd07cd56e2cfeabbe333",
+          "object": {
+            "text": "name: Release Firmware\n\non:\n  workflow_dispatch:\n    inputs:\n      publish:\n        description: Publish as the latest release (false leaves a draft)\n        type: boolean\n        required: true\n        default: true\n\npermissions:\n  contents: read\n\n# Two release runs must never race to update the same tag or its attachments.\nconcurrency:\n  group: firmware-release\n  cancel-in-progress: false\n\njobs:\n  prepare:\n    name: Validate release and select all variants\n    runs-on: ubuntu-latest\n    outputs:\n      version: ${{ steps.prepare.outputs.version }}\n      tag: ${{ steps.prepare.outputs.tag }}\n      variants: ${{ steps.prepare.outputs.variants }}\n      firmware_count: ${{ steps.prepare.outputs.firmware_count }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ github.sha }}\n\n      - name: Require the default branch for a public release\n        if: ${{ inputs.publish }}\n        env:\n          RELEASE_REF: ${{ github.ref }}\n          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}\n        run: test \"$RELEASE_REF\" = \"refs/heads/$DEFAULT_BRANCH\"\n\n      - name: Test build and release tooling\n        working-directory: firmware/voice\n        run: python3 -m unittest discover -s scripts/tests -v\n\n      - name: Prepare complete release manifest\n        id: prepare\n        working-directory: firmware/voice\n        env:\n          GH_TOKEN: ${{ github.token }}\n          RELEASE_SHA: ${{ github.sha }}\n        run: |\n          python3 scripts/release.py prepare \\\n            --idf-version 6.1.0 \\\n            --source-sha \"$RELEASE_SHA\" \\\n            --repository \"$GITHUB_REPOSITORY\" \\\n            --output-dir \"$RUNNER_TEMP/release-metadata\" >> \"$GITHUB_OUTPUT\"\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: release-manifest\n          path: ${{ runner.temp }}/release-metadata/release-manifest.json\n          if-no-files-found: error\n          overwrite: true\n\n  build:\n    name: Build ${{ matrix.full_name }}\n    needs: prepare\n    runs-on: ubuntu-latest\n    container:\n      image: espressif/idf:release-v6.1\n    strategy:\n      fail-fast: false\n      matrix:\n        include: ${{ fromJson(needs.prepare.outputs.variants) }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ github.sha }}\n\n      - name: Build and package release variant\n        shell: bash\n        working-directory: firmware/voice\n        env:\n          BOARD: ${{ matrix.board }}\n          VARIANT: ${{ matrix.name }}\n        run: |\n          source \"$IDF_PATH/export.sh\"\n          idf.py --version\n          python scripts/build.py \"$BOARD\" --name \"$VARIANT\" --zip\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: release-firmware-${{ matrix.full_name }}\n          path: firmware/voice/releases/${{ needs.prepare.outputs.tag }}_${{ matrix.full_name }}.zip\n          if-no-files-found: error\n          compression-level: 0\n          overwrite: true\n\n  release:\n    name: Verify every firmware and publish release\n    needs: [prepare, build]\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ github.sha }}\n\n      - uses: actions/download-artifact@v8\n        with:\n          name: release-manifest\n          path: release-metadata\n\n      - uses: actions/download-artifact@v8\n        with:\n          pattern: release-firmware-*\n          path: release-assets\n          merge-multiple: true\n\n      - name: Verify packages, upload, and publish\n        env:\n          GH_TOKEN: ${{ github.token }}\n          PUBLISH: ${{ inputs.publish }}\n          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\n        run: |\n          OPTIONS=()\n          if [[ \"$PUBLISH\" == \"true\" ]]; then\n            OPTIONS+=(--make-public)\n          fi\n          python3 firmware/voice/scripts/release.py publish \\\n            --manifest release-metadata/release-manifest.json \\\n            --assets-dir release-assets \\\n            --metadata-dir release-metadata \\\n            --repository \"$GITHUB_REPOSITORY\" \\\n            --run-url \"$RUN_URL\" \"${OPTIONS[@]}\"\n          echo \"### ${{ needs.prepare.outputs.tag }}: ${{ needs.prepare.outputs.firmware_count }} firmware packages\" >> \"$GITHUB_STEP_SUMMARY\"\n          echo \"$RUN_URL\" >> \"$GITHUB_STEP_SUMMARY\"\n",
+            "byteSize": 4371
+          }
+        },
+        {
+          "name": "test-mcp.yml",
+          "type": "blob",
+          "oid": "ebfef6d7821e03ab7dac4449f1cc292c673af73e",
+          "object": {
+            "text": "name: MCP host tests\n\non:\n  push:\n    paths:\n      - 'firmware/voice/main/mcp_server.*'\n      - 'firmware/voice/main/cjson_utils.h'\n      - 'firmware/voice/main/boards/common/press_to_talk_mcp_tool.*'\n      - 'firmware/voice/scripts/tests/test_mcp_server.py'\n      - '.github/workflows/test-mcp.yml'\n  pull_request:\n    paths:\n      - 'firmware/voice/main/mcp_server.*'\n      - 'firmware/voice/main/cjson_utils.h'\n      - 'firmware/voice/main/boards/common/press_to_talk_mcp_tool.*'\n      - 'firmware/voice/scripts/tests/test_mcp_server.py'\n      - '.github/workflows/test-mcp.yml'\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  test:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n      - name: Install host test dependencies\n        run: sudo apt-get update && sudo apt-get install -y g++ libcjson-dev libmbedtls-dev\n      - name: Test MCP dispatcher\n        working-directory: firmware/voice\n        env:\n          CXX: g++\n        run: python3 -B -m unittest discover -s scripts/tests -p test_mcp_server.py -v\n",
+            "byteSize": 1052
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

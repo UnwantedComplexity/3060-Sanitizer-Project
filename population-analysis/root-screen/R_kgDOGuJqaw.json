@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "R_kgDOGuJqaw",
+    "nameWithOwner": "dimtpap/obs-pipewire-audio-capture",
+    "url": "https://github.com/dimtpap/obs-pipewire-audio-capture",
+    "stargazerCount": 850,
+    "pushedAt": "2026-10-30T10:43:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "cc5a661e2f1037341cf92d6c990b6088876810b0",
+        "tree": {
+          "oid": "d77aba65e1e6a1f1459e6e6876312f62f3b26406"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "73c5b0faaebf0d249c1e95f1cbb0f0731eb5e81f"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "ee0cdf016f08cf7e7e90e89d038626a8a3ff7059"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ade7938f871a3b540ec7e683bd10e12c2b47161e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "43db59d3db83a9a80b186ce199fd1f02d66f68ec"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e9f232f1675e1eb659b012349f6a4720a2cc8e34"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c6bca19a77876d4317ae434630d0212c1a7491de"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "6054e4e9594dfbea0c78625ec6e17f9c9575fd72"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "7ae167f535d478c1276070bee7c29be7bc26c7d1"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "a2c298b98c8eb08874b35a836120d4d6aa2b9a33"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "b28665adc89fc15843a43cd876a43c59d2cbd0fc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "bf145f091eea59acb1eabc7a8b2666d5bfb8f76e",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    paths:\n      - .github/workflows/main.yml\n      - 'src/**'\n      - 'cmake/**'\n      - 'CMakeLists.txt'\n    tags:\n      - '*'\n    branches:\n      - '**'\n\njobs:\n  build-plugin:\n    strategy:\n      matrix:\n        include:\n          - obs-version: '28.0.3'\n            obs-package: 'https://github.com/obsproject/obs-studio/releases/download/28.0.3/obs-studio_28.0.3-0obsproject1_kinetic_amd64.deb'\n            bin-path: 'bin/64bit'\n            legacy: 'ON'\n          - obs-version: '30.2.0'\n            obs-package: 'https://github.com/obsproject/obs-studio/releases/download/30.2.0/OBS-Studio-30.2.0-Ubuntu-24.04-x86_64.deb'\n            bin-path: 'bin/64bit'\n            legacy: 'ON'\n          - obs-version: '33.0.0'\n            obs-package: 'https://github.com/obsproject/obs-studio/releases/download/33.0.0/OBS-Studio-33.0.0-Ubuntu-26.04-x86_64.deb'\n            bin-path: ''\n            legacy: 'OFF'\n    name: 'Build Plugin'\n    runs-on: ubuntu-latest\n    steps:\n      - name: 'Install system dependencies'\n        run: sudo apt install libpipewire-0.3-dev libsimde-dev\n      - name: 'Restore OBS from cache'\n        uses: actions/cache@v6\n        id: cache-obs\n        with:\n          path: obs.deb\n          key: ${{ matrix.obs-version }}\n      - name: 'Download OBS'\n        env:\n          OBS_PACKAGE: ${{matrix.obs-package}}\n        if: steps.cache-obs.outputs.cache-hit != 'true'\n        run: |\n          wget $OBS_PACKAGE -O obs.deb\n      - name: 'Install OBS'\n        run: sudo dpkg --force-all -i obs.deb\n      - name: 'Checkout'\n        uses: actions/checkout@v7\n        with:\n          path: 'plugin'\n      - name: 'Configure'\n        env:\n          LEGACY: ${{matrix.legacy}}\n        run: cmake -B ./plugin/build -S ./plugin -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLEGACY=$LEGACY\n      - name: 'Build'\n        run: cmake --build ./plugin/build -j4\n      - name: 'Package'\n        env:\n          OBS_VERSION: ${{matrix.obs-version}}\n          BIN_PATH: ${{matrix.bin-path}}\n        run: |\n          mkdir -p ./linux-pipewire-audio/$BIN_PATH\n          cp ./plugin/build/linux-pipewire-audio.so ./linux-pipewire-audio/$BIN_PATH/linux-pipewire-audio.so\n          cp -r ./plugin/data/ ./linux-pipewire-audio/data/\n          tar -zcvf linux-pipewire-audio-$OBS_VERSION.tar.gz linux-pipewire-audio\n      - name: 'Upload'\n        uses: actions/upload-artifact@v7\n        with:\n          path: linux-pipewire-audio-${{ matrix.obs-version }}.tar.gz\n          name: linux-pipewire-audio-${{ matrix.obs-version }}\n",
+            "byteSize": 2542
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(linux-pipewire-audio)\n\ninclude(GNUInstallDirs)\n\nset(linux-pipewire-audio_SOURCES\n\t\t\tsrc/linux-pipewire-audio.c\n\t\t\tsrc/pipewire-audio.h\n\t\t\tsrc/pipewire-audio.c\n\t\t\tsrc/pipewire-audio-capture-device.c\n\t\t\tsrc/pipewire-audio-capture-app.c\n)\n\nadd_library(linux-pipewire-audio MODULE ${linux-pipewire-audio_SOURCES})\n\nlist(APPEND CMAKE_MODULE_PATH \"${CMAKE_CURRENT_LIST_DIR}/cmake\")\n\nfind_package(libobs REQUIRED)\nfind_package(PipeWire REQUIRED)\n\nset(linux-pipewire-audio_INCLUDES\n\t${PIPEWIRE_INCLUDE_DIRS}\n\t${SPA_INCLUDE_DIRS}\n)\n\nadd_definitions(\n\t${PIPEWIRE_DEFINITIONS}\n)\n\nset(linux-pipewire-audio_LIBRARIES\n\tOBS::libobs\n\t${PIPEWIRE_LIBRARIES}\n)\n\ntarget_link_libraries(linux-pipewire-audio ${linux-pipewire-audio_LIBRARIES})\ntarget_compile_options(linux-pipewire-audio PRIVATE -Wall)\n\ninclude_directories(SYSTEM\n\t${linux-pipewire-audio_INCLUDES}\n)\n\nset_target_properties(linux-pipewire-audio PROPERTIES PREFIX \"\")\n\noption(LEGACY \"Build as a legacy plugin for OBS < 33\")\n\nif(libobs_VERSION_MAJOR LESS 33 AND NOT LEGACY)\n  message(WARNING \"Detected OBS version < 33, but LEGACY is not set. The plugin will be built for OBS version >= 33.\")\nendif()\n\nif(LEGACY)\n  install(TARGETS linux-pipewire-audio LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/obs-plugins)\n  install(DIRECTORY data/locale DESTINATION ${CMAKE_INSTALL_DATADIR}/obs/obs-plugins/linux-pipewire-audio)\nelse()\n  install(TARGETS linux-pipewire-audio LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/obs-modules/plugins)\n  install(DIRECTORY data/locale DESTINATION ${CMAKE_INSTALL_DATADIR}/obs/obs-modules/plugins/linux-pipewire-audio)\nendif()\n\n",
+      "byteSize": 1637
+    }
+  }
+}

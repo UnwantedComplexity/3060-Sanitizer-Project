@@ -1,0 +1,148 @@
+{
+  "repository": {
+    "id": "R_kgDOVoT2EA",
+    "nameWithOwner": "adriadam10/mkw-recomp",
+    "url": "https://github.com/adriadam10/mkw-recomp",
+    "stargazerCount": 430,
+    "pushedAt": "2026-11-11T17:30:06Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "649bab17b30db9f3b8c2b4321f459997d6824e0c",
+        "tree": {
+          "oid": "a9b9ade158e89960af8e410a20b254f808fbd537"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "48fb38d7b8042a3d58b9a86200a7b29c93fb0e4a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "57ca3f22a2964d8a0d4b6f4fd898b31a3b450bfd"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "983dfd24a5739af47cd63b16605f73fae38e7a46"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "b86fd197832a5a3e0f4257de1e0226a0c1af0e08"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "488427c92c9b18d7247cedfac5a6da8b44fb9efc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "dca5a9ceb66e424fd00b467dc09e5b82fa8132a3"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "81367158408b2e60d195086f4eb424dd89c8c4e8"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "a33d1921b9d9685dda8a215897982ee33c29b1c5"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "455577b78b94e1e53b3431c6431f46de36f7cba8"
+        },
+        {
+          "name": "recomp",
+          "type": "tree",
+          "oid": "791ef9993eba6c025e69f44d39ea8e17f19be108"
+        },
+        {
+          "name": "runtime",
+          "type": "tree",
+          "oid": "47dbcb9491ddbae0e197738d098abb05fb1b5930"
+        },
+        {
+          "name": "sm86",
+          "type": "tree",
+          "oid": "5ea36824df820b5c2b2e40dd827a71fcb882443f"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "56e39ad782811eb636f1bfbdbea32199dbe365e5"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "72f78219c3c16a3686b58a0aeef46db7dfff5450"
+        },
+        {
+          "name": "uv.lock",
+          "type": "blob",
+          "oid": "ae716713d21e723244a70b8811ac704150eecc4c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "573a5be6c6030c0da95df25e50dedbc8273f5663",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n\nenv:\n  # vk_mem_alloc.h 3.4.0 and its sha256 (tools/build/README.md)\n  VMA_URL: https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/v3.4.0/include/vk_mem_alloc.h\n  VMA_SHA256: 8487b7995ad3b263eb73bc5b9a77d71aa69b6bef5d58a715c02d2663afd81f1a\n\njobs:\n  checks:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: astral-sh/setup-uv@v6\n        with:\n          enable-cache: true\n      - name: Lint\n        run: uv run ruff check tools sm86\n      - name: Docs match the repo\n        run: uv run tools/docs/check.py\n      - name: Every setting has its row\n        run: uv run tools/git/cfg_rows.py\n      - name: Setup command lines (no game)\n        run: uv run pytest tests -q\n      - name: No game code or files\n        run: |\n          marker='MKW_RECOMP_'\"GENERATED_FROM_GAME_CODE\"\n          if git grep -l -F \"$marker\" -- ':!recomp/gen.py' ':!tools/git/pre-commit'; then exit 1; fi\n          if git ls-files | grep -Ei '\\.(nso|nca|nsp|xci|keys|bfsha|bntx|zs)$|(^|/)(main|sdk|subsdk[0-9]|rtld)$'; then exit 1; fi\n\n  # The same tests on Windows: its paths (spaces, drive letters, backslashes) are where the players' setups break (#29)\n  setup-windows:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: astral-sh/setup-uv@v6\n        with:\n          enable-cache: true\n      - name: Setup command lines (no game)\n        run: uv run pytest tests -q\n\n  linux:\n    runs-on: ubuntu-latest\n    container: archlinux:latest\n    steps:\n      - name: Toolchain and libraries\n        run: |\n          pacman -Syu --noconfirm --needed git clang lld ninja uv python sdl3 opus libvpx zstd xxhash \\\n            vulkan-headers vulkan-icd-loader\n      - uses: actions/checkout@v5\n      - name: VMA header\n        run: |\n          mkdir -p scratchpad/vma\n          curl -sSfL -o scratchpad/vma/vk_mem_alloc.h \"$VMA_URL\"\n          echo \"$VMA_SHA256  scratchpad/vma/vk_mem_alloc.h\" | sha256sum -c -\n      # The self-tests (--probe-*) need the game set up: the runtime claims the game's address space first.\n      - name: Runtime and launcher (no game)\n        run: uv run tools/build/build.py --dist --runtime-only\n\n  windows:\n    runs-on: ubuntu-latest\n    container: archlinux:latest\n    steps:\n      - name: Tools\n        run: pacman -Syu --noconfirm --needed git ninja uv python\n      - uses: actions/checkout@v5\n      - uses: actions/cache@v4\n        with:\n          path: build/win\n          key: windeps-${{ hashFiles('tools/build/windeps.py') }}\n      - name: llvm-mingw and the Windows libraries\n        run: uv run tools/build/windeps.py\n      - name: mkw.exe (no game)\n        run: uv run tools/build/build.py --target windows --dist --runtime-only\n      - uses: actions/upload-artifact@v4\n        with:\n          name: mkw-windows-runtime\n          path: build/dist/windows/mkw.exe\n          retention-days: 7\n",
+            "byteSize": 3082
+          }
+        },
+        {
+          "name": "issues.yml",
+          "type": "blob",
+          "oid": "268bdd8a2be119ae5d55c0abd74e3fa045f7dac3",
+          "object": {
+            "text": "name: Issue moderation\n\n# tools/github/moderate.py on each issue event: release and GPU labels, empty reports closed, logs asked for, known\n# errors answered (tools/github/signatures.toml), maintainers' \"Fixed in vX\" / \"is the same as #N\" replies closed.\n# Once a day it closes what waited long enough for its author; a published release closes the fixed-next-release ones.\non:\n  issues:\n    types: [opened, edited, reopened]\n  issue_comment:\n    types: [created]\n  release:\n    types: [published]\n  schedule:\n    - cron: \"17 6 * * *\"\n  # By hand: the daily sweep, every open issue as if new (backlog) or one issue; dry run prints without acting\n  workflow_dispatch:\n    inputs:\n      task:\n        type: choice\n        options: [sweep, backlog, issue]\n        default: sweep\n      issue:\n        description: Issue number (task issue)\n        required: false\n      dry_run:\n        type: boolean\n        default: false\n\npermissions:\n  issues: write\n  contents: read\n\nconcurrency:\n  group: issues-${{ github.event.issue.number || github.event_name }}\n\njobs:\n  moderate:\n    if: ${{ !github.event.issue.pull_request }}\n    runs-on: ubuntu-latest\n    env:\n      GH_TOKEN: ${{ github.token }}\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          sparse-checkout: tools/github\n      - name: Moderate\n        env:\n          EVENT: ${{ github.event_name }}\n          ISSUE: ${{ github.event.issue.number }}\n          COMMENT: ${{ github.event.comment.id }}\n          TAG: ${{ github.event.release.tag_name }}\n          TASK: ${{ inputs.task }}\n          ONE: ${{ inputs.issue }}\n          APPLY: ${{ inputs.dry_run && ' ' || '--apply' }}\n        run: |\n          cd tools/github\n          case \"$EVENT\" in\n            issues) python3 moderate.py issue \"$ISSUE\" --apply ;;\n            issue_comment) python3 moderate.py comment \"$ISSUE\" \"$COMMENT\" --apply ;;\n            release) python3 moderate.py release \"$TAG\" --apply ;;\n            workflow_dispatch)\n              case \"$TASK\" in\n                issue) python3 moderate.py issue \"$ONE\" $APPLY ;;\n                *) python3 moderate.py \"$TASK\" $APPLY ;;\n              esac ;;\n            *) python3 moderate.py sweep --apply ;;\n          esac\n",
+            "byteSize": 2208
+          }
+        },
+        {
+          "name": "labeler.yml",
+          "type": "blob",
+          "oid": "925faf7f09f8a3a3ee0acf3859db7679ee23c4d9",
+          "object": {
+            "text": "name: Issue labels\n\n# A new issue gets the labels its form answers name (.github/labeler.yml): players cannot set labels themselves. Only\n# on opened, and without sync-labels, so labels set by hand at triage stay.\non:\n  issues:\n    types: [opened]\n\npermissions:\n  issues: write\n  contents: read\n\njobs:\n  label:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: github/issue-labeler@v3.5\n        with:\n          configuration-path: .github/labeler.yml\n          enable-versioned-regex: 0\n",
+            "byteSize": 489
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "5611eba918ae3cbb09550272517f126e730a8ebb",
+          "object": {
+            "text": "name: Release\n\n# A tag v* drafts the release: the Linux AppImage and the Windows zip of the start screen and its setup tools,\n# nothing of the game (tools/build/release.py) nor NVIDIA's SM86 spec (the setup builds it: sm86/spec/spec.py).\n# A draft, not a release: it is published (gh release edit vX --draft=false) once the whole setup ran from these very\n# packages on Linux and Windows; v0.1.0 and v0.1.1 went out with a setup nobody had run (#1).\n# workflow_dispatch builds both and keeps them as run artifacts only.\non:\n  push:\n    tags: [\"v*\"]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: release-${{ github.ref }}\n  cancel-in-progress: false\n\nenv:\n  # vk_mem_alloc.h 3.4.0 and its sha256 (tools/build/README.md)\n  VMA_URL: https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/v3.4.0/include/vk_mem_alloc.h\n  VMA_SHA256: 8487b7995ad3b263eb73bc5b9a77d71aa69b6bef5d58a715c02d2663afd81f1a\n\njobs:\n  linux:\n    runs-on: ubuntu-latest\n    container: archlinux:latest\n    steps:\n      - name: Tools\n        run: pacman -Syu --noconfirm --needed git clang lld llvm ninja make cmake pkgconf expat binutils uv python\n      - uses: actions/checkout@v5\n      - name: Git trusts the checkout (build.py's version comes from git describe)\n        run: git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n      - name: VMA header\n        run: |\n          mkdir -p scratchpad/vma\n          curl -sSfL -o scratchpad/vma/vk_mem_alloc.h \"$VMA_URL\"\n          echo \"$VMA_SHA256  scratchpad/vma/vk_mem_alloc.h\" | sha256sum -c -\n      - uses: actions/cache@v4\n        with:\n          path: build/sysroot\n          key: sysroot-${{ hashFiles('tools/build/sysroot.py') }}\n      - name: Steam Runtime sysroot (glibc 2.31)\n        run: uv run tools/build/sysroot.py\n      - name: Runtime and launcher\n        run: uv run tools/build/build.py --dist --runtime-only --sysroot build/sysroot\n      - name: Setup tools\n        run: uv run tools/build/dist.py --target linux\n      - name: AppImage\n        run: uv run tools/build/release.py --target linux --version \"${GITHUB_REF_NAME#v}\"\n      - uses: actions/upload-artifact@v4\n        with:\n          name: linux\n          path: build/release/*.AppImage\n          retention-days: 7\n\n  windows:\n    runs-on: ubuntu-latest\n    container: archlinux:latest\n    steps:\n      - name: Tools\n        run: pacman -Syu --noconfirm --needed git ninja binutils uv python\n      - uses: actions/checkout@v5\n      - name: Git trusts the checkout (build.py's version comes from git describe)\n        run: git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n      - uses: actions/cache@v4\n        with:\n          path: build/win\n          key: windeps-${{ hashFiles('tools/build/windeps.py') }}\n      - name: llvm-mingw and the Windows libraries\n        run: uv run tools/build/windeps.py\n      - name: mkw.exe\n        run: uv run tools/build/build.py --target windows --dist --runtime-only\n      - name: Setup tools\n        run: uv run tools/build/dist.py --target windows\n      - name: Zip\n        run: uv run tools/build/release.py --target windows --version \"${GITHUB_REF_NAME#v}\"\n      - uses: actions/upload-artifact@v4\n        with:\n          name: windows\n          path: build/release/*.zip\n          retention-days: 7\n\n  publish:\n    if: startsWith(github.ref, 'refs/tags/v')\n    needs: [linux, windows]\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v5\n      - uses: astral-sh/setup-uv@v6\n      - name: Notes (docs/release-template.md with the version's section of CHANGELOG.md)\n        run: uv run tools/build/notes.py --version \"${GITHUB_REF_NAME#v}\" --out notes.md\n      - uses: actions/download-artifact@v5\n        with:\n          path: release\n          merge-multiple: true\n      - name: GitHub release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh release create \"$GITHUB_REF_NAME\" release/* --repo \"$GITHUB_REPOSITORY\" \\\n            --title \"$GITHUB_REF_NAME\" --notes-file notes.md --draft\n",
+            "byteSize": 4088
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

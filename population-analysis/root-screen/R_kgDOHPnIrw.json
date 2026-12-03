@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "R_kgDOHPnIrw",
+    "nameWithOwner": "dayanch96/YTMusicUltimate",
+    "url": "https://github.com/dayanch96/YTMusicUltimate",
+    "stargazerCount": 2685,
+    "pushedAt": "2026-08-19T08:16:25Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e5530b1a1323d6ae48dd4fe0f1f2b932d59962ba",
+        "tree": {
+          "oid": "b43e0f6a9a8c56b0e61db1591431e6525473fe31"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "10709782c3eba06294f8663266844ad9fc5410e2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "07402ada29205b61efcb42b397f35fef0f5c30a3"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "5835fdf8ae8899427e4a31ed50a27c46e5792494"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "86811f82cff867c84c7fe0848716cb117b09b04d"
+        },
+        {
+          "name": "Resources",
+          "type": "tree",
+          "oid": "8bdb57e35a748340398439a84301fbbbe02c08a2"
+        },
+        {
+          "name": "Source",
+          "type": "tree",
+          "oid": "f49c67bab7bc38136908922389b9793ee14d7e3b"
+        },
+        {
+          "name": "YTMusicUltimate.plist",
+          "type": "blob",
+          "oid": "b964bf843e7ab50d7868db5358984793c8afa6f4"
+        },
+        {
+          "name": "control",
+          "type": "blob",
+          "oid": "e0e51d1372714d7be4f3c18f8c0cdb7de007af1a"
+        },
+        {
+          "name": "layout",
+          "type": "tree",
+          "oid": "078a80455b66d864e9697d06fab99d71baa4450d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "1bf8bfdb17839c6699f96ef1a0ad200e9c5605c1",
+          "object": {
+            "text": "name: Build and Release YTMusicUltimate\non:\n  workflow_dispatch:\n    inputs: \n      ipa_url:\n        description: \"URL to the decrypted IPA file\"\n        default: \"\"\n        required: true\n        type: string\n\n      display_name:\n        description: \"App Name (Optional)\"\n        default: \"YouTube Music\"\n        required: true\n        type: string\n\n      bundle_id:\n        description: \"BundleID (Optional)\"\n        default: \"com.google.ios.youtubemusic\"\n        required: true\n        type: string\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    name: Build YTMusicUltimate\n    runs-on: macos-latest\n    permissions:\n      contents: write\n\n    steps:\n      - name: Checkout Main\n        uses: actions/checkout@v6.0.2\n        with:\n          path: main\n          submodules: recursive\n\n      - name: Hide sensitive inputs\n        uses: levibostian/action-hide-sensitive-inputs@v1\n        with:\n          exclude_inputs: bundle_id,display_name\n\n      - name: Validate IPA URL\n        run: |\n          curl -L -r 0-1023 -o sample.part \"${{ inputs.ipa_url }}\" > /dev/null 2>&1\n          \n          file_type=$(file --mime-type -b sample.part)\n\n          if [[ \"$file_type\" != \"application/x-ios-app\" && \"$file_type\" != \"application/zip\" ]]; then\n            echo \"::error::Validation failed: The file is not a valid IPA file. Detected type: $file_type.\"\n            exit 1\n          fi\n\n      - name: Install Dependencies\n        run: brew install make ldid\n\n      - name: Set PATH environment variables\n        run: |\n          echo \"$(brew --prefix make)/libexec/gnubin\" >> $GITHUB_PATH\n          echo \"THEOS=${{ github.workspace }}/theos\" >> $GITHUB_ENV\n\n      - name: Cache Theos\n        id: theos\n        uses: actions/cache@v5.0.3\n        env:\n          cache-name: theos_cache_344ee59\n        with:\n          path: theos/\n          key: ${{ env.cache-name }}\n          restore-keys: ${{ env.cache-name }}\n\n      - name: Setup Theos\n        if: steps.theos.outputs.cache-hit != 'true'\n        uses: actions/checkout@v6.0.2\n        with:\n          repository: theos/theos\n          ref: 344ee5925df036dbd1312b783ad5a00d153c2445\n          path: theos\n          submodules: recursive\n\n      - name: Download iOS SDK\n        if: steps.theos.outputs.cache-hit != 'true'\n        run: |\n          git clone --quiet -n --depth=1 --filter=tree:0 https://github.com/theos/sdks.git\n          cd sdks\n          git sparse-checkout set --no-cone iPhoneOS16.5.sdk\n          git checkout\n          mv *.sdk $THEOS/sdks\n\n      - name: Install cyan\n        run: pipx install --force https://github.com/asdfzxcvbn/pyzule-rw/archive/main.zip\n\n      - name: Download YouTube Music\n        run: wget \"${{ inputs.ipa_url }}\" --no-verbose -O ytm.ipa\n\n      - name: Build Tweak for Sideloading\n        run: |\n          cd main\n          make clean package DEBUG=0 FINALPACKAGE=1 SIDELOADING=1\n          mv packages/*.deb ../ytmult.deb\n\n      - name: Inject tweak into provided IPA\n        run: cyan -i ytm.ipa -o YTMusicUltimate.ipa -uwsf ytmult.deb -n \"${{ inputs.display_name }}\" -b ${{ inputs.bundle_id }} \n\n      - name: Create Release\n        uses: softprops/action-gh-release@v2.5.0\n        with:\n          name: YTMusicUltimate (${{ github.run_number }})\n          files: YTMusicUltimate.ipa\n          draft: true\n\n      - name: Output Release URL\n        run: |\n          echo \"::notice::Release available at: https://github.com/${{ github.repository }}/releases\"\n",
+            "byteSize": 3518
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

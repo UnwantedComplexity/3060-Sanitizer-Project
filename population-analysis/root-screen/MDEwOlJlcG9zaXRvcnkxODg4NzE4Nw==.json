@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxODg4NzE4Nw==",
+    "nameWithOwner": "concurrencykit/ck",
+    "url": "https://github.com/concurrencykit/ck",
+    "stargazerCount": 2714,
+    "pushedAt": "2026-10-20T20:26:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8f0847cfe57b1479d8e63b89028831d94d0e4d26",
+        "tree": {
+          "oid": "c90db4e243475ae21762c3284519040b1548d70a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a785a7aea2e7cc59327b797927c0e4fa6a015044"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6fa15d22d8437c27123e2c353a2913ba2d8f56db"
+        },
+        {
+          "name": "CNAME",
+          "type": "blob",
+          "oid": "b661bffc2c31981399fb75c3e6b2966f3d567208"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "70a55683e601f8bc10d17128afea05dc5882d9a3"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "73b0eeb10a5a625c69d26d452f04fc091308c4a8"
+        },
+        {
+          "name": "Makefile.in",
+          "type": "blob",
+          "oid": "86b62fed3377ab2a0aec35d77b8808972db9b492"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e9886d33c5039aac95ab087490186da33ef769bd"
+        },
+        {
+          "name": "_config.yml",
+          "type": "blob",
+          "oid": "fff4ab923ce55f11569939421ffa39cd3566f5d9"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "f2a4fe1ab7f1358e30bf3659efa16d0c7277750e"
+        },
+        {
+          "name": "configure",
+          "type": "blob",
+          "oid": "b9e41bfa61a44da528815897f0617787a0b85616"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "b977df04b4c24e67f661f8b8b3636037ffd59c89"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "9ffba1839aa835fbe2332d437704503de2189898"
+        },
+        {
+          "name": "regressions",
+          "type": "tree",
+          "oid": "39860b35e99648606997ab33d7b35c737cff2c30"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "999c5e392a59efb221ee9e21cd49a1ded7353424"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "f60080ae0f1780f01462a7ce69b61f6d66c053af"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "6859bd7eec2ef10b58c73239d90bbd2e508cb462",
+          "object": {
+            "text": "name: CI\non:\n  push:\n    branches: [\"*\"]\n    tags: [\"*\"]\n  pull_request:\n  workflow_dispatch:\n    inputs:\n      fast:\n        description: 'Fast build (Linux only)'\n        type: boolean\n        default: false\n\njobs:\n  linux:\n    name: Linux ${{ matrix.arch }} / ${{ matrix.cc }}\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        arch: [x86_64, arm64]\n        cc: [gcc, clang]\n        include:\n          - arch: x86_64\n            runner: ubuntu-latest\n          - arch: arm64\n            runner: ubuntu-26.04-arm\n    steps:\n      # Fork pull requests run without repository secrets.\n      - uses: bitbison-labs/github@master\n        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository\n        with:\n          instance: ${{ secrets.BITBISON_INSTANCE }}\n          channel: ${{ secrets.BITBISON_CHANNEL }}\n          token: ${{ secrets.BITBISON_TOKEN }}\n\n      - uses: actions/checkout@v7\n\n      - name: Install compilers\n        run: sudo apt-get update && sudo apt-get install -y gcc clang\n\n      - name: Compiler version\n        run: ${{ matrix.cc }} --version\n\n      - name: Build\n        run: ./tools/ci-build.sh CC=${{ matrix.cc }} --cores=2\n\n      - name: Test\n        run: make check\n\n  macos:\n    name: macOS ${{ matrix.variant }}\n    if: ${{ !inputs.fast }}\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - variant: arm64\n            runner: macos-latest    # Arm64\n          - variant: x86_64\n            runner: macos-15-intel  # x86-64\n    steps:\n      - uses: actions/checkout@v7\n      - run: ./tools/ci-build.sh --cores=2\n      - run: make check\n\n  freebsd:\n    name: \"FreeBSD ${{ matrix.version }} / ${{ matrix.arch }} / ${{ matrix.cc }}\"\n    if: ${{ !inputs.fast }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        version: ['14.2', '15.0']\n        arch: ['x86_64', 'aarch64']\n        cc: ['clang', 'gcc']\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Build & Test inside FreeBSD\n        uses: vmactions/freebsd-vm@v1.5.9\n        with:\n          release: ${{ matrix.version }}\n          arch: ${{ matrix.arch }}\n          mem: 6144\n          cpu: 2\n          usesh: true\n          sync: rsync\n          prepare: |\n            pkg install -y gcc gmake\n          run: |\n            ${{ matrix.cc }} --version\n            ./tools/ci-build.sh CC=${{ matrix.cc }} --cores=2\n            make check\n",
+            "byteSize": 2523
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

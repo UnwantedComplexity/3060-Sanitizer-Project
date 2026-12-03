@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "R_kgDOORmqEw",
+    "nameWithOwner": "sqliteai/sqlite-js",
+    "url": "https://github.com/sqliteai/sqlite-js",
+    "stargazerCount": 569,
+    "pushedAt": "2026-11-01T09:45:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "6a580e07a0068cd87322ba9c9118126815e2aecd",
+        "tree": {
+          "oid": "f95372aea331d1ea8c9cacd150f60c2b723c4496"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "cc45b756f11a8f80e14e25b267cbb055664afa27"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "05bdca83c08c81ce676999aa61dd554c44f9af15"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "018f10d106e22a92de0aee44ca2c04d3e9eb96ba"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "7384adb867c5c43e921c5044ef8f3fdaa2c25e0c"
+        },
+        {
+          "name": "Package.swift",
+          "type": "blob",
+          "oid": "772814130fc9acf81e09120acd394b7c138cf047"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e3892723fffc73b54bfebf34fa9ddfaea0acd47b"
+        },
+        {
+          "name": "jitpack.yml",
+          "type": "blob",
+          "oid": "4e8afbc8bf650c7d6ff88bccdaa253d5248952b9"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "ca68a53fd5f30928b00fe85dbaa6bf5d23717ca1"
+        },
+        {
+          "name": "packages",
+          "type": "tree",
+          "oid": "e6941de02974b20885f88dbae3fc8dab472f902f"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2f8b9e6d569083c4097f27272326af48387e0870"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "12b919043b633843384f3e5d7a082c48e82ead13"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "changelog.yml",
+          "type": "blob",
+          "oid": "1ab94581b1433e4481ed72f6962d565a31546ee9",
+          "object": {
+            "text": "name: Release and Update Website Changelog\n\non:\n  push:\n    tags:\n      - \"v*.*.*\"\n  workflow_dispatch:\n    inputs:\n      test_version:\n        description: \"The fake version to test (e.g., 99.9.9)\"\n        required: true\n        default: \"99.9.9\"\n\njobs:\n  release:\n    # Repo default is read-only; the called workflow needs write, and a reusable\n    # workflow can never hold more than its caller.\n    permissions:\n      contents: write\n      issues: write\n    # Pin to a reviewed release tag (or, strongest, a full commit SHA) \u2014 not @main. See \"Security\" below.\n    uses: sqlitecloud/changelog-action/.github/workflows/action.yml@v1\n    with:\n      name: \"SQLite-JS\"\n      stage_branch: ${{ vars.WEBSITE_STAGE_BRANCH }} # staging branch changelog PRs target\n      create_release: false\n    secrets:\n      personal_access_token: ${{ secrets.WEBSITE_REPO_PAT }}\n      website_repo: ${{ secrets.WEBSITE_REPO }}\n      website_changelog_dir: ${{ secrets.WEBSITE_CHANGELOG_DIR }}\n",
+            "byteSize": 978
+          }
+        },
+        {
+          "name": "flutter-package.yml",
+          "type": "blob",
+          "oid": "b7729965c72272c27130de498d0dc4f739b9599a",
+          "object": {
+            "text": "name: publish flutter package\non:\n  push:\n    tags:\n      - '*.*.*'\n\npermissions:\n  contents: read\n  id-token: write\n\njobs:\n  publish:\n    runs-on: ubuntu-22.04\n    name: publish to pub.dev\n\n    steps:\n\n      - uses: actions/checkout@v4.2.2\n\n      - name: download release assets\n        run: |\n          VERSION=${GITHUB_REF#refs/tags/}\n          echo \"VERSION=$VERSION\" >> $GITHUB_ENV\n\n          mkdir -p artifacts\n          cd artifacts\n\n          # Download all platform binaries from the GitHub release\n          gh release download \"$VERSION\" --pattern \"js-*.tar.gz\"\n\n          # Extract all archives\n          for archive in js-*.tar.gz; do\n            name=$(basename \"$archive\" \"-$VERSION.tar.gz\")\n            mkdir -p \"$name\"\n            tar -xzf \"$archive\" -C \"$name\"\n            rm \"$archive\"\n          done\n\n          ls -la\n        env:\n          GH_TOKEN: ${{ github.token }}\n\n      - uses: dart-lang/setup-dart@v1.7.1\n\n      - name: assemble and publish flutter package\n        run: |\n          FLUTTER_DIR=packages/flutter\n\n          # Android\n          mkdir -p $FLUTTER_DIR/native_libraries/android\n          cp artifacts/js-android-arm64-v8a/js.so  $FLUTTER_DIR/native_libraries/android/js_android_arm64.so\n          cp artifacts/js-android-x86_64/js.so     $FLUTTER_DIR/native_libraries/android/js_android_x64.so\n\n          # iOS device\n          mkdir -p $FLUTTER_DIR/native_libraries/ios\n          cp artifacts/js-ios/js.dylib $FLUTTER_DIR/native_libraries/ios/js_ios_arm64.dylib\n\n          # iOS simulator (keep universal/fat binary as-is)\n          mkdir -p $FLUTTER_DIR/native_libraries/ios-sim\n          cp artifacts/js-ios-sim/js.dylib $FLUTTER_DIR/native_libraries/ios-sim/js_ios-sim.dylib\n\n          # macOS (separate arch-specific dylibs)\n          mkdir -p $FLUTTER_DIR/native_libraries/mac\n          cp artifacts/js-macos-arm64/js.dylib $FLUTTER_DIR/native_libraries/mac/js_mac_arm64.dylib\n          cp artifacts/js-macos-x86_64/js.dylib $FLUTTER_DIR/native_libraries/mac/js_mac_x64.dylib\n\n          # Linux\n          mkdir -p $FLUTTER_DIR/native_libraries/linux\n          cp artifacts/js-linux-x86_64/js.so $FLUTTER_DIR/native_libraries/linux/js_linux_x64.so\n          cp artifacts/js-linux-arm64/js.so  $FLUTTER_DIR/native_libraries/linux/js_linux_arm64.so\n\n          # Windows\n          mkdir -p $FLUTTER_DIR/native_libraries/windows\n          cp artifacts/js-windows-x86_64/js.dll $FLUTTER_DIR/native_libraries/windows/js_windows_x64.dll\n\n          # Update version\n          sed -i \"s/^version: .*/version: $VERSION/\" $FLUTTER_DIR/pubspec.yaml\n\n          # Publish to pub.dev\n          cd $FLUTTER_DIR\n          dart pub get\n          dart pub publish --force\n",
+            "byteSize": 2698
+          }
+        },
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "1121954d8bedac223f0e8120b1829c067b46d269",
+          "object": {
+            "text": "name: build, test and release sqlite-js\non:\n  push:\n    branches:\n      - '**'\n    tags-ignore:\n      - '**'\n  workflow_dispatch:\n\npermissions:\n  contents: write\n  id-token: write\n\njobs:\n  build:\n    if: ${{ !contains(github.event.head_commit.message, '[auto-update]') }}\n    runs-on: ${{ matrix.os }}\n    container: ${{ matrix.container && matrix.container || '' }}\n    name: ${{ matrix.name }}${{ matrix.arch && format('-{0}', matrix.arch) || '' }} build${{ matrix.arch != 'arm64-v8a' && matrix.name != 'ios-sim' && matrix.name != 'ios' && matrix.name != 'apple-xcframework' && matrix.name != 'android-aar' && ( matrix.name != 'macos' || matrix.arch != 'x86_64' ) && ' + test' || ''}}\n    timeout-minutes: 20\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-22.04\n            arch: x86_64\n            name: linux\n          - os: ubuntu-22.04-arm\n            arch: arm64\n            name: linux\n          - os: ubuntu-22.04\n            arch: x86_64\n            name: linux-musl\n            container: alpine:latest\n          - os: ubuntu-22.04-arm\n            arch: arm64\n            name: linux-musl\n          - os: macos-15\n            name: macos\n          - os: macos-15\n            arch: x86_64\n            name: macos\n            make: ARCH=x86_64\n          - os: macos-15\n            arch: arm64\n            name: macos\n            make: ARCH=arm64\n          - os: windows-2022\n            arch: x86_64\n            name: windows\n          - os: ubuntu-22.04\n            arch: arm64-v8a\n            name: android\n            make: PLATFORM=android ARCH=arm64-v8a\n          - os: ubuntu-22.04\n            arch: x86_64\n            name: android\n            make: PLATFORM=android ARCH=x86_64\n            sqlite-amalgamation-zip: https://sqlite.org/2025/sqlite-amalgamation-3490100.zip\n          - os: macos-15\n            name: ios\n            make: PLATFORM=ios\n          - os: macos-15\n            name: ios-sim\n            make: PLATFORM=ios-sim\n          - os: macos-15\n            name: apple-xcframework\n            make: xcframework\n          - os: ubuntu-22.04\n            name: android-aar\n            make: aar\n\n    defaults:\n      run:\n        shell: ${{ matrix.container && 'sh' || 'bash' }}\n\n    steps:\n\n      - uses: actions/checkout@v4.2.2\n\n      - name: android setup java\n        if: matrix.name == 'android-aar'\n        uses: actions/setup-java@v4\n        with:\n          distribution: 'temurin'\n          java-version: '17'\n\n      - name: windows install dependencies\n        if: matrix.name == 'windows'\n        run: choco install sqlite -y\n\n      - name: macos install dependencies\n        if: matrix.name == 'macos'\n        run: brew link sqlite --force\n\n      - name: linux-musl x86_64 install dependencies\n        if: matrix.name == 'linux-musl' && matrix.arch == 'x86_64'\n        run: apk update && apk add --no-cache gcc make sqlite musl-dev linux-headers\n\n      - name: linux-musl arm64 setup container\n        if: matrix.name == 'linux-musl' && matrix.arch == 'arm64'\n        run: |\n          docker run -d --name alpine \\\n            --platform linux/arm64 \\\n            -v ${{ github.workspace }}:/workspace \\\n            -w /workspace \\\n            alpine:latest \\\n            tail -f /dev/null\n          docker exec alpine sh -c \"apk update && apk add --no-cache gcc make sqlite musl-dev linux-headers\"\n\n      - name: build sqlite-js\n        run: ${{ matrix.name == 'linux-musl' && matrix.arch == 'arm64' && 'docker exec alpine' || '' }} make extension ${{ matrix.make && matrix.make || ''}}\n\n      - name: create keychain for codesign\n        if: matrix.os == 'macos-15'\n        run: |\n          echo \"${{ secrets.APPLE_CERTIFICATE }}\" | base64 --decode > certificate.p12\n          security create-keychain -p \"${{ secrets.KEYCHAIN_PASSWORD }}\" build.keychain\n          security default-keychain -s build.keychain\n          security unlock-keychain -p \"${{ secrets.KEYCHAIN_PASSWORD }}\" build.keychain\n          security import certificate.p12 -k build.keychain -P \"${{ secrets.CERTIFICATE_PASSWORD }}\" -T /usr/bin/codesign\n          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k \"${{ secrets.KEYCHAIN_PASSWORD }}\" build.keychain\n\n      - name: codesign and notarize dylib\n        if: matrix.os == 'macos-15' && matrix.name != 'apple-xcframework'\n        run: |\n          codesign --sign \"${{ secrets.APPLE_TEAM_ID }}\" --timestamp --options runtime dist/js.dylib\n          ditto -c -k dist/js.dylib dist/js.zip\n          xcrun notarytool submit dist/js.zip --apple-id \"${{ secrets.APPLE_ID }}\" --password \"${{ secrets.APPLE_PASSWORD }}\" --team-id \"${{ secrets.APPLE_TEAM_ID }}\" --wait\n          rm dist/js.zip\n\n      - name: codesign and notarize xcframework\n        if: matrix.name == 'apple-xcframework'\n        run: |\n          find dist/js.xcframework -name \"*.framework\" -exec echo \"Signing: {}\" \\; -exec codesign --sign \"${{ secrets.APPLE_TEAM_ID }}\" --timestamp --options runtime {} \\; # Sign each individual framework FIRST\n          codesign --sign \"${{ secrets.APPLE_TEAM_ID }}\" --timestamp --options runtime dist/js.xcframework # Then sign the xcframework wrapper\n          ditto -c -k --keepParent dist/js.xcframework dist/js.xcframework.zip\n          xcrun notarytool submit dist/js.xcframework.zip --apple-id \"${{ secrets.APPLE_ID }}\" --password \"${{ secrets.APPLE_PASSWORD }}\" --team-id \"${{ secrets.APPLE_TEAM_ID }}\" --wait\n          rm -rf dist/js.xcframework\n\n      - name: cleanup keychain for codesign\n        if: matrix.os == 'macos-15'\n        run: |\n          rm certificate.p12\n          security delete-keychain build.keychain\n\n      - name: android setup test environment\n        if: matrix.name == 'android' && matrix.arch != 'arm64-v8a'\n        run: |\n\n          echo \"::group::enable kvm group perms\"\n          echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules\n          sudo udevadm control --reload-rules\n          sudo udevadm trigger --name-match=kvm\n          echo \"::endgroup::\"\n\n          echo \"::group::download and build sqlite3 without SQLITE_OMIT_LOAD_EXTENSION\"\n          curl -O ${{ matrix.sqlite-amalgamation-zip }}\n          unzip sqlite-amalgamation-*.zip\n          export ${{ matrix.make }}\n          $ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.arch }}-linux-android26-clang sqlite-amalgamation-*/shell.c sqlite-amalgamation-*/sqlite3.c -o sqlite3 -ldl\n          # remove unused folders to save up space\n          rm -rf sqlite-amalgamation-*.zip sqlite-amalgamation-*\n          echo \"::endgroup::\"\n\n          echo \"::group::prepare the test script\"\n          make test PLATFORM=$PLATFORM ARCH=$ARCH || echo \"It should fail. Running remaining commands in the emulator\"\n          cat > commands.sh << EOF\n            mv -f /data/local/tmp/sqlite3 /system/xbin\n            cd /data/local/tmp\n            $(make test PLATFORM=$PLATFORM ARCH=$ARCH -n)\n          EOF\n          echo \"::endgroup::\"\n\n      - name: android test sqlite-js\n        if: matrix.name == 'android' && matrix.arch != 'arm64-v8a'\n        uses: reactivecircus/android-emulator-runner@v2.34.0\n        with:\n          api-level: 26\n          arch: ${{ matrix.arch }}\n          script: |\n            adb root\n            adb remount\n            adb push ${{ github.workspace }}/. /data/local/tmp/\n            adb shell \"sh /data/local/tmp/commands.sh\"\n\n      - name: test sqlite-js\n        if: contains(matrix.name, 'linux') || matrix.name == 'windows' || ( matrix.name == 'macos' && matrix.arch != 'x86_64' )\n        run: ${{ matrix.name == 'linux-musl' && matrix.arch == 'arm64' && 'docker exec alpine' || '' }} make test ${{ matrix.make && matrix.make || ''}}\n\n      - uses: actions/upload-artifact@v4.6.2\n        if: always()\n        with:\n          name: js-${{ matrix.name }}${{ matrix.arch && format('-{0}', matrix.arch) || '' }}\n          path: dist/js.*\n          if-no-files-found: error\n\n  release:\n    runs-on: ubuntu-22.04\n    name: release\n    needs: build\n    if: github.ref == 'refs/heads/main'\n\n    env:\n      GH_TOKEN: ${{ github.token }}\n\n    steps:\n\n      - uses: actions/checkout@v4.2.2\n\n      - uses: actions/download-artifact@v4.2.1\n        with:\n          path: artifacts\n\n      - name: zip artifacts\n        run: |\n          VERSION=$(make version)\n          for folder in \"artifacts\"/*; do\n            if [ -d \"$folder\" ]; then\n              name=$(basename \"$folder\")\n              if [[ \"$name\" != \"js-apple-xcframework\" && \"$name\" != \"js-android-aar\" ]]; then\n                tar -czf \"${name}-${VERSION}.tar.gz\" -C \"$folder\" .\n              fi\n              if [[ \"$name\" == \"js-apple-xcframework\" ]]; then\n                # Use the ditto-created zip that preserves macOS symlinks and extract for other steps\n                cp \"$folder/js.xcframework.zip\" \"${name}-${VERSION}.zip\"\n                unzip -q \"$folder/js.xcframework.zip\" -d \"$folder/\"\n              elif [[ \"$name\" != \"js-android-aar\" ]]; then\n                (cd \"$folder\" && zip -rq \"../../${name}-${VERSION}.zip\" .)\n              else\n                cp \"$folder\"/*.aar \"${name}-${VERSION}.aar\"\n              fi\n            fi\n          done\n\n      - name: release tag version from sqlitejs.h\n        id: tag\n        run: |\n          VERSION=$(make version)\n          if [[ \"$VERSION\" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then\n            LATEST_RELEASE=$(curl -s -H \"Authorization: token ${{ secrets.GITHUB_TOKEN }}\" https://api.github.com/repos/${{ github.repository }}/releases/latest)\n            LATEST=$(echo \"$LATEST_RELEASE\" | jq -r '.name')\n\n            if [[ \"$VERSION\" != \"$LATEST\" || \"$GITHUB_EVENT_NAME\" == \"workflow_dispatch\" ]]; then\n              echo \"version=$VERSION\" >> $GITHUB_OUTPUT\n            else\n              echo \"::warning file=src/sqlitejs.h::To release a new version, please update the SQLITE_JS_VERSION in src/sqlitejs.h to be different than the latest $LATEST\"\n            fi\n            exit 0\n          fi\n          echo \"\u274c SQLITE_JS_VERSION not found in sqlitejs.h\"\n          exit 1\n\n      - uses: actions/setup-java@v4\n        if: steps.tag.outputs.version != ''\n        with:\n          distribution: 'temurin'\n          java-version: '17'\n\n      - name: release android aar to maven central\n        if: steps.tag.outputs.version != ''\n        run: cd packages/android && ./gradlew publishAggregationToCentralPortal -PSIGNING_KEY=\"${{ secrets.SIGNING_KEY }}\" -PSIGNING_PASSWORD=\"${{ secrets.SIGNING_PASSWORD }}\" -PSONATYPE_USERNAME=\"${{ secrets.MAVEN_CENTRAL_USERNAME }}\" -PSONATYPE_PASSWORD=\"${{ secrets.MAVEN_CENTRAL_TOKEN }}\" -PVERSION=\"${{ steps.tag.outputs.version }}\" -PAAR_PATH=\"../../artifacts/js-android-aar/js.aar\"\n\n      - uses: actions/setup-node@v4\n        if: steps.tag.outputs.version != ''\n        with:\n          node-version: '24'\n          registry-url: 'https://registry.npmjs.org'\n\n      - name: build and publish npm packages\n        if: steps.tag.outputs.version != ''\n        run: |\n          cd packages/node\n\n          # Update version in package.json\n          echo \"Updating versions to ${{ steps.tag.outputs.version }}...\"\n\n          # Update package.json\n          jq --arg version \"${{ steps.tag.outputs.version }}\" \\\n            '.version = $version | .optionalDependencies = (.optionalDependencies | with_entries(.value = $version))' \\\n            package.json > package.tmp.json && mv package.tmp.json package.json\n\n          echo \"\u2713 Updated package.json to version ${{ steps.tag.outputs.version }}\"\n\n          # Generate platform packages\n          echo \"Generating platform packages...\"\n          node generate-platform-packages.js \"${{ steps.tag.outputs.version }}\" \"../../artifacts\" \"./platform-packages\"\n          echo \"\u2713 Generated 7 platform packages\"\n          ls -la platform-packages/\n\n          # Build main package\n          echo \"Building main package...\"\n          npm install\n          npm run build\n          npm test\n          echo \"\u2713 Main package built and tested\"\n\n          # Publish platform packages\n          echo \"Publishing platform packages to npm...\"\n          cd platform-packages\n          for platform_dir in */; do\n            platform_name=$(basename \"$platform_dir\")\n            echo \"  Publishing @sqliteai/sqlite-js-${platform_name}...\"\n            cd \"$platform_dir\"\n            npm publish --provenance --access public\n            cd ..\n            echo \"  \u2713 Published @sqliteai/sqlite-js-${platform_name}\"\n          done\n          cd ..\n\n          # Publish main package\n          echo \"Publishing main package to npm...\"\n          npm publish --provenance --access public\n          echo \"\u2713 Published @sqliteai/sqlite-js@${{ steps.tag.outputs.version }}\"\n\n          echo \"\"\n          echo \"\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\"\n          echo \"\u2705 Successfully published 8 packages to npm\"\n          echo \"   Main: @sqliteai/sqlite-js@${{ steps.tag.outputs.version }}\"\n          echo \"   Platform packages: 7\"\n          echo \"\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\"\n\n      - name: update Package.swift checksum and version\n        if: steps.tag.outputs.version != ''\n        run: |\n          VERSION=${{ steps.tag.outputs.version }}\n          ZIP=\"js-apple-xcframework-${VERSION}.zip\"\n          if [ -f \"$ZIP\" ]; then\n            CHECKSUM=$(swift package compute-checksum \"$ZIP\")\n            URL=\"https://github.com/sqliteai/sqlite-js/releases/download/${VERSION}/${ZIP}\"\n            sed -i \"s|url: \\\".*apple-xcframework.*\\\"|url: \\\"${URL}\\\"|\" Package.swift\n            sed -i \"s|checksum: \\\".*\\\"|checksum: \\\"${CHECKSUM}\\\"|\" Package.swift\n            git config --global user.email \"$GITHUB_ACTOR@users.noreply.github.com\"\n            git config --global user.name \"$GITHUB_ACTOR\"\n            git add Package.swift\n            git commit -m \"Update Package.swift checksum for ${VERSION} [auto-update]\" || true\n            git push origin main || true\n          fi\n\n      - uses: softprops/action-gh-release@v2.2.1\n        if: steps.tag.outputs.version != ''\n        with:\n          token: ${{ secrets.RELEASE_PAT }}\n          body: |\n            # Packages\n\n            [**Flutter/Dart**](https://pub.dev/packages/sqlite_js): `flutter pub add sqlite_js:${{ steps.tag.outputs.version }}` or `dart pub add sqlite_js:${{ steps.tag.outputs.version }}`\n            [**Node**](https://www.npmjs.com/package/@sqliteai/sqlite-js): `npm install @sqliteai/sqlite-js`\n            [**Android**](https://central.sonatype.com/artifact/ai.sqlite/js): `ai.sqlite:js:${{ steps.tag.outputs.version }}`\n            [**Swift**](https://github.com/sqliteai/sqlite-js#swift-package): [Installation Guide](https://github.com/sqliteai/sqlite-js#swift-package)\n\n            ---\n\n          generate_release_notes: true\n          tag_name: ${{ steps.tag.outputs.version }}\n          files: js-*-${{ steps.tag.outputs.version }}.*\n          make_latest: true\n",
+            "byteSize": 15187
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

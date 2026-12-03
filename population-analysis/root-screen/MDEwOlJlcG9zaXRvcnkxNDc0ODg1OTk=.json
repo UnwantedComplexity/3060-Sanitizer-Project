@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDc0ODg1OTk=",
+    "nameWithOwner": "modelica/fmi-standard",
+    "url": "https://github.com/modelica/fmi-standard",
+    "stargazerCount": 385,
+    "pushedAt": "2026-11-04T08:50:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "820ca6bb2864ef638796bc96c85ea76c58586937",
+        "tree": {
+          "oid": "62f48f3a69758957ef04c79e8262edb42a4826f8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "cd9ca41208bd29fe23303d21eee657109deb4ba9"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c36026ca0babe0eeca6b0a40a45e53068bf036bc"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f552ff60e2f4c7446f1b1518b7df97ecb50eddfd"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "4bb31bab1fcfd1af24787a652abee33a39253a7b"
+        },
+        {
+          "name": ".gitpod.yml",
+          "type": "blob",
+          "oid": "38625c23c18fb251b8556368c8f747377867aa04"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "3ad18dc50001544b8fdc37ffaea4339066bef50e"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "67a951814e0d0852ed65d6e18484102232e8dfa3"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d2118b711eac041389af602869024f404574c76d"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "bb1c33a8de91352567d6c0fe9b6bff9d3fb4d690"
+        },
+        {
+          "name": "generate_figures.ps1",
+          "type": "blob",
+          "oid": "eaffe94871e24a5a4eacc8697cf005b1830ba868"
+        },
+        {
+          "name": "headers",
+          "type": "tree",
+          "oid": "7c0e971d3bc3d9d0f144704e63436ec0c45f9072"
+        },
+        {
+          "name": "schema",
+          "type": "tree",
+          "oid": "525f260b14d3073bb36e0d8b9360e02355d2924e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-spec.yml",
+          "type": "blob",
+          "oid": "bc778e67f7b749c72e8110f244105a1c129a2680",
+          "object": {
+            "text": "name: Build Spec\n\non:\n  push:\n    branches-ignore:\n      - 'temp/*'\n    tags:\n      - '*'\n  pull_request:\n    branches:\n      - 'main'\n      - 'v3.0.x'\n      - 'v2.0.x'\n\njobs:\n\n  check-trailing-spaces:\n    runs-on: ubuntu-22.04\n    steps:\n\n    - uses: actions/checkout@v4.1.7\n\n    - name: Check for trailing spaces\n      run: |\n        ! grep -rIn ' $' --include=\"*.adoc\" --include=\"*.h\" --include=\"*.c\" \\\n          --include=\"*.xsd\" --include=\"*.xml\" --include=\"*.yml\" \\\n          --include=\"*.txt\" --include=\"*.ps1\" .\n\n  build-code-snippets:\n    runs-on: ubuntu-22.04\n    steps:\n\n    - uses: actions/checkout@v4.1.7\n\n    - name: Build code snippets\n      run: |\n        mkdir docs/examples/build\n        cd docs/examples/build\n        cmake ..\n        cmake --build .\n\n  generate-schema-figures:\n    runs-on: windows-2022\n    steps:\n\n    - uses: actions/checkout@v4.1.7\n\n    - run: |\n        PowerShell -ExecutionPolicy Bypass -Command ./generate_figures.ps1\n\n    - name: Create ZIP archive\n      uses: actions/upload-artifact@v4.4.0\n      with:\n        name: schema-figures\n        path: docs/images/schema/*.png\n        if-no-files-found: error\n\n  generate-html:\n    runs-on: ubuntu-22.04\n    needs: [generate-schema-figures]\n    steps:\n\n    - name: Checkout\n      uses: actions/checkout@v4.1.7\n      with:\n        submodules: recursive\n\n    - uses: actions/download-artifact@v4.1.8\n      with:\n        name: schema-figures\n        path: docs/images/schema\n\n    - name: Generate revnumber\n      run: |\n        [[ $GITHUB_REF_TYPE == \"tag\" ]] && REVNUMBER=${GITHUB_REF:11} || REVNUMBER=${GITHUB_SHA:0:7}\n        echo GITHUB_SHA:      $GITHUB_SHA\n        echo GITHUB_REF_TYPE: $GITHUB_REF_TYPE\n        echo GITHUB_REF:      $GITHUB_REF\n        echo REVNUMBER:       $REVNUMBER\n        echo \"REVNUMBER=$REVNUMBER\" >> $GITHUB_ENV\n\n    - name: Create build directory\n      run: |\n        mkdir -p build/headers\n        mkdir -p build/images/schema\n        mkdir -p build/schema\n        mkdir -p build/theme/css\n        mkdir -p build/theme/images\n        mkdir -p build/theme/js\n\n    - name: Generate HTML\n      run: |\n        docker run --rm -v $PWD:/documents/ \\\n          asciidoctor/docker-asciidoctor:1.101 \\\n          asciidoctor -b html5 --failure-level INFO -v docs/index.adoc \\\n          --attribute=revnumber=${{ env.REVNUMBER }} \\\n          --attribute=revdate=$(date +%F)\n\n    - name: Copy resources\n      run: |\n        cp LICENSE.txt build\n        cp docs/index.html build\n        cp docs/images/*.svg build/images\n        cp docs/images/schema/*.png build/images/schema\n        cp docs/theme/css/*.css build/theme/css\n        cp docs/theme/images/*.svg build/theme/images\n        cp docs/theme/js/*.js build/theme/js\n\n    - name: Create ZIP archive\n      uses: actions/upload-artifact@v4.4.0\n      with:\n        name: FMI-Specification\n        path: build/*\n        if-no-files-found: error\n\n    - name: Push HTML to fmi-standard.org\n      if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}\n      uses: cpina/github-action-push-to-another-repository@v1.5\n      env:\n        SSH_DEPLOY_KEY: ${{ secrets.SSH_DEPLOY_KEY }}\n      with:\n        source-directory: 'build'\n        destination-github-username: 'modelica'\n        destination-repository-name: 'fmi-standard.org'\n        user-email: ci@fmi-standard\n        target-branch: main\n        target-directory: static/docs/main\n",
+            "byteSize": 3414
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

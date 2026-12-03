@@ -1,0 +1,141 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDU1MzYxODk=",
+    "nameWithOwner": "Roche/pyreadstat",
+    "url": "https://github.com/Roche/pyreadstat",
+    "stargazerCount": 434,
+    "pushedAt": "2026-11-11T12:37:47Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e6e23bc0021875f35fccc3c2707c3e5151c130bb",
+        "tree": {
+          "oid": "f04aef57b81670ad3adee8530df4519cee457545"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2fb25c6b061f6c6531deb0ff08270b63da30a9c2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f5e79cdf73c92a56f37ca28859bb87c78f945149"
+        },
+        {
+          "name": "CITATION.cff",
+          "type": "blob",
+          "oid": "80206f483b78358fdd54a0fe42250b392f4a7384"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "f88937e26a7bf1cce7fafb241446eed2dd4404a4"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "2fec869a2ee9b6348e8bc291255ba0082875d9c2"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "b7eb7b55c2679750c5f254d3895ae8151e7aa70a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f3778fb9b891fe70e80938e25fe6154ef9e63d4a"
+        },
+        {
+          "name": "change_log.md",
+          "type": "blob",
+          "oid": "e6cdac618d372112adbb621bca283497167464ff"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "acadd2ba309561ce387e6b95339457bee3b5aab9"
+        },
+        {
+          "name": "how_to_test.md",
+          "type": "blob",
+          "oid": "c7f9699c8901170083c77b403337863decabc268"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "17092d7538b2b526832de8a2fe71fdb5981fec84"
+        },
+        {
+          "name": "pyreadstat",
+          "type": "tree",
+          "oid": "26f04ac165fe9cc49bf49461c21b0d2ddd2c64a6"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "8975a8d57044b1c64523f3a643116859a51a1c05"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "7eccb8639b7926088b0b1fd92a457bb228dbdc18"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "56c18e930544a04e9c34f9523bce423508217c44"
+        },
+        {
+          "name": "test_data",
+          "type": "tree",
+          "oid": "0253fbb75f7ef84418be58ddf9156bfb13338fab"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "e05eed08c26cbafa8761fc1ddf335d38ffa46865"
+        },
+        {
+          "name": "win_libs",
+          "type": "tree",
+          "oid": "fab421efed22d7a46ffeaba884faf5cd0e32d267"
+        },
+        {
+          "name": "windows_compilation.md",
+          "type": "blob",
+          "oid": "b39145559fb79643bee12dbe1108f1c1e4276c11"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "c25c2fe9902a430769025d9255867a9098f22d79",
+          "object": {
+            "text": "name: CI Tests\n\non: [push, pull_request]\n\njobs:\n  test:\n    name: Test ${{ matrix.os }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-2022]\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Set up Python\n        uses: actions/setup-python@v6\n        with:\n          python-version: \"3.13\"\n\n      - name: Install Linux dependencies\n        if: runner.os == 'Linux'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y zlib1g-dev\n\n      - name: Build Windows Libraries\n        if: runner.os == 'Windows'\n        uses: ./.github/actions/windows_actions\n\n      - name: Install Python dependencies\n        run: |\n          pip install cython setuptools numpy narwhals\n          pip install pandas polars\n          pip install pytest mypy pytest-mypy-plugins pandas-stubs\n\n      # The ReadStat C library (src/) contains strict-aliasing violations\n      # (e.g. void* <-> readstat_variable_t** casts in readstat_writer.c).\n      # gcc 13+ at -O2 exploits this UB and optimizes away value-label writes.\n      # -fno-strict-aliasing disables that assumption while keeping other -O2 opts.\n      - name: Install package\n        run: pip install .\n        env:\n          CFLAGS: ${{ runner.os == 'Linux' && '-O2 -fno-strict-aliasing' || '' }}\n\n      - name: Run basic tests\n        run: python tests/test_basic.py\n\n      - name: Run narwhals pandas tests\n        run: python tests/test_narwhalified.py --backend=pandas\n\n      - name: Run narwhals polars tests\n        run: python tests/test_narwhalified.py --backend=polars\n\n      - name: Run HTTP integration tests\n        run: python tests/test_http_integration.py\n\n      - name: Run runtime type tests\n        run: python tests/test_runtime_types.py\n\n      - name: Run typing tests\n        run: pytest tests/test_typing.yml --mypy-ini-file=tests/test_mypy_setup.ini\n",
+            "byteSize": 1952
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

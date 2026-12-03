@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMjE5NTM5NzI=",
+    "nameWithOwner": "MisaZhu/ewokos",
+    "url": "https://github.com/MisaZhu/ewokos",
+    "stargazerCount": 284,
+    "pushedAt": "2026-11-12T01:24:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c6ae59b8d8c0754825b223f3375add3e03520bed",
+        "tree": {
+          "oid": "b7cfc411ea98d07fe48b382f8e745b455728a02b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8edb8b49f1bbc7769bf6e97afabcecea14dd9412"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "15703c95c68c72ebd9858e76432018843df6307e"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "5286b178132c830ef027605e06426704203c053f"
+        },
+        {
+          "name": ".tmp",
+          "type": "tree",
+          "oid": "4d0319d0ed0ed95cce2790c9d1b05f1624e46cc5"
+        },
+        {
+          "name": "GLES2_ADRENO_MISSING_CAPABILITIES.txt",
+          "type": "blob",
+          "oid": "b5796451ca60ba0f0fcf19b298bf0f81210dec75"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6347d6138d6920f87c427f0785919b310fd941c0"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b34229c580cfcb05a6a02e8c14eaf5b04bb640f3"
+        },
+        {
+          "name": "kernel",
+          "type": "tree",
+          "oid": "256b4ab1f3940d777693c810f015ef9b588d6639"
+        },
+        {
+          "name": "machine.virt",
+          "type": "tree",
+          "oid": "294b3291afaebfe82d6f61065252ac618d537362"
+        },
+        {
+          "name": "machines",
+          "type": "commit",
+          "oid": "8c10476d38102ed6332d48d0383094badb06ee78"
+        },
+        {
+          "name": "projects",
+          "type": "commit",
+          "oid": "29a58b795db2424e1f4a8778cbf5d5a2e4ed36fb"
+        },
+        {
+          "name": "qt",
+          "type": "commit",
+          "oid": "3f7280d7395aa8dc901a01f4204b62d466deeda6"
+        },
+        {
+          "name": "reports",
+          "type": "tree",
+          "oid": "25b944f4f146bd4ad7784ee6df349e1f288aadef"
+        },
+        {
+          "name": "sw.extra",
+          "type": "commit",
+          "oid": "ecb5ec156d28d544ae96ada9913d90873b494599"
+        },
+        {
+          "name": "system",
+          "type": "tree",
+          "oid": "6f8340883092283edc29b6e6ee8a6a1a7c4e014b"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "08901353cb159348a517d8fbb42902526b580cb5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "virt-dmg.yml",
+          "type": "blob",
+          "oid": "df83285b877e23011ab5e9d4fe55c7531a6851cc",
+          "object": {
+            "text": "name: virt-dmg\n\non:\n  push:\n    branches: [master, main]\n    tags: ['v*']\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  build-virt-dmg:\n    runs-on: macos-15   # Apple Silicon: hvf-accelerated aarch64 build & run\n    timeout-minutes: 180\n\n    steps:\n      - name: Checkout (with submodules)\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n          fetch-depth: 1\n\n      - name: Install cross toolchain (aarch64-none-elf-gcc with newlib)\n        run: |\n          # Homebrew's aarch64-elf-gcc ships without newlib (breaks on\n          # stdint.h), so use the xPack build of Arm's bare-metal toolchain.\n          XPACK_VER=14.2.1-1.1\n          curl -sL -o /tmp/xpack-gcc.tar.gz \\\n            \"https://github.com/xpack-dev-tools/aarch64-none-elf-gcc-xpack/releases/download/v${XPACK_VER}/xpack-aarch64-none-elf-gcc-${XPACK_VER}-darwin-arm64.tar.gz\"\n          mkdir -p \"$HOME/xpack\" && tar xzf /tmp/xpack-gcc.tar.gz -C \"$HOME/xpack\"\n          echo \"$HOME/xpack/xpack-aarch64-none-elf-gcc-${XPACK_VER}/bin\" >> \"$GITHUB_PATH\"\n          \"$HOME/xpack/xpack-aarch64-none-elf-gcc-${XPACK_VER}/bin/aarch64-none-elf-gcc\" --version\n\n      - name: Install tools\n        run: |\n          brew install e2fsprogs e2tools qemu\n          # e2fsprogs (mke2fs) is keg-only; e2tools provides e2cp\n          echo \"$(brew --prefix e2fsprogs)/sbin\" >> \"$GITHUB_PATH\"\n          echo \"$(brew --prefix e2tools)/bin\" >> \"$GITHUB_PATH\"\n          qemu-system-aarch64 --version\n          mke2fs -V\n\n      - name: Build kernel\n        run: make -C machine.virt/kernel -j$(sysctl -n hw.ncpu)\n\n      - name: Build rootfs\n        run: make -C machine.virt/system\n\n      - name: Create rootfs disk image\n        run: make -C machine.virt/system sd\n\n      - name: Package DMG\n        run: |\n          chmod +x tools/make_virt_dmg.sh\n          tools/make_virt_dmg.sh EwokOS-virt-aarch64.dmg\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: EwokOS-virt-aarch64-dmg\n          path: EwokOS-virt-aarch64.dmg\n          if-no-files-found: error\n\n      - name: Release (tags only)\n        if: startsWith(github.ref, 'refs/tags/v')\n        uses: softprops/action-gh-release@v2\n        with:\n          files: EwokOS-virt-aarch64.dmg\n",
+            "byteSize": 2270
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

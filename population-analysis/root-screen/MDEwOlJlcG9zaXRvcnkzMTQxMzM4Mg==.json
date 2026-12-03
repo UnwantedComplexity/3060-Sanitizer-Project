@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMTQxMzM4Mg==",
+    "nameWithOwner": "jirihnidek/daemon",
+    "url": "https://github.com/jirihnidek/daemon",
+    "stargazerCount": 382,
+    "pushedAt": "2026-06-22T08:36:43Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "1af09bc5f414b2df8533b92bc669a2bf8289841a",
+        "tree": {
+          "oid": "e1a1ae29ac2fc70620b188d67402d3f83a469682"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4c9443fb0c4e34f8698f664ccca98c211790b10b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2dcde6411085f9b69611b1ab4cd8d6ba9db05873"
+        },
+        {
+          "name": ".packit.yml",
+          "type": "blob",
+          "oid": "021adb3b72cc903ce73a16bf5dfc957e3faf8e7a"
+        },
+        {
+          "name": ".tito",
+          "type": "tree",
+          "oid": "0b682776f70c8ab15c442e2cf2e775ad08d56291"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "06b27ed6fce443410baf2fd7236fc144822b2a7a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d6a93266f748d606b884f9434ff662fe80b9dc21"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9ac7bc880e53673963377eb445ff9f4c82e20883"
+        },
+        {
+          "name": "daemon.conf",
+          "type": "blob",
+          "oid": "9a037142aa3c1b4c490e1a38251620f113465330"
+        },
+        {
+          "name": "daemon.init",
+          "type": "blob",
+          "oid": "cd8b0e31363460e2aef3818c82211b3ec354393e"
+        },
+        {
+          "name": "daemon.spec",
+          "type": "blob",
+          "oid": "8e9d85d46893b50e5f119bc0e4968674d9877f9a"
+        },
+        {
+          "name": "forking-daemon.service",
+          "type": "blob",
+          "oid": "ff76b5b8a427850df6a37d0f55bf1c96f9469ece"
+        },
+        {
+          "name": "simple-daemon.service",
+          "type": "blob",
+          "oid": "568307e572aed563b29765f17b6d2d0db6584f9a"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "c6641f9314eef0e0b223b2ea6577fd115e41215d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "792819edb65fe0e3594dbdf14b73b26adae1fbaf",
+          "object": {
+            "text": "name: Continuous Integration\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n\nenv:\n  # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)\n  BUILD_TYPE: Release\n\njobs:\n  build:\n    # The CMake configure and build commands are platform-agnostic and should work equally\n    # well on Windows or Mac.  You can convert this to a matrix build if you need\n    # cross-platform coverage.\n    # See: https://docs.github.com/en/free-pro-team@latest/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v7\n    \n    - name: Create build directory\n      # Create build directory\n      run: rm -rf ${{github.workspace}}/build; mkdir ${{github.workspace}}/build\n\n    - name: Configure CMake\n      # Configure CMake in a 'build' subdirectory. `CMAKE_BUILD_TYPE` is only required if you are using a single-configuration generator such as make.\n      # See https://cmake.org/cmake/help/latest/variable/CMAKE_BUILD_TYPE.html?highlight=cmake_build_type\n      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}\n\n    - name: Build\n      # Build your program with the given configuration\n      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}\n\n  build-rpm:\n    needs: build\n    runs-on: ubuntu-latest\n    container:\n      image: fedora:rawhide\n      options: --security-opt seccomp=unconfined\n    steps:\n      # Install git and other tools first to be able to use 'actions/checkout@v7' properly\n      - name: Install required packages\n        run: dnf install --nogpgcheck -y tito gcc make cmake git-core\n\n      # Clone repository and set everything for building of RPMs\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      # This step is required so Tito can properly read git history\n      # See https://github.com/actions/checkout/issues/766\n      - name: Trust git repository path\n        run: |\n          git config --global --add safe.directory '*'\n\n      - name: Create build directory\n        run: rm -rf ./rpm_build; mkdir ./rpm_build\n\n      - name: Build RPM package\n        run: tito build --test --rpm --verbose --debug -o ./rpm_build --no-cleanup\n\n      - name: Store source RPM as artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: Source RPM\n          path: ./rpm_build/*.rpm\n\n      - name: Store binary RPMs as artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: Binary RPMs\n          # TODO: replace x86_64 with result of 'uname -m'\n          path: ./rpm_build/x86_64/*.rpm\n",
+            "byteSize": 2641
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# Minimal version of CMake\ncmake_minimum_required (VERSION 2.8...3.27)\n\n# Build type\nif (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n\tmessage(STATUS \"Setting build type to 'Release' as none was specified.\")\n\tset(CMAKE_BUILD_TYPE Release CACHE STRING \"Choose the type of build.\" FORCE)\n\t# Set the possible values of build type for cmake-gui\n\tset_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS \"Debug\" \"Release\"\n\t\t\"MinSizeRel\" \"RelWithDebInfo\")\nendif ()\n\n# Define project name\nproject (Daemon C)\n\n# Set up directory with 3rd party cmake modules\nset (CMAKE_MODULE_PATH\n\t${CMAKE_MODULE_PATH} \"${CMAKE_SOURCE_DIR}/build_files/cmake/modules/\")\n\n# Set output directory for binaries\nset (EXECUTABLE_OUTPUT_PATH ${PROJECT_BINARY_DIR}/bin/)\n\n# Set up required subdirectories\nadd_subdirectory (src)\n\n# Directory with configuration files\nset (DAEMON_CONF_DIR \"/etc/daemon\")\n\n# Directory with systemd unit files\nset (SYSTEMD_UNIT_DIR \"/usr/lib/systemd/system/\")\n\n# Default directory for log file\nset (DAEMON_LOG_DIR \"/var/log/daemon\")\n\n# Default directory for PID file\nset (DAEMON_PID_DIR \"/run/daemon\")\n\n# Macro for installing configuration files\nfunction(install_conf src dest)\n  if(NOT IS_ABSOLUTE \"${src}\")\n    set(src \"${CMAKE_CURRENT_SOURCE_DIR}/${src}\")\n  endif()\n  get_filename_component(src_name \"${src}\" NAME)\n  if (NOT IS_ABSOLUTE \"${dest}\")\n    set(dest \"${CMAKE_INSTALL_PREFIX}/${dest}\")\n  endif()\n  install(CODE \"\n    if(NOT EXISTS \\\"\\$ENV{DESTDIR}${dest}/${src_name}\\\")\n      #file(INSTALL \\\"${src}\\\" DESTINATION \\\"${dest}\\\")\n      message(STATUS \\\"Installing: \\$ENV{DESTDIR}${dest}/${src_name}\\\")\n      execute_process(COMMAND \\${CMAKE_COMMAND} -E copy \\\"${src}\\\"\n                      \\\"\\$ENV{DESTDIR}${dest}/${src_name}\\\"\n                      RESULT_VARIABLE copy_result\n                      ERROR_VARIABLE error_output)\n      if(copy_result)\n        message(FATAL_ERROR \\${error_output})\n      endif()\n    else()\n      message(STATUS \\\"Skipping  : \\$ENV{DESTDIR}${dest}/${src_name}\\\")\n    endif()\n  \")\nendfunction(install_conf)\n\n# Install configuration file\ninstall_conf (./daemon.conf ${DAEMON_CONF_DIR})\n\n# Install systemd unit files \ninstall_conf (./simple-daemon.service ${SYSTEMD_UNIT_DIR})\ninstall_conf (./forking-daemon.service ${SYSTEMD_UNIT_DIR})\n\n# Create empty directory for default log file\ninstall(DIRECTORY DESTINATION ${DAEMON_LOG_DIR})\n\n# Create empty directory for default PID file\ninstall(DIRECTORY DESTINATION ${DAEMON_PID_DIR})",
+      "byteSize": 2469
+    }
+  }
+}

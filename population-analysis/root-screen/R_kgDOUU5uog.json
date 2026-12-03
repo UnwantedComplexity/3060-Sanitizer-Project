@@ -1,0 +1,115 @@
+{
+  "repository": {
+    "id": "R_kgDOUU5uog",
+    "nameWithOwner": "madelrandel-blip/NFSMW-Recompiled",
+    "url": "https://github.com/madelrandel-blip/NFSMW-Recompiled",
+    "stargazerCount": 237,
+    "pushedAt": "2026-11-10T16:55:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "59a0f23ba19d826a2978443dfc2f8b2a96dd415f",
+        "tree": {
+          "oid": "89a6c67eee534ca8b74dbb0191b149cbf5c610b5"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "dfe0770424b2a19faf507a501ebfc23be8f54e7b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6c88ebbc1301e090e13eb28ba12d434cd451ed3c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ea8e7bceac5121d48ab410a05cb659536996f867"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1667d1e23a59fe2d3883edcdcc6a3db6a57da016"
+        },
+        {
+          "name": "THIRD_PARTY_NOTICES.md",
+          "type": "blob",
+          "oid": "81bd5b0c7ff85e470862739505aa7f6ed768c314"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "af0b920923b8139a688319053d3ce8ba8c956db9"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "6494828869e57620c019ebb1f13eb466208a9acf"
+        },
+        {
+          "name": "sdk",
+          "type": "tree",
+          "oid": "a7e704aecba4bc4847fe6333165f223093bfa034"
+        },
+        {
+          "name": "shaders",
+          "type": "tree",
+          "oid": "0cae3971f39b026a935e70996cc0630e0c523725"
+        },
+        {
+          "name": "site",
+          "type": "tree",
+          "oid": "8678129d0421a8c27d23d7aa77cbbb5198e020be"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "a460d8db7779ba578e67e5ed874710010e9485ef"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "pages.yml",
+          "type": "blob",
+          "oid": "0198e73c92d46a0ec87d048afc40233686d1bb23",
+          "object": {
+            "text": "# Publishes the website in site/ to GitHub Pages whenever something in it changes.\n\nname: Website\n\non:\n  push:\n    branches: [main]\n    paths: [\"site/**\"]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: true\n\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/configure-pages@v5\n      - uses: actions/upload-pages-artifact@v3\n        with:\n          path: site\n      - id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 663
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "a73cd90abdb67c6c1621466613d670f7fa396013",
+          "object": {
+            "text": "# Builds a Windows release (PAL Spain + USA) and leaves it as a draft release to test before publishing.\n#\n# Run it by hand: Actions -> Release -> Run workflow, with the version (e.g. 1.0.3).\n#\n# The game's default.xex files are never in this repository. They are read during the build from a private\n# repository with the XEX_TOKEN secret (a read-only token), the code generated from them stays on the build\n# machine, and only the finished executables leave it.\n\nname: Release\n\non:\n  workflow_dispatch:\n    inputs:\n      version:\n        description: \"Version (e.g. 1.0.3). The release tag will be v<version>\"\n        required: true\n\npermissions:\n  contents: write\n\nenv:\n  LLVM_VERSION: \"20.1.8\"\n  XEX_REPO: \"madelrandel-blip/NFSMW-Recompiled-builds\"\n\njobs:\n  build:\n    name: Build (${{ matrix.edition }})\n    runs-on: windows-2022\n    timeout-minutes: 330\n    strategy:\n      fail-fast: true\n      matrix:\n        edition: [es, usa]\n    steps:\n      - name: Long paths\n        shell: pwsh\n        run: |\n          New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force | Out-Null\n          git config --system core.longpaths true\n          # libmspack/cabextract/mspack is a symbolic link.\n          git config --system core.symlinks true\n\n      - name: Source\n        uses: actions/checkout@v4\n        with:\n          path: nx\n          fetch-depth: 1\n\n      # Not in this repository: the default.xex files and the SDK's rexglue.cmake template.\n      - name: Game executables (private)\n        uses: actions/checkout@v4\n        with:\n          repository: ${{ env.XEX_REPO }}\n          token: ${{ secrets.XEX_TOKEN }}\n          path: privado\n          sparse-checkout: |\n            xex\n            plantillas\n\n      - name: SDK version stamp\n        shell: bash\n        run: |\n          # The SDK takes its version from git describe; with the project's v1.x tags CMake refuses it.\n          cd nx && git tag -l | xargs -r git tag -d > /dev/null\n          mkdir -p app/generated\n          cp ../privado/plantillas/rexglue.cmake app/generated/rexglue.cmake\n\n      # Same as tools/fetch_thirdparty.py: SDK v0.10.0 with its submodules, keeping the files this project changed.\n      - name: SDK third-party sources\n        shell: bash\n        run: |\n          git clone -q https://github.com/rexglue/rexglue-sdk.git tp\n          cd tp && git checkout -q c94f5ebdcb3c9d1a460ca48e04f9758448f8d518\n          git submodule update --init --recursive -q\n          cd ..\n          cp -rn tp/thirdparty/. nx/sdk/thirdparty/ 2>/dev/null || true\n          rm -rf tp\n          m=nx/sdk/thirdparty/libmspack/cabextract/mspack\n          if [ ! -f \"$m/lzxd.c\" ]; then\n            rm -rf \"$m\" && cp -r nx/sdk/thirdparty/libmspack/libmspack/mspack \"$m\"\n          fi\n\n      - name: Clang 20\n        shell: pwsh\n        run: |\n          choco install llvm --version=$env:LLVM_VERSION -y --no-progress\n          \"C:\\Program Files\\LLVM\\bin\" | Out-File $env:GITHUB_PATH -Append\n\n      - name: Code generation (PAL Spain, the reference)\n        shell: cmd\n        run: |\n          mkdir nx\\assets\\game_root\n          copy /y privado\\xex\\default.xex nx\\assets\\game_root\\default.xex >nul\n          for /f \"usebackq delims=\" %%i in (`\"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe\" -latest -property installationPath`) do set VS=%%i\n          call \"%VS%\\VC\\Auxiliary\\Build\\vcvars64.bat\" >nul\n          set \"PATH=C:\\Program Files\\LLVM\\bin;%PATH%\"\n          cmake -S nx\\sdk -B out\\host -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS=-march=x86-64-v2 -DCMAKE_CXX_FLAGS=-march=x86-64-v2 > host.log 2>&1 || exit /b 1\n          cmake --build out\\host --target rexglue >> host.log 2>&1 || exit /b 1\n          set \"REXGLUE=%CD%\\nx\\sdk\\out\\win-amd64\\rexglue.exe\"\n          cd nx\\app\n          \"%REXGLUE%\" codegen nfsmw_manifest.toml > codegen.log 2>&1\n          if errorlevel 1 ( powershell -Command \"Get-Content codegen.log -Tail 40\" & exit /b 1 )\n          cd ..\n          python tools\\llamadas_directas.py --gen app\\generated\\default || exit /b 1\n          python tools\\copia_literal.py app\\generated\\default app\\src\\copias_literales || exit /b 1\n\n      # Other editions (docs/editions.md): the reference addresses are translated to the edition's, its tree is\n      # created and swapped into app/ so it builds from the same paths.\n      - name: Edition tree\n        if: matrix.edition != 'es'\n        shell: bash\n        run: |\n          set -e\n          ed=\"${{ matrix.edition }}\"\n          pip install -q numpy\n          mkdir -p nx/assets/game_root_$ed\n          cp privado/xex/$ed/default.xex nx/assets/game_root_$ed/default.xex\n          m=$(dirname $(find nx/sdk/thirdparty -name lzxd.c | head -1))\n          c=$(dirname $(dirname $(find nx/sdk/thirdparty -name rijndael-alg-fst.c | head -1)))\n          \"/c/Program Files/LLVM/bin/clang\" -O2 -w -c \"$m/lzxd.c\" -I\"$m\" -o lzxd.o\n          \"/c/Program Files/LLVM/bin/clang\" -O2 -w -c \"$m/system.c\" -I\"$m\" -o system.o\n          \"/c/Program Files/LLVM/bin/clang++\" -std=c++20 -O2 -w -D_CRT_SECURE_NO_WARNINGS nx/tools/editions/imagen_xex.cpp lzxd.o system.o -I\"$m\" -I\"$c\" -o imagen_xex.exe\n          ./imagen_xex.exe nx/assets/game_root/default.xex pal.img\n          ./imagen_xex.exe nx/assets/game_root_$ed/default.xex otra.img\n          cd nx\n          python tools/editions/direcciones.py app > ../direcciones.txt\n          python tools/editions/emparejar.py ../pal.img ../otra.img ../todas.tsv < ../direcciones.txt | tail -12\n          parejas=\"\"\n          [ -f tools/editions/$ed/parejas_corregidas.json ] && parejas=\"--parejas tools/editions/$ed/parejas_corregidas.json\"\n          python tools/editions/crear_arbol.py $ed ../todas.tsv ../assets/game_root_$ed/default.xex $parejas | tail -5\n          cp ../todas.tsv app_$ed/tabla.tsv\n          rm -f ../pal.img ../otra.img\n\n      - name: Edition code generation\n        if: matrix.edition != 'es'\n        shell: cmd\n        run: |\n          set \"REXGLUE=%CD%\\nx\\sdk\\out\\win-amd64\\rexglue.exe\"\n          cd nx\\app_${{ matrix.edition }}\n          if not exist generated mkdir generated\n          copy /y ..\\app\\generated\\rexglue.cmake generated\\rexglue.cmake >nul\n          \"%REXGLUE%\" codegen nfsmw_manifest.toml > codegen.log 2>&1\n          if errorlevel 1 ( powershell -Command \"Get-Content codegen.log -Tail 40\" & exit /b 1 )\n          cd ..\n          python tools\\llamadas_directas.py --gen app_${{ matrix.edition }}\\generated\\default --enganchadas app_${{ matrix.edition }}\\enganchadas.txt || exit /b 1\n          python tools\\copia_literal.py app_${{ matrix.edition }}\\generated\\default app_${{ matrix.edition }}\\src\\copias_literales --tabla app_${{ matrix.edition }}\\tabla.tsv || exit /b 1\n          ren app app_es || exit /b 1\n          ren app_${{ matrix.edition }} app || exit /b 1\n\n      - name: Build\n        shell: cmd\n        run: |\n          for /f \"usebackq delims=\" %%i in (`\"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe\" -latest -property installationPath`) do set VS=%%i\n          call \"%VS%\\VC\\Auxiliary\\Build\\vcvars64.bat\" >nul\n          set \"PATH=C:\\Program Files\\LLVM\\bin;%PATH%\"\n          cmake -S nx\\app -B out\\pc -G Ninja -DCMAKE_BUILD_TYPE=Release ^\n            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ ^\n            -DCMAKE_C_FLAGS=-march=x86-64-v2 -DCMAKE_CXX_FLAGS=-march=x86-64-v2 ^\n            -DREXSDK_DIR=%CD%\\nx\\sdk -DREXGLUE_USE_VULKAN=ON -DNFSMW_BUILD_LAUNCHER=OFF ^\n            -DNFSMW_EDICION=${{ matrix.edition }} -DNFSMW_VERSION=${{ inputs.version }} ^\n            -DREXGLUE_RECOMP_DEBUG_INFO=none > configure.log 2>&1\n          if errorlevel 1 ( powershell -Command \"Get-Content configure.log -Tail 40\" & exit /b 1 )\n          cmake --build out\\pc --target nfsmw nfsmw_inicio -j 2 > build.log 2>&1\n          set ERR=%errorlevel%\n          powershell -Command \"Get-Content build.log -Tail 40\"\n          exit /b %ERR%\n\n      # Only the executables and DLLs leave the machine; the generated code and the game files stay here.\n      - name: Collect\n        shell: pwsh\n        run: |\n          New-Item -ItemType Directory dist | Out-Null\n          $exe = Get-ChildItem out/pc -Recurse -Filter nfsmw.exe | Select-Object -First 1\n          $name = if (\"${{ matrix.edition }}\" -eq \"es\") { \"nfsmw.exe\" } else { \"nfsmw_${{ matrix.edition }}.exe\" }\n          Copy-Item $exe.FullName \"dist/$name\"\n          if (\"${{ matrix.edition }}\" -eq \"es\") {\n            Copy-Item (Get-ChildItem out/pc -Recurse -Filter 'NFSMW Recomp.exe' | Select-Object -First 1).FullName dist/\n            Get-ChildItem $exe.DirectoryName -Filter *.dll | Copy-Item -Destination dist/\n            Copy-Item nx/app/nfsmw.toml dist/nfsmw.toml\n            # The launcher's game art (the website's images: Blacklist, menu icons, grain).\n            Copy-Item -Recurse nx/site/assets/arte dist/arte\n            $vs = & \"${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe\" -latest -property installationPath\n            Get-ChildItem \"$vs\\VC\\Redist\\MSVC\" -Recurse -Filter *.dll -ErrorAction SilentlyContinue |\n              Where-Object { $_.DirectoryName -match '\\\\x64\\\\Microsoft\\.VC\\d+\\.CRT$' } |\n              Copy-Item -Destination dist/ -Force\n          }\n          Get-ChildItem dist | Select-Object Name, Length | Format-Table | Out-String | Write-Host\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: build-${{ matrix.edition }}\n          path: dist\n          retention-days: 1\n\n  release:\n    name: Draft release\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          path: parts\n\n      - name: Package\n        run: |\n          set -e\n          mkdir -p \"NFSMW Recomp/data\"\n          cp -r parts/build-es/. \"NFSMW Recomp/data/\"\n          cp parts/build-*/nfsmw_*.exe \"NFSMW Recomp/data/\"\n          mv \"NFSMW Recomp/data/NFSMW Recomp.exe\" \"NFSMW Recomp/\"\n          find \"NFSMW Recomp\" -maxdepth 2 | sort\n          zip -qr \"NFSMW-Recomp-${{ inputs.version }}-Windows-x64.zip\" \"NFSMW Recomp\"\n\n      - name: Create the draft release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          cat > notes.md <<'EOF'\n          NFSMW Recomp for Windows x64.\n\n          Supported editions: PAL Spain and USA.\n          You need your own copy of the game (.iso or extracted folder). No game data is included.\n          Unzip, run \"NFSMW Recomp.exe\", pick your game in the launcher and press Play.\n          The first launch builds the shader library from your disc.\n\n          Need for Speed is a trademark of Electronic Arts. This project is not affiliated with EA.\n          EOF\n          gh release create \"v${{ inputs.version }}\" --repo ${{ github.repository }} --draft \\\n            --target ${{ github.sha }} --title \"NFSMW Recomp ${{ inputs.version }}\" --notes-file notes.md \\\n            \"NFSMW-Recomp-${{ inputs.version }}-Windows-x64.zip\"\n",
+            "byteSize": 11043
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

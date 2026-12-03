@@ -1,0 +1,120 @@
+{
+  "repository": {
+    "id": "R_kgDOUlITrw",
+    "nameWithOwner": "BLEhound/BLEhound",
+    "url": "https://github.com/BLEhound/BLEhound",
+    "stargazerCount": 220,
+    "pushedAt": "2026-10-12T06:55:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d9db9ab7c5e8b2d90e8b6c21c3b3afdaf8222120",
+        "tree": {
+          "oid": "4db382d3960334735ff68e1141baabd5d6ac2c4d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5ea79b47879cc65095329ad4f2392301071ce7ba"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "132ab0570b764dd344eaaebc8c947606d9179700"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "52b6cdf33c21c89a4a73b709b097229f6e649fd3"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "7e82ed1ad3fb6841b324f4c55394b99d6ac9f380"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "7e5bc0ee34b1c61c9d624c4dc1c0a0130087a514"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "b1e57f76df9952c0ab9ecbc2b2f04040be4b819e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d139c0ac3011639f1b0fbb15b059205a551a1d73"
+        },
+        {
+          "name": "README.zh-CN.md",
+          "type": "blob",
+          "oid": "7c26528d8b6e5e6c120eecc21c1e7dae0edd210a"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "c9249ce2dcfce0415c55092dd009501914b6bdd4"
+        },
+        {
+          "name": "hardware",
+          "type": "tree",
+          "oid": "b9c967e18ae0cdadaecc044062e84c8e61d0ef2b"
+        },
+        {
+          "name": "host",
+          "type": "tree",
+          "oid": "6ca3332af41a7870cfa5c999aa495bd7a5d28657"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "eb44e939975ad98d6c394569ce90b2660f78fe25"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "firmware-build.yml",
+          "type": "blob",
+          "oid": "f40e468094ac573395ad8d310287f2268d1bb90f",
+          "object": {
+            "text": "name: firmware-build\n\non:\n  push:\n    paths: [\"firmware/**\", \".github/workflows/firmware-build.yml\"]\n  pull_request:\n    paths: [\"firmware/**\"]\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: ghcr.io/nrfconnect/sdk-nrf-toolchain:v3.4.0\n    defaults:\n      run:\n        # The toolchain container exports its env (west, cmake, SDK on PATH) only in a\n        # LOGIN bash session; GitHub's default sh leaves them unset -> \"west: not found\".\n        shell: bash -leo pipefail {0}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          path: BLEhound\n\n      # Self-contained west workspace: root = BLEhound/firmware, manifest repo = blehound.\n      - name: west init + update\n        working-directory: BLEhound/firmware\n        run: |\n          west init -l blehound\n          west update --narrow -o=--depth=1\n          west zephyr-export\n\n      # Board defs auto-discovered via blehound/zephyr/module.yml (board_root); no -DBOARD_ROOT.\n      - name: Build (BLEhound V1, first-batch board)\n        working-directory: BLEhound/firmware\n        run: west build -b blehound_v1/nrf54lm20a/cpuapp blehound/projects/blehound -d build --sysbuild\n\n      - name: Build (BLEhound V2, revised board)\n        working-directory: BLEhound/firmware\n        run: west build -b blehound_v2/nrf54lm20a/cpuapp blehound/projects/blehound -d build_v2 --sysbuild\n",
+            "byteSize": 1406
+          }
+        },
+        {
+          "name": "host-tests.yml",
+          "type": "blob",
+          "oid": "7e694d89bb48eab04d040c7667a9d478713a5db2",
+          "object": {
+            "text": "name: host-tests\n\non:\n  push:\n    paths: [\"host/**\", \".github/workflows/host-tests.yml\"]\n  pull_request:\n    paths: [\"host/**\"]\n  workflow_dispatch:\n\njobs:\n  selftest:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.9\"\n      - run: pip install -r host/requirements.txt\n      - name: Aggregator self-test\n        run: python3 host/blehound_tri_aggregator.py --selftest\n      - name: Byte-compile host scripts\n        run: python3 -m py_compile host/blehound_extcap.py host/blehound_tri_aggregator.py\n",
+            "byteSize": 604
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

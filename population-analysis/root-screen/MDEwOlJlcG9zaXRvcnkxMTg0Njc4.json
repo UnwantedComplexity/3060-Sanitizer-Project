@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMTg0Njc4",
+    "nameWithOwner": "nicolasff/webdis",
+    "url": "https://github.com/nicolasff/webdis",
+    "stargazerCount": 2965,
+    "pushedAt": "2026-05-18T04:24:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "f8bf0df6e4e2de5a7d1651f28c5358375df465ad",
+        "tree": {
+          "oid": "ea99508d91378ca6c7deec6b3a09d459b7115692"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0605c0a2c83c7f43618e9340cc9e9266549c8e8f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "854e68f19451bb2495c52834d39ec15011949053"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "a9ae619d7fac2f72ed7a30a7a4c0d28a9fd911f6"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "0244199138b52e7ccfa1042c2f0b823e05852956"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "1ace7032a644be48c2fdca8c0b30125331c0b223"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6487d5e6ec0d622e4c63b7da25f23b565b70b880"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "7740ce8f4ab88e3fc5675510a4c5757f34483db2"
+        },
+        {
+          "name": "nicolasff.pub",
+          "type": "blob",
+          "oid": "ff68c3099287e9859e22ed60584b01fb40a22a2a"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a26b31c44f92c8a3335024a5d4bd2c92983a6942"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "0cbd8546464ff4fbc7a886c196c7c2d114ae7bde"
+        },
+        {
+          "name": "webdis.json",
+          "type": "blob",
+          "oid": "923c3b957ad4f861e19e179666779df87e1eafb9"
+        },
+        {
+          "name": "webdis.prod.json",
+          "type": "blob",
+          "oid": "044d8876dfd876d10d53f272751812f9bf3dbaa7"
+        },
+        {
+          "name": "webdis.pub",
+          "type": "blob",
+          "oid": "8a986e1ddca3a711bafe80785f81dd59e312d358"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "759d59a2abedb1a5fdf96f7043bc1fbacc9628dc",
+          "object": {
+            "text": "name: Build and test (OS matrix)\n\n# trigger the workflow on push or pull requests\non: [push, pull_request, workflow_dispatch]\n\njobs:\n  linux:  # (this is the job name)\n    strategy:\n      fail-fast: false  # don't cancel other jobs in the matrix if one fails\n      matrix:\n        include:\n          - container: ubuntu:22.04\n            os_name: ubuntu-22.04\n          - container: ubuntu:24.04\n            os_name: ubuntu-24.04\n          - container: redhat/ubi8:8.10\n            os_name: redhat-8.10\n          - container: redhat/ubi9:9.7\n            os_name: redhat-9.7\n\n    runs-on: ubuntu-24.04\n\n    services:\n      redis:\n        image: redis:8.4.2-alpine  # Docker Hub image used as a sidecar\n\n    # run each job in the container specified (ignored for macOS runners that don't use containers)\n    container:\n      image: ${{ matrix.container }}\n\n    steps:\n    - uses: actions/checkout@v5\n\n    - name: Fetch package lists and install dependencies (Ubuntu)\n      if: contains(matrix.os_name, 'ubuntu-')\n      run: |\n        apt-get -y update\n        DEBIAN_FRONTEND=noninteractive apt-get -y --allow-unauthenticated --allow-downgrades --allow-remove-essential --allow-change-held-packages \\\n          install make gcc libevent-dev libmsgpack-dev curl uuid python3 python3-pip\n\n      # (using `rm` + `ln` since using `alternatives` doesn't work on both UBI 8 and UBI 9)\n    - name: Install dependencies (Red Hat)\n      if: contains(matrix.os_name, 'redhat-')\n      run: |\n          yum install -y --allowerasing make cmake gcc gcc-c++ libevent-devel git curl uuid python3.11 python3.11-pip\n          rm -f /usr/bin/python3 /usr/bin/pip3\n          ln -s $(which python3.11) /usr/bin/python3\n          ln -s $(which pip3.11) /usr/bin/pip3\n\n    - name: Install msgpack-c (Red Hat)\n      if: contains(matrix.os_name, 'redhat-')\n      run: |\n          cd /tmp\n          curl -sLO https://github.com/msgpack/msgpack-c/releases/download/c-6.1.0/msgpack-c-6.1.0.tar.gz\n          tar -xzf msgpack-c-6.1.0.tar.gz\n          cd msgpack-c-6.1.0\n          cmake -DMSGPACK_BUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib64 .\n          make\n          make install\n\n    - name: Fix pip3 on Ubuntu 24.04\n      if: matrix.os_name == 'ubuntu-24.04'\n      run: rm -f /usr/lib/python$(python3 --version | cut -d ' ' -f 2 | cut -d '.' -f 1,2)/EXTERNALLY-MANAGED\n\n    - name: Build\n      run: make\n\n    - name: Run Webdis and test\n      run: |\n        ./webdis .github/workflows/webdis-ci.json\n        sleep 2\n        ./tests/basic.py\n        ./tests/curl-tests.sh\n        pip3 --no-cache-dir install -r tests/requirements.txt\n        ./tests/ws-tests.py\n\n    - name: Archive logs\n      uses: actions/upload-artifact@v5\n      with:\n        name: webdis-${{ matrix.os_name }}.log\n        path: webdis.log\n\n\n  macos: # (again, this is the job name)\n    strategy:\n      fail-fast: false\n      matrix:\n        os_name: [macos-14, macos-15]\n\n    runs-on: ${{ matrix.os_name }}\n\n    steps:\n    - uses: actions/checkout@v5\n\n    - name: Install dependencies\n      run: |\n        rm -f /usr/local/bin/2to3-3.11\n        brew reinstall libevent || true\n        brew install msgpack-c python@3.11 redis || true\n        brew link --overwrite python@3.11\n\n    - name: Set up redis hostname\n      run: echo \"127.0.0.1 redis\" | sudo tee -a /etc/hosts\n\n    - name: Build with explicit libevent path (Apple Silicon)\n      run: |\n        export CPPFLAGS=\"-I$(brew --prefix libevent)/include\"\n        export LDFLAGS=\"-L$(brew --prefix libevent)/lib -levent -lpthread\"\n        make\n\n    - name: Run Webdis and test\n      run: |\n        brew services start redis\n        ./webdis .github/workflows/webdis-ci.json\n        sleep 2\n        ./tests/basic.py\n        ./tests/curl-tests.sh\n        python3.11 -m venv venv && source venv/bin/activate\n        pip3 --no-cache-dir install -r tests/requirements.txt\n        ./tests/ws-tests.py\n\n    - name: Archive logs\n      uses: actions/upload-artifact@v5\n      with:\n        name: webdis-${{ matrix.os_name }}.log\n        path: webdis.log\n",
+            "byteSize": 4067
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "1fabbf7135fb63bf5585a25c232b8a6c37c73168",
+          "object": {
+            "text": "name: CodeQL\n\n# trigger the workflow on push or pull requests for some paths\non:\n  push:\n    paths:\n    - 'src/**'\n    - '.github/workflows/codeql.yml'\n    - 'Makefile'\n  pull_request:\n    paths:\n    - 'src/**'\n    - '.github/workflows/codeql.yml'\n    - 'Makefile'\n  schedule:\n    - cron: '0 6 * * 1'\n\njobs:\n  CodeQL-Build:\n    runs-on: ubuntu-24.04     # GitHub Runner\n    container: ubuntu:24.04   # Docker Hub container\n\n    steps:\n    - name: Check out repository\n      uses: actions/checkout@v5\n\n    - name: Initialize CodeQL\n      uses: github/codeql-action/init@v4\n      with:\n        languages: cpp\n        queries: security-and-quality\n\n    - name: Install dependencies\n      run: |\n        apt-get -y update\n        apt-get -y --allow-unauthenticated --allow-downgrades --allow-remove-essential --allow-change-held-packages \\\n          install make gcc libevent-dev libmsgpack-dev git\n\n    - name: Autobuild\n      uses: github/codeql-action/autobuild@v4\n\n    - name: CodeQL Analysis\n      uses: github/codeql-action/analyze@v4\n",
+            "byteSize": 1037
+          }
+        },
+        {
+          "name": "webdis-ci.json",
+          "type": "blob",
+          "oid": "2d30d7535377bb463f568a8a609271b3ef6f19c4",
+          "object": {
+            "text": "{\n  \"redis_host\": \"redis\",\n  \"redis_port\": 6379,\n\n  \"http_host\": \"0.0.0.0\",\n  \"http_port\": 7379,\n\n  \"threads\": 5,\n  \"pool_size\": 20,\n\n  \"daemonize\": true,\n  \"websockets\": true,\n\n  \"database\": 0,\n  \"acl\": [\n    {\n      \"disabled\": [ \"DEBUG\" ]\n    },\n    {\n      \"http_basic_auth\": \"user:password\",\n      \"enabled\": [ \"DEBUG\" ]\n    }\n  ],\n\n  \"verbosity\": 6,\n  \"logfile\": \"webdis.log\"\n}\n",
+            "byteSize": 384
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

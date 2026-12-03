@@ -1,0 +1,118 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2MDM3NTk0Mw==",
+    "nameWithOwner": "libffi-rs/libffi-rs",
+    "url": "https://github.com/libffi-rs/libffi-rs",
+    "stargazerCount": 130,
+    "pushedAt": "2026-09-06T06:07:49Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c72c62271b75fd9e9f488bfe09bf81dac1d45620",
+        "tree": {
+          "oid": "7c662733cd1bc2066659de6825f822c72e4c3acd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1627a3144e5394f0daaa01de07abccd7e92639ca"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4d7c05823358286acaac8fb1f5d942f7c128ea54"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "5e933c32fed99f3205a5706452b302b6423e1780"
+        },
+        {
+          "name": "LICENSE-APACHE",
+          "type": "blob",
+          "oid": "5fe89f82a1943ac63913dcf307feb10c96d386ea"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "type": "blob",
+          "oid": "66067cfba1766579ca7738e68afbd38db41e1ae4"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b89689cd8b23fb2a69e3850e0a6443a3645ebd89"
+        },
+        {
+          "name": "libffi-rs",
+          "type": "tree",
+          "oid": "14fecbe1a651b5d9cefc4bea74eb1fff6157f0b9"
+        },
+        {
+          "name": "libffi-sys-rs",
+          "type": "tree",
+          "oid": "21403829a497422be59fa64bfc0d6f6448a4feda"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "fe88ce26e8210e340dad994752afb5ab5a8358f5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "9278f771c8684936be570ddde6c4ae8b2fc2a1ae",
+          "object": {
+            "text": "name: Release\n\non:\n  workflow_dispatch\npermissions:\n  contents: write\njobs:\n  release:\n    name: Release\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v6\n      - uses: actions-rust-lang/setup-rust-toolchain@v1\n      - uses: taiki-e/install-action@v2\n        with:\n          tool: cargo-release\n      - name: Setup git\n        run: |\n          git config --global user.name 'Ashwin Naren'\n          git config --global user.email 'arihant2math@users.noreply.github.com'\n      - name: Cargo Authentication\n        run: cargo login ${{ secrets.CRATES_IO_TOKEN }}\n      - name: Release\n        run: cargo release --execute --no-confirm\n",
+            "byteSize": 683
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "5f296ef9b464fa7795497872368d7ef92928755a",
+          "object": {
+            "text": "name: Run tests\r\non:\r\n  - push\r\n  - pull_request\r\n\r\nenv:\r\n  RUST_BACKTRACE: 1\r\n\r\njobs:\r\n  miri:\r\n    runs-on: ubuntu-24.04\r\n    name: Miri\r\n    steps:\r\n      - uses: actions/checkout@v6\r\n      - name: Install libffi\r\n        run: sudo apt-get update && sudo apt-get install -y libffi-dev\r\n      - uses: dtolnay/rust-toolchain@master\r\n        with:\r\n          toolchain: nightly\r\n          components: miri\r\n      - name: Run tests under Miri\r\n        run: scripts/miri.sh\r\n\r\n  windows-msvc:\r\n    strategy:\r\n      fail-fast: false\r\n      matrix:\r\n        toolchain:\r\n          - 1.78.0\r\n          - stable\r\n        features:\r\n          - \"--no-default-features\"\r\n          - \"--features std\"\r\n          - \"--features std,system\"\r\n    runs-on: windows-latest\r\n    name: windows-msvc ${{ matrix.toolchain }} ${{ matrix.features }}\r\n    steps:\r\n      - uses: actions/checkout@v6\r\n      - uses: dtolnay/rust-toolchain@master\r\n        with:\r\n          toolchain: ${{ matrix.toolchain }}\r\n      - name: Run tests\r\n        run: cargo test --workspace ${{ matrix.features }}\r\n\r\n  windows-gnu:\r\n    strategy:\r\n      fail-fast: false\r\n      matrix:\r\n        toolchain:\r\n          - 1.78.0-gnu\r\n          - stable-gnu\r\n        features:\r\n          - \"--no-default-features\"\r\n          - \"--features std\"\r\n    runs-on: windows-latest\r\n    name: windows-gnu ${{ matrix.toolchain }} ${{ matrix.features }}\r\n    steps:\r\n      - uses: actions/checkout@v6\r\n      - name: Setup MSYS2\r\n        uses: msys2/setup-msys2@61f9e5e925871ba6c9e3e8da24ede83ea27fa91f\r\n        with:\r\n          release: false\r\n          path-type: inherit\r\n      - uses: dtolnay/rust-toolchain@stable\r\n        with:\r\n          toolchain: ${{ matrix.toolchain }}\r\n      - name: Run tests\r\n        shell: msys2 {0}\r\n        run: cargo test --workspace ${{ matrix.features }}\r\n\r\n  macos:\r\n    strategy:\r\n      fail-fast: false\r\n      matrix:\r\n        runner:\r\n          - macos-15-intel\r\n          - macos-26\r\n        toolchain:\r\n          - 1.78.0\r\n          - stable\r\n        features:\r\n          - \"--no-default-features\"\r\n          - \"--features std\"\r\n          - \"--features std,system\"\r\n    runs-on: ${{ matrix.runner }}\r\n    name: ${{ matrix.runner }} ${{ matrix.toolchain }} ${{ matrix.features }}\r\n    steps:\r\n      - uses: actions/checkout@v6\r\n      - name: Install dependencies\r\n        run: brew install autoconf automake libtool libffi\r\n      - uses: dtolnay/rust-toolchain@master\r\n        with:\r\n          toolchain: ${{ matrix.toolchain }}\r\n      - name: Run tests\r\n        run: 'cargo test --workspace ${{ matrix.features }}'\r\n\r\n  linux:\r\n    strategy:\r\n      fail-fast: false\r\n      matrix:\r\n        runner:\r\n          - ubuntu-24.04\r\n          - ubuntu-24.04-arm\r\n        toolchain:\r\n          - 1.78.0\r\n          - stable\r\n        features:\r\n          - \"--no-default-features\"\r\n          - \"--features std\"\r\n          - \"--features std,system\"\r\n    runs-on: ${{ matrix.runner }}\r\n    name: ${{ matrix.runner }} ${{ matrix.toolchain }} ${{ matrix.features }}\r\n    steps:\r\n      - uses: actions/checkout@v6\r\n      - uses: dtolnay/rust-toolchain@master\r\n        with:\r\n          toolchain: ${{ matrix.toolchain }}\r\n      - name: Run tests\r\n        run: 'cargo test --workspace ${{ matrix.features }}'\r\n\r\n  free-bsd:\r\n    runs-on: ubuntu-latest\r\n    name: FreeBSD\r\n    steps:\r\n      - uses: actions/checkout@v6\r\n      - name: Test in FreeBSD\r\n        id: test\r\n        uses: vmactions/freebsd-vm@v1\r\n        with:\r\n          usesh: true\r\n          prepare: |\r\n            pkg install -y libffi curl\r\n            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y\r\n          run: |\r\n            . \"$HOME/.cargo/env\"\r\n            cargo test --workspace\r\n\r\n  qemu:\r\n    runs-on: ubuntu-latest\r\n    name: QEMU (armv7, powerpc64, powerpc64le, riscv64, s390x, sparc64)\r\n    steps:\r\n      - uses: actions/checkout@v6\r\n      - name: Setup and run tests\r\n        run: 'scripts/qemutests.sh SETUP'\r\n",
+            "byteSize": 3977
+          }
+        },
+        {
+          "name": "tidy.yml",
+          "type": "blob",
+          "oid": "a462659b909ee416649bbb147895e7ca22d892a2",
+          "object": {
+            "text": "name: Tidy\non:\n  - push\n  - pull_request\n\nenv:\n  RUST_BACKTRACE: 1\n\njobs:\n  linting:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - uses: dtolnay/rust-toolchain@master\n        with:\n          toolchain: \"1.78\"\n          components: rustfmt, clippy\n      - name: Run rustfmt\n        run: 'cargo fmt --all --check'\n      - name: Run clippy\n        run: 'cargo clippy --all-targets -- -D warnings'\n",
+            "byteSize": 428
+          }
+        },
+        {
+          "name": "upgrade_libffi.yml",
+          "type": "blob",
+          "oid": "767a6f1157be08acda36ddfa63929474928a654e",
+          "object": {
+            "text": "name: Upgrade libffi\npermissions:\n  contents: write\non:\n  workflow_dispatch:\n    inputs:\n      version:\n        description: 'Libffi version number'\n        required: true\n        type: text\n      url:\n        description: 'URL of libffi .tar.gz release file or source archive'\n        required: true\n        type: text\n\nenv:\n  VERSION: ${{ github.event.inputs.version }}\n  PR_BRANCH: action-upgrade-${{ github.ref_name }}-to-libffi-${{ github.event.inputs.version }}\n  BRANCH: ${{ github.ref_name }}\n  LIBFFI_URL: ${{ github.event.inputs.url }}\n  LIBFFI_DIR: libffi-sys-rs/libffi\n\njobs:\n  download_unpack:\n    name: 'Download and unpack'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - name: Setup git author\n        run: |\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git config user.name \"github-actions[bot]\"\n      - name: Create new branch\n        run: git switch -c \"$PR_BRANCH\"\n      - name: Delete old libffi, download and unpack new\n        run: |\n          set -euxo pipefail\n          rm -rf \"$LIBFFI_DIR\"\n          mkdir -p \"$LIBFFI_DIR\"\n          curl -fL -o \"${{ runner.temp }}/libffi.tar.gz\" \"$LIBFFI_URL\"\n          sha256sum \"${{ runner.temp }}/libffi.tar.gz\"\n          export SHASUM=$(sha256sum \"${{ runner.temp }}/libffi.tar.gz\" | cut -d \" \" -f 1)\n          tar zxvf \"${{ runner.temp }}/libffi.tar.gz\" -C \"$LIBFFI_DIR\" --strip-components=1\n\n          if [ ! -x \"$LIBFFI_DIR/configure\" ]; then\n            echo \"Archive does not contain generated autotools files; bootstrapping libffi from source snapshot.\"\n            sudo apt-get update\n            sudo apt-get install -y autoconf automake libtool libtool-bin make\n            (\n              cd \"$LIBFFI_DIR\"\n              if [ -x ./autogen.sh ]; then\n                ./autogen.sh\n              else\n                autoreconf -vfi\n              fi\n            )\n          fi\n\n          test -x \"$LIBFFI_DIR/configure\"\n          git add \"$LIBFFI_DIR\"\n          git commit -m \"Downloaded libffi $VERSION from $LIBFFI_URL. SHA256 of the .tar.gz was $SHASUM.\"\n          git push origin \"$PR_BRANCH\"\n  \n  generate_msvc_headers:\n    name: 'Generate MSVC headers'\n    runs-on: windows-latest\n    needs: download_unpack\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          ref: ${{ env.PR_BRANCH }}\n      - name: Setup git author\n        run: |\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git config user.name \"github-actions[bot]\"\n      - name: Setup MSYS2\n        uses: msys2/setup-msys2@v2\n        with:\n          update: true\n          path-type: inherit\n      - name: Configure MSVC for x86_64\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: amd64\n      - name: Generate x86_64 headers\n        shell: msys2 {0}\n        env:\n          MSYSTEM: MINGW64\n        run: |\n          set -euxo pipefail\n          cd \"$LIBFFI_DIR\"\n          rm -rf x86_64-pc-msys\n          ./configure \\\n            --build x86_64-pc-msys \\\n            --target x86_64-pc-msys \\\n            --host x86_64-pc-msys \\\n            --disable-dependency-tracking \\\n            --with-pic \\\n            --disable-shared \\\n            --disable-docs \\\n            CPPFLAGS=\"-DFFI_BUILDING_DLL\" \\\n            LD=\"link\" \\\n            CC=\"$(pwd)/msvcc.sh -m64\" \\\n            CXX=\"$(pwd)/msvcc.sh -m64\" \\\n            CPP=\"cl.exe -nologo -EP\" \\\n            CXXCPP=\"cl.exe -nologo -EP\"\n          cp -f x86_64-pc-msys/include/ffi.h ../include/msvc/x86_64/ffi.h\n          cp -f x86_64-pc-msys/fficonfig.h ../include/msvc/x86_64/fficonfig.h\n      - name: Configure MSVC for x86\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: amd64_x86\n      - name: Generate 32-bit x86 headers\n        shell: msys2 {0}\n        env:\n          MSYSTEM: MINGW32\n        run: |\n          set -euxo pipefail\n          cd \"$LIBFFI_DIR\"\n          rm -rf i686-pc-msys\n          ./configure \\\n            --build i686-pc-msys \\\n            --target i686-pc-msys \\\n            --host i686-pc-msys \\\n            --disable-dependency-tracking \\\n            --with-pic \\\n            --disable-shared \\\n            --disable-docs \\\n            CPPFLAGS=\"-DFFI_BUILDING_DLL\" \\\n            LD=\"link\" \\\n            CC=\"$(pwd)/msvcc.sh\" \\\n            CXX=\"$(pwd)/msvcc.sh\" \\\n            CPP=\"cl.exe -nologo -EP\" \\\n            CXXCPP=\"cl.exe -nologo -EP\"\n          cp -f i686-pc-msys/include/ffi.h ../include/msvc/x86/ffi.h\n          cp -f i686-pc-msys/fficonfig.h ../include/msvc/x86/fficonfig.h\n      - name: Configure MSVC for aarch64\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: amd64_arm64\n      - name: Generate aarch64 headers\n        shell: msys2 {0}\n        env:\n          MSYSTEM: MINGW32\n        run: |\n          set -euxo pipefail\n          cd \"$LIBFFI_DIR\"\n          rm -rf aarch64-pc-msys\n          ./configure \\\n            --build x86_64-pc-msys \\\n            --target aarch64-pc-msys \\\n            --host aarch64-pc-msys \\\n            --disable-dependency-tracking \\\n            --with-pic \\\n            --disable-shared \\\n            --disable-docs \\\n            CPPFLAGS=\"-DFFI_BUILDING_DLL\" \\\n            LD=\"link\" \\\n            CC=\"$(pwd)/msvcc.sh\" \\\n            CXX=\"$(pwd)/msvcc.sh\" \\\n            CPP=\"cl.exe -nologo -EP\" \\\n            CXXCPP=\"cl.exe -nologo -EP\"\n          cp -f aarch64-pc-msys/include/ffi.h ../include/msvc/aarch64/ffi.h\n          cp -f aarch64-pc-msys/fficonfig.h ../include/msvc/aarch64/fficonfig.h\n      - name: Commit changes to git\n        continue-on-error: true\n        run: |\n          git add libffi-sys-rs/include\n          git commit -m \"Added updated headers for MSVC.\"\n          git push origin\n  \n  create_pr:\n    name: 'Create pull request'\n    runs-on: ubuntu-latest\n    needs: generate_msvc_headers\n    permissions:\n      pull-requests: write\n    env:\n      GH_TOKEN: ${{ github.token }}\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          ref: ${{ env.PR_BRANCH }}\n      - name: 'Create pull request'\n        run: gh pr create -B \"$BRANCH\" -H \"$PR_BRANCH\" --title \"Upgrade to libffi $VERSION\" --body \"Upgraded to libffi $VERSION from .tar.gz at $LIBFFI_URL.\"",
+            "byteSize": 6224
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

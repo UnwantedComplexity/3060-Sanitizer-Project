@@ -1,0 +1,141 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTAxODIxNzU=",
+    "nameWithOwner": "cilynx/rtl88x2bu",
+    "url": "https://github.com/cilynx/rtl88x2bu",
+    "stargazerCount": 1755,
+    "pushedAt": "2026-11-11T22:16:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "5.8.7.1_35809.20191129_COEX20191120-7777",
+      "target": {
+        "oid": "04ed7009bac4b235fe1880ba29e23159f49a6121",
+        "tree": {
+          "oid": "42055661319530bea887569e9c637b7efad29924"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "561faafd0a078dd64b86aa4d45b264c88a83573c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "962163b972dac3dd86477aa9bb1c6296aca137b1"
+        },
+        {
+          "name": "Kconfig",
+          "type": "blob",
+          "oid": "3bdfb3a90364799e8b7170c0bc3c054dd2278412"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "cd4ae6ad88d5edc0f85696bdf1b7bff3266ae45e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "96734a5c64d184c927d1490bab8cae95a1a28da8"
+        },
+        {
+          "name": "clean",
+          "type": "blob",
+          "oid": "7c3fb6071218f38fb3e02dabfc095e712236b7f1"
+        },
+        {
+          "name": "core",
+          "type": "tree",
+          "oid": "7fb958567afc68965dd98f5627e94d4de6561ae5"
+        },
+        {
+          "name": "deploy.sh",
+          "type": "blob",
+          "oid": "f392607980a554efafb8bb2202dfdf2274092788"
+        },
+        {
+          "name": "dkms.conf",
+          "type": "blob",
+          "oid": "a0e544083d1a0930712eca141a948d3eb369a20c"
+        },
+        {
+          "name": "hal",
+          "type": "tree",
+          "oid": "31b55c435d0b5cccdd4435cb11543ea900388336"
+        },
+        {
+          "name": "halmac.mk",
+          "type": "blob",
+          "oid": "22b5203f64927ea2957d4158ae79946e74d90b3d"
+        },
+        {
+          "name": "ifcfg-wlan0",
+          "type": "blob",
+          "oid": "7ecb7ae62c7fb34fbf4686774f408de75554626e"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "bc70e8e8b0990ee4e8619d95672bb6cc68f7e2bb"
+        },
+        {
+          "name": "os_dep",
+          "type": "tree",
+          "oid": "c9f23f7896089c331120ea9693005e47c3fa1f28"
+        },
+        {
+          "name": "platform",
+          "type": "tree",
+          "oid": "0377da1c972eae61eae2724c4403fc4bf6fd11f4"
+        },
+        {
+          "name": "rtl8822b.mk",
+          "type": "blob",
+          "oid": "8197b679caf6618cc7364ba31e7473ee0641f141"
+        },
+        {
+          "name": "runwpa",
+          "type": "blob",
+          "oid": "7d77dea6ed4aa35b482abd4e8e31ce696f3709f4"
+        },
+        {
+          "name": "wlan0dhcp",
+          "type": "blob",
+          "oid": "60433829cfe662dbe2d3451095838b2c2adb6efb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "5515725c85019b08aa2043ffacb904e025e84dda",
+          "object": {
+            "text": "name: Build\n\non: [pull_request]\n\njobs:\n\n  commontasks:\n    runs-on: ubuntu-latest\n    outputs:\n      matrix: ${{ steps.set-matrix.outputs.matrix }}\n    steps:\n    - uses: actions/checkout@v2\n    - name: Avoid 0x0BDA\n      #Find devices that not use 0x0BDA instead of const USB_VENDOR_ID_REALTEK\n      run: grep -c -i \"0x0BDA\" os_dep/linux/usb_intf.c | grep -w 1\n    - name: Find duplicates\n      #Find devices that not use 0x0BDA instead of const USB_VENDOR_ID_REALTEK\n      run: grep -i \"{USB_DEVICE(\" os_dep/linux/usb_intf.c | cut -d ')' -f1 | sort | uniq -cd | wc -c | grep -w 0\n    - name: Get kernel matrix\n      id: set-matrix\n      run: |\n        JSON=$(curl -s https://www.kernel.org/releases.json)\n        VERSIONSARRAY=$(echo $JSON | jq -c '[.releases[] | {version: .version, moniker: .moniker} | select(.moniker != \"linux-next\") | .version]')\n        echo ::set-output name=matrix::${VERSIONSARRAY}\n\n  build:\n    needs: commontasks\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix: \n        version: ${{fromJson(needs.commontasks.outputs.matrix)}}\n        #version: [4.9.248, 4.4.248]\n    steps:\n    - name: install deb packages\n      env: \n        VERSION: ${{matrix.version }}\n      run: |\n        KERNEL_URL=https://kernel.ubuntu.com/~kernel-ppa/mainline/\n        KERNEL_URL_DETAILS=$(wget --quiet -O - ${KERNEL_URL}v${VERSION}/ | grep -A8 \"Build for amd64\\|Test amd64\")\n        ALL_DEB=$(echo \"$KERNEL_URL_DETAILS\" |  grep -m1 'all.deb' | cut -d '\"' -f 2)\n        AMD64_DEB=$(echo \"$KERNEL_URL_DETAILS\" | grep -m1 \"amd64.deb\" | cut -d '\"' -f 2)\n        [  -z \"$ALL_DEB\" ] && exit 1\n        [  -z \"$AMD64_DEB\" ] && exit 2\n        wget -nv ${KERNEL_URL}v${VERSION}/$AMD64_DEB\n        wget -nv ${KERNEL_URL}v${VERSION}/$ALL_DEB\n        sudo dpkg --force-all -i *.deb\n        echo \"KVER=$(echo $ALL_DEB | cut -d '_' -f 2 | rev | cut -c14- | rev)-generic\" >> $GITHUB_ENV\n    - uses: actions/checkout@v2\n    - name: build\n      run: make KVER=$KVER",
+            "byteSize": 1985
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

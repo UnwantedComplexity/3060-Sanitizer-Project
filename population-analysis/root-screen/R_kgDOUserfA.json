@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "R_kgDOUserfA",
+    "nameWithOwner": "bnunu/halo-ce-universal",
+    "url": "https://github.com/bnunu/halo-ce-universal",
+    "stargazerCount": 138,
+    "pushedAt": "2026-10-14T09:56:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "CC0-1.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "9a0fc60acd99e6b69c8913a15ab1c8f6cb1a21e0",
+        "tree": {
+          "oid": "44e2fa798f8e2174e251556071781db31b20633d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "78b36ca0838fc0e4747c102a9b16154d7d481c2b"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "3773b56307316c05917ae19bd210d323bdbdb2c2"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "99b52ba7f4f4208f3501fcb15c087c65588bdc6d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e04521b7d54c55c5597be740279b39fc64737b46"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "d7078466477ea1bac531877da522ee15db2e6923"
+        },
+        {
+          "name": "AUTHORS.md",
+          "type": "blob",
+          "oid": "870122ffdf7f8fd939ffbe3ee20b4b99863a1d9b"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "0e259d42c996742e9e3cba14c677129b2c1b6311"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7ae782cffd220d13862a24d5ac8cc379b537a11f"
+        },
+        {
+          "name": "configure.py",
+          "type": "blob",
+          "oid": "47386207dee9ad3dab29cd055ae643cac4433d06"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "9146185e5451f88bc5a563bf04e929fec05e758b"
+        },
+        {
+          "name": "pgo",
+          "type": "tree",
+          "oid": "f4011d9ca88f58ff830d6f72248c6c28ae0cec7f"
+        },
+        {
+          "name": "port",
+          "type": "tree",
+          "oid": "fe83a13f3dbbc18a9995f868879bc5103d74f69e"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "da367a2c8364507c9519f3fe4664e7bfa508a8bc"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "95cc13fb9457816eb62f8ada7c5773ce3b8c9018"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "b3523e2f49cbc6fae2fd8a34699d66529a7647ee",
+          "object": {
+            "text": "name: Build\n\n# Debug and release builds of the native ports (Linux, Windows, Android) for\n# every pushed commit, uploaded as artifacts. tools/ci_build.py does each\n# build; see it for the options.\n#\n# Kept cheap:\n# - one job per platform builds both configurations, so its set-up (tools,\n#   downloads, caches) is paid once;\n# - compiles go through ccache, whose cache carries over from run to run, so\n#   a commit only recompiles what it changed; downloads (SDL, musl, Gradle,\n#   the Linux build's system root) are cached too;\n# - a newer push to the same branch cancels a run still going;\n# - pushes that only change documentation do not build;\n# - Windows, whose minutes cost twice Linux's, builds only Windows;\n# - artifacts are kept for three days.\n#\n# A successful build of main is also published as a GitHub release, the\n# newest marked latest, so that\n# https://github.com/<repository>/releases/latest/download/<file> always\n# gives the latest build; the last five are kept. Only in\n# cybersecurity/halo-ce-universal: the releases of the bnunu fork hold its\n# Windows launcher, whose download link and update check read the latest\n# release.\non:\n  push:\n    paths-ignore:\n      - \"**.md\"\n  workflow_dispatch:\n    inputs:\n      profile:\n        description: \"Also build the profiling flavour (configure.py --profile) on Linux\"\n        type: boolean\n        default: false\n\nconcurrency:\n  group: build-${{ github.ref }}\n  cancel-in-progress: true\n\npermissions:\n  contents: read\n\nenv:\n  CI_COMPILER_LAUNCHER: ccache\n  CCACHE_DIR: ${{ github.workspace }}/.ccache\n  CCACHE_BASEDIR: ${{ github.workspace }}\n  CCACHE_MAXSIZE: 1G\n\njobs:\n  linux:\n    # Arch Linux has what the build needs as packages: clang 22 (for the\n    # profile-guided optimisation in pgo/), and CMake, pkg-config and\n    # wayland-scanner for the SDL 3 that the portable build brings. The build\n    # links against Debian 11's 32-bit glibc (tools/linux_sysroot.py), not\n    # Arch's, so that it starts on SteamOS and older distributions; Arch's\n    # 32-bit glibc is for the tests.\n    runs-on: ubuntu-24.04\n    container: archlinux:latest\n    timeout-minutes: 40\n    steps:\n      - name: Install the toolchain\n        run: |\n          printf '\\n[multilib]\\nInclude = /etc/pacman.d/mirrorlist\\n' >> /etc/pacman.conf\n          pacman -Syu --noconfirm --needed git zstd python python-pytest ninja ccache \\\n            clang lld gcc lib32-glibc lib32-gcc-libs cmake pkgconf wayland\n\n      - uses: actions/checkout@v4\n\n      - uses: actions/cache@v4\n        with:\n          path: .ccache\n          key: ccache-linux-${{ github.sha }}\n          restore-keys: ccache-linux-\n\n      # the system root and SDL's source, which the build downloads\n      - uses: actions/cache@v4\n        with:\n          path: build/linux/third_party\n          key: linux-third-party-${{ hashFiles('tools/linux_sysroot.py') }}\n\n      - name: Debug\n        run: python tools/ci_build.py linux debug\n\n      # (the profiling build, configure.py --profile, which no other step\n      # compiles: only when a run started by hand asks for it, as it costs a\n      # build of its own)\n      - name: Profile\n        if: github.event_name == 'workflow_dispatch' && inputs.profile\n        run: python tools/ci_build.py linux profile\n\n      - name: Release\n        run: python tools/ci_build.py linux release\n\n      - name: Test\n        run: |\n          python -m pytest -q tools/test_linux_port.py tools/test_host_watch_hash.py tools/test_touch_menu.py tools/harness tools/test_profile.py\n          python tools/test_light_storage.py\n\n      - name: Compile cache\n        run: ccache --show-stats\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: halo-linux-debug\n          path: dist/halo-linux-debug\n          retention-days: 3\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: halo-linux-release\n          path: dist/halo-linux-release\n          retention-days: 3\n\n  android:\n    # The runner image has the Android SDK and NDK, a JDK and CMake.\n    runs-on: ubuntu-24.04\n    timeout-minutes: 40\n    steps:\n      - name: Install the toolchain\n        run: |\n          mkdir -p \"$RUNNER_TEMP/tools\"\n          curl -fsSL -o ninja.zip https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-linux.zip\n          unzip -q ninja.zip -d \"$RUNNER_TEMP/tools\" && rm ninja.zip\n          curl -fsSL https://github.com/ccache/ccache/releases/download/v4.10.2/ccache-4.10.2-linux-x86_64.tar.xz \\\n            | tar -xJ -C \"$RUNNER_TEMP/tools\" --strip-components=1 ccache-4.10.2-linux-x86_64/ccache\n          echo \"$RUNNER_TEMP/tools\" >> \"$GITHUB_PATH\"\n\n      - uses: actions/checkout@v4\n\n      - uses: actions/cache@v4\n        with:\n          path: .ccache\n          key: ccache-android-${{ github.sha }}\n          restore-keys: ccache-android-\n\n      # musl and SDL, which configure.py fetches\n      - uses: actions/cache@v4\n        with:\n          path: build/android/third_party\n          key: android-third-party-${{ hashFiles('tools/android_build.py', 'port/android/patches/**') }}\n\n      - uses: actions/cache@v4\n        with:\n          path: |\n            ~/.gradle/caches\n            ~/.gradle/wrapper\n          key: gradle-${{ hashFiles('port/android/**/*.gradle*', 'port/android/gradle/wrapper/gradle-wrapper.properties') }}\n\n      # the app's signing key, from the ANDROID_KEYSTORE_BASE64 secret (a\n      # keystore, base64) and ANDROID_KEYSTORE_PASSWORD (its password, and\n      # the key's, alias halo): every build signed with it installs over the\n      # one before, as the app's self-updater (Updater.java) needs. Without\n      # them each build is signed with the runner's own debug key.\n      - name: Signing key\n        env:\n          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}\n        run: |\n          if [ -n \"$KEYSTORE\" ]; then\n            printf '%s' \"$KEYSTORE\" | base64 -d > \"$RUNNER_TEMP/halo.keystore\"\n            echo \"HALO_ANDROID_KEYSTORE=$RUNNER_TEMP/halo.keystore\" >> \"$GITHUB_ENV\"\n          else\n            echo \"::warning::no ANDROID_KEYSTORE_BASE64 secret: the Android builds cannot update over each other\"\n          fi\n\n      - name: Debug\n        env:\n          HALO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}\n        run: python3 tools/ci_build.py android debug\n\n      - name: Release\n        env:\n          HALO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}\n        run: python3 tools/ci_build.py android release\n\n      # the touch controls' layout and gyroscope maths (the runner's JDK)\n      - name: Test the touch layout\n        run: python3 tools/test_touch_layout.py\n\n      - name: Compile cache\n        run: ccache --show-stats\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: halo-android-debug\n          path: dist/halo-android-debug\n          retention-days: 3\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: halo-android-release\n          path: dist/halo-android-release\n          retention-days: 3\n\n  windows:\n    # The runner image has LLVM, Python and Visual Studio's x86 libraries and\n    # Windows SDK.\n    runs-on: windows-2025\n    timeout-minutes: 40\n    defaults:\n      run:\n        shell: bash\n    steps:\n      - name: Install the toolchain\n        shell: pwsh\n        run: |\n          Invoke-WebRequest -OutFile ninja.zip https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-win.zip\n          Expand-Archive ninja.zip -DestinationPath \"$env:RUNNER_TEMP\\tools\"\n          Invoke-WebRequest -OutFile ccache.zip https://github.com/ccache/ccache/releases/download/v4.10.2/ccache-4.10.2-windows-x86_64.zip\n          Expand-Archive ccache.zip -DestinationPath $env:RUNNER_TEMP\n          Copy-Item \"$env:RUNNER_TEMP\\ccache-4.10.2-windows-x86_64\\ccache.exe\" \"$env:RUNNER_TEMP\\tools\"\n          Remove-Item ninja.zip, ccache.zip\n          \"$env:RUNNER_TEMP\\tools\" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH\n\n      - uses: actions/checkout@v4\n\n      - uses: actions/cache@v4\n        with:\n          path: .ccache\n          key: ccache-windows-${{ github.sha }}\n          restore-keys: ccache-windows-\n\n      # SDL's development package, which configure.py fetches\n      - uses: actions/cache@v4\n        with:\n          path: build/windows/third_party\n          key: windows-third-party-${{ hashFiles('tools/windows_build.py') }}\n\n      - name: Debug\n        run: python tools/ci_build.py windows debug\n\n      - name: Release\n        run: python tools/ci_build.py windows release\n\n      - name: Test light storage\n        run: python tools/test_light_storage.py\n\n      - name: Compile cache\n        run: ccache --show-stats\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: halo-windows-debug\n          path: dist/halo-windows-debug\n          retention-days: 3\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: halo-windows-release\n          path: dist/halo-windows-release\n          retention-days: 3\n\n      # the PDBs, for crash reports' backtraces (tools/ci_build.py)\n      - uses: actions/upload-artifact@v4\n        with:\n          name: halo-windows-debug-symbols\n          path: dist/halo-windows-debug-symbols\n          retention-days: 3\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: halo-windows-release-symbols\n          path: dist/halo-windows-release-symbols\n          retention-days: 3\n\n  release:\n    # The six builds (and the Windows builds' PDBs) as a release, tagged\n    # build-<run number> and marked latest\n    # (every file keeps its name from release to release, for the README's\n    # latest/download links); then all but the newest five build-* releases\n    # go, tags and all. Only for main, and only when every platform built.\n    needs: [linux, android, windows]\n    if: ${{ github.ref == 'refs/heads/main' && github.repository == 'cybersecurity/halo-ce-universal' }}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 15\n    permissions:\n      contents: write\n    outputs:\n      tag: ${{ steps.publish.outputs.tag }}\n    env:\n      GH_TOKEN: ${{ github.token }}\n      GH_REPO: ${{ github.repository }}\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          pattern: halo-*\n          path: artifacts\n\n      - name: Package\n        run: |\n          mkdir release\n          for build in artifacts/*/; do\n            name=\"$(basename \"$build\")\"\n            (cd \"$build\" && zip -qr \"$GITHUB_WORKSPACE/release/$name.zip\" .)\n          done\n          ls -l release\n\n      - name: Publish\n        id: publish\n        env:\n          MESSAGE: ${{ github.event.head_commit.message }}\n          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}\n          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\n        run: |\n          tag=\"build-$GITHUB_RUN_NUMBER\"\n          subject=\"$(printf '%s' \"${MESSAGE:-manual run}\" | head -n 1)\"\n          printf '%s\\n\\nCommit: %s\\nBuild: %s\\n\\nThe release builds are for playing; the debug builds stop at the first failed assertion and log it.\\n' \\\n            \"$subject\" \"$COMMIT_URL\" \"$RUN_URL\" > notes.md\n          gh release create \"$tag\" release/*.zip --target \"$GITHUB_SHA\" --latest \\\n            --title \"Build $GITHUB_RUN_NUMBER (${GITHUB_SHA:0:7})\" --notes-file notes.md\n          echo \"tag=$tag\" >> \"$GITHUB_OUTPUT\"\n\n      # The Windows builds' executables and PDBs to Sentry, which turns the\n      # crash reports of these builds (port/windows/src/win32_crash.c) into\n      # backtraces with function names and lines. Needs the SENTRY_AUTH_TOKEN\n      # secret: an organization auth token of the Sentry organization, which\n      # names the organization and its region itself. The SENTRY_PROJECT\n      # variable can name the project (its slug), else the id in the DSN of\n      # win32_crash.c; SENTRY_ORG and SENTRY_URL (https://de.sentry.io) are\n      # for a personal token instead. A failed upload does not stop the\n      # release.\n      - name: Upload Windows symbols to Sentry\n        continue-on-error: true\n        env:\n          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}\n          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT || '4512207917744208' }}\n          ORG: ${{ vars.SENTRY_ORG }}\n          URL: ${{ vars.SENTRY_URL }}\n          SENTRY_CLI_VERSION: 2.46.0\n        run: |\n          if [ -z \"$SENTRY_AUTH_TOKEN\" ]; then\n            echo \"::warning::no SENTRY_AUTH_TOKEN secret: crash reports of this build will have no function names\"\n            exit 0\n          fi\n          if [ -n \"$ORG\" ]; then export SENTRY_ORG=\"$ORG\"; fi\n          if [ -n \"$URL\" ]; then export SENTRY_URL=\"$URL\"; fi\n          curl -fsSL -o sentry-cli \"https://github.com/getsentry/sentry-cli/releases/download/$SENTRY_CLI_VERSION/sentry-cli-Linux-x86_64\"\n          chmod +x sentry-cli\n          ./sentry-cli debug-files upload --wait \\\n            artifacts/halo-windows-release artifacts/halo-windows-release-symbols \\\n            artifacts/halo-windows-debug artifacts/halo-windows-debug-symbols\n\n      - name: Keep the last five\n        run: |\n          gh release list --limit 100 --json tagName,createdAt \\\n            --jq '[.[] | select(.tagName | startswith(\"build-\"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |\n          while read -r tag; do\n            gh release delete \"$tag\" --cleanup-tag --yes\n          done\n\n  notify:\n    # A Discord embed for the run, to the DISCORD_WEBHOOK secret (nothing\n    # without it): green when every platform built, red when one did not,\n    # with each platform's result, this run's release (main only), and links\n    # to the latest release's builds.\n    needs: [linux, android, windows, release]\n    if: ${{ !cancelled() }}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - name: Post to Discord\n        env:\n          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}\n          LINUX: ${{ needs.linux.result }}\n          ANDROID: ${{ needs.android.result }}\n          WINDOWS: ${{ needs.windows.result }}\n          RELEASE_TAG: ${{ needs.release.outputs.tag }}\n          SERVER: ${{ github.server_url }}\n          REPOSITORY: ${{ github.repository }}\n          BRANCH: ${{ github.ref_name }}\n          SHA: ${{ github.sha }}\n          ACTOR: ${{ github.actor }}\n          MESSAGE: ${{ github.event.head_commit.message }}\n          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\n          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}\n        run: |\n          if [ -z \"$WEBHOOK\" ]; then\n            echo \"no DISCORD_WEBHOOK secret: nothing to post\"\n            exit 0\n          fi\n          status() {\n            case \"$1\" in\n              success) echo \"\u2705 Built\" ;;\n              failure) echo \"\u274c Failed\" ;;\n              cancelled) echo \"\u23f9\ufe0f Cancelled\" ;;\n              *) echo \"\u2796 Skipped\" ;;\n            esac\n          }\n          if [ \"$LINUX\" = success ] && [ \"$ANDROID\" = success ] && [ \"$WINDOWS\" = success ]; then\n            title=\"Build succeeded\"; color=5763719\n          else\n            title=\"Build failed\"; color=15548997\n          fi\n          latest=\"$SERVER/$REPOSITORY/releases/latest\"\n          downloads=\"[Linux]($latest/download/halo-linux-release.zip) \u00b7 [Windows]($latest/download/halo-windows-release.zip) \u00b7 [Android]($latest/download/halo-android-release.zip) ([all builds]($latest))\"\n          if [ -n \"$RELEASE_TAG\" ]; then\n            release=\"[$RELEASE_TAG]($SERVER/$REPOSITORY/releases/tag/$RELEASE_TAG)\"\n          else\n            release=\"None (only a successful build of main makes one)\"\n          fi\n          subject=\"$(printf '%s' \"${MESSAGE:-manual run}\" | head -n 1 | cut -c1-200)\"\n          jq -n \\\n            --arg title \"$title\" --argjson color \"$color\" --arg url \"$RUN_URL\" \\\n            --arg description \"[\\`${SHA:0:7}\\`]($COMMIT_URL) $subject \u2014 $ACTOR ($BRANCH)\" \\\n            --arg release \"$release\" --arg downloads \"$downloads\" \\\n            --arg linux \"$(status \"$LINUX\")\" --arg windows \"$(status \"$WINDOWS\")\" --arg android \"$(status \"$ANDROID\")\" \\\n            --arg timestamp \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\" \\\n            '{embeds: [{\n              title: $title, url: $url, color: $color, description: $description, timestamp: $timestamp,\n              fields: [\n                {name: \"Linux\", value: $linux, inline: true},\n                {name: \"Windows\", value: $windows, inline: true},\n                {name: \"Android\", value: $android, inline: true},\n                {name: \"Release\", value: $release},\n                {name: \"Latest release builds\", value: $downloads}\n              ]\n            }]}' > payload.json\n          # Discord rate limits webhooks (HTTP 429, with how many seconds to\n          # wait in retry_after): wait and try again, a few times. A post\n          # still limited, or a network or Discord error, is a warning rather\n          # than a failed run; any other answer (a deleted webhook) fails. (At\n          # most 5 tries of 15 seconds and 4 waits of 30: inside the job's 5\n          # minutes.)\n          for attempt in 1 2 3 4 5; do\n            code=$(curl -sS --max-time 15 -o response.json -w '%{http_code}' \\\n              -H \"Content-Type: application/json\" -d @payload.json \"$WEBHOOK\") || code=000\n            case \"$code\" in\n              2??)\n                exit 0\n                ;;\n              429)\n                wait=$(jq -r '.retry_after // 5' response.json 2>/dev/null || echo 5)\n                wait=$(awk -v w=\"$wait\" 'BEGIN { w += 0; if (w < 1) w = 1; if (w > 30) w = 30; printf \"%d\", w + 0.999 }')\n                echo \"Discord is rate limiting the webhook; trying again in ${wait}s (attempt $attempt of 5)\"\n                ;;\n              000|5??)\n                wait=5\n                echo \"Discord answered HTTP $code; trying again in ${wait}s (attempt $attempt of 5)\"\n                ;;\n              *)\n                echo \"::error::Discord answered HTTP $code: $(cat response.json 2>/dev/null)\"\n                exit 1\n                ;;\n            esac\n            [ \"$attempt\" -lt 5 ] && sleep \"$wait\"\n          done\n          echo \"::warning::The Discord post did not go through after 5 attempts (HTTP $code)\"\n",
+            "byteSize": 18281
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "repository": {
+    "id": "R_kgDOJ_nYsQ",
+    "nameWithOwner": "Lesserkuma/GBA_MultiMenu",
+    "url": "https://github.com/Lesserkuma/GBA_MultiMenu",
+    "stargazerCount": 115,
+    "pushedAt": "2026-07-06T13:22:14Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "2a7b04e1ee882b92ba896631b9505837632f284a",
+        "tree": {
+          "oid": "3bf73e5f797ac7d4a576df410331901126b425c4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "18e47b56da6e0ef8adeb161e40bf088751b2a165"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "ddeddc3d5400e78c0968a8c557368540d73baba9"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "04fa33ec9186e44e3bf0de9235856b846737948d"
+        },
+        {
+          "name": "fonts",
+          "type": "tree",
+          "oid": "a1f95ff3e5a3993fceaff865e373defb73d8c282"
+        },
+        {
+          "name": "graphics",
+          "type": "tree",
+          "oid": "d3147bf19bd9c90789b6148dff01f703051c79ab"
+        },
+        {
+          "name": "rom_builder",
+          "type": "tree",
+          "oid": "03dd097c719c3a3f3cc3da902d112ff5e3cbcabe"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "de081ed7d3644220ac2087f0c94514178b30136f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "0c2ce151c0202072849f006cab322d27c4cf2400",
+          "object": {
+            "text": "name: Build release ZIP\n\non:\n  workflow_dispatch:\n    inputs:\n      version:\n        description: 'Version for ZIP filename, e.g. v1.2.3'\n        required: false\n        default: manual\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\njobs:\n  build-gba:\n    name: Build GBA ROM\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Build lk_multimenu.gba with devkitPro\n        run: |\n          docker run --rm \\\n            -v \"${{ github.workspace }}:/workspace\" \\\n            -w /workspace \\\n            devkitpro/devkitarm:latest \\\n            bash -lc 'make clean && make'\n\n      - name: Verify GBA output\n        run: test -f rom_builder/lk_multimenu.gba\n\n      - name: Upload GBA artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: gba-rom\n          path: rom_builder/lk_multimenu.gba\n          if-no-files-found: error\n\n  build-rom-builder:\n    name: Build rom_builder.exe\n    runs-on: windows-latest\n    permissions:\n      contents: read\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Setup Python\n        uses: actions/setup-python@v6\n        with:\n          python-version: '3.12'\n\n      - name: Install PyInstaller\n        run: python -m pip install --upgrade pip pyinstaller\n\n      - name: Build rom_builder.exe\n        run: pyinstaller --noconfirm --clean --onefile --console --name rom_builder rom_builder/rom_builder.py\n\n      - name: Verify EXE output\n        shell: pwsh\n        run: |\n          if (-not (Test-Path \"dist/rom_builder.exe\")) {\n            throw \"dist/rom_builder.exe was not created\"\n          }\n\n      - name: Upload EXE artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: rom-builder-exe\n          path: dist/rom_builder.exe\n          if-no-files-found: error\n\n  package:\n    name: Package ZIP\n    runs-on: windows-latest\n    needs:\n      - build-gba\n      - build-rom-builder\n    permissions:\n      contents: write\n      actions: read\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Download GBA artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: gba-rom\n          path: artifacts/gba\n\n      - name: Download EXE artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: rom-builder-exe\n          path: artifacts/exe\n\n      - name: Determine ZIP name\n        id: package_name\n        shell: pwsh\n        env:\n          EVENT_NAME: ${{ github.event_name }}\n          RELEASE_VERSION: ${{ github.event.release.tag_name }}\n          MANUAL_VERSION: ${{ inputs.version }}\n          REF_NAME: ${{ github.ref_name }}\n        run: |\n          $ErrorActionPreference = \"Stop\"\n\n          if ($env:EVENT_NAME -eq \"release\") {\n            $version = $env:RELEASE_VERSION\n          } else {\n            $version = $env:MANUAL_VERSION\n            if ([string]::IsNullOrWhiteSpace($version)) {\n              $version = $env:REF_NAME\n            }\n          }\n\n          $safeVersion = $version -replace '[^A-Za-z0-9._-]', '_'\n          $zipName = \"lk_multimenu_rom_builder_$safeVersion.zip\"\n          $zipPath = \"release/$zipName\"\n\n          \"version=$safeVersion\" | Out-File -FilePath $env:GITHUB_OUTPUT -Append\n          \"zip_name=$zipName\" | Out-File -FilePath $env:GITHUB_OUTPUT -Append\n          \"zip_path=$zipPath\" | Out-File -FilePath $env:GITHUB_OUTPUT -Append\n\n          Write-Host \"ZIP file: $zipName\"\n\n      - name: Create release ZIP\n        shell: pwsh\n        run: |\n          $ErrorActionPreference = \"Stop\"\n\n          $packageDir = \"package\"\n          $releaseDir = \"release\"\n          $zipPath = \"${{ steps.package_name.outputs.zip_path }}\"\n\n          Remove-Item $packageDir, $releaseDir -Recurse -Force -ErrorAction SilentlyContinue\n          New-Item -ItemType Directory -Force -Path $packageDir, \"$packageDir/roms\", $releaseDir | Out-Null\n\n          Copy-Item \"rom_builder/bg.png\" \"$packageDir/bg.png\" -Force\n          Copy-Item \"rom_builder/rom_builder.py\" \"$packageDir/rom_builder.py\" -Force\n          Copy-Item \"artifacts/gba/lk_multimenu.gba\" \"$packageDir/lk_multimenu.gba\" -Force\n          Copy-Item \"artifacts/exe/rom_builder.exe\" \"$packageDir/rom_builder.exe\" -Force\n\n          if (Test-Path \"rom_builder/roms\") {\n            Copy-Item \"rom_builder/roms/*\" \"$packageDir/roms/\" -Recurse -Force -ErrorAction SilentlyContinue\n          }\n\n          if (-not (Get-ChildItem \"$packageDir/roms\" -Force -ErrorAction SilentlyContinue)) {\n            New-Item -ItemType File -Path \"$packageDir/roms/- ROM files go here -\" -Force | Out-Null\n          }\n\n          Compress-Archive -Path \"$packageDir/*\" -DestinationPath $zipPath -Force\n\n          Write-Host \"ZIP contents:\"\n          Add-Type -AssemblyName System.IO.Compression.FileSystem\n          [System.IO.Compression.ZipFile]::OpenRead($zipPath).Entries.FullName | Sort-Object | ForEach-Object { Write-Host $_ }\n\n      - name: Upload workflow artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ steps.package_name.outputs.zip_name }}\n          path: ${{ steps.package_name.outputs.zip_path }}\n          if-no-files-found: error\n\n      - name: Attach ZIP to GitHub Release\n        if: github.event_name == 'release'\n        shell: pwsh\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: gh release upload '${{ github.event.release.tag_name }}' '${{ steps.package_name.outputs.zip_path }}' --clobber\n",
+            "byteSize": 5538
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

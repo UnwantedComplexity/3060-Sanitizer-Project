@@ -1,0 +1,145 @@
+{
+  "repository": {
+    "id": "R_kgDORpKAMQ",
+    "nameWithOwner": "sysprog21/kbox",
+    "url": "https://github.com/sysprog21/kbox",
+    "stargazerCount": 101,
+    "pushedAt": "2026-09-29T07:49:37Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "86df60a932c826fc147db0a79c2bc5ecd6397f04",
+        "tree": {
+          "oid": "84cf2c7cf822e5317abd73dab6452407f5f87501"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".ci",
+          "type": "tree",
+          "oid": "25c4db120ce81daa3a79962747ba6cd7cafa17ee"
+        },
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "8cdf005cbc09933c439acf41a8f65b745d12007b"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "7c6505a1e0857ba13c66610dc3a33c2b6fe38d52"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c64881eaea9686143680c3b2841101b0a18f743e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "9453641710e29032eea755d6286ee9cd607936e8"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "baf52ffa0b9e7f7eee653ddbfd0aecb43ddb4fb3"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "4b84747020e7e392120de787fd44424308ec0b5b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e8e74a2dddb99998fb07ae8806cdbcd788a35191"
+        },
+        {
+          "name": "configs",
+          "type": "tree",
+          "oid": "2741db978e11391af3eb962779e1fb42e479aa87"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "a8b9aef50450b51099547fb9fa3f0e0a5b14a1d7"
+        },
+        {
+          "name": "externals",
+          "type": "tree",
+          "oid": "5c549480d0ff89452bee9449f78c5b5feb78c004"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "daa0d0e362aedba8e176d8c9dd353534eab9f151"
+        },
+        {
+          "name": "mk",
+          "type": "tree",
+          "oid": "fa9c06501dc5c63592671c21a0b8db7b481ded22"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "60bf86296c341d2f30a15e55275bf5892ea02b73"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a1213f1ceeefeebb3d79969f69ae4bfe1307baf4"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "69400e04385aee281bf304bc795822b86fdf85e3"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "ea9b0972597b28df25263d6c011277c8e89e1a46"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "359693f2e65a600c73180368f76edd4fd7dd4195"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-kbox.yml",
+          "type": "blob",
+          "oid": "6202d6f67db6caa8b1db9e3369e331482fa6bbe3",
+          "object": {
+            "text": "# Build kbox and run full test suite.\n# Zero root required -- everything runs as an unprivileged user.\n#\n# Parallelism (5 independent jobs, 1 sequential):\n#   commit-hygiene  -- Change-Id + subject format (needs full history)\n#   lint            -- clang-format, newline, security, cppcheck (one apt install)\n#   unit-tests      -- no LKL dependency, ASAN/UBSAN\n#   build-kbox      -- fetches LKL, compiles kbox + guest/stress bins, builds rootfs\n#   oci-image-import -- pulls nginx:alpine via mkrootfs.sh --image, validates the\n#                       libext2fs-based ownership rewrite\n#   integration     -- needs build-kbox artifacts, runs integration + stress tests\n#\n# All independent jobs run in parallel. integration-tests waits for build-kbox only.\nname: Build and Test\n\non:\n  push:\n    branches: [main, infrastructure]\n  pull_request:\n    branches: [main]\n\njobs:\n  # ---- Commit hygiene: Change-Id + subject format ----\n  commit-hygiene:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout (full history for commit validation)\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n\n      - name: Validate commit log\n        env:\n          EVENT_NAME: ${{ github.event_name }}\n          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}\n          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n          PUSH_BEFORE_SHA: ${{ github.event.before }}\n          PUSH_HEAD_SHA: ${{ github.sha }}\n        run: |\n          range=\n          if [ \"$EVENT_NAME\" = \"pull_request\" ]; then\n            range=\"${PR_BASE_SHA}..${PR_HEAD_SHA}\"\n          elif [ -n \"$PUSH_BEFORE_SHA\" ] && [ \"$PUSH_BEFORE_SHA\" != \"0000000000000000000000000000000000000000\" ]; then\n            range=\"${PUSH_BEFORE_SHA}..${PUSH_HEAD_SHA}\"\n          fi\n\n          if [ -n \"$range\" ]; then\n            scripts/check-commitlog.sh --range \"$range\"\n          else\n            scripts/check-commitlog.sh\n          fi\n\n  # ---- Lint: formatting + static analysis (consolidated, one apt install) ----\n  lint:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Cache apt packages\n        uses: actions/cache@v5\n        with:\n          path: ~/apt-cache\n          key: apt-lint-${{ runner.os }}-${{ hashFiles('.github/workflows/build-kbox.yml') }}\n      - name: Install tools\n        run: |\n          mkdir -p ~/apt-cache\n          sudo apt-get update\n          sudo apt-get install -y -o Dir::Cache::Archives=$HOME/apt-cache \\\n            clang-format-20 cppcheck\n\n      - name: Check trailing newline\n        run: .ci/check-newline.sh\n\n      - name: Check clang-format\n        run: .ci/check-format.sh\n\n      - name: Security checks\n        run: .ci/check-security.sh\n\n      - name: Static analysis (cppcheck)\n        run: .ci/check-cppcheck.sh\n\n  # ---- Unit tests: no LKL dependency, fast ----\n  unit-tests:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Run unit tests (ASAN/UBSAN)\n        run: make check-unit\n\n  # ---- Build kbox + prepare rootfs ----\n  build-kbox:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Cache apt packages\n        uses: actions/cache@v5\n        with:\n          path: ~/apt-cache\n          key: apt-build-${{ runner.os }}-${{ hashFiles('.github/workflows/build-kbox.yml') }}\n      - name: Install dependencies\n        run: |\n          mkdir -p ~/apt-cache\n          sudo apt-get update\n          sudo apt-get install -y -o Dir::Cache::Archives=$HOME/apt-cache \\\n            e2fsprogs\n\n      - name: Fetch prebuilt LKL\n        run: ./scripts/fetch-lkl.sh\n\n      - name: Cache rootfs\n        id: cache-rootfs\n        uses: actions/cache@v5\n        with:\n          path: |\n            alpine.ext4\n            deps/\n          key: rootfs-${{ hashFiles('scripts/alpine-sha256.txt', 'scripts/common.sh', 'scripts/mkrootfs.sh', 'tests/guest/*.c', 'tests/stress/*.c', 'Makefile') }}\n\n      - name: Configure (defconfig)\n        run: make defconfig\n\n      - name: Build kbox (release)\n        run: make BUILD=release -j$(nproc)\n\n      - name: Build guest and stress binaries\n        run: make guest-bins stress-bins\n\n      - name: Build rootfs image\n        if: steps.cache-rootfs.outputs.cache-hit != 'true'\n        run: make rootfs\n\n      - name: Upload build artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: kbox-build\n          retention-days: 1\n          path: |\n            kbox\n            alpine.ext4\n            tests/guest/*-test\n            tests/stress/*\n            !tests/stress/*.c\n\n  # ---- OCI image import: pull nginx:alpine, validate ownership rewrite ----\n  # Exercises scripts/oci-pull.py + tools/oci-chown end-to-end. nginx:alpine\n  # has multi-layer pulls and a /etc/passwd entry for \"nginx\" (uid=101) even\n  # though its tar headers are 0:0; the rewrite must restore the on-disk\n  # owner to 0 (vs the invoking user's UID that mke2fs -d would inherit).\n  oci-image-import:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Cache apt packages\n        uses: actions/cache@v5\n        with:\n          path: ~/apt-cache\n          key: apt-oci-${{ runner.os }}-${{ hashFiles('.github/workflows/build-kbox.yml') }}\n      - name: Install dependencies\n        run: |\n          mkdir -p ~/apt-cache\n          sudo apt-get update\n          sudo apt-get install -y -o Dir::Cache::Archives=$HOME/apt-cache \\\n            e2fsprogs libext2fs-dev\n\n      - name: Build oci-chown helper\n        run: make -C tools/oci-chown\n\n      - name: Pull nginx:alpine with --rewrite-uid\n        run: |\n          # pipefail: don't let `tee` mask a mkrootfs.sh failure.\n          # nounset: catch any typo'd $VAR before it silently expands to \"\".\n          set -euo pipefail\n          ROOTFS=/tmp/nginx-oci.ext4 ./scripts/mkrootfs.sh \\\n            --image=docker://nginx:alpine \\\n            --rewrite-uid \\\n            256 2>&1 | tee /tmp/mkrootfs.log\n\n          # Helper must report at least one inode rewrite; without it the\n          # mke2fs-inherited invoking-user UID would silently leak through.\n          if ! grep -qE \"rewrote [1-9][0-9]* inode\" /tmp/mkrootfs.log; then\n            echo \"::error::oci-chown reported no inode rewrites\"\n            exit 1\n          fi\n\n      - name: Verify ownership round-trip\n        run: |\n          # /etc/nginx/nginx.conf is a stable file in nginx:alpine. Its tar\n          # header is uid=0/gid=0, so a successful rewrite ends at User=0.\n          # Without --rewrite-uid the inode would carry the runner's UID.\n          # debugfs format: \"User:     N   Group:     M   Project:     P ...\"\n          STAT=$(printf \"stat /etc/nginx/nginx.conf\\n\" \\\n            | debugfs /tmp/nginx-oci.ext4 2>/dev/null \\\n            | awk '/^User:/ {print $2 \" \" $4; exit}')\n          OWNER=$(echo \"$STAT\" | awk '{print $1}')\n          GROUP=$(echo \"$STAT\" | awk '{print $2}')\n          echo \"/etc/nginx/nginx.conf User=$OWNER Group=$GROUP\"\n          if [ \"$OWNER\" != \"0\" ] || [ \"$GROUP\" != \"0\" ]; then\n            echo \"::error::expected User=0/Group=0, got User=$OWNER/Group=$GROUP\"\n            exit 1\n          fi\n\n          # Mode bits must survive the rewrite. /usr/sbin/nginx is +x (mode 0755).\n          MODE=$(printf \"stat /usr/sbin/nginx\\n\" \\\n            | debugfs /tmp/nginx-oci.ext4 2>/dev/null \\\n            | awk '/^Inode:/ {for (i=1;i<=NF;i++) if ($i==\"Mode:\") print $(i+1); exit}')\n          echo \"/usr/sbin/nginx Mode=$MODE\"\n          if [ \"$MODE\" != \"0755\" ]; then\n            echo \"::error::expected /usr/sbin/nginx mode 0755, got $MODE\"\n            exit 1\n          fi\n\n  # ---- Integration + stress tests: needs kbox binary + rootfs ----\n  integration-tests:\n    needs: build-kbox\n    runs-on: ubuntu-24.04\n    timeout-minutes: 15\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Download build artifacts\n        uses: actions/download-artifact@v8\n        with:\n          name: kbox-build\n\n      - name: Restore permissions\n        run: |\n          chmod +x kbox\n          chmod +x tests/guest/*-test 2>/dev/null || true\n          chmod +x tests/stress/* 2>/dev/null || true\n\n      - name: Integration tests\n        run: ./scripts/run-tests.sh ./kbox alpine.ext4\n\n      - name: Stress tests\n        run: ./scripts/run-stress.sh ./kbox alpine.ext4\n        env:\n          STRESS_TIMEOUT: 120\n",
+            "byteSize": 8489
+          }
+        },
+        {
+          "name": "build-lkl.yml",
+          "type": "blob",
+          "oid": "b8480766cbbb4217183206885232497b5581b9fb",
+          "object": {
+            "text": "# Build prebuilt liblkl.a and publish to lkl-nightly release.\n#\n# Schedule: nightly at 00:30 UTC (08:30 TST) so results land by start\n# of Taiwan workday during GitHub Actions off-peak (US evening).\n# Skips build if upstream LKL HEAD has not changed since the last\n# successful publish.\n#\n# The lkl-nightly release on sysprog21/kbox always contains exactly\n# one x86_64, one aarch64 tarball and one riscv64 (the latest build).\nname: Build LKL (nightly)\n\non:\n  schedule:\n    - cron: '30 0 * * *'\n  workflow_dispatch:\n    inputs:\n      force:\n        description: 'Force rebuild even if upstream is unchanged'\n        type: boolean\n        default: false\n\nconcurrency:\n  group: lkl-nightly\n  cancel-in-progress: false\n\nenv:\n  LKL_UPSTREAM: lkl/linux\n  KBOX_REPO: ${{ github.repository }}\n  NIGHTLY_TAG: lkl-nightly\n\njobs:\n  # ---- Check whether upstream LKL has new commits ----\n  check-upstream:\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: read\n    outputs:\n      lkl_commit: ${{ steps.head.outputs.commit }}\n      yml_hash: ${{ steps.compare.outputs.yml_hash }}\n      needs_build: ${{ steps.compare.outputs.needs_build }}\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v6\n\n      - name: Get upstream LKL HEAD\n        id: head\n        run: |\n          COMMIT=$(git ls-remote \"https://github.com/${{ env.LKL_UPSTREAM }}.git\" HEAD | awk '{print $1}')\n          if [ -z \"$COMMIT\" ]; then\n            echo \"::error::Failed to resolve upstream LKL HEAD\"\n            exit 1\n          fi\n          echo \"commit=${COMMIT}\" >> \"$GITHUB_OUTPUT\"\n          echo \"Upstream LKL HEAD: ${COMMIT}\"\n\n      - name: Compare with last published build\n        id: compare\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          CURRENT_YML=$(sha256sum .github/workflows/build-lkl.yml | awk '{print $1}')\n          echo \"yml_hash=${CURRENT_YML}\" >> \"$GITHUB_OUTPUT\"\n\n          if [ \"${{ inputs.force }}\" = \"true\" ]; then\n            echo \"needs_build=true\" >> \"$GITHUB_OUTPUT\"\n            echo \"Forced rebuild requested.\"\n            exit 0\n          fi\n\n          # Fetch BUILD_INFO from existing nightly release.\n          LAST_RELEASE=$(gh release view \"${{ env.NIGHTLY_TAG }}\" \\\n            --repo \"${{ env.KBOX_REPO }}\" \\\n            --json body --jq '.body' 2>/dev/null) || LAST_RELEASE=\"\"\n\n          LAST_COMMIT=$(echo \"$LAST_RELEASE\" \\\n            | grep -oP 'commit=\\K[0-9a-f]+' | head -1) || LAST_COMMIT=\"\"\n\n          LAST_YML=$(echo \"$LAST_RELEASE\" \\\n            | grep -oP 'yml_hash=\\K[0-9a-f]+' | head -1) || LAST_YML=\"\"\n\n          CURRENT_COMMIT=\"${{ steps.head.outputs.commit }}\"\n\n          if [ \"$LAST_COMMIT\" != \"$CURRENT_COMMIT\" ]; then\n            echo \"needs_build=true\" >> \"$GITHUB_OUTPUT\"\n            echo \"New upstream commit: ${CURRENT_COMMIT} (was: ${LAST_COMMIT:-none})\"\n          elif [ \"$LAST_YML\" != \"$CURRENT_YML\" ]; then\n            echo \"needs_build=true\" >> \"$GITHUB_OUTPUT\"\n            echo \"build-lkl.yml was changed\"\n          else\n            echo \"needs_build=false\" >> \"$GITHUB_OUTPUT\"\n            echo \"Upstream unchanged (${CURRENT_COMMIT}) and the build script unchanged. Skipping build.\"\n          fi\n\n  # ---- Build x86_64, aarch64 and riscv64 in parallel ----\n  build:\n    needs: check-upstream\n    if: needs.check-upstream.outputs.needs_build == 'true'\n    permissions:\n      contents: read\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: x86_64\n            runner: ubuntu-24.04\n          - arch: aarch64\n            runner: ubuntu-24.04-arm\n          - arch: riscv64\n            runner: ubuntu-24.04-riscv\n    runs-on: ${{ matrix.runner }}\n    timeout-minutes: 360\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Cache apt packages\n        uses: actions/cache@v5\n        with:\n          path: ~/apt-cache\n          key: apt-lkl-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('.github/workflows/build-lkl.yml') }}\n      - name: Install build dependencies\n        run: |\n          mkdir -p ~/apt-cache\n          sudo apt-get update\n          sudo apt-get install -y -o Dir::Cache::Archives=$HOME/apt-cache \\\n            build-essential flex bison bc libelf-dev\n\n      - name: Build LKL from source\n        env:\n          LKL_REF: ${{ needs.check-upstream.outputs.lkl_commit }}\n        run: make build-lkl\n\n      - name: Package\n        run: |\n          tar czf liblkl-${{ matrix.arch }}.tar.gz -C lkl-${{ matrix.arch }}/ .\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: lkl-${{ matrix.arch }}\n          path: liblkl-${{ matrix.arch }}.tar.gz\n          retention-days: 3\n\n  # ---- Publish: replace lkl-nightly release with latest artifacts ----\n  publish-nightly:\n    needs: [check-upstream, build]\n    if: needs.check-upstream.outputs.needs_build == 'true'\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          path: dist/\n          merge-multiple: true\n\n      - name: Publish nightly release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          LKL_COMMIT=\"${{ needs.check-upstream.outputs.lkl_commit }}\"\n          YML_HASH=\"${{ needs.check-upstream.outputs.yml_hash }}\"\n          BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)\n\n          cat > /tmp/release-notes.md <<EOF\n          Nightly prebuilt liblkl.a for kbox.\n\n          commit=${LKL_COMMIT}\n          yml_hash=${YML_HASH}\n          date=${BUILD_DATE}\n          upstream=https://github.com/${{ env.LKL_UPSTREAM }}/commit/${LKL_COMMIT}\n\n          Contains: liblkl-x86_64.tar.gz, liblkl-aarch64.tar.gz, liblkl-riscv64.tar.gz\n          Each tarball includes: liblkl.a, lkl.h, autoconf.h, vmlinux-gdb.py,\n          BUILD_INFO, sha256sums.txt\n          EOF\n\n          # Delete-then-create is atomic enough: both build jobs succeeded,\n          # and the concurrency group prevents overlapping runs.\n          gh release delete \"${{ env.NIGHTLY_TAG }}\" \\\n            --repo \"${{ env.KBOX_REPO }}\" \\\n            --yes --cleanup-tag 2>/dev/null || true\n\n          gh release create \"${{ env.NIGHTLY_TAG }}\" \\\n            --repo \"${{ env.KBOX_REPO }}\" \\\n            --title \"LKL nightly (${BUILD_DATE})\" \\\n            --notes-file /tmp/release-notes.md \\\n            --prerelease \\\n            dist/liblkl-x86_64.tar.gz \\\n            dist/liblkl-aarch64.tar.gz \\\n            dist/liblkl-riscv64.tar.gz\n",
+            "byteSize": 6513
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

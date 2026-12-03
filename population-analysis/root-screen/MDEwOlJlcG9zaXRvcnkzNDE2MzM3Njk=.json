@@ -1,0 +1,143 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNDE2MzM3Njk=",
+    "nameWithOwner": "tpm2-software/tpm2-openssl",
+    "url": "https://github.com/tpm2-software/tpm2-openssl",
+    "stargazerCount": 132,
+    "pushedAt": "2026-09-10T14:14:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b3da8eb80a918eb9e5212031c15d12fd6ab5a102",
+        "tree": {
+          "oid": "58ac00292711cd408f65cc343301928cf0e3eac1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".cirrus.yml",
+          "type": "blob",
+          "oid": "003da4a018326db9e4079ec691c312602e8c1ef4"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7640988271d73f3ecdbe4e330cdff93c26cfe0b9"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "146bef928e295abc45d93878a2dfc78fef2ff638"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e9f672f07fcf6def5c640244866b622809373578"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "c5311418b0cafee9cefd407bf51aa4649b622663"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b3c7ffc8c0d6d7632a20be562cd817cd6fb16811"
+        },
+        {
+          "name": "bootstrap",
+          "type": "blob",
+          "oid": "4163e3f68db289d1a431c13cb7574e3ab82483a0"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "d01857ed7ebd5e8a26c453bfdb1a0b916618f225"
+        },
+        {
+          "name": "dependencies.props",
+          "type": "blob",
+          "oid": "a748c440bcc3ab12beace7d14b384762f35326cb"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "02b804a71153b624eac79c83d0a530c37e5f20a9"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "34ee542f2beb67292d28cce3dfefb0012f12d5f4"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "c061b8a62360258a10af97f00f2357568caa96f1"
+        },
+        {
+          "name": "tpm2-openssl.sln",
+          "type": "blob",
+          "oid": "7e0c74896a54770eb6eeeb287c514272d8755804"
+        },
+        {
+          "name": "tpm2-openssl.vcxproj",
+          "type": "blob",
+          "oid": "8cce9761ebdd1e7dbfa817d02e8c25ad3eabfda1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "clang-asan-check.yml",
+          "type": "blob",
+          "oid": "c46d58a5af1b0c2387d05680a5e2cc0f279fb9b7",
+          "object": {
+            "text": "name: clang-asan-check\non:\n  push:\n  pull_request:\n  schedule:\n    # Execute a weekly build on Monday at 2AM UTC\n    - cron: \"0 2 * * 1\"\nenv:\n  IBMSWTPM_VER: rev183-2024-08-02\n  # sha1 is not tested by default because Fedora 41+ does not support it\n  TPM2_TEST_HASHES: \"sha1 sha256 sha384 sha512\"\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        branch: [openssl-3.0, openssl-3.5, master]\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install --yes curl autoconf-archive libtss2-dev libtss2-tcti-tabrmd0 tpm2-abrmd tpm2-tools\n\n      - name: Build TPM2 simulator\n        run: |\n          curl -Ls https://github.com/kgoldman/ibmswtpm2/archive/refs/tags/$IBMSWTPM_VER.tar.gz | tar xz\n          cd ibmswtpm2-$IBMSWTPM_VER/src\n          make\n\n      - name: Build openssl\n        run: |\n          wget --no-verbose https://github.com/openssl/openssl/archive/$BRANCH.zip\n          unzip -q $BRANCH.zip\n          cd openssl-$BRANCH\n          # avoid confusion between various versions installed\n          sed -i 's/^SHLIB_VERSION=.*/SHLIB_VERSION=99/' VERSION.dat\n          # disable all unnecessary features, with deprecated functions\n          ./Configure linux-x86_64-clang enable-asan no-aria no-async \\\n                      no-autoload-config no-bf no-blake2 no-cast no-chacha \\\n                      no-comp no-ct no-dgram no-ec2m \\\n                      no-filenames no-fips no-fips-securitychecks no-gost no-idea \\\n                      no-ktls no-makedepend no-md4 no-multiblock \\\n                      no-ocb no-poly1305 no-psk no-rc2 no-rc4 no-rfc3779 \\\n                      no-rmd160 no-seed no-siphash no-siv no-sm3 no-sm4 \\\n                      no-srtp no-ssl3-method no-tests no-ts no-whirlpool\n          make build_sw\n          sudo make install_sw install_ssldirs\n\n        env:\n          BRANCH: ${{ matrix.branch }}\n\n      - name: Configure tpm2-openssl\n        run: |\n          ./bootstrap\n          ./configure CC=clang PKG_CONFIG_PATH=/usr/local/lib64/pkgconfig \\\n              --enable-op-digest --enable-op-cipher --enable-asan --enable-debug\n\n      - name: Build tpm2-openssl\n        run: |\n          make\n          sudo make install\n\n      - name: Start TPM2 simulator\n        run: |\n          export DBUS_SESSION_BUS_ADDRESS=`dbus-daemon --session --print-address --fork`\n          echo \"DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS\" >> $GITHUB_ENV\n          ibmswtpm2-$IBMSWTPM_VER/src/tpm_server &\n          timeout 20 bash -c 'until printf \"\" 2>>/dev/null >>/dev/tcp/$0/$1; do sleep 1; done' localhost 2321\n          tpm2-abrmd --session --tcti mssim:host=localhost,port=2321 &\n          echo \"TCTI_ADDRESS=tabrmd:bus_name=com.intel.tss2.Tabrmd,bus_type=session\" >> $GITHUB_ENV\n          sleep 1\n\n      - name: Run tests\n        run: |\n          openssl version\n          tpm2_getcap properties-fixed | head -n 20\n          make check\n        env:\n          LD_LIBRARY_PATH: /usr/local/lib64\n          TPM2TOOLS_TCTI: ${{ env.TCTI_ADDRESS }}\n          TPM2OPENSSL_TCTI: ${{ env.TCTI_ADDRESS }}\n\n      - name: Archive log files\n        if: ${{ success() || failure() }}\n        uses: actions/upload-artifact@v7\n        with:\n          name: test-report-clang-${{ matrix.branch }}\n          path: |\n            *.log\n            test/*.log\n            test/*/*.log\n",
+            "byteSize": 3449
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "ea9fc0d997823ba81fa8102a1a5bbea4db6105cf",
+          "object": {
+            "text": "name: \"CodeQL\"\non:\n  push:\n  pull_request:\n  schedule:\n    - cron: \"31 0 * * 1\"\n\njobs:\n  analyze:\n    name: Analyze\n    runs-on: ubuntu-24.04\n    permissions:\n      actions: read\n      contents: read\n      security-events: write\n\n    strategy:\n      fail-fast: false\n      matrix:\n        language: [cpp]\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Install Packages\n        run: |\n          sudo apt-get update\n          sudo apt-get install --yes autoconf-archive libtss2-dev\n\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v4\n        with:\n          languages: ${{ matrix.language }}\n          queries: +security-and-quality\n\n      - name: Autobuild\n        uses: github/codeql-action/autobuild@v4\n\n      - name: Perform CodeQL Analysis\n        uses: github/codeql-action/analyze@v4\n        with:\n          category: \"/language:${{ matrix.language }}\"\n",
+            "byteSize": 919
+          }
+        },
+        {
+          "name": "coverity-scan.yml",
+          "type": "blob",
+          "oid": "95b06537e6e1a76a53aa1a20880a1ad77fa1d903",
+          "object": {
+            "text": "name: coverity-scan\non:\n  # the number of builds is limited\n  push:\n    branches:\n      - \"master\"\n\njobs:\n  latest:\n    if: github.repository == 'tpm2-software/tpm2-openssl'\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install --yes autoconf-archive libtss2-dev\n\n      - name: Download Coverity Build Tool\n        run: |\n          wget -q https://scan.coverity.com/download/cxx/linux64 --post-data \"token=$TOKEN&project=tpm2-openssl\" -O cov-analysis-linux64.tar.gz\n          mkdir cov-analysis-linux64\n          tar xzf cov-analysis-linux64.tar.gz --strip 1 -C cov-analysis-linux64\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n\n      - name: Configure tpm2-openssl\n        run: |\n          ./bootstrap\n          ./configure --enable-op-digest --enable-op-cipher\n\n      - name: Build tpm2-openssl with cov-build\n        run: |\n          export PATH=$GITHUB_WORKSPACE/cov-analysis-linux64/bin:$PATH\n          cov-build --dir cov-int make\n\n      - name: Submit the result to Coverity Scan\n        run: |\n          tar czvf tpm2-openssl-scan.tgz cov-int\n          curl \\\n            --form token=$TOKEN \\\n            --form email=$EMAIL \\\n            --form file=@tpm2-openssl-scan.tgz \\\n            --form version=master \\\n            --form description=\"$GITHUB_SHA\" \\\n            https://scan.coverity.com/builds?project=tpm2-openssl\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n          EMAIL: ${{ secrets.COVERITY_SUBMISSION_EMAIL }}\n",
+            "byteSize": 1606
+          }
+        },
+        {
+          "name": "gcc-distcheck.yml",
+          "type": "blob",
+          "oid": "5b5f317547f8616f3df59a47f23834409e0cf42d",
+          "object": {
+            "text": "name: gcc-distcheck\non: [push, pull_request]\nenv:\n  IBMSWTPM_VER: rev183-2024-08-02\n  # sha1 is not tested by default because Fedora 41+ does not support it\n  TPM2_TEST_HASHES: \"sha1 sha256 sha384 sha512\"\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n          sudo apt-get update\n          sudo apt-get install --yes curl autoconf-archive lcov libtss2-dev libtss2-tcti-tabrmd0 tpm2-abrmd tpm2-tools\n\n      - name: Build TPM2 simulator\n        run: |\n          curl -Ls https://github.com/kgoldman/ibmswtpm2/archive/refs/tags/$IBMSWTPM_VER.tar.gz | tar xz\n          cd ibmswtpm2-$IBMSWTPM_VER/src\n          make\n\n      - name: Configure tpm2-openssl\n        run: |\n          ./bootstrap\n          ./configure CC=gcc --enable-op-digest --enable-op-cipher --enable-code-coverage --enable-debug\n\n      - name: Build tpm2-openssl\n        run: |\n          make\n          sudo make install\n\n      - name: Start TPM2 simulator\n        run: |\n          export DBUS_SESSION_BUS_ADDRESS=`dbus-daemon --session --print-address --fork`\n          echo \"DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS\" >> $GITHUB_ENV\n          ibmswtpm2-$IBMSWTPM_VER/src/tpm_server &\n          timeout 20 bash -c 'until printf \"\" 2>>/dev/null >>/dev/tcp/$0/$1; do sleep 1; done' localhost 2321\n          tpm2-abrmd --session --tcti mssim:host=localhost,port=2321 &\n          echo \"TCTI_ADDRESS=tabrmd:bus_name=com.intel.tss2.Tabrmd,bus_type=session\" >> $GITHUB_ENV\n          sleep 1\n\n      - name: Check code coverage\n        run: |\n          openssl version\n          tpm2_getcap properties-fixed | head -n 20\n          make check-code-coverage\n        env:\n          TPM2TOOLS_TCTI: ${{ env.TCTI_ADDRESS }}\n          TPM2OPENSSL_TCTI: ${{ env.TCTI_ADDRESS }}\n\n      - name: Submit code coverage\n        uses: codecov/codecov-action@v5\n        with:\n          token: ${{ secrets.CODECOV_TOKEN }}\n          verbose: true\n\n      - name: Check the distribution\n        # AM_DISTCHECK_CONFIGURE_FLAGS are not ready for clang and asan\n        run: |\n          make distcheck\n        env:\n          TPM2TOOLS_TCTI: ${{ env.TCTI_ADDRESS }}\n          TPM2OPENSSL_TCTI: ${{ env.TCTI_ADDRESS }}\n\n      - name: Archive log files\n        if: ${{ success() || failure() }}\n        uses: actions/upload-artifact@v7\n        with:\n          name: test-report-gcc\n          path: |\n            *.log\n            test/*.log\n            test/*/*.log\n            tpm2-openssl-*/_build/sub/test/*.log\n            tpm2-openssl-*/_build/sub/test/*/*.log\n",
+            "byteSize": 2583
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

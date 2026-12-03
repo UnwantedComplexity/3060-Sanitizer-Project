@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxODIyMjg1Mzc=",
+    "nameWithOwner": "ctag-fh-kiel/ctag-straempler",
+    "url": "https://github.com/ctag-fh-kiel/ctag-straempler",
+    "stargazerCount": 140,
+    "pushedAt": "2026-07-07T07:07:35Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "67b9b142d3812529d7c446bf4dd668b4033f1d12",
+        "tree": {
+          "oid": "707b960ad2ceb385e21ee9f25a0ba3c080237d13"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ffc0697a8bc1c14e8a1d1b6df4c4640c42e63f79"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d1a7d915f28aaa565cd74b1098a1cdc5124de8ca"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "382f47647300ee1d79c7481f9356448935adb997"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "268ae481c66d84cec24256694f9282b67795ebd6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "370f3fa65812faa0193b5fc00dad370384dfd182"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "b63260d26bf02a1f35c29463cfee888596cf80ca"
+        },
+        {
+          "name": "bootlogo",
+          "type": "tree",
+          "oid": "a167dc4335f7c2a1ffd9aef1a3be06fe3baf0ebc"
+        },
+        {
+          "name": "components",
+          "type": "tree",
+          "oid": "2f55c5277dd95516f701668025f9b652b438e353"
+        },
+        {
+          "name": "hardware",
+          "type": "tree",
+          "oid": "a7d6df7941b249dd778aaf3cef7a9977b67a8a8d"
+        },
+        {
+          "name": "main",
+          "type": "tree",
+          "oid": "d8e0497bb1c01babec68d16701ee2bab2a28de36"
+        },
+        {
+          "name": "partitions.csv",
+          "type": "blob",
+          "oid": "e31cbb858032efba9409f92074e2e0969e8b0e15"
+        },
+        {
+          "name": "readme.md",
+          "type": "blob",
+          "oid": "d6bf6d50b68ecb632acc8ac5602259a32963854b"
+        },
+        {
+          "name": "sdkconfig.defaults",
+          "type": "blob",
+          "oid": "adcb2d3bcfddf39e4a28705f5fcdd04282e31183"
+        },
+        {
+          "name": "strampler_version.h.in",
+          "type": "blob",
+          "oid": "e432ca6a2dab3c4517aac1b609deda95ac09e899"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "draft-release.yml",
+          "type": "blob",
+          "oid": "2273b3bee94918a0cb009633d2199927ffba304d",
+          "object": {
+            "text": "name: draft-release\n\non:\n  push:\n    branches:\n      - master\n      - dev\n  pull_request:\n    branches:\n      - master\n      - dev\n\njobs:\n  build:\n\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout repository and submodules\n        uses: actions/checkout@v2\n        with:\n          submodules: recursive\n          fetch-depth: 0\n      - name: Build binaries\n        uses: ctag-fh-kiel/esp-idf-action@strampler\n      - name: Archive binaries\n        run: |\n          zip --junk-paths binaries build/*.bin build/bootloader/*.bin build/partition_table/*.bin\n      - name: Create Release\n        id: create_release\n        uses: actions/create-release@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          tag_name: ${{ github.sha }}\n          release_name: Bleeding-edge-${{ github.sha }}\n          body: |\n            This is a draft-release, it may not be functional, use at own risk, know what you do!\n          draft: true\n          prerelease: true\n      - name: Upload Release Asset\n        id: upload-release-asset\n        uses: actions/upload-release-asset@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ steps.create_release.outputs.upload_url }} # This pulls from the CREATE RELEASE step above, referencing it's ID to get its outputs object, which include a `upload_url`. See this blog post for more info: https://jasonet.co/posts/new-features-of-github-actions/#passing-data-to-future-steps\n          asset_path: ./binaries.zip\n          asset_name: binaries.zip\n          asset_content_type: application/zip",
+            "byteSize": 1626
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# The following lines of boilerplate have to be in your project's CMakeLists\n# in this exact order for cmake to work correctly\ncmake_minimum_required(VERSION 3.13)\n\n# pull in idf specific items, config vars etc.\ninclude($ENV{IDF_PATH}/tools/cmake/project.cmake)\n\nproject(ctag-straempler)\n\n# generate include definitions for hw + fw version\n#execute_process(\n#        COMMAND bash -c \"git describe --tags --abbrev=4\"\n#        OUTPUT_VARIABLE STRAMPLER_FW)\n#string(STRIP ${STRAMPLER_FW} STRAMPLER_FW)\nset(STRAMPLER_FW ${PROJECT_VER}) # uses idf derived project version (also from git)\nconfigure_file(${CMAKE_SOURCE_DIR}/strampler_version.h.in ${CMAKE_BINARY_DIR}/gen_include/strampler_version.h @ONLY)\nidf_build_set_property(INCLUDE_DIRECTORIES ${CMAKE_BINARY_DIR}/gen_include APPEND)\n",
+      "byteSize": 783
+    }
+  }
+}

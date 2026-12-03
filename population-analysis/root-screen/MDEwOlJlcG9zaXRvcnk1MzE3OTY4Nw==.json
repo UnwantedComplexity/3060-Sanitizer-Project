@@ -1,0 +1,146 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1MzE3OTY4Nw==",
+    "nameWithOwner": "OpenAMP/libmetal",
+    "url": "https://github.com/OpenAMP/libmetal",
+    "stargazerCount": 362,
+    "pushedAt": "2026-11-10T09:37:23Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "491c99e337efccc8be6c187bee6321f3d72e2eb9",
+        "tree": {
+          "oid": "a175cd90696f9add11d8b4f47f3f37913863eb01"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".checkpatch.conf",
+          "type": "blob",
+          "oid": "204bbdc5fea1171fb747e6a4f697efe2e8cca479"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a40ff117ab9b76f6bcc972f669bb436bb3d9cbb0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "63a3ccdbdf577f91279b5928dd0d9050109a56e9"
+        },
+        {
+          "name": ".gitlint",
+          "type": "blob",
+          "oid": "92d9e1b8db145a9bfe8c73c5de0066734faadbb0"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "37448ddd3482d6f3776a12b5ca64983f965ea7f2"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "682bfd3a346a74d4207700a7684449297b26116c"
+        },
+        {
+          "name": "MAINTAINERS.md",
+          "type": "blob",
+          "oid": "48dc8717ec052460fc7d1a11dbe93790b2a5c0ca"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d629614d720709eeb65ffd54dd17eae156658634"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "aee4be18718023d059be1285b5e849f539bcda99"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "9ff528c3bbe9bf96e886b983f73f825c49bb809a"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "26ab963c3e3a71cc8801af35252e4196fe388c35"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "915bdc28df521c3578ea7a068879b628b14d27e1"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "2cd3fcc873d80110271a18ca0a5f0a346976b3b3"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "0a9fd72f1ce97c0bd963757c2a7a753789014f90"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compliance.yml",
+          "type": "blob",
+          "oid": "ed32f4e55944d2e9147b6fadf80450bf19a72fec",
+          "object": {
+            "text": "# SPDX-License-Identifier: BSD-3-Clause\n# Copyright (c) 2020 STMicroelectronics\n\nname: libmetal compliance checks\n\non:\n  pull_request:\n    branches: [ main ]\n    paths-ignore:\n      - docs/**\n      - cmake/**\n      - scripts/**\n\njobs:\n  compliance_review:\n    name: compliance review\n    runs-on: ubuntu-latest\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v3\n      with:\n        ref: ${{ github.event.pull_request.head.sha }}\n        fetch-depth: 0\n    - name: Install python dependencies\n      run: |\n        pip3 install setuptools\n        pip3 install python-magic junitparser gitlint codespell lxml\n    - name: Run Compliance Tests\n      continue-on-error: true\n      id: compliance\n      env:\n        BASE_REF: ${{ github.base_ref }}\n      run: |\n        export PATH=$PATH:~/.local/bin\n        export PROJECT_BASE=$PWD\n        git config --global user.email \"you@example.com\"\n        git config --global user.name \"Your Name\"\n        git rebase origin/${BASE_REF}\n        git log  --pretty=oneline | head -n 10\n        ./scripts/ci/check_compliance.py --annotate -c origin/${BASE_REF}..\n\n    - name: upload-results\n      uses: actions/upload-artifact@main\n      continue-on-error: True\n      with:\n        name: compliance.xml\n        path: compliance.xml\n\n    - name: check-warns\n      run: |\n        if [[ ! -s \"compliance.xml\" ]]; then\n          exit 1;\n        fi\n\n        files=($(./scripts/ci/check_compliance.py -l))\n        for file in \"${files[@]}\"; do\n          f=\"${file}.txt\"\n          if [[ -s $f ]]; then\n            errors=$(cat $f)\n            errors=\"${errors//'%'/'%25'}\"\n            errors=\"${errors//$'\\n'/'%0A'}\"\n            errors=\"${errors//$'\\r'/'%0D'}\"\n            echo \"::error file=${f}::$errors\"\n            exit=1\n          fi\n        done\n\n        if [ \"${exit}\" == \"1\" ]; then\n          exit 1;\n        fi\n",
+            "byteSize": 1867
+          }
+        },
+        {
+          "name": "continuous-integration.yml",
+          "type": "blob",
+          "oid": "e762713d2f1944996c2887f0a2c5392f303bfa46",
+          "object": {
+            "text": "# SPDX-License-Identifier: BSD-3-Clause\n# Copyright (c) 2020 STMicroelectronics\n\nname: libmetal Continuous Integration\n\non:\n  push:\n    branches: [ main ]\n    paths-ignore:\n      - docs/**\n      - cmake/**\n      - scripts/**\n  pull_request:\n    branches: [ main ]\n    paths-ignore:\n      - docs/**\n      - cmake/**\n      - scripts/**\n\njobs:\n  platform_builds:\n    name: check builds on different platforms\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: build for Linux\n      id: build_linux\n      uses: ./.github/actions/build_ci\n      with:\n        target: linux\n    - name: build for generic arm\n      id: build_generic\n      uses: ./.github/actions/build_ci\n      with:\n        target: generic\n    - name: build for FreeRTOS\n      id: build_freertos\n      uses: ./.github/actions/build_ci\n      with:\n        target: freertos\n\n  # Break the zephyr builds into their own job as the common runner was\n  # running out of space when runs were together\n  # Also, as the longest running jobs, this allows them to run in ||\n  zephyr_build_known_good_version:\n    name: Zephyr build with a version that is known to work\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: build for Zephyr (Known Good)\n      id: build_Zephyr\n      uses: ./.github/actions/build_ci\n      with:\n        target: zephyr\n\n  nr_tests:\n    name: nonreg tests\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: configure\n      run: |\n        sudo apt-get update && sudo apt-get install libsysfs-dev\n        cmake . -Bbuild\n    - name: build\n      run: |\n        cd build\n        make\n    - name: execute test\n      run: |\n        sudo modprobe uio uio_pdrv_genirq uio_dmem_genirq\n        cd build\n        make test\n    - name: test logs\n      if: failure()\n      run: |\n        cat build/Testing/Temporary/LastTest.log\n        exit 1\n",
+            "byteSize": 1900
+          }
+        },
+        {
+          "name": "heathcheck.yml",
+          "type": "blob",
+          "oid": "cec95c474d9cc91752a51a9a853c5fad3e1b1763",
+          "object": {
+            "text": "# SPDX-License-Identifier: BSD-3-Clause\n# Copyright (c) 2024 Linaro Limited.\n\n# The focus of this flow is to check for external changes that will effect\n# the project.  Even if no code changes are happening, changes in external\n# distros or projects can invalidate our work and this flow lets us know\n\nname: libmetal Heath Check\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n    paths-ignore:\n      - docs/**\n\n  # Allows you to run this workflow manually from the Actions tab or gh API\n  workflow_dispatch:\n\n  # run weekly on Sunday at 5:10 AM UTC (9:10 PM US western)\n  schedule:\n    - cron:  '10 5 * * 0'\n\njobs:\n  zephyr_build_main:\n    name: 'Zephyr build from latest on main'\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: Zephyr Latest\n      id: build_Zephyr_latest\n      uses: ./.github/actions/build_ci\n      with:\n        target: zephyr-latest\n",
+            "byteSize": 916
+          }
+        },
+        {
+          "name": "stales.yml",
+          "type": "blob",
+          "oid": "401e51440bfe0ca85aea08caae030218383ed4c7",
+          "object": {
+            "text": "name: 'Stale issues and pull requests with no recent activity'\non:\n  schedule:\n  - cron: \"15 00 * * *\"\n\npermissions:\n  issues: write\n  pull-requests: write\n\njobs:\n  stale:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/stale@v4.1.0\n      with:\n        repo-token: ${{ secrets.GITHUB_TOKEN }}\n        stale-issue-message: 'This issue has been marked as a stale issue because it has been open (more than) 45 days with no activity.'\n        stale-pr-message: 'This pull request has been marked as a stale pull request because it has been open (more than) 45 days with no activity.'\n        stale-issue-label: Stale\n        stale-pr-label: Stale\n        exempt-issue-labels: bug,enhancement\n        exempt-pr-labels: bug,enhancement\n        days-before-stale: 45\n        remove-stale-when-updated: true\n        remove-issue-stale-when-updated: true\n        remove-pr-stale-when-updated: true\n        days-before-close: -1",
+            "byteSize": 928
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required (VERSION 3.16)\n\nset (LIBMETAL_ROOT_DIR \"${CMAKE_CURRENT_SOURCE_DIR}\")\n\nlist (APPEND CMAKE_MODULE_PATH\n      \"${CMAKE_CURRENT_SOURCE_DIR}/cmake\"\n      \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules\"\n      \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/platforms\")\n\ninclude (syscheck)\nproject (metal C)\n\ninclude (CheckIncludeFiles)\ninclude (CheckCSourceCompiles)\ninclude (collect)\ninclude (options)\ninclude (depends)\n\nforeach(_inc_path ${CMAKE_INCLUDE_PATH})\n  collect (PROJECT_INC_DIRS \"${_inc_path}\")\nendforeach()\n\nenable_testing ()\n\nadd_subdirectory (lib)\n\nif (WITH_TESTS)\n  add_subdirectory (test)\nendif (WITH_TESTS)\n\nif (WITH_DOC)\n  add_subdirectory (doc)\nendif (WITH_DOC)\n",
+      "byteSize": 683
+    }
+  }
+}

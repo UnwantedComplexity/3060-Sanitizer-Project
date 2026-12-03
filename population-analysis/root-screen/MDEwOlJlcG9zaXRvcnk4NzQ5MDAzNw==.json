@@ -1,0 +1,140 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4NzQ5MDAzNw==",
+    "nameWithOwner": "commaai/panda",
+    "url": "https://github.com/commaai/panda",
+    "stargazerCount": 1708,
+    "pushedAt": "2026-11-12T02:09:42Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "bf14f329132082db7559ddca33598be7c6272528",
+        "tree": {
+          "oid": "b1952c46e38b7be29d2c8994dfe33990968998f0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "6313b56c57848efce05faa7aa7e901ccfc2886ea"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "fea3048edda54521f1ee197c89ee19eff2ba33db"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "67edc8b6904f1936e0a7453bbefa6f9334b14eab"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8a6c6976b70de306b675f426761f3f9a39b8fb21"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "67d0fabaec9b98bf89e5f0031c5daae7814c205b"
+        },
+        {
+          "name": "SConscript",
+          "type": "blob",
+          "oid": "91dfde0f43d35bb1e928e04d2a5f0e0e2343127e"
+        },
+        {
+          "name": "SConstruct",
+          "type": "blob",
+          "oid": "6e40beb0141fe3121691eed2fefcb950850c35aa"
+        },
+        {
+          "name": "__init__.py",
+          "type": "blob",
+          "oid": "e35d52acd1df430367b370b0c93da6852f234e5d"
+        },
+        {
+          "name": "alfred.toml",
+          "type": "blob",
+          "oid": "c8f3f380f8261e5f1597c0cb60ef7cd5786887ee"
+        },
+        {
+          "name": "board",
+          "type": "tree",
+          "oid": "fdbede901c6d573c7e739514e2d45a81a8d9f027"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "f17144180c8166156dbc9d4d5a71b835141c2055"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "5b4f42ea3573524316490131c21e1090b5e471ce"
+        },
+        {
+          "name": "python",
+          "type": "tree",
+          "oid": "9b19d71e148ac8619299a9ae87104c181d5bcb9b"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "26af2bc03d8fb6618c6fd4f96c3d42fab128b24c"
+        },
+        {
+          "name": "setup.sh",
+          "type": "blob",
+          "oid": "a680222189af641a28be450034325bd79b79b468"
+        },
+        {
+          "name": "test.sh",
+          "type": "blob",
+          "oid": "2dbc7df2c7144fafbc9b81db635d36dc7ddd5b1b"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "148f2095088727a1705a11d042a10b3c66bc26fc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "jenkins-pr-trigger.yaml",
+          "type": "blob",
+          "oid": "db1d5240188ae2f45c4e19517ccf31c7eeeff821",
+          "object": {
+            "text": "name: jenkins scan\n\non:\n  issue_comment:\n    types: [created, edited]\n\njobs:\n  # TODO: gc old branches in a separate job in this workflow\n  scan-comments:\n    runs-on: ubuntu-latest\n    if: ${{ github.event.issue.pull_request }}\n    steps:\n    - name: Check for trigger phrase\n      id: check_comment\n      uses: actions/github-script@v7\n      with:\n        script: |\n          const triggerPhrase = \"trigger-jenkins\";\n          const comment = context.payload.comment.body;\n          const commenter = context.payload.comment.user.login;\n\n          const { data: permissions } = await github.rest.repos.getCollaboratorPermissionLevel({\n            owner: context.repo.owner,\n            repo: context.repo.repo,\n            username: commenter\n          });\n\n          const hasWriteAccess = permissions.permission === 'write' || permissions.permission === 'admin';\n\n          return (hasWriteAccess && comment.includes(triggerPhrase));\n        result-encoding: json\n\n    - name: Checkout repository\n      if: steps.check_comment.outputs.result == 'true'\n      uses: actions/checkout@v4\n      with:\n        ref: refs/pull/${{ github.event.issue.number }}/head\n\n    - name: Push to tmp-jenkins branch\n      if: steps.check_comment.outputs.result == 'true'\n      run: |\n        git config --global user.name \"github-actions[bot]\"\n        git config --global user.email \"github-actions[bot]@users.noreply.github.com\"\n        git checkout -b tmp-jenkins-${{ github.event.issue.number }}\n        GIT_LFS_SKIP_PUSH=1 git push -f origin tmp-jenkins-${{ github.event.issue.number }}\n",
+            "byteSize": 1576
+          }
+        },
+        {
+          "name": "test.yaml",
+          "type": "blob",
+          "oid": "ba8cd909c767698b0e4cb473c12680e3edac6f88",
+          "object": {
+            "text": "name: tests\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref != 'refs/heads/master' && github.ref || github.run_id }}-${{ github.event_name }}\n  cancel-in-progress: true\n\nenv:\n  RUN: source .venv/bin/activate && /bin/bash -c\n\njobs:\n  build:\n    name: build\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@v4\n      - run: ./setup.sh\n      - name: Test python package installer\n        run: ${{ env.RUN }} \"uv pip install .[dev]\"\n      - name: Build debug FW\n        run: ${{ env.RUN }} \"scons\"\n      - name: Build release FW\n        run: ${{ env.RUN }} \"CERT=board/crypto/certs/debug RELEASE=1 scons\"\n\n  test:\n    name: ./test.sh\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: ['macos-latest', 'ubuntu-latest']\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@v4\n      - run: ./test.sh\n\n  windows:\n    name: windows pip package test\n    runs-on: windows-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n      - uses: astral-sh/setup-uv@v5\n      - name: Install package with uv\n        run: uv pip install --system .\n      - name: Verify importing panda\n        run: python -c \"from panda import Panda\"\n",
+            "byteSize": 1391
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

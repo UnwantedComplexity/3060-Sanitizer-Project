@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "R_kgDOIygeHg",
+    "nameWithOwner": "skeeto/u-config",
+    "url": "https://github.com/skeeto/u-config",
+    "stargazerCount": 134,
+    "pushedAt": "2026-10-19T16:32:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Unlicense"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "7af1973d0ab81c50e5588002fcb99a9b3e8d047d",
+        "tree": {
+          "oid": "05ae2d0922f32a8b755e58a28f678bd7816ab4cb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e70f11253bb36526ad00893778fe7c1b68d4d5be"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "fcc5f0f27183a4451a27eeed07f7b04d82d7b811"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1120dea5631fc5c335b4070e9cffbe761b132272"
+        },
+        {
+          "name": "UNLICENSE",
+          "type": "blob",
+          "oid": "68a49daad8ff7e35068f2b7a97d643aab440eaec"
+        },
+        {
+          "name": "main_fuzz.c",
+          "type": "blob",
+          "oid": "3d928db644eef39a9c169090ad4a364bd33b065f"
+        },
+        {
+          "name": "main_linux_aarch64.c",
+          "type": "blob",
+          "oid": "c15d2fd0196847bd410d0174d9476c820c32f998"
+        },
+        {
+          "name": "main_linux_amd64.c",
+          "type": "blob",
+          "oid": "95789a5979db8ccc6b4de6310b9c8fd198e03cee"
+        },
+        {
+          "name": "main_linux_i686.c",
+          "type": "blob",
+          "oid": "f00ecd0760fcaaffb3cc2372f20383fb0353293d"
+        },
+        {
+          "name": "main_linux_riscv64.c",
+          "type": "blob",
+          "oid": "3d26544dcca8f7bec8db8084778e9d22334439dd"
+        },
+        {
+          "name": "main_msvc.c",
+          "type": "blob",
+          "oid": "1eb5e289a14c01b2eabbc44912cdd50ebb547058"
+        },
+        {
+          "name": "main_posix.c",
+          "type": "blob",
+          "oid": "d98ebfde6bd6fb133769baf7dfa08a55592ab5c7"
+        },
+        {
+          "name": "main_test.c",
+          "type": "blob",
+          "oid": "428a539efe5463b56406570a5654e040cac090c0"
+        },
+        {
+          "name": "main_wasm.c",
+          "type": "blob",
+          "oid": "b8e4689b25447096a06d32591dc85b11b42e0545"
+        },
+        {
+          "name": "main_windows.c",
+          "type": "blob",
+          "oid": "b45ef74ae0e95fb80f51a83fd947df9b4f80f18b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "93f026889aa5226d8cee2c1eb23dca9115cfbd9f"
+        },
+        {
+          "name": "u-config.1",
+          "type": "blob",
+          "oid": "4a037fe1f5b83c1fd5a866f836bc4d22c712d584"
+        },
+        {
+          "name": "wasi-demo.html",
+          "type": "blob",
+          "oid": "9444ebb38073efb63056cd8b7b24d727b62c981e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "a7b1b3a76673b9d697ea34f581428354ed789ef1",
+          "object": {
+            "text": "# On a version tag (v1.2.3, which must equal VERSION in src/u-config.c),\n# test, then publish a release titled by the version, with the tag's\n# message body as notes, and three assets: a deterministic source\n# tarball, the Windows amalgamation (pkg-config.c), and the WASI build\n# (pkg-config.wasm). Releases are immutable, so every asset goes up in\n# the one gh release create, and GitHub records each asset's SHA-256.\nname: release\n\non:\n  push:\n    tags: ['v*']\n\npermissions:\n  contents: write\n\n# Explicitly bash, which runs steps with -e and pipefail, so that a\n# failing git archive fails its step\ndefaults:\n  run:\n    shell: bash\n\njobs:\n  release:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write  # gh release create\n    steps:\n      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0\n\n      - name: Check the tag against the version\n        run: |\n          v=$(sed -n 's/^#define VERSION \"\\([^\"]*\\)\"$/\\1/p' src/u-config.c)\n          if [ \"$GITHUB_REF_NAME\" != \"v$v\" ]; then\n              echo \"::error::tag $GITHUB_REF_NAME is not v$v (VERSION)\"\n              exit 1\n          fi\n          echo \"V=$v\" >>\"$GITHUB_ENV\"\n\n      # Checkout leaves a lightweight tag, so fetch the annotated one for\n      # its message: the body, without the \"Release X.Y.Z\" subject or the\n      # signature, is the release notes\n      - name: Release notes from the tag\n        run: |\n          git fetch --force origin \\\n              \"refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME\"\n          git tag -l --format='%(contents:body)' \"$GITHUB_REF_NAME\" >notes.md\n          if ! grep -q '[^[:space:]]' notes.md; then\n              echo \"::error::tag $GITHUB_REF_NAME has no message body\"\n              exit 1\n          fi\n\n      - name: Install wasm-ld\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y lld\n\n      - name: Test\n        run: make check\n\n      # No name or time in the gzip header, and git archive sets every\n      # mtime to the commit's\n      - name: Source tarball\n        run: |\n          mkdir dist\n          git -c tar.umask=0022 archive --format=tar --prefix=\"u-config-$V/\" \\\n              \"$GITHUB_SHA\" | gzip -9n >\"dist/u-config-$V.tar.gz\"\n\n      - name: Amalgamation\n        run: |\n          make pkg-config.c\n          cp pkg-config.c dist/\n\n      - name: WebAssembly\n        run: |\n          make pkg-config.wasm\n          cp pkg-config.wasm dist/\n\n      - name: Publish\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh release create \"$GITHUB_REF_NAME\" --verify-tag \\\n              --title \"$V\" --notes-file notes.md dist/*\n",
+            "byteSize": 2646
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

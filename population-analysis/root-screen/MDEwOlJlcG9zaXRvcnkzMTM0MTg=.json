@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMTM0MTg=",
+    "nameWithOwner": "lunarmodules/luafilesystem",
+    "url": "https://github.com/lunarmodules/luafilesystem",
+    "stargazerCount": 1018,
+    "pushedAt": "2026-11-05T07:18:20Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "146ab458e821cd7617892099fe8e6e399b46185c",
+        "tree": {
+          "oid": "5b256e559b27fc7690ac8332ff6708da967b275c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a5dd8ad5bca0f060790d3a9437a1555b7795cf07"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ddaacd81f47159cf084fdb5712248b2cdb4a6cad"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "07ccdb1978cc73b4d0739bbae390d5deb4b081bf"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "a7312a425d2d198b9d2dac990740198313c7e361"
+        },
+        {
+          "name": "Makefile.win",
+          "type": "blob",
+          "oid": "65cab81240880b12173244c582c9db79139e546b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "97f545d984555f870bfc836e1e0a3f2c101ed935"
+        },
+        {
+          "name": "appveyor.yml",
+          "type": "blob",
+          "oid": "9717ebe1fdd55e40235ee3325b6533d8fcf229fa"
+        },
+        {
+          "name": "config",
+          "type": "blob",
+          "oid": "33fe514699a9d5c775e30252e8936a8707575996"
+        },
+        {
+          "name": "config.win",
+          "type": "blob",
+          "oid": "6aeaa60c5f2cb71cf82139256f11835ffced6187"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "965623d31019038be09383384c9566e1b8e9989f"
+        },
+        {
+          "name": "luafilesystem-scm-1.rockspec",
+          "type": "blob",
+          "oid": "19b6225c2433190ca6ed3d775a26892bc60ee8e0"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "af98d2fc9564f764335bebaef4e0b5cda82718d8"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "7953481dd6c18921965d6f736f96229f50f6439c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "38b6f09c3412a2d9cf436dcb3994ed294296ec23",
+          "object": {
+            "text": "name: ci\n\non:\n  pull_request:\n  push:\n    branches:\n      - \"master\"\n\npermissions: read-all\n\njobs:\n  TestMatrix:\n    strategy:\n      matrix:\n        lua-version: [\"5.5\", \"5.4\", \"5.3\", \"5.2\", \"5.1\", \"luajit\"]\n        os: [\"ubuntu-latest\"]\n        libflag: [\"-shared --coverage\"]\n        include:\n        - os: \"macos-latest\"\n          lua-version: \"5.5\"\n          libflag: \"-bundle -undefined dynamic_lookup -all_load --coverage\"\n        - os: \"windows-latest\"\n          toolchain: \"msvc\"\n          lua-version: \"5.5\"\n        - os: \"windows-latest\"\n          lua-version: \"luajit\"\n          libflag: \"-shared --coverage\"\n    runs-on: ${{ matrix.os }}\n\n    steps:\n    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      with:\n        persist-credentials: false\n\n    - name: Setup MSVC\n      # 'luarocks/gh-actions-lua' step requires msvc to build PUC-Rio Lua\n      # versions on Windows (LuaJIT will be built using MinGW/gcc).\n      if: runner.os == 'Windows' && matrix.toolchain == 'msvc'\n      uses: step-security/msvc-dev-cmd@22c98154b708dbd743e6f27a933cf6ceba3305c4 # v1.13.1\n\n    - uses: luarocks/gh-actions-lua@56eba09993704b908cc3c7c2753e630d18cb9696 # v14\n      with:\n        luaVersion: ${{ matrix.lua-version }}\n\n    - uses: luarocks/gh-actions-luarocks@95d2308a0aff36ad31ebadca493ed14853399842 # v7\n\n    - name: GCC Build\n      if: runner.os != 'Windows' || matrix.toolchain != 'msvc'\n      run: |\n        luarocks make CFLAGS=\"-O2 -fPIC -ftest-coverage -fprofile-arcs\" LIBFLAG=\"${{ matrix.libflag }}\"\n\n    - name: MSVC Build\n      # TODO Windows coverage on MSVC\n      if: runner.os == 'Windows' && matrix.toolchain == 'msvc'\n      run: |\n        luarocks make\n\n    - name: Test\n      run: |\n        lua tests/test.lua\n\n    - name: Run gcov in the main source file\n      if: runner.os != 'Windows' || matrix.toolchain != 'msvc'\n      run: |\n        gcov --relative-only src/lfs.c\n\n    - name: Upload Coverage\n      # TODO Windows coverage on MSVC\n      if: runner.os != 'Windows' || matrix.toolchain != 'msvc'\n      uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8\n      with:\n        github-token: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 2200
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

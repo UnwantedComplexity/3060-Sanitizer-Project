@@ -1,0 +1,101 @@
+{
+  "repository": {
+    "id": "R_kgDOTCgv7A",
+    "nameWithOwner": "knutwurst/ps5-patchdl",
+    "url": "https://github.com/knutwurst/ps5-patchdl",
+    "stargazerCount": 266,
+    "pushedAt": "2026-11-02T20:29:43Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "8a281f07dc911e954e81fcf285d91e773e85a53e",
+        "tree": {
+          "oid": "8fb531f1abca8dccae552df66d2473f74bf803bb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "491b15688f10c3cde01b7070df1314eaaa5e7fc5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "047687dc1bcfc5b0e899ea846885aa5a353d8624"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "880fa2ae669c1387bbb19dfa056bbaf82a2388f4"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "710535fefafb8f859cdda02d46b5b9ef0a16af95"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "6365caf90fa877c6c28c336783c3e020899efd65"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "1cc82e7d84c2a1f16741d5654a19f69fb451e682"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "2caba3c330958fe25d48d470ce3e625c3c45c941"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "f0277cc187ae3458508f1aa5f7ec39405664d973"
+        },
+        {
+          "name": "vendor",
+          "type": "tree",
+          "oid": "c230ddf13c1a8dbfd312404513dced69eb329a7d"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "a79db7760287af5344bb5380f51efae14801c299"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ps5.yml",
+          "type": "blob",
+          "oid": "0fa172f997ff4f04ef1b93d47fb69a3ac0eed359",
+          "object": {
+            "text": "name: PS5 Build and Release\n\non:\n  push:\n    paths-ignore:\n      - \"**/*.md\"\n      - \"docs/**\"\n      - \"photos/**\"\n  pull_request:\n    paths-ignore:\n      - \"**/*.md\"\n      - \"docs/**\"\n      - \"photos/**\"\n  workflow_dispatch:\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}\n  cancel-in-progress: false\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    outputs:\n      archive_name: ${{ steps.package.outputs.archive_name }}\n    # pinned: 26.04 ships pacman 7, which refuses the unsigned SDK packages\n    # built below\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout PatchDL\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Checkout pacbrew-repo\n        uses: actions/checkout@v4\n        with:\n          repository: ps5-payload-dev/pacbrew-repo\n          path: pacbrew-repo\n\n      - name: Checkout SDK stubs\n        uses: actions/checkout@v4\n        with:\n          repository: ps5-payload-dev/sdk\n          path: ps5-sdk\n\n      - name: Setup build environment\n        run: |\n          sudo apt update\n          sudo apt install -y \\\n            autoconf \\\n            automake \\\n            build-essential \\\n            clang-18 \\\n            cmake \\\n            curl \\\n            git \\\n            libarchive-tools \\\n            libtool \\\n            lld-18 \\\n            makepkg \\\n            meson \\\n            ninja-build \\\n            pacman-package-manager \\\n            pkg-config \\\n            python3 \\\n            zip\n\n      - name: Build and install pacbrew packages\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          build_and_install() {\n            local package_dir=\"$1\"\n            pushd \"pacbrew-repo/${package_dir}\"\n            makepkg -c -f\n            sudo pacman --noconfirm -U ./ps5-payload-*.pkg.tar.gz\n            popd\n          }\n\n          build_and_install sdk\n          build_and_install libcxx\n          build_and_install zlib\n          build_and_install zstd\n          build_and_install openssl\n          build_and_install libpsl\n          build_and_install curl\n\n      - name: Build payload\n        env:\n          PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk\n          PS5_SCE_STUBS_DIR: ${{ github.workspace }}/ps5-sdk/sce_stubs\n        run: |\n          scripts/build_ps5.sh clean all\n\n      - name: Create release archive\n        id: package\n        shell: bash\n        run: |\n          set -euo pipefail\n          version_tag=\"$(git describe --abbrev=6 --dirty --always --tags 2>/dev/null || echo \"${GITHUB_SHA::7}\")\"\n          archive_name=\"PatchDL_${version_tag}.zip\"\n          manifest_file=\".github/release-files.txt\"\n\n          mapfile -t release_files < <(grep -Ev '^[[:space:]]*(#|$)' \"${manifest_file}\")\n\n          if [ \"${#release_files[@]}\" -eq 0 ]; then\n            echo \"Release manifest is empty: ${manifest_file}\" >&2\n            exit 1\n          fi\n\n          for release_file in \"${release_files[@]}\"; do\n            if [ ! -f \"${release_file}\" ]; then\n              echo \"Missing release file: ${release_file}\" >&2\n              exit 1\n            fi\n          done\n\n          zip -9 \"${archive_name}\" \"${release_files[@]}\"\n\n          echo \"archive_name=${archive_name}\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Upload build artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ steps.package.outputs.archive_name }}\n          path: ${{ steps.package.outputs.archive_name }}\n          if-no-files-found: error\n\n  release:\n    needs: build\n    permissions:\n      contents: write\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download build artifacts\n        uses: actions/download-artifact@v4\n        with:\n          name: ${{ needs.build.outputs.archive_name }}\n          path: dist\n\n      - name: Create GitHub Release\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ github.ref_name }}\n          generate_release_notes: true\n          files: dist/${{ needs.build.outputs.archive_name }}\n",
+            "byteSize": 4061
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

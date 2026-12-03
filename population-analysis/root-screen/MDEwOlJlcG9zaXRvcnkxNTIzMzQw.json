@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNTIzMzQw",
+    "nameWithOwner": "luaposix/luaposix",
+    "url": "https://github.com/luaposix/luaposix",
+    "stargazerCount": 599,
+    "pushedAt": "2026-10-30T01:28:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "267767411d0e382491cfd4a1a507752291d61493",
+        "tree": {
+          "oid": "146ddd94d1835c5778e9e72bcf876d2a64039b75"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "321e9274435b4856ea8d7ad67d964a52db4b7ddc"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "00f89e62124c1a4856306fd4260ceb022a9f2c92"
+        },
+        {
+          "name": ".luacov",
+          "type": "blob",
+          "oid": "080d091530adb03143a43f9b745f1bd4aaa5be8a"
+        },
+        {
+          "name": ".slackid",
+          "type": "blob",
+          "oid": "4fa5980620d06c5c2304a10c94b1de5e1a9c1a56"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "350ef7ff6b021839efe3fd972e953820ecebc2a2"
+        },
+        {
+          "name": "ChangeLog.old",
+          "type": "blob",
+          "oid": "b102760e1a86e2cb6f27911797ece357c8764191"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "11ccf8b246758d55cc09a4c2d15589a739aca921"
+        },
+        {
+          "name": "NEWS.md",
+          "type": "blob",
+          "oid": "310ac3cd323b0afd4583bf5533843b4d69212fcd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0e2c69fa200f9d6ec5ba820d0ec6ba974da95c40"
+        },
+        {
+          "name": "build-aux",
+          "type": "tree",
+          "oid": "2a02e2d7ebf57b9b9122bfc9337d1efd939480f1"
+        },
+        {
+          "name": "codecov.yml",
+          "type": "blob",
+          "oid": "66a207b0149140e86be0930a2587b85d4f6cb508"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "b099ff8d02a8fbf4d95e64f440670c1ccf9c411a"
+        },
+        {
+          "name": "ext",
+          "type": "tree",
+          "oid": "357c29ec711e91e458f4b45b8fdd1e93ca64f85b"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "c0d8cbbbf915d90c1752a01325f34c62caa71c3e"
+        },
+        {
+          "name": "luaposix-dev-1.rockspec",
+          "type": "blob",
+          "oid": "dd5b0523756b8a09be7323d7646e11f0dae673f7"
+        },
+        {
+          "name": "lukefile",
+          "type": "blob",
+          "oid": "89d9f2e96e1779db2e41616b60a6a713814d0832"
+        },
+        {
+          "name": "spec",
+          "type": "tree",
+          "oid": "1fa15a2649e294166e643b31231739b511cd8ec0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "spec.yml",
+          "type": "blob",
+          "oid": "83cce2c2f6280bf6ce6ff4e97de304d8e752bd88",
+          "object": {
+            "text": "name: spec\n\non:\n  push:\n    branches: [ '*' ]\n  pull_request:\n    branches: [ 'master' ]\n\njobs:\n  test:\n    strategy:\n      fail-fast: false\n      matrix:\n        lua-version: [\"5.5\", \"5.4\", \"5.3\", \"5.2\", \"5.1\", \"luajit\"]\n        strict: [\"std.strict\", \"\"]\n        typecheck: [\"typecheck\", \"\"]\n\n    runs-on: ubuntu-latest\n\n    # id-token lets codecov-action authenticate uploads with OIDC.\n    permissions:\n      contents: read\n      id-token: write\n\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: luarocks/gh-actions-lua@v14\n        with:\n          luaVersion: ${{ matrix.lua-version }}\n\n      - uses: luarocks/gh-actions-luarocks@v7\n\n      - name: install\n        run: |\n          sudo apt-get update -q -q --yes\n          sudo apt-get install -y libyaml-dev\n          # LuaRocks 3.13.0 crashes writing the namespace of a namespaced\n          # dependency on Lua 5.1 (luarocks/luarocks#1831), so install\n          # gvvaughan/ldoc by hand, before anything else needs an ldoc.\n          luarocks install --server=https://luarocks.org/manifests/gvvaughan ldoc\n          printf gvvaughan > \"$(luarocks show --rock-dir ldoc)/rock_namespace\"\n          luarocks install luke\n          luarocks make --only-deps\n          test -n \"${{ matrix.strict }}\" && luarocks install std.strict || true\n          test -n \"${{ matrix.typecheck }}\" && luarocks install typecheck || true\n\n      - name: build\n        run: |\n          luarocks make --force\n\n      - name: docs\n        run: |\n          # The rock doesn't build LDocs, but a release does, so find errors\n          # in the doc comments now.  LDOC makes a missing ldoc an error.\n          luke LDOC=\"ldoc --fatalwarnings\"\n\n      - name: check optional modules\n        run: |\n          # Fail if a dependency installed a module this matrix cell omits.\n          eval \"$(luarocks path)\"\n          lua -e \"\n            for name, want in pairs {\n               ['std._debug'] = false,\n               ['std.strict.init'] = '${{ matrix.strict }}' ~= '',\n               ['typecheck'] = '${{ matrix.typecheck }}' ~= '',\n            } do\n               local have = pcall(require, name)\n               print(name, have and 'installed' or 'not installed')\n               assert(have == want, name .. ' installation does not match matrix')\n            end\n          \"\n\n      - name: test\n        run: |\n          luarocks test\n\n      - uses: codecov/codecov-action@v7\n        with:\n          # Pull requests from forks get no OIDC token, but Codecov accepts\n          # tokenless uploads from forks of public repositories.\n          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}\n          files: luacov.report.out\n          flags: lua-${{ matrix.lua-version }}\n          fail_ci_if_error: true\n",
+            "byteSize": 2794
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

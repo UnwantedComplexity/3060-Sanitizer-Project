@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMzkwODg3MzY=",
+    "nameWithOwner": "XorTroll/Goldleaf",
+    "url": "https://github.com/XorTroll/Goldleaf",
+    "stargazerCount": 3064,
+    "pushedAt": "2026-10-17T16:31:43Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "1b94ca0a448abab03219f1cd887fdf481cc7227f",
+        "tree": {
+          "oid": "679c8135258309d286af1aa4b4a6b4eaf941b7ca"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9770e0f5ab938623459b4281c5af113d9ba63d84"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "167c087900a8900a738412e98b570535739d3fd7"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "1f3ac02f3e38a88886ad75bc0da4406da58fae54"
+        },
+        {
+          "name": "Goldleaf",
+          "type": "tree",
+          "oid": "8dda5530f08f21ce647f04a36ac77c8684227450"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "3877ae0a7ff6f94ac222fd704e112723db776114"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "9981f4a2fc4ea10b4430cb3a675a050ad666d3e9"
+        },
+        {
+          "name": "Plutonium",
+          "type": "commit",
+          "oid": "c98c7e1837c76824b27284709c48429d1407e390"
+        },
+        {
+          "name": "Quark",
+          "type": "tree",
+          "oid": "3ad08e1f6710cdc50730b1e2d64d5ac81952f203"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "845338501d0e0f5d98c3df3fb7561aafefc390bd"
+        },
+        {
+          "name": "arc",
+          "type": "commit",
+          "oid": "ca625b36db7ebc69aad861d0f6d440a3af5d4423"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "0e7c81ee692ffa74491ea0c1c8b665785eed0a1c"
+        },
+        {
+          "name": "cur-changelog.md",
+          "type": "blob",
+          "oid": "0deae15ae33f6e8981201fd450fcecc7f1b81903"
+        },
+        {
+          "name": "glaze",
+          "type": "commit",
+          "oid": "bebfd1bec5ef2df57b9d202b08ab811240a7a73b"
+        },
+        {
+          "name": "libnx-ext",
+          "type": "commit",
+          "oid": "0b19ea83a0770bcb908e137a262d0db4547b78b7"
+        },
+        {
+          "name": "libusbhsfs",
+          "type": "commit",
+          "oid": "b1ff8811a762adf1b585b762b21308d458d43bfa"
+        },
+        {
+          "name": "logo.png",
+          "type": "blob",
+          "oid": "39e8f745076d9cec80a16122424b6f79b3a3d795"
+        },
+        {
+          "name": "screenshots",
+          "type": "tree",
+          "oid": "51c3a35450dde22f13cfaad8744ff092cbd61147"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "83a85b69ec481e54d6ca7ce09990e9071377dbbe",
+          "object": {
+            "text": "name: Build Goldleaf\n\non: [push, pull_request]\n\njobs:\n  Goldleaf:\n    runs-on: ubuntu-latest\n    container: devkitpro/devkita64:latest\n\n    steps:\n    - uses: actions/checkout@master\n      with:\n        submodules: recursive\n\n    - name: Update packages\n      run: |\n        apt update\n        apt upgrade -y patch autoconf automake diffutils pkgconf fakeroot git file tar bzip2 zstd python3 python3-pip python3-requests\n        dkp-pacman --noconfirm -U \\\n          \"https://wii.leseratte10.de/devkitPro/other-stuff/dkp-toolchain-vars-1.0.2-1-any.pkg.tar.xz\"\n\n    - name: Silence all git safe directory warnings\n      run: git config --system --add safe.directory '*'\n\n    - name: Checkout latest libnx commit\n      run: |\n        git clone --recurse-submodules https://github.com/switchbrew/libnx.git\n\n    - name: Set workspace permissions\n      run: chmod 777 -R \"$GITHUB_WORKSPACE\"\n\n    - name: Build and install libnx\n      run: |\n        cd libnx\n        make install -j$(nproc)\n\n    - name: Build libusbhsfs dependencies\n      run: |\n        make setup -j$(nproc)\n\n    - name: Build Goldleaf\n      run: |\n        python3 arc/arc.py gen_db default+Goldleaf/include/res/res_Account.rc.hpp+Goldleaf/include/res/res_ETicket.rc.hpp+Goldleaf/include/res/res_NS.rc.hpp+Goldleaf/include/res/res_NFP.rc.hpp+Goldleaf/include/res/res_Goldleaf.rc.hpp\n        python3 arc/arc.py gen_cpp rc GLEAF Goldleaf/include/res/res_Generated.gen.hpp\n        make build -j$(nproc)\n\n    - uses: actions/upload-artifact@master\n      with:\n        name: Goldleaf\n        path: Goldleaf/Goldleaf.nro\n        if-no-files-found: error\n",
+            "byteSize": 1611
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

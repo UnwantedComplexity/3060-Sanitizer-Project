@@ -1,0 +1,110 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2MTQyODIyMw==",
+    "nameWithOwner": "fossasia/badgemagic-firmware",
+    "url": "https://github.com/fossasia/badgemagic-firmware",
+    "stargazerCount": 1614,
+    "pushedAt": "2026-10-26T14:07:34Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "30e941ec93d51b9a8f3378f5cebb2b73cbe83416",
+        "tree": {
+          "oid": "5f93f64d5bb174c72486537b9796526afa796e98"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7955f17a4cd97d0a584cb11a7aec6b1913b1a325"
+        },
+        {
+          "name": "BadgeBLE.md",
+          "type": "blob",
+          "oid": "7edb9485215b9550c0ad05030bad50e9624fa6e0"
+        },
+        {
+          "name": "CH582.md",
+          "type": "blob",
+          "oid": "ab28b367143b80fd0fce71ef2cbae09cc15bdf87"
+        },
+        {
+          "name": "CH5xx_ble_firmware_library",
+          "type": "tree",
+          "oid": "8687c1e9683d99ba3c5d1152bba32c85756b4f19"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "3653bcef87c35aeb3c7689e22fafef8d0fa302a8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1d97c89144e2494d707a644b415079524994f20a"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "aae2d9df12d26305109951465b4257c6a14c6c7c"
+        },
+        {
+          "name": "bootloader",
+          "type": "tree",
+          "oid": "4ff8e885e71cbe6dd18ce5164f76cca02818a65b"
+        },
+        {
+          "name": "example",
+          "type": "tree",
+          "oid": "29abd149c3d294f8479be7ea9e054d59d33f877a"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "42a1f5f17b75b50b79b8b784319b901a535d1f53"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "bf8700351a836c05364d4f79c466bedfaad1c428",
+          "object": {
+            "text": "name: Badgemagic Firmware build\n\non:\n  push:\n  pull_request:\n    branches: [master]\n\nenv:\n  MRS_TOOLCHAIN: MRS_Toolchain_Linux_x64_V1.92\n  USBC_4KEY_BUILD_DIR: usb-c-4key\n  USBC_2KEY_BUILD_DIR: usb-c-2key\n  MICROB_4KEY_BUILD_DIR: micro-b-4key\n  MICROB_2KEY_BUILD_DIR: micro-b-2key\n  BIN_TYPES: '{.bin,.elf}'\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0 # fetch tags for versioning\n\n      - name: Cache toolchain\n        id: cache-toolchain\n        uses: actions/cache@v4\n        with:\n          path: ${{ env.MRS_TOOLCHAIN }}\n          key: ${{ env.MRS_TOOLCHAIN }}-cache\n\n      - if: ${{ steps.cache-toolchain.outputs.cache-hit != 'true' }}\n        name: Download toolchain\n        run: |\n          wget https://github.com/ch32-riscv-ug/MounRiver_Studio_Community_miror/releases/download/1.92-toolchain/${{ env.MRS_TOOLCHAIN }}.tar.xz\n          tar -xvf ${{ env.MRS_TOOLCHAIN }}.tar.xz\n\n      - name: Build firmware\n        run: |\n          export PREFIX=${{ env.MRS_TOOLCHAIN }}/RISC-V_Embedded_GCC/bin/riscv-none-embed-\n          BUILD_DIR=${{ env.USBC_4KEY_BUILD_DIR }}/slotA HARDWARE_REV3=1 KEY_COUNT=4 SLOT=A make -j$(nproc)\n          BUILD_DIR=${{ env.USBC_4KEY_BUILD_DIR }}/slotB HARDWARE_REV3=1 KEY_COUNT=4 SLOT=B make -j$(nproc)\n          BUILD_DIR=${{ env.USBC_2KEY_BUILD_DIR }}/slotA KEY_COUNT=2 SLOT=A make -j$(nproc)\n          BUILD_DIR=${{ env.USBC_2KEY_BUILD_DIR }}/slotB KEY_COUNT=2 SLOT=B make -j$(nproc)\n          BUILD_DIR=${{ env.MICROB_4KEY_BUILD_DIR }}/slotA HARDWARE_REV1=1 KEY_COUNT=4 SLOT=A make -j$(nproc)\n          BUILD_DIR=${{ env.MICROB_4KEY_BUILD_DIR }}/slotB HARDWARE_REV1=1 KEY_COUNT=4 SLOT=B make -j$(nproc)\n          BUILD_DIR=${{ env.MICROB_2KEY_BUILD_DIR }}/slotA HARDWARE_REV1=1 KEY_COUNT=2 SLOT=A make -j$(nproc)\n          BUILD_DIR=${{ env.MICROB_2KEY_BUILD_DIR }}/slotB HARDWARE_REV1=1 KEY_COUNT=2 SLOT=B make -j$(nproc)\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: badgemagic-firmware\n          path: |\n            ${{ env.USBC_4KEY_BUILD_DIR }}/slotA/badgemagic-*\n            ${{ env.USBC_4KEY_BUILD_DIR }}/slotB/badgemagic-*\n            ${{ env.USBC_2KEY_BUILD_DIR }}/slotA/badgemagic-*\n            ${{ env.USBC_2KEY_BUILD_DIR }}/slotB/badgemagic-*\n            ${{ env.MICROB_4KEY_BUILD_DIR }}/slotA/badgemagic-*\n            ${{ env.MICROB_4KEY_BUILD_DIR }}/slotB/badgemagic-*\n            ${{ env.MICROB_2KEY_BUILD_DIR }}/slotA/badgemagic-*\n            ${{ env.MICROB_2KEY_BUILD_DIR }}/slotB/badgemagic-*\n\n      # Skip upload APK for pull requests & only allow binaries build from master\n      - if: ${{ github.event_name != 'pull_request' && github.ref_name == 'master' }}\n        name: Upload firmware binaries to bin branch\n        run: |\n          git config --global user.name \"${{ github.workflow }}\"\n          git config --global user.email \"gh-actions@${{ github.repository_owner }}\"\n\n          git checkout --orphan bin\n          git reset\n          git add ${{ env.USBC_4KEY_BUILD_DIR }}/slotA/badgemagic-*${{ env.BIN_TYPES }}\n          git add ${{ env.USBC_4KEY_BUILD_DIR }}/slotB/badgemagic-*${{ env.BIN_TYPES }}\n          git add ${{ env.USBC_2KEY_BUILD_DIR }}/slotA/badgemagic-*${{ env.BIN_TYPES }}\n          git add ${{ env.USBC_2KEY_BUILD_DIR }}/slotB/badgemagic-*${{ env.BIN_TYPES }}\n          git add ${{ env.MICROB_4KEY_BUILD_DIR }}/slotA/badgemagic-*${{ env.BIN_TYPES }}\n          git add ${{ env.MICROB_4KEY_BUILD_DIR }}/slotB/badgemagic-*${{ env.BIN_TYPES }}\n          git add ${{ env.MICROB_2KEY_BUILD_DIR }}/slotA/badgemagic-*${{ env.BIN_TYPES }}\n          git add ${{ env.MICROB_2KEY_BUILD_DIR }}/slotB/badgemagic-*${{ env.BIN_TYPES }}\n          git commit -am \"[Auto] Update firmware binaries from ${{ github.ref_name }} ($(date +%Y-%m-%d.%H:%M:%S))\"\n          git push --force origin bin",
+            "byteSize": 3868
+          }
+        },
+        {
+          "name": "release-drafter.yaml",
+          "type": "blob",
+          "oid": "5fe72476194b1997fddd676ee042064e764a3b2f",
+          "object": {
+            "text": "name: Release Drafter\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n    types: [opened, reopened, synchronize]\n\npermissions:\n  contents: read\n\njobs:\n  update_release_draft:\n    permissions:\n      contents: write\n      pull-requests: write\n    runs-on: ubuntu-latest\n    steps:\n  \n      - name: Release Drafter\n        uses: release-drafter/release-drafter@v6.0.0\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
+            "byteSize": 439
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

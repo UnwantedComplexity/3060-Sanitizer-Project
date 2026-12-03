@@ -1,0 +1,133 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDk0ODI0NDk=",
+    "nameWithOwner": "zhaojh329/libuhttpd",
+    "url": "https://github.com/zhaojh329/libuhttpd",
+    "stargazerCount": 432,
+    "pushedAt": "2026-10-13T00:54:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b5c83ff87e3acfecfd4fe55a13266bf29ccadd16",
+        "tree": {
+          "oid": "bf7352b6694d33967914eb6b01737fc2966f256c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bb9b046ff6c3a440152c7a87502722270fb6cc44"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a0abde8c51483c669ba165afab957a15804af745"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "f9024c762d05946ec60a80497a757672f9985129"
+        },
+        {
+          "name": "BUILDOPENWRT.md",
+          "type": "blob",
+          "oid": "0152dd324da9de8978b007abc67114cfe5545342"
+        },
+        {
+          "name": "BUILDOPENWRT_ZH.md",
+          "type": "blob",
+          "oid": "3f048b2e4e5f1e49e80244c4a7a1cd938890d673"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "0392f2550b9d1845c6fe8c78db7d2bedf10fda04"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "066d33dde411ead2669ee8bc8a2d35d7acd6a93e"
+        },
+        {
+          "name": "CONTRIBUTING_ZH.md",
+          "type": "blob",
+          "oid": "6a1d507e53866fdd385561e776cfce2075b05389"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "4dcd9d2948d04a5216bf91f39ac9003828988b6d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "65c672248c9a5dc82057f4685b7243e40fff9111"
+        },
+        {
+          "name": "README_ZH.md",
+          "type": "blob",
+          "oid": "c23e40d19a00114e1f4f42f8f4a10537fca1a5b2"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "0172a2bafea5faa8be0997fbb794a9a589459342"
+        },
+        {
+          "name": "example",
+          "type": "tree",
+          "oid": "0c9bc514d4708ee7fb227e5ee1630f7f47a4ccdb"
+        },
+        {
+          "name": "gen_cert.sh",
+          "type": "blob",
+          "oid": "2d3d408a6a3f8037935897834492984815e8d517"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "7fab5522effe470d6d99cb2bc63f9ee033c91968"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "63c5c6a8e061a6671502fec08ff914c433c855e8",
+          "object": {
+            "text": "name: build\non: [push, pull_request]\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        include:\n          - ssl: none\n            name: none\n          - ssl: openssl\n            name: OPENSSL\n            pkg: libssl-dev\n          # Ubuntu only packages OpenSSL 3.x, so build 4.x from the release\n          - ssl: openssl4\n            name: OPENSSL\n            openssl_version: 4.0.3\n            openssl_sha256: 325b5c806167c13b40b1ffeadfe0248197c00eccc4cf123ec1e28d2d2fd216d9\n          - ssl: mbedtls\n            name: MBEDTLS\n            pkg: libmbedtls-dev\n          # Ubuntu only packages Mbed TLS 2.x, so build 4.x from the release\n          - ssl: mbedtls4\n            name: MBEDTLS\n            mbedtls_version: 4.1.1\n            mbedtls_sha256: 3359a349e23db3d5536fcee032ae7b2ecbfc08972fab643089b5cbf2a375c98c\n          - ssl: wolfssl\n            name: WOLFSSL\n            pkg: libwolfssl-dev\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: true\n      - name: cache OpenSSL\n        if: matrix.openssl_version\n        id: cache-openssl\n        uses: actions/cache@v4\n        with:\n          path: ~/openssl\n          key: openssl-${{ matrix.openssl_version }}-ubuntu-24.04\n      - name: build OpenSSL\n        if: matrix.openssl_version && steps.cache-openssl.outputs.cache-hit != 'true'\n        env:\n          version: ${{ matrix.openssl_version }}\n          sha256: ${{ matrix.openssl_sha256 }}\n        run: |\n          cd \"$RUNNER_TEMP\"\n          curl -fsSLO \"https://github.com/openssl/openssl/releases/download/openssl-$version/openssl-$version.tar.gz\"\n          echo \"$sha256  openssl-$version.tar.gz\" | sha256sum -c\n          tar -xzf \"openssl-$version.tar.gz\"\n          cd \"openssl-$version\"\n          ./Configure --prefix=\"$HOME/openssl\" --libdir=lib shared no-docs no-tests\n          make -j\"$(nproc)\"\n          make install_sw\n      - name: cache Mbed TLS\n        if: matrix.mbedtls_version\n        id: cache-mbedtls\n        uses: actions/cache@v4\n        with:\n          path: ~/mbedtls\n          key: mbedtls-${{ matrix.mbedtls_version }}-ubuntu-24.04\n      - name: build Mbed TLS\n        if: matrix.mbedtls_version && steps.cache-mbedtls.outputs.cache-hit != 'true'\n        env:\n          version: ${{ matrix.mbedtls_version }}\n          sha256: ${{ matrix.mbedtls_sha256 }}\n        run: |\n          cd \"$RUNNER_TEMP\"\n          curl -fsSLO \"https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$version/mbedtls-$version.tar.bz2\"\n          echo \"$sha256  mbedtls-$version.tar.bz2\" | sha256sum -c\n          tar -xjf \"mbedtls-$version.tar.bz2\"\n          cmake -S \"mbedtls-$version\" -B mbedtls-build -DCMAKE_INSTALL_PREFIX=\"$HOME/mbedtls\" \\\n            -DUSE_SHARED_MBEDTLS_LIBRARY=ON -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DGEN_FILES=OFF\n          cmake --build mbedtls-build -j\"$(nproc)\"\n          cmake --install mbedtls-build\n      - name: build\n        env:\n          name: ${{ matrix.name }}\n          pkg: ${{ matrix.pkg }}\n          openssl_version: ${{ matrix.openssl_version }}\n          mbedtls_version: ${{ matrix.mbedtls_version }}\n        run: |\n          sudo apt install -y libev-dev\n          [ -n \"$pkg\" ] && sudo apt install -y $pkg\n          [ -n \"$openssl_version\" ] && export PKG_CONFIG_PATH=\"$HOME/openssl/lib/pkgconfig\"\n          [ -n \"$mbedtls_version\" ] && prefix_opt=\"-DCMAKE_PREFIX_PATH=$HOME/mbedtls\"\n          [ \"$name\" = \"none\" ] && cmake . -DSSL_SUPPORT=OFF || cmake . -DUSE_$name=ON $prefix_opt\n          make\n          # Fail if the build used another OpenSSL than the one built above\n          if [ -n \"$openssl_version\" ]; then\n            readelf -d src/libuhttpd.so | grep \"Shared library: \\[libssl.so.${openssl_version%%.*}\\]\"\n          fi\n          # Fail if the build used another Mbed TLS than the one built above\n          if [ -n \"$mbedtls_version\" ]; then\n            readelf -d src/libuhttpd.so | grep \"Shared library: \\[libtfpsacrypto.so\"\n          fi\n",
+            "byteSize": 3987
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "544d6f2ea631e2582a0ef49b6caf04f3db40f5a3",
+          "object": {
+            "text": "name: release\n\non:\n  push:\n    tags:\n    - 'v*'\n\njobs:\n  release:\n    runs-on: ubuntu-24.04\n\n    steps:\n      - id: get-version\n        uses: battila7/get-version-action@v2\n\n      - uses: actions/checkout@v4\n        with:\n          submodules: true\n\n      - id: release-asset\n        run: |\n          version=${{ steps.get-version.outputs.version-without-v }}\n          cd ..\n          cp -r libuhttpd libuhttpd-$version\n          rm -rf libuhttpd-$version/.git*\n          rm -rf libuhttpd-$version/src/http-parser/.git*\n          rm -rf libuhttpd-$version/src/buffer/.git*\n          rm -rf libuhttpd-$version/src/ssl/.git*\n          rm -rf libuhttpd-$version/src/log/.git*\n          tar zcfv libuhttpd-$version.tar.gz libuhttpd-$version\n\n      - uses: marvinpinto/action-automatic-releases@latest\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          draft: true\n          prerelease: false\n          files: ../libuhttpd-*.tar.gz",
+            "byteSize": 950
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.5)\n\nproject(libuhttpd C)\n\ninclude(CheckLibraryExists)\n\nlist(APPEND CMAKE_MODULE_PATH \"${CMAKE_SOURCE_DIR}/cmake/Modules/\")\n\nadd_definitions(-D_GNU_SOURCE -D_FILE_OFFSET_BITS=64)\nadd_compile_options(-O -Wall --std=gnu99)\n\noption(BUILD_WERROR \"Build with -Werror\" ON)\n\nif(BUILD_WERROR)\n    add_compile_options(-Werror)\nendif()\n\noption(BUILD_STATIC \"Build static library\" OFF)\n\noption(BUILD_EXAMPLE \"Build example\" ON)\n\nif(BUILD_STATIC)\n    set(CMAKE_FIND_LIBRARY_SUFFIXES \".a\")\nendif()\n\nfind_package(Libev REQUIRED)\n\nadd_subdirectory(src/ssl)\n\nadd_subdirectory(src)\n\nif(BUILD_EXAMPLE)\n    add_subdirectory(example)\nendif()\n",
+      "byteSize": 654
+    }
+  }
+}

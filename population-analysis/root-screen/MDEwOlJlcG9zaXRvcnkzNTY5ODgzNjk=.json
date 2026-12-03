@@ -1,0 +1,133 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNTY5ODgzNjk=",
+    "nameWithOwner": "jorio/MightyMike",
+    "url": "https://github.com/jorio/MightyMike",
+    "stargazerCount": 217,
+    "pushedAt": "2026-06-06T09:45:37Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "fd98a629f7c795b20a6f79b8cf843d8a96a4ebbe",
+        "tree": {
+          "oid": "e6f91016e0b2d810415418a4b110177861bf367c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "f239f968c226119d021969e68e6ecc2b48e1eada"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "407e1add2c963ae7124d8f9aacbb4e32a0fafa24"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "de6d961ceb1b8857b9cd975e8907f1b070769d6c"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "7b7da302e9f4f77ec781b36d8a76682026ebffc9"
+        },
+        {
+          "name": "BUILD.md",
+          "type": "blob",
+          "oid": "c7041ad2f9ee2e1f614b6d44b80fe5c5e24f693e"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "80a819a0025e0d706318ad6a84872d7d10b3a70b"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "2b3731e7e9d6ce95384b2c60ba5e8a6208196bf3"
+        },
+        {
+          "name": "Data",
+          "type": "tree",
+          "oid": "8eceb82ea8ac58adef3fe0c334c84ce1afd35d2d"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "93c6df8f7a20f89aa94dc0e7e785f0a7e6973e2b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f6f4263c5771256774af2752d4d752ac069bf6d8"
+        },
+        {
+          "name": "build.py",
+          "type": "blob",
+          "oid": "ce23aaebe54631b41ec406331b994ca3f5dbc58d"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "6dd13ecc108dd60166870db0bb9ecf3629d74c22"
+        },
+        {
+          "name": "extern",
+          "type": "tree",
+          "oid": "9bddc56e34811cb12ccefce9a50cd54e89f0f53d"
+        },
+        {
+          "name": "packaging",
+          "type": "tree",
+          "oid": "c46c48273e9c0c445378dbdcbd41fdb0c1707df2"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2a3faecac041035f964c2dbe4ddc88bbe8b9b238"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "FullCompileCheck.yml",
+          "type": "blob",
+          "oid": "4b2f16e9a78e6420cfed7d9901b0687f7daf7ddf",
+          "object": {
+            "text": "name: Full Compile Check\n\non: [workflow_dispatch]\n\njobs:\n  full-compile-check:\n    name: ${{ matrix.platform.name }}\n    runs-on: ${{ matrix.platform.os }}\n    timeout-minutes: 5\n\n    strategy:\n      fail-fast: false\n      matrix:\n        platform:\n          - { name: Linux/GCC, os: ubuntu-latest, extraflags: \"--system-sdl\" }\n          - { name: Linux/Clang, os: ubuntu-latest, extraflags: \"--system-sdl\", prefix: \"CC=clang CXX=clang++\"}\n          - { name: Windows/VS2022, os: windows-2022, extraflags: \"-G 'Visual Studio 17 2022'\" }\n          - { name: Mac, os: macos-latest }\n\n    steps:\n      - name: Install Linux build dependencies\n        if: runner.os == 'Linux'\n        run: |\n          sudo apt update\n          sudo apt install libsdl3-dev\n\n      - uses: actions/checkout@v4\n        with: {submodules: 'recursive'}\n          \n      - run: ${{matrix.platform.prefix}} python3 build.py --dependencies --configure --build ${{matrix.platform.extraflags}}\n",
+            "byteSize": 964
+          }
+        },
+        {
+          "name": "ReleaseBuilds.yml",
+          "type": "blob",
+          "oid": "ef5e022fe7317ce143670566477bc0a01f203ceb",
+          "object": {
+            "text": "name: Make Release Builds\n\non: [workflow_dispatch]\n\njobs:\n  build-linux-appimage:\n    runs-on: ${{ matrix.platform.os }}\n    timeout-minutes: 5\n    strategy:\n      fail-fast: false\n      matrix:\n        platform:  # Use oldest available Ubuntu for maximum glibc compatibility\n          - { name: x86_64, os: ubuntu-22.04 }\n          - { name: aarch64, os: ubuntu-22.04-arm }\n    steps:\n      - uses: actions/checkout@v4\n        with: {submodules: 'recursive'}\n      - name: Get build dependencies from APT\n        # cf. https://github.com/libsdl-org/SDL/blob/main/docs/README-linux.md\n        # + desktop-file-utils for appimagetool\n        run: |\n          sudo apt update\n          sudo apt install -y libasound2-dev libpulse-dev \\\n            libaudio-dev libjack-dev libsndio-dev libx11-dev libxext-dev \\\n            libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev \\\n            libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev \\\n            libegl1-mesa-dev libdbus-1-dev libibus-1.0-dev libudev-dev fcitx-libs-dev \\\n            libpipewire-0.3-dev libwayland-dev libdecor-0-dev liburing-dev \\\n            desktop-file-utils\n      - run: echo \"ARTIFACT_NAME=$(python3 build.py --print-artifact-name)\" >> $GITHUB_ENV\n      - run: python3 build.py --dependencies\n      - run: python3 build.py --configure\n      - run: python3 build.py --build\n      - run: python3 build.py --package\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ${{env.ARTIFACT_NAME}}\n          path: dist/\n          compression-level: 0\n\n  build-windows:\n    runs-on: windows-2022\n    timeout-minutes: 5\n    steps:\n      - uses: actions/checkout@v4\n        with: {submodules: 'recursive'}\n      - run: |\n          $ARTIFACT_NAME = python3 build.py --print-artifact-name\n          echo \"ARTIFACT_NAME=$ARTIFACT_NAME\" >> $env:GITHUB_ENV\n      - run: python3 build.py --dependencies\n      - run: python3 build.py --configure -G 'Visual Studio 17 2022'\n      - run: python3 build.py --build\n      - run: python3 build.py --package\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ${{env.ARTIFACT_NAME}}\n          path: dist/\n          compression-level: 0\n\n  build-macos:\n    runs-on: macos-latest  # as of January 2025, this still supports the macOS 10.13 deployment target\n    timeout-minutes: 15\n    env:\n      CODE_SIGN_IDENTITY: ${{ secrets.APPLE_CODE_SIGN_IDENTITY }}\n    steps:\n      - uses: apple-actions/import-codesign-certs@v2\n        with:\n          p12-file-base64: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12_BASE64 }}\n          p12-password: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_PASSWORD }}\n      - uses: actions/checkout@v4\n        with: {submodules: 'recursive'}\n      - name: Get artifact name\n        run: echo \"ARTIFACT_NAME=$(python3 build.py --print-artifact-name)\" >> $GITHUB_ENV\n      - run: python3 build.py --dependencies\n      - run: python3 build.py --configure\n      - run: python3 build.py --build\n      - run: python3 build.py --package\n      - name: Notarize\n        run: |\n          xcrun notarytool store-credentials GameNotarizationProfile --apple-id ${{ secrets.APPLE_NOTARIZATION_USERNAME }} --password ${{ secrets.APPLE_NOTARIZATION_PASSWORD }} --team-id ${{ secrets.APPLE_DEVELOPMENT_TEAM }}\n          xcrun notarytool submit \"dist/$ARTIFACT_NAME\" --keychain-profile GameNotarizationProfile --wait\n      - name: Staple\n        run: xcrun stapler staple \"dist/$ARTIFACT_NAME\"\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ${{env.ARTIFACT_NAME}}\n          path: dist/\n          compression-level: 0\n",
+            "byteSize": 3618
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.21)\n\nset(GAME_TARGET\t\t\t\t\"MightyMike\")\nset(GAME_FULL_NAME\t\t\t\"Mighty Mike\")\nset(GAME_VERSION\t\t\t\"3.0.3\")\nset(GAME_IDENTIFIER\t\t\t\"io.jor.mightymike\")\nset(GAME_COPYRIGHT\t\t\t\"\u00a9 1995 Pangea Software, Inc., \u00a9 2025 Iliyas Jorio.\")\n\nset(GAME_DATADIR\t\t\t\"${CMAKE_SOURCE_DIR}/Data\")\nset(GAME_SRCDIR\t\t\t\t\"${CMAKE_SOURCE_DIR}/src\")\n\nset(CMAKE_CXX_STANDARD\t\t20)\nset(CMAKE_C_STANDARD\t\t17)\n\nset(CMAKE_OSX_DEPLOYMENT_TARGET \"10.13\" CACHE STRING \"Minimum OS X deployment version\")  # Sync with LSMinimumSystemVersion in SDL3.framework's Info.plist\nset(CMAKE_OSX_ARCHITECTURES \"arm64;x86_64\" CACHE STRING \"Target macOS architectures\")\n\nproject(${GAME_TARGET}\n\tVERSION ${GAME_VERSION}\n\tLANGUAGES C CXX)\n\noption(BUILD_SDL_FROM_SOURCE \"Build SDL from source\" OFF)\noption(SDL_STATIC \"Static link SDL\" OFF)\n\noption(SANITIZE \"Build with asan/ubsan\" OFF)\n\nif(WIN32 OR APPLE)\n\t# Don't warn\nelseif(SANITIZE)\n\tmessage(\"Sanitizers enabled\")\nelse()\n\tmessage(\"Sanitizers disabled (pass -DSANITIZE=1 to enable)\")\nendif()\n\n#------------------------------------------------------------------------------\n# GLOBAL OPTIONS (BEFORE ADDING SUBDIRECTORIES)\n#------------------------------------------------------------------------------\n\nif(MSVC)\n\t# This lets us detect that MSVC supports C++20 features via the __cplusplus macro\n\t# (See: https://docs.microsoft.com/en-us/cpp/build/reference/zc-cplusplus)\n\tadd_compile_options(/Zc:__cplusplus)\n\tadd_compile_definitions(UNICODE _UNICODE)\n\n\tset_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ${GAME_TARGET})\nelseif(APPLE)\n\t# Let the game (and Pomme) find header files within extern/SDL3.framework\n\tset(CMAKE_XCODE_ATTRIBUTE_FRAMEWORK_SEARCH_PATHS extern)\n\tadd_compile_options(\"-F${CMAKE_SOURCE_DIR}/extern\")  # for non-xcode IDEs\nendif()\n\nset(POMME_NO_GRAPHICS\ttrue)\nset(POMME_NO_INPUT\t\ttrue)\nset(POMME_NO_MP3\t\ttrue)\nset(POMME_NO_QD3D\t\ttrue)\nset(POMME_NO_VIDEO\t\ttrue)\nadd_compile_definitions(POMME_CASE_SENSITIVE_FSSPEC=1)\n\n#------------------------------------------------------------------------------\n# FIND SDL\n#------------------------------------------------------------------------------\n\n# If SDL3_DIR wasn't specified, discover if the user put some prebuilt SDL3\n# package in the 'extern' directory\nif(NOT DEFINED SDL3_DIR)\n\tif(APPLE)\n\t\tset(_sdl3_maybe \"${CMAKE_SOURCE_DIR}/extern/SDL3.framework/Resources/CMake\")\n\telseif(WIN32)\n\t\tset(_sdl3_maybe \"${CMAKE_SOURCE_DIR}/extern/SDL3/cmake\")\n\tendif()\n\n\tif(DEFINED _sdl3_maybe AND EXISTS \"${_sdl3_maybe}\")\n\t\tset(SDL3_DIR \"${_sdl3_maybe}\")\n\t\tmessage(\"Looking for SDL3 in: ${_sdl3_maybe}\")\n\telse()\n\t\tmessage(\"Couldn't find pre-built SDL3 package in: ${_sdl3_maybe}\")\n\tendif()\n\tunset(_sdl3_maybe)\nendif()\n\nif(NOT BUILD_SDL_FROM_SOURCE)\n\tfind_package(SDL3 CONFIG REQUIRED)\n\tmessage(\"Found pre-built SDL3\")\nelse()\n\tif(NOT DEFINED SDL3_DIR)\n\t\tset(SDL3_DIR \"${CMAKE_SOURCE_DIR}/extern/SDL\")\n\tendif()\n\tmessage(\"Building SDL3 from source: \" ${SDL3_DIR})\n\tadd_subdirectory(\"${SDL3_DIR}\" EXCLUDE_FROM_ALL)\nendif()\n\n#------------------------------------------------------------------------------\n# DEPENDENCIES\n#------------------------------------------------------------------------------\n\nadd_subdirectory(extern/Pomme)\n\nfind_package(OpenGL REQUIRED)  # only actually required if we want to force GLRENDER\n\n#------------------------------------------------------------------------------\n# EXECUTABLE TARGET\n#------------------------------------------------------------------------------\n\n# Write header file containing version info\nconfigure_file(${GAME_SRCDIR}/Headers/version.h.in ${GAME_SRCDIR}/Headers/version.h)\n\n# Glob all source files\nfile(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS ${GAME_SRCDIR}/*.c ${GAME_SRCDIR}/*.cpp ${GAME_SRCDIR}/*.h)\n\n# Make source groups match file tree\nsource_group(TREE ${GAME_SRCDIR} PREFIX \"\" FILES ${GAME_SOURCES})\n\nif(WIN32)\n\t# Windows resource file\n\tconfigure_file(${CMAKE_SOURCE_DIR}/packaging/win32.rc.in ${CMAKE_SOURCE_DIR}/packaging/${GAME_TARGET}.exe.rc)\n\tlist(APPEND GAME_SOURCES ${CMAKE_SOURCE_DIR}/packaging/${GAME_TARGET}.exe.rc)\nelseif(APPLE)\n\tlist(APPEND GAME_SOURCES ${CMAKE_SOURCE_DIR}/packaging/${GAME_TARGET}.icns)\n\tset_source_files_properties(${CMAKE_SOURCE_DIR}/packaging/${GAME_TARGET}.icns PROPERTIES MACOSX_PACKAGE_LOCATION \"Resources\")\nendif()\n\nadd_executable(${GAME_TARGET} ${GAME_SOURCES})\n\ntarget_include_directories(${GAME_TARGET} PRIVATE ${GAME_SRCDIR}/Headers)\n\n#------------------------------------------------------------------------------\n# COMPILER/LINKER OPTIONS\n#------------------------------------------------------------------------------\n\nadd_compile_definitions(\n\t\"$<$<CONFIG:DEBUG>:_DEBUG>\"\n\tGLRENDER    # Mighty Mike only (comment out to use SDL's 2D renderer)\n\t#NOVSYNC    # Mighty Mike only\n)\n\ntarget_compile_definitions(${GAME_TARGET} PRIVATE\n\tGL_SILENCE_DEPRECATION)\n\nif(NOT MSVC)\n\ttarget_compile_options(${GAME_TARGET} PRIVATE\n\t\t-fexceptions\n\t\t-Wall\n\t\t-Wextra\n\t\t-Wshadow\n\t\t-Werror=return-type\n\t\t-Wno-multichar\n\t\t-Wno-unknown-pragmas\n\t\t-Wstrict-aliasing=2\n\t)\n\n\t# Sanitizers in debug mode (Linux only)\n\t# When using a debugger, you should export LSAN_OPTIONS=detect_leaks=0\n\tif(SANITIZE)\n\t\ttarget_compile_options(${GAME_TARGET} PRIVATE\n\t\t\t-fsanitize=alignment\n\t\t\t-fsanitize=address\n\t\t\t-fsanitize=leak\n\t\t\t-fsanitize=undefined\n\t\t\t-fno-omit-frame-pointer\n\t\t)\n\tendif()\nelse()\n\ttarget_compile_definitions(${GAME_TARGET} PRIVATE\n\t\tWIN32_LEAN_AND_MEAN\n\t\tNOGDI\t\t\t\t# don't clash with Mac function names\n\t\tNOUSER\t\t\t\t# don't clash with Mac function names\n\t)\n\n\ttarget_compile_options(${GAME_TARGET} PRIVATE\n\t\t/EHs\t# synchronous exceptions; also, extern \"C\" functions may throw exceptions\n\t\t/W4\n\t\t/wd4068 # ignore unrecognized pragmas\n\t\t/wd4100 # unreferenced formal parameters\n\t\t/wd4200 # nonstandard extension (zero-sized array in struct/union)\n\t\t/wd4201 # nonstandard extension (nameless struct)\n\t\t/wd4244 # conversion from double to float\n\t\t/wd4305 # truncation from double to float\n\t\t/wd5105 # see https://developercommunity.visualstudio.com/t/1249671\n\t\t/MP\t\t# multiprocessor build\n\t\t/Zi\t\t# output info to PDB\n\t)\n\n\t# Let executable be debugged with PDB, even in Release builds\n\ttarget_link_options(${GAME_TARGET} PRIVATE /DEBUG)\n\n\t# Enable console for debug builds\n\tset_target_properties(${GAME_TARGET} PROPERTIES LINK_FLAGS_DEBUG \"/SUBSYSTEM:CONSOLE\")\n\tset_target_properties(${GAME_TARGET} PROPERTIES COMPILE_DEFINITIONS_DEBUG \"_CONSOLE\")\nendif()\n\n#------------------------------------------------------------------------------\n# LINK LIBRARIES\n#------------------------------------------------------------------------------\n\n# Link sanitizers first\nif(SANITIZE)\n\ttarget_link_libraries(${GAME_TARGET} PRIVATE asan ubsan)\nendif()\n\n# Explicitly link math lib on Linux\nif(NOT APPLE AND NOT WIN32)\n\ttarget_link_libraries(${GAME_TARGET} PRIVATE m)\nendif()\n\n# Link SDL\nif(NOT SDL_STATIC)\n\ttarget_link_libraries(${GAME_TARGET} PRIVATE SDL3::SDL3)\nelse()\n\ttarget_link_libraries(${GAME_TARGET} PRIVATE SDL3::SDL3-static)\nendif()\n\n# Link core dependencies\ntarget_link_libraries(${GAME_TARGET} PRIVATE Pomme OpenGL::GL)\n\n# Add required frameworks for KillMacMouseAcceleration\nif(APPLE)\n\ttarget_link_libraries(${GAME_TARGET} PRIVATE \"-framework Foundation\" \"-framework IOKit\")\nendif()\n\n#------------------------------------------------------------------------------\n# PLATFORM-SPECIFIC PROPERTIES\n#------------------------------------------------------------------------------\n\nset_target_properties(${GAME_TARGET} PROPERTIES\n\t#--------------------------------------------------------------------------\n\t# MSVC/WIN32\n\t#--------------------------------------------------------------------------\n\n\tWIN32_EXECUTABLE\t\t\t\t\tTRUE\t\t\t\t\t# GUI application instead of console application\n\tVS_DEBUGGER_WORKING_DIRECTORY\t\t\"${CMAKE_SOURCE_DIR}\"\n\tVS_DPI_AWARE\t\t\t\t\t\t\"PerMonitor\"\n\n\t#--------------------------------------------------------------------------\n\t# APPLE\n\t#--------------------------------------------------------------------------\n\n\t# Build it as an .app bundle\n\tMACOSX_BUNDLE\t\t\t\t\t\tTRUE\n\n\t# Set framework search path to (App bundle)/Contents/Frameworks so the game can use its embedded SDL3.framework\n\tXCODE_ATTRIBUTE_LD_RUNPATH_SEARCH_PATHS \"@executable_path/../Frameworks\"\n\n\t# Explicitly turn off code signing, otherwise downloaded app will be quarantined forever\n\tXCODE_ATTRIBUTE_CODE_SIGN_IDENTITY \"\"\n\n\t# Set up Info.plist values\n\tMACOSX_BUNDLE_ICON_FILE\t\t\t\t\"${GAME_TARGET}.icns\"\t# CFBundleIconFile\n\tMACOSX_BUNDLE_EXECUTABLE_NAME\t\t${GAME_TARGET}\t\t\t# CFBundleExecutable - executable name inside the bundle\n\tMACOSX_BUNDLE_SHORT_VERSION_STRING\t${GAME_VERSION}\t\t\t# CFBundleShortVersionString\n\tMACOSX_BUNDLE_COPYRIGHT\t\t\t\t${GAME_COPYRIGHT}\t\t# NSHumanReadableCopyright (supersedes CFBundleGetInfoString (MACOSX_BUNDLE_INFO_STRING))\n\tMACOSX_BUNDLE_BUNDLE_NAME\t\t\t${GAME_FULL_NAME}\t\t# CFBundleName - user-visible short name for the bundle, up to 15 characters\n\tMACOSX_BUNDLE_GUI_IDENTIFIER\t\t${GAME_IDENTIFIER}\t\t# CFBundleIdentifier - unique bundle ID in reverse-DNS format\n\n\t# If CODE_SIGN_IDENTITY is NOT empty: tell Xcode to codesign the app properly\n\t# Otherwise, if it's empty: explicitly turn off code signing, otherwise downloaded app will be quarantined forever\n\tXCODE_ATTRIBUTE_CODE_SIGN_IDENTITY \"${CODE_SIGN_IDENTITY}\"\n\tXCODE_ATTRIBUTE_CODE_SIGN_IDENTITY[variant=Debug] \"\"\t\t# don't bother signing debug build\n\n\t# Bundle ID required for code signing - must match CFBundleIdentifier otherwise xcode will complain\n\tXCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER ${GAME_IDENTIFIER}\n\n\t# Don't bother with universal builds when we're working on the debug version\n\tXCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH[variant=Debug] \"YES\"\n\n\tXCODE_EMBED_FRAMEWORKS\t\t\t\t\t\t\t\"extern/SDL3.framework\"\n\tXCODE_EMBED_FRAMEWORKS_CODE_SIGN_ON_COPY\t\t\"YES\"\t\t# frameworks must be signed by the same developer as the binary\n\tXCODE_EMBED_FRAMEWORKS_REMOVE_HEADERS_ON_COPY\t\"YES\"\t\t# not strictly necessary, but that's cleaner\n\tXCODE_ATTRIBUTE_COPY_PHASE_STRIP[variant=Debug]\t\"NO\"\t\t# avoid \"skipping copy phase strip\" warning while working on Debug config\n\n\t# The following is to pass notarization requirements\n\tXCODE_ATTRIBUTE_ENABLE_HARDENED_RUNTIME\t\t\t\"YES\"\n\tXCODE_ATTRIBUTE_CODE_SIGN_INJECT_BASE_ENTITLEMENTS \"NO\"\n\tXCODE_ATTRIBUTE_OTHER_CODE_SIGN_FLAGS\t\t\t\"--options=runtime --timestamp\"\n)\n\n#------------------------------------------------------------------------------\n# POST-BUILD (COPY ASSETS, ETC.)\n#------------------------------------------------------------------------------\n\nif(APPLE)\n\tset(GAME_DATA_TARGET_LOCATION \"$<TARGET_FILE_DIR:${GAME_TARGET}>/../Resources\")\nelse()\n\tset(GAME_DATA_TARGET_LOCATION \"$<TARGET_FILE_DIR:${GAME_TARGET}>/Data\")\nendif()\n\nadd_custom_command(TARGET ${GAME_TARGET} POST_BUILD\n\tCOMMAND ${CMAKE_COMMAND} -E copy_directory \"${GAME_DATADIR}\" \"${GAME_DATA_TARGET_LOCATION}\")\n\nif(APPLE)\n\tset(INFO_PLIST \"${GAME_DATA_TARGET_LOCATION}/../Info.plist\")\n\n\tadd_custom_command(TARGET ${GAME_TARGET} POST_BUILD\n\t\t# Copy extra resources to app bundle\n\t\tCOMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/packaging/mainmenu.nib ${GAME_DATA_TARGET_LOCATION}/mainmenu.nib\n\n\t\t# Info.plist: high-DPI support, Game Mode, honor mainmenu.nib\n\t\tCOMMAND plutil -replace NSHighResolutionCapable -bool true ${INFO_PLIST}\n\t\tCOMMAND plutil -replace LSApplicationCategoryType -string \"public.app-category.games\" ${INFO_PLIST}\n\t\tCOMMAND plutil -replace NSMainNibFile -string \"mainmenu\" ${INFO_PLIST}\n\t)\nendif()\n\n# Windows-specific libraries\nif(WIN32)\n\t# Copy SDL3 DLLs to output folder on Windows for convenience\n\tadd_custom_command(TARGET ${GAME_TARGET} POST_BUILD\n\t\tCOMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:${GAME_TARGET}> $<TARGET_FILE_DIR:${GAME_TARGET}>)\n\n\t# When installing (cmake --install), copy Visual Studio redistributable DLLs to install location\n\tinclude(InstallRequiredSystemLibraries)\nendif()\n\n# Copy documentation to output folder\nconfigure_file(${CMAKE_SOURCE_DIR}/packaging/ReadMe.txt.in ${CMAKE_CURRENT_BINARY_DIR}/ReadMe.txt)\n",
+      "byteSize": 11999
+    }
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxOTcwMDY1ODE=",
+    "nameWithOwner": "emuflight/EmuFlight",
+    "url": "https://github.com/emuflight/EmuFlight",
+    "stargazerCount": 506,
+    "pushedAt": "2026-11-12T01:14:40Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "2f39456316d1e86f1160af7d32b6f19c3e79f590",
+        "tree": {
+          "oid": "ad55ce48a0d031134763f8f31c7069a1de53e4d5"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".codacy.yml",
+          "type": "blob",
+          "oid": "4bafef861aee922f835d2bf3c3ac1f980aa4d31b"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "5e3e2f993ddd8e0c381a13d8fe0b41b284291296"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "885169e4042a3991603a47832644490d9d402ff8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "96fef243ddcbdf3c75d9a01cff00d5f6e4c3452d"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "f858f60df05d49ec27429b3d8fabc77dab96c509"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "281c521d03fd524ea5d364f98207ea0f4ee1e4a6"
+        },
+        {
+          "name": "JLinkSettings.ini",
+          "type": "blob",
+          "oid": "1cf11b0e138a1559a22971e24753f2413b85c9c6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "ece372b9ec682601571fedaca740741223f308ab"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d10520304c60771b3be42b33ddd6ed1cb03413da"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "4d001bfa8cac7f5814f7965185e52ed4a368278b"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "a5f0355d45a8087f7e1f0909df2c82cb84cc0fff"
+        },
+        {
+          "name": "make",
+          "type": "tree",
+          "oid": "6b49c1cde4bfbcfcb484fb455503a1b27ce72972"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "70296599abd7646f156927afb88a77aa27a90549"
+        },
+        {
+          "name": "support",
+          "type": "tree",
+          "oid": "7c615ec2c3717530f55699ae2778435b855c5a99"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "d21e81e4a2e92b7e2964c8c53072b7bda445d112",
+          "object": {
+            "text": "on:\n  push:\n    tags:\n    - '*'\n    #branches:\n    #- '*'\n  pull_request:\n    branches:\n    - '*'\n  # repository_dispatch is a newer github-actions feature that will allow building from triggers other than code merge/PR\n  repository_dispatch:\n    types: [build]\n\nname: Build EmuFlight\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    continue-on-error: false\n    timeout-minutes: 75\n    strategy:\n      fail-fast: false\n      matrix:\n        targets: [targets-group-1, targets-group-2, targets-group-3, targets-group-4, targets-group-5, targets-group-6, targets-group-7, targets-group-8, targets-group-9, targets-group-10, targets-group-11, targets-group-12, targets-group-13, targets-group-14, targets-group-15, targets-group-16]\n    outputs:\n      buildtag: ${{ steps.ids.outputs.buildtag }}\n      shortsha: ${{ steps.ids.outputs.shortsha }}\n      artifact: ${{ steps.ids.outputs.artifact }}\n      version: ${{ steps.ids.outputs.version }}\n    runs-on: ubuntu-latest\n\n    steps:\n    # curl, by default, may timeout easily\n    - name: curl fix\n      run: function curl () { command curl --connect-timeout 30 --retry 10 \"$@\" ; }\n\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 9\n\n    - name: Cache build toolchain\n      uses: actions/cache@v4\n      id: cache-toolchain\n      with:\n        path: tools\n        key: ${{ runner.os }}-${{ hashFiles('make/tools.mk') }}\n\n    - name: Download and install toolchain\n      if: steps.cache-toolchain.outputs.cache-hit != 'true'\n      run: make arm_sdk_install\n\n    - name: Setup Python\n      uses: actions/setup-python@v5\n      with:\n        python-version: '3.x'\n\n    # EmuFlight version\n    - name: Get code version\n      id: get_version\n      run: echo \"VERSION=$(make version)\" >> $GITHUB_ENV\n\n    # for Makefile interaction\n    - name: Get GitHub Build Number (ENV)\n      id: get_buildno\n      run: echo \"GITHUBBUILDNUMBER=${{ github.run_number }}\" >> $GITHUB_ENV\n      continue-on-error: true\n\n    - name: Get pull request number\n      id: get_pullno\n      run: echo \"PULL_NUMBER=$(echo \"$GITHUB_REF\" | awk -F / '{print $3}')\" >> $GITHUB_ENV\n      if: startsWith(github.ref, 'refs/pull/')\n\n    - name: Get revision tag\n      if: startsWith(github.ref, 'refs/tags/')\n      id: get_revtag\n      run: echo \"REVISION_TAG=${GITHUB_REF/refs\\/tags\\//}\" >> $GITHUB_ENV\n\n    - name: get short-sha\n      run: |\n        echo \"SHORT_SHA=$(git rev-parse --short HEAD)\" >> $GITHUB_ENV\n      continue-on-error: true\n\n    - name: Make artifact name\n      id: make_artifactname\n      run: |\n        if [[ \"${{ github.REPOSITORY }}\" == \"emuflight/EmuFlight\" ]] ; then\n          ARTIFACT_NAME=\"EmuFlight-${{ env.VERSION }}-${{ github.run_number }}\"\n        else\n          ARTIFACT_NAME=\"EmuFlight-${{ env.VERSION }}-${{ github.ACTOR }}-${{ github.run_number }}\"\n        fi\n        echo \"${ARTIFACT_NAME}\"\n        echo \"ARTIFACT_NAME=${ARTIFACT_NAME}\" >> $GITHUB_ENV\n\n    - id: ids\n      name : set outputs\n      run: |\n        echo \"buildtag=${{ env.REVISION_TAG }}\" >> $GITHUB_OUTPUT\n        echo \"name=${{ env.SHORT_SHA }}\" >> $GITHUB_OUTPUT\n        echo \"shortsha=${{ env.SHORT_SHA }}\" >> $GITHUB_OUTPUT\n        echo \"version=${{ env.VERSION }}\" >> $GITHUB_OUTPUT\n      continue-on-error: true\n\n    # for debugging\n    - name: Show Variables\n      id: show_vars\n      run: |\n        echo \"Actor: ${{ github.ACTOR }}\"\n        echo \"Repo: ${{ github.REPOSITORY }}\"\n        echo \"Build: ${{ github.run_number }}\"\n        echo \"Firmware: ${{ env.VERSION }}\"\n        echo \"Commit: ${{ github.sha }}\"\n        echo \"ShortSHA: ${{ env.SHORT_SHA }}\"\n        echo \"Tag: ${{ env.REVISION_TAG}}\"\n        echo \"Artifact name: ${{ env.ARTIFACT_NAME }}\"\n        echo \"outputs.buildtag: ${{ steps.ids.outputs.buildtag }}\"\n        echo \"outputs.shortsha: ${{ steps.ids.outputs.shortsha }}\"\n        echo \"outputs.artifact: ${{ steps.ids.outputs.artifact }}\"\n        echo \"outputs.version: ${{ steps.ids.outputs.version }}\"\n      continue-on-error: true\n\n    # Tags containing 'releas' ship without the -dev display suffix\n    - name: Clear -dev version suffix\n      if: contains(github.ref, 'releas')\n      run: |\n        sed -i -E 's|^(#define FC_VERSION_SUFFIX[[:space:]]+)\"[^\"]*\"|\\1\"\"|' src/main/build/version.h\n        grep -E '^#define FC_VERSION_SUFFIX[[:space:]]+\"\"' src/main/build/version.h\n\n    # Build HEX\n    - name: Compile Code\n      run: |\n        make ${{ matrix.targets }} -j$(nproc) --output-sync=recurse --keep-going\n\n    # Upload the Builds to ZIP file with existing SHA in .hex names\n    - name: Upload Artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: ${{ env.ARTIFACT_NAME }}-${{ matrix.targets }}\n        path: obj/*.hex\n        overwrite: true\n\n  releases:\n    if: startsWith(github.ref, 'refs/tags/')\n    needs: build\n    env:\n      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n    timeout-minutes: 10\n    runs-on: ubuntu-latest\n    continue-on-error: false\n    steps:\n      # for debugging\n      - name: show variables\n        run: |\n          echo \"Build: ${{ github.RUN_NUMBER }}\"\n          echo \"Commit: ${{ github.SHA }}\"\n          echo \"Ref: ${{ GITHUB.REF }}\"\n          echo \"Actor: ${{ github.ACTOR }}\"\n          echo \"Repo: ${{ github.REPOSITORY }}\"\n          echo \"outputs.buildtag: ${{ needs.build.outputs.buildtag }}\"\n          echo \"outputs.shortsha: ${{ needs.build.outputs.shortsha }}\"\n          echo \"outputs.artifact: ${{ needs.build.outputs.artifact }}\"\n          echo \"outputs.version: ${{ needs.build.outputs.version }}\"\n          echo \"NOW=$(date +'%Y%m%d.%H%M%S')\" >> $GITHUB_ENV\n        continue-on-error: true\n\n      - name: download artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: downloaded_artifacts\n        continue-on-error: false\n\n      - name: Move artifacts to obj/\n        run: |\n          mkdir -p obj\n          find downloaded_artifacts -name \"*.hex\" -exec mv {} obj/ \\;\n\n      - name: list/find extractions\n        run: |\n          find ./ -name \"*.hex\"\n\n      # Draft Dev-Unstable releases via ncipollo/release-action\n      # softprops/action-gh-release fails to release on separate repo\n      - name: Draft Release Dev-Unstable repo\n        if: contains(github.ref, 'test') || contains(github.ref, 'unstab')\n        uses: ncipollo/release-action@v1\n        with:\n          repo: dev-unstable\n          owner: emuflight\n          token: ${{ secrets.NC_PAT_EMUF }}\n          tag: \"${{ env.NOW }}-hex\"\n          draft: true\n          prerelease: true\n          allowUpdates: true\n          artifacts: obj/*.hex\n          artifactContentType: raw\n          name:  \"DEV-UNSTABLE HEX / Build ${{ github.run_number }}\"\n          body: |\n            ## HEX BUILD for TESTING\n            ### Build ${{ github.run_number }}\n            ### Commit SHA: ${{ needs.build.outputs.shortsha }} (${{ github.sha }})\n            ### BuildTag: ${{ needs.build.outputs.buildtag }}\n            ### EmuFlight ${{ needs.build.outputs.version }} base plus test code\n            ### What to Test/Feedback: (Feedback in EmuFlight's Discord or GitHub Discussions)\n            <details><summary>Changes in this Build:</summary>\n            <!-- require single blank line below -->\n\n            ```\n            [insert commit history here]\n            ```\n            </details>\n        continue-on-error: true\n\n      # Draft Dev-master releases via ncipollo/release-action\n      # softprops/action-gh-release fails to release on separate repo\n      - name: Draft Release Dev-Master repo\n        if: contains(github.ref, 'master')\n        uses: ncipollo/release-action@v1\n        with:\n          repo: dev-master\n          owner: emuflight\n          token: ${{ secrets.NC_PAT_EMUF }}\n          tag: \"${{ env.NOW }}-hex\"\n          draft: true\n          prerelease: true\n          allowUpdates: true\n          artifacts: obj/*.hex\n          artifactContentType: raw\n          name:  \"DEV-MASTER HEX / Build ${{ github.run_number }}\"\n          body: |\n            ## HEX BUILD of MASTER\n            ### Build ${{ github.run_number }}\n            ### Commit SHA: ${{ needs.build.outputs.shortsha }} (${{ github.sha }})\n            ### BuildTag: ${{ needs.build.outputs.buildtag }}\n            ### EmuFlight ${{ needs.build.outputs.version }} base plus committed code\n            ### Feedback Welcome in EmuFlight's Discord or GitHub Discussions.\n            <details><summary>Changes in this Build:</summary>\n            <!-- require single blank line below -->\n\n            ```\n            [insert commit history here]\n            ```\n            </details>\n        continue-on-error: true\n\n      # Rename .hex for true Releases on main repo\n      - name: Rename Artifacts\n        if: startsWith(github.ref, 'refs/tags/')\n        run: |\n          sudo apt -y install rename\n          cd obj\n          rename 's/_Build_.*/.hex/' *.hex\n\n      #Draft Releases on main Repo\n      # could potentially change to ncipollo/release-action as well\n      - name: Draft Release Main Repo\n        if: contains(github.ref, 'releas')\n        uses: ncipollo/release-action@v1\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          draft: true\n          prerelease: true\n          allowUpdates: true\n          # tag: use the build Number, but we MUST manually change to version so that it creates a version-tag on release\n          tag: ${{ needs.build.outputs.version }}\n          artifacts: obj/*.hex\n          artifactContentType: raw\n          name:  DRAFT / EmuFlight ${{ needs.build.outputs.version }} / GitHub Build ${{ github.run_number }}\n          body: |\n            ## EmuFlight ${{ needs.build.outputs.version }}\n            ### Build ${{ github.run_number }}\n            ### Commit SHA: ${{ needs.build.outputs.shortsha }} (${{ github.sha }})\n            ### BuildTag: ${{ needs.build.outputs.buildtag }}\n            <details><summary>Changes in this Build:</summary>\n            <!-- require single blank line below -->\n\n            ```\n            [insert commit history here]\n            ```\n            </details>\n        continue-on-error: false\n",
+            "byteSize": 10163
+          }
+        },
+        {
+          "name": "generic-targets.yml",
+          "type": "blob",
+          "oid": "2b3a97eb68250d583fc74dd182dd205fc5d8d499",
+          "object": {
+            "text": "on:\n  push:\n    tags:\n    - '*'\n    branches:\n    - '*'\n  pull_request:\n    branches:\n    - '*'\n  repository_dispatch:\n    types: [test]\n\nname: Generic MCU Targets\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  generic-targets:\n    continue-on-error: false\n    timeout-minutes: 15\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 0\n\n    - name: Cache build toolchain\n      uses: actions/cache@v4\n      id: cache-toolchain\n      with:\n        path: tools\n        key: ${{ runner.os }}-${{ hashFiles('make/tools.mk') }}\n\n    - name: Download and install toolchain\n      if: steps.cache-toolchain.outputs.cache-hit != 'true'\n      run: make arm_sdk_install\n\n    - name: Setup Python\n      uses: actions/setup-python@v5\n      with:\n        python-version: '3.x'\n\n    - name: Compile generic MCU-family targets\n      run: make -j$(nproc) --output-sync=recurse --keep-going STM32F405 STM32F411 STM32F446 STM32F745 STM32F7X2 STM32H743\n",
+            "byteSize": 1057
+          }
+        },
+        {
+          "name": "test-macos.yml",
+          "type": "blob",
+          "oid": "2825c6a5b11c0d9a1b81a4218d41b11e31623c99",
+          "object": {
+            "text": "on:\n  push:\n    tags:\n    - '*'\n    branches:\n    - '*'\n  pull_request:\n    branches:\n    - '*'\n  repository_dispatch:\n    types: [test-macos]\n\nname: Test Suite macOS\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  test:\n    continue-on-error: false\n    timeout-minutes: 30\n    runs-on: macos-15-intel\n\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 9\n\n    - name: Cache build toolchain\n      uses: actions/cache@v4\n      id: cache-toolchain\n      with:\n        path: tools\n        key: ${{ runner.os }}-${{ hashFiles('make/tools.mk') }}\n\n    - name: Download and install toolchain\n      if: steps.cache-toolchain.outputs.cache-hit != 'true'\n      run: make arm_sdk_install\n\n    - name: Setup Python\n      uses: actions/setup-python@v5\n      with:\n        python-version: '3.12'\n\n    - name: Run tests\n      run: make clean_test && make test",
+            "byteSize": 943
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "3d43a53195ffef73585b4a8b8849f96d9e8d7c4b",
+          "object": {
+            "text": "on:\n  push:\n    tags:\n    - '*'\n    branches:\n    - '*'\n  pull_request:\n    branches:\n    - '*'\n  repository_dispatch:\n    types: [test]\n\nname: Test Suite\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  test:\n    continue-on-error: false\n    timeout-minutes: 30\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 9\n\n    - name: Cache build toolchain\n      uses: actions/cache@v4\n      id: cache-toolchain\n      with:\n        path: tools\n        key: ${{ runner.os }}-${{ hashFiles('make/tools.mk') }}\n\n    - name: Download and install toolchain\n      if: steps.cache-toolchain.outputs.cache-hit != 'true'\n      run: make arm_sdk_install\n\n    - name: Setup Python\n      uses: actions/setup-python@v5\n      with:\n        python-version: '3.12'\n\n    - name: Run tests\n      run: make clean_test && make test\n\n  sitl:\n    continue-on-error: false\n    timeout-minutes: 15\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 0\n\n    - name: Cache build toolchain\n      uses: actions/cache@v4\n      id: cache-toolchain\n      with:\n        path: tools\n        key: ${{ runner.os }}-${{ hashFiles('make/tools.mk') }}\n\n    - name: Download and install toolchain\n      if: steps.cache-toolchain.outputs.cache-hit != 'true'\n      run: make arm_sdk_install\n\n    - name: Setup Python\n      uses: actions/setup-python@v5\n      with:\n        python-version: '3.x'\n\n    - name: Compile SITL\n      run: make SITL\n",
+            "byteSize": 1593
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

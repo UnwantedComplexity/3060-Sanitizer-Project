@@ -1,0 +1,140 @@
+{
+  "repository": {
+    "id": "R_kgDOLyifsA",
+    "nameWithOwner": "ARM-software/MDK-Middleware",
+    "url": "https://github.com/ARM-software/MDK-Middleware",
+    "stargazerCount": 143,
+    "pushedAt": "2026-11-11T12:49:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "664695af66ae963ccd0ff1ba9a6a30d98b4de29b",
+        "tree": {
+          "oid": "0518dc00783fa5020490b9c9a94a314bd81da083"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".ci",
+          "type": "tree",
+          "oid": "3c594ae58ade27405d0843eb64335f4cc526242f"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c8117729e92ac04fe7ca90a14ecd98ae055cfff6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6dc69a633a7ca05605d718ce413352affdb718ff"
+        },
+        {
+          "name": "Components",
+          "type": "tree",
+          "oid": "ab068f0ccdc94c3fecb527fc6b1697f37cc5e454"
+        },
+        {
+          "name": "Documentation",
+          "type": "tree",
+          "oid": "ec85ff6cc50528e885da6dea1dea876fd90527c8"
+        },
+        {
+          "name": "Examples",
+          "type": "tree",
+          "oid": "932a4aa29999409e5b5eb48401a4e3fbbddd3a57"
+        },
+        {
+          "name": "Keil.MDK-Middleware.pdsc",
+          "type": "blob",
+          "oid": "f5be7ff5e104addf5bb8520d13e56d93c846650b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "32cb07138e1847d0f35c641dbdda801cd556134b"
+        },
+        {
+          "name": "Test",
+          "type": "tree",
+          "oid": "03aa84d685b0f745097a63ed9223826c936b2c87"
+        },
+        {
+          "name": "Validation",
+          "type": "tree",
+          "oid": "577bb38e830cdf51ed46b6ee2649ad5910325cfa"
+        },
+        {
+          "name": "gen_pack.sh",
+          "type": "blob",
+          "oid": "3935ce221bab02e2e9c4e7691ab0ef7a4255bb6b"
+        },
+        {
+          "name": "license_terms",
+          "type": "tree",
+          "oid": "53e2129c43b9719c524b8bed28725c01d43cb331"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_fs.yml",
+          "type": "blob",
+          "oid": "e7e96aaaf663a863a3e17abd0ce37ebdcaae61dd",
+          "object": {
+            "text": "name: Build - FileSystem\non:\n  workflow_dispatch:\n  pull_request:\n    paths:\n      - '.ci/FileSystem/**'\n      - .github/workflows/build_fs.yml\n      - .github/codeql-config.yml\n      - 'Examples/FileSystem/**'\n      - 'Components/FileSystem/**'\n  push:\n    branches: [main]\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\nenv:\n  TARGET_TYPE: CM4\n  TARGET_DEVICE: ARMCM4\n  TARGET_LAYER: $SolutionDir()$/../../.ci/Board/Board.clayer.yml\n\njobs:\n  Build:\n    strategy:\n      fail-fast: false\n      matrix:\n        compiler: [AC6, GCC]\n\n    runs-on: ubuntu-24.04\n\n    steps:\n      - name: Checkout MDK-Middleware\n        uses: actions/checkout@v7\n\n      - name: Setup board layer\n        run: |\n          sed -i \"s|target-types:|&\\n    - type: $TARGET_TYPE\\n      device: $TARGET_DEVICE\\n      variables:\\n      - Board-Layer: $TARGET_LAYER|\" ./Examples/FileSystem/FileSystem.csolution.yml\n\n      - name: Cache packs\n        uses: actions/cache@v6\n        with:\n          key: cmsis-packs-${{ github.workflow }}-${{ hashFiles('**/*.csolution.yml', '**/*.cproject.yml', '**/*.clayer.yml') }}\n          restore-keys: |\n            cmsis-packs-${{ github.workflow }}-\n            cmsis-packs-\n          path: /home/runner/.cache/arm/packs\n\n      - name: Prepare vcpkg env\n        uses: ARM-software/cmsis-actions/vcpkg@v1\n        with:\n          config: .ci/vcpkg-configuration.json\n\n      - name: Initialize CMSIS pack root folder\n        run: |\n          cpackget init https://www.keil.com/pack/index.pidx\n          cpackget update-index\n\n      - name: Use local MDK-Middleware pack\n        run: |\n          cpackget rm Keil.MDK-Middleware || true\n          cpackget add Keil.MDK-Middleware.pdsc\n\n      - name: Activate Arm tool license\n        run: |\n          armlm activate --server https://mdk-preview.keil.arm.com --product KEMDK-COM0\n\n      - uses: ammaraskar/gcc-problem-matcher@master\n\n      - name: Initialize CodeQL\n        if: matrix.compiler == 'GCC'\n        uses: github/codeql-action/init@v4\n        with:\n          languages: cpp\n          queries: security-and-quality\n          build-mode: manual\n          trap-caching: false\n          config-file: .github/codeql-config.yml\n\n      - name: Build FileSystem sources\n        if: always()\n        run: |\n          cbuild ./.ci/Library.csolution.yml --packs --update-rte --context FileSystem --toolchain ${{ matrix.compiler }}\n\n      - name: Build FileSystem examples\n        if: always()\n        run: |\n          cbuild ./Examples/FileSystem/FileSystem.csolution.yml --packs --update-rte --toolchain ${{ matrix.compiler }}\n\n      - name: Perform CodeQL Analysis\n        if: ${{ !cancelled() && matrix.compiler == 'GCC' }}\n        uses: github/codeql-action/analyze@v4\n        with:\n          category: /component/filesystem\n\n      - name: Deactivate Arm tool license\n        if: always()\n        run: |\n          armlm deactivate --product KEMDK-COM0\n",
+            "byteSize": 2955
+          }
+        },
+        {
+          "name": "build_net.yml",
+          "type": "blob",
+          "oid": "7a5a634d77274a8e3300b920671805103c72fe55",
+          "object": {
+            "text": "name: Build - Network\non:\n  workflow_dispatch:\n  pull_request:\n    paths:\n      - '.ci/Network/**'\n      - .github/workflows/build_net.yml\n      - .github/codeql-config.yml\n      - 'Examples/Network/**'\n      - 'Components/Network/**'\n  push:\n    branches: [main]\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\nenv:\n  TARGET_TYPE: CM4\n  TARGET_DEVICE: ARMCM4\n  TARGET_LAYER: $SolutionDir()$/../../.ci/Board/Board.clayer.yml\n\njobs:\n  Build:\n    strategy:\n      fail-fast: false\n      matrix:\n        compiler: [AC6, GCC]\n\n    runs-on: ubuntu-24.04\n\n    steps:\n      - name: Checkout MDK-Middleware\n        uses: actions/checkout@v7\n\n      - name: Setup board layer\n        run: |\n          sed -i \"s|target-types:|&\\n    - type: $TARGET_TYPE\\n      device: $TARGET_DEVICE\\n      variables:\\n      - Board-Layer: $TARGET_LAYER|\" ./Examples/Network/Network.csolution.yml\n\n      - name: Cache packs\n        uses: actions/cache@v6\n        with:\n          key: cmsis-packs-${{ github.workflow }}-${{ hashFiles('**/*.csolution.yml', '**/*.cproject.yml', '**/*.clayer.yml') }}\n          restore-keys: |\n            cmsis-packs-${{ github.workflow }}-\n            cmsis-packs-\n          path: /home/runner/.cache/arm/packs\n\n      - name: Prepare vcpkg env\n        uses: ARM-software/cmsis-actions/vcpkg@v1\n        with:\n          config: .ci/vcpkg-configuration.json\n\n      - name: Initialize CMSIS pack root folder\n        run: |\n          cpackget init https://www.keil.com/pack/index.pidx\n          cpackget update-index\n\n      - name: Use local MDK-Middleware pack\n        run: |\n          cpackget rm Keil.MDK-Middleware || true\n          cpackget add Keil.MDK-Middleware.pdsc\n\n      - name: Activate Arm tool license\n        run: |\n          armlm activate --server https://mdk-preview.keil.arm.com --product KEMDK-COM0\n\n      - uses: ammaraskar/gcc-problem-matcher@master\n\n      - name: Initialize CodeQL\n        if: matrix.compiler == 'GCC'\n        uses: github/codeql-action/init@v4\n        with:\n          languages: cpp\n          queries: security-and-quality\n          build-mode: manual\n          trap-caching: false\n          config-file: .github/codeql-config.yml\n\n      - name: Build Network sources\n        if: always()\n        run: |\n          cbuild ./.ci/Library.csolution.yml --packs --update-rte --context Network --toolchain ${{ matrix.compiler }}\n\n      - name: Build Network examples\n        if: always()\n        run: |\n          cbuild ./Examples/Network/Network.csolution.yml --packs --update-rte --toolchain ${{ matrix.compiler }}\n\n      - name: Perform CodeQL Analysis\n        if: ${{ !cancelled() && matrix.compiler == 'GCC' }}\n        uses: github/codeql-action/analyze@v4\n        with:\n          category: /component/network\n\n      - name: Deactivate Arm tool license\n        if: always()\n        run: |\n          armlm deactivate --product KEMDK-COM0\n",
+            "byteSize": 2920
+          }
+        },
+        {
+          "name": "build_usb.yml",
+          "type": "blob",
+          "oid": "a8d6947f097b2043f436dcb62b28275956d08b89",
+          "object": {
+            "text": "name: Build - USB\non:\n  workflow_dispatch:\n  pull_request:\n    paths:\n      - '.ci/USB/**'\n      - .github/workflows/build_usb.yml\n      - .github/codeql-config.yml\n      - 'Examples/USB/**'\n      - 'Components/USB/**'\n  push:\n    branches: [main]\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\nenv:\n  TARGET_TYPE: CM4\n  TARGET_DEVICE: ARMCM4\n  TARGET_LAYER: $SolutionDir()$/../../../.ci/Board/Board.clayer.yml\n\njobs:\n  Build:\n    strategy:\n      fail-fast: false\n      matrix:\n        compiler: [AC6, GCC]\n\n    runs-on: ubuntu-24.04\n\n    steps:\n      - name: Checkout MDK-Middleware\n        uses: actions/checkout@v7\n\n      - name: Setup board layer\n        run: |\n          sed -i \"s|target-types:|&\\n    - type: $TARGET_TYPE\\n      device: $TARGET_DEVICE\\n      variables:\\n      - Board-Layer: $TARGET_LAYER|\" ./Examples/USB/Device/USB_Device.csolution.yml\n          sed -i \"s|target-types:|&\\n    - type: $TARGET_TYPE\\n      device: $TARGET_DEVICE\\n      variables:\\n      - Board-Layer: $TARGET_LAYER|\" ./Examples/USB/Host/USB_Host.csolution.yml\n\n      - name: Cache packs\n        uses: actions/cache@v6\n        with:\n          key: cmsis-packs-${{ github.workflow }}-${{ hashFiles('**/*.csolution.yml', '**/*.cproject.yml', '**/*.clayer.yml') }}\n          restore-keys: |\n            cmsis-packs-${{ github.workflow }}-\n            cmsis-packs-\n          path: /home/runner/.cache/arm/packs\n\n      - name: Prepare vcpkg env\n        uses: ARM-software/cmsis-actions/vcpkg@v1\n        with:\n          config: .ci/vcpkg-configuration.json\n\n      - name: Initialize CMSIS pack root folder\n        run: |\n          cpackget init https://www.keil.com/pack/index.pidx\n          cpackget update-index\n\n      - name: Use local MDK-Middleware pack\n        run: |\n          cpackget rm Keil.MDK-Middleware || true\n          cpackget add Keil.MDK-Middleware.pdsc\n\n      - name: Activate Arm tool license\n        run: |\n          armlm activate --server https://mdk-preview.keil.arm.com --product KEMDK-COM0\n\n      - uses: ammaraskar/gcc-problem-matcher@master\n\n      - name: Initialize CodeQL\n        if: matrix.compiler == 'GCC'\n        uses: github/codeql-action/init@v4\n        with:\n          languages: cpp\n          queries: security-and-quality\n          build-mode: manual\n          trap-caching: false\n          config-file: .github/codeql-config.yml\n          \n      - name: Build USB Device sources\n        run: |\n          cbuild ./.ci/Library.csolution.yml --packs --update-rte --context USB_Device --toolchain ${{ matrix.compiler }}\n\n      - name: Build USB Device examples\n        if: always()\n        run: |\n          cbuild ./Examples/USB/Device/USB_Device.csolution.yml --packs --update-rte --toolchain ${{ matrix.compiler }}\n\n      - name: Build USB Host sources\n        if: always()\n        run: |\n          cbuild ./.ci/Library.csolution.yml --packs --update-rte --context USB_Host --toolchain ${{ matrix.compiler }}\n\n      - name: Build USB Host examples\n        if: always()\n        run: |\n          cbuild ./Examples/USB/Host/USB_Host.csolution.yml --packs --update-rte --toolchain ${{ matrix.compiler }} \n\n      - name: Perform CodeQL Analysis\n        if: ${{ !cancelled() && matrix.compiler == 'GCC' }}\n        uses: github/codeql-action/analyze@v4\n        with:\n          category: /component/usb\n\n      - name: Deactivate Arm tool license\n        if: always()\n        run: |\n          armlm deactivate --product KEMDK-COM0\n",
+            "byteSize": 3490
+          }
+        },
+        {
+          "name": "gh-pages.yml",
+          "type": "blob",
+          "oid": "0c030cbae14a0847906865f3d438317013882ca5",
+          "object": {
+            "text": "# Simple workflow for deploying static content to GitHub Pages\nname: Deploy static content to GitHub Pages\n\non:\n  # Runs on pushes targeting the default branch\n  push:\n    branches: [gh-pages]\n\n  # Allows you to run this workflow manually from the Actions tab\n  workflow_dispatch:\n\n# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\n# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.\n# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.\nconcurrency:\n  group: \"pages\"\n  cancel-in-progress: false\n\njobs:\n  # Single deploy job since we're just deploying\n  deploy:\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Setup Pages\n        uses: actions/configure-pages@v6\n\n      - name: Upload artifact\n        uses: actions/upload-pages-artifact@v5\n        with:\n          # Upload entire repository\n          path: '.'\n\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v5\n",
+            "byteSize": 1261
+          }
+        },
+        {
+          "name": "pack.yml",
+          "type": "blob",
+          "oid": "1da08ddc9c4e0d87fdc783404a5fb82185835cf6",
+          "object": {
+            "text": "name: Build documentation and pack\non:\n  workflow_dispatch:\n  pull_request:\n  push:\n    branches: [main]\n  release:\n    types: [published]\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  pack:\n    name: Generate pack\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n\n      - name: Fetch tags\n        if: github.event_name == 'release'\n        run: |\n          git fetch --tags --force\n\n      - uses: Open-CMSIS-Pack/gen-pack-action@main\n        with:\n          doxygen-version: 1.13.2\n          packchk-version: 1.4.2\n          gen-doc-script: ./Documentation/Doxygen/gen_doc.sh\n          doc-path: ./Documentation/html\n          gen-pack-script: ./gen_pack.sh --no-preprocess\n          gen-pack-output: ./output\n          gh-pages-branch: gh-pages\n",
+            "byteSize": 862
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

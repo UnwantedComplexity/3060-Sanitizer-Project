@@ -1,0 +1,134 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNjk4ODA0ODU=",
+    "nameWithOwner": "dgatf/msrc",
+    "url": "https://github.com/dgatf/msrc",
+    "stargazerCount": 261,
+    "pushedAt": "2026-11-10T15:31:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "a9c511a8aec39b5c6e0ca74479504d42dec5a14a",
+        "tree": {
+          "oid": "f1a638bdff6514f8b282cee05f94f6aeaa9ecf71"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "d53bf86d952f21e87c3e54192c3bf165e09460ae"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "9a8bbee5e2e5ccc0e039308f6bad8a2a286011e9"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "54bb20f050fafc9eb7397c203530d02ef4fa4958"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "de69928df4c9c4b17688abb971f3db8940ff94f5"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "6fa340231d2270267a8dd8ec5b08eaf8b2327698"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "cbb6cea854b6df0a48e4c921e3423d7d8b0f7af0"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "7c9ec8556ce46bc43850c5191c217789c74545e5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d4f6a9c5f87272ea0eaf6d0fcedf97a97cf7d054"
+        },
+        {
+          "name": "board",
+          "type": "tree",
+          "oid": "76fa23e3c273a9b9289fd6bf2efe4fc03c65a5f6"
+        },
+        {
+          "name": "case",
+          "type": "tree",
+          "oid": "6786a26a067eb8c4a71ced52f57885937f680ea5"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "57c312715f7796cfddd38a908c74a9aa9f17319a"
+        },
+        {
+          "name": "lua",
+          "type": "tree",
+          "oid": "eedbe46dbe8dfe262677d1ad0629543f1decdef3"
+        },
+        {
+          "name": "msrc_gui",
+          "type": "tree",
+          "oid": "f06958fe5ce866a43192827a3d47d70e1a54d774"
+        },
+        {
+          "name": "msrc_gui_web",
+          "type": "tree",
+          "oid": "3c2014bcd3d0352f415bc7b7e11af93e8bf0dea3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_release.yaml",
+          "type": "blob",
+          "oid": "393838070611d560686bc2e49d19c0bf3fb4b901",
+          "object": {
+            "text": "name: Build Release\n\non:\n  release:\n    types: [published]\n\nenv:\n  FIRMWARE_FILENAME: MSRC-RP2040_${{ github.ref_name }}.uf2\n  LINK_FILENAME: msrc_link_${{ github.ref_name }}\n\npermissions:\n  contents: write\n  pages: write\n  id-token: write\n  attestations: write\n\njobs:\n  firmware:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Get actions code\n        uses: actions/checkout@v5\n        with:\n          submodules: 'true'\n\n      - name: Git tags\n        run: git fetch --prune --unshallow\n\n      - name: Build firmware\n        uses: samyarsadat/Pico-Build-Action@v1\n        with:\n          source_dir: \"board\"\n          output_dir: \"../build\"\n          cmake_args: \"-DCMAKE_BUILD_TYPE=Release\"\n      \n      - name: Set version\n        run: sudo mv build/project/MSRC-RP2040.uf2 build/project/MSRC-RP2040_${{ github.ref_name }}.uf2\n\n      - name: Release\n        uses: softprops/action-gh-release@v3\n        with:\n          files: build/project/MSRC-RP2040_${{ github.ref_name }}.uf2\n            \n      - name: Generate attestation\n        uses: actions/attest-build-provenance@v3\n        with:\n          subject-path: build/project/MSRC-RP2040_${{ github.ref_name }}.uf2\n        \n  linux:\n    runs-on: ubuntu-22.04\n\n    steps:\n      - name: Get actions code\n        uses: actions/checkout@v5\n        \n      - name: Install QT\n        uses: jurplel/install-qt-action@v4\n        with:\n          version: '6.8.*'\n          modules: qtserialport\n\n      \n      - name: Git tags\n        run: git fetch --prune --unshallow\n\n      - name: Build\n        run: |\n          mkdir build\n          cd build\n          qmake ../msrc_gui\n          make\n          \n      - name: Install LinuxDeploy\n        run: |\n          cd msrc_gui\n          wget https://github.com/probonopd/linuxdeployqt/releases/download/continuous/linuxdeployqt-continuous-x86_64.AppImage\n          sudo chmod +x linuxdeployqt-continuous-x86_64.AppImage\n      \n      - name: Install fuse\n        run: sudo apt install libfuse2\n\n      - name: Create AppImage\n        run: |\n          cp build/msrc_gui msrc_gui/appdir\n          cd msrc_gui/appdir\n          ../linuxdeployqt-continuous-x86_64.AppImage msrc.desktop -appimage -extra-plugins=iconengines,platformthemes/libqgtk3.so\n          mv *.AppImage msrc_link_${{ github.ref_name }}.AppImage\n\n      - name: Release\n        uses: softprops/action-gh-release@v3\n        with:\n          files: msrc_gui/appdir/msrc_link_${{ github.ref_name }}.AppImage\n              \n      - name: Generate attestation\n        uses: actions/attest-build-provenance@v3\n        with:\n          subject-path: msrc_gui/appdir/msrc_link_${{ github.ref_name }}.AppImage\n            \n  macos:\n    runs-on: macos-14\n\n    steps:\n      - name: Get actions code\n        uses: actions/checkout@v5\n        \n      - name: Install QT\n        uses: jurplel/install-qt-action@v4\n        with:\n          version: '6.8.*'\n          modules: qtserialport\n        \n      - name: Git tags\n        run: git fetch --prune --unshallow\n\n      - name: Build\n        run: |\n          mkdir build\n          cd build\n          qmake ../msrc_gui\n          make\n          mv msrc_gui.app msrc_link_${{ github.ref_name }}.app\n          macdeployqt msrc_link_${{ github.ref_name }}.app -dmg\n        \n      - name: Release\n        uses: softprops/action-gh-release@v3\n        with:\n          files: build/msrc_link_${{ github.ref_name }}.dmg\n                \n      - name: Generate attestation\n        uses: actions/attest-build-provenance@v3\n        with:\n          subject-path: build/msrc_link_${{ github.ref_name }}.dmg\n\n  windows:\n    runs-on: windows-2022\n\n    steps:\n      - name: Get actions code\n        uses: actions/checkout@v5\n        \n      - name: Install qt static\n        uses: orestonce/install-qt-static@v0.4.3\n        with:\n          version: Qt6.5.3-Windows-x86_64-MinGW13.2.0-ucrt-staticFull-20240527\n\n      - name: Git tags\n        run: git fetch --prune --unshallow\n        \n      - name: Build  \n        run: |\n          mkdir build\n          cd build\n          qmake ../msrc_gui\n          make\n          mingw32-make release\n          mv release/msrc_gui.exe release/msrc_link_${{ github.ref_name }}.exe\n\n      - name: Release\n        uses: softprops/action-gh-release@v3\n        with:\n          files: build/release/msrc_link_${{ github.ref_name }}.exe\n          \n      - name: Generate attestation\n        uses: actions/attest-build-provenance@v3\n        with:\n          subject-path: build/release/msrc_link_${{ github.ref_name }}.exe\n\n",
+            "byteSize": 4523
+          }
+        },
+        {
+          "name": "dev_firmware.yaml",
+          "type": "blob",
+          "oid": "7b624a9c5745320d57f4b58947824dc01a124c22",
+          "object": {
+            "text": "name: Dev Release (Firmware)\n\non:\n  workflow_dispatch: {}\n  push:\n    branches:\n      - master\n    paths:\n      - board/**\n\npermissions:\n  contents: write\n  id-token: write\n  attestations: write\n\nconcurrency:\n  group: dev-release-firmware\n  cancel-in-progress: true\n\njobs:\n  publish:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n        with:\n          submodules: true\n          fetch-depth: 0\n\n      - name: Build firmware\n        uses: samyarsadat/Pico-Build-Action@v1\n        with:\n          source_dir: \"board\"\n          output_dir: \"../build\"\n          cmake_args: \"-DCMAKE_BUILD_TYPE=Release\"\n\n      - name: Prepare artifact\n        run: |\n          mkdir -p dist\n          cp build/project/MSRC-RP2040.uf2 dist/MSRC_firmware.uf2\n\n      - name: Generate attestation\n        uses: actions/attest-build-provenance@v3\n        with:\n          subject-path: dist/MSRC_firmware.uf2\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Write release body\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          LAST_RELEASE_TAG=$(gh api \\\n            repos/${{ github.repository }}/releases/latest \\\n            --jq '.tag_name')\n\n          {\n            echo \"Development (auto)\"\n            echo\n            echo \"Commits since ${LAST_RELEASE_TAG}:\"\n            echo\n            git log \"${LAST_RELEASE_TAG}..${{ github.sha }}\" \\\n              --pretty=format:'- [`%h`](https://github.com/${{ github.repository }}/commit/%H) %s'\n            echo\n          } > release_body.md\n\n      - name: Publish firmware to Development release\n        uses: ncipollo/release-action@v1\n        with:\n          tag: dev-latest\n          name: Development (auto)\n          prerelease: true\n          allowUpdates: true\n          commit: ${{ github.sha }}\n          artifacts: dist/MSRC_firmware.uf2\n          artifactContentType: application/octet-stream\n          replacesArtifacts: true\n          generateReleaseNotes: false\n          bodyFile: release_body.md",
+            "byteSize": 2043
+          }
+        },
+        {
+          "name": "dev_msrc_link.yaml",
+          "type": "blob",
+          "oid": "4a4a1d4ba5d46d4285e0a7a05bb6cee401687e77",
+          "object": {
+            "text": "name: Dev Release - MSRC Link\n\non:\n  workflow_dispatch: {}\n  push:\n    branches:\n      - master\n    paths:\n      - msrc_gui/**\n\npermissions:\n  contents: write\n  id-token: write\n  attestations: write\n\nconcurrency:\n  group: dev-release-link\n  cancel-in-progress: true\n\njobs:\n  linux:\n    runs-on: ubuntu-22.04\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n\n      - name: Install Qt\n        uses: jurplel/install-qt-action@v4\n        with:\n          version: '6.8.*'\n          modules: qtserialport\n\n      - name: Fetch tags\n        run: git fetch --force --tags\n\n      - name: Build\n        run: |\n          mkdir -p build\n          cd build\n          qmake ../msrc_gui\n          make\n\n      - name: Install linuxdeployqt\n        run: |\n          cd msrc_gui\n          wget -q https://github.com/probonopd/linuxdeployqt/releases/download/continuous/linuxdeployqt-continuous-x86_64.AppImage\n          chmod +x linuxdeployqt-continuous-x86_64.AppImage\n\n      - name: Install fuse\n        run: sudo apt-get update && sudo apt-get install -y libfuse2\n\n      - name: Create AppImage\n        run: |\n          cp build/msrc_gui msrc_gui/appdir\n          cd msrc_gui/appdir\n          ../linuxdeployqt-continuous-x86_64.AppImage msrc.desktop -appimage -extra-plugins=iconengines,platformthemes/libqgtk3.so\n          mv ./*.AppImage ./MSRC_Link_Linux.AppImage\n\n      - name: Collect artifact\n        run: |\n          mkdir -p dist\n          cp msrc_gui/appdir/MSRC_Link_Linux.AppImage dist/MSRC_Link_Linux.AppImage\n\n      - name: Upload artifact (Linux)\n        uses: actions/upload-artifact@v4\n        with:\n          name: msrc-link-linux\n          path: dist/MSRC_Link_Linux.AppImage\n          if-no-files-found: error\n\n  macos:\n    runs-on: macos-14\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n\n      - name: Install Qt\n        uses: jurplel/install-qt-action@v4\n        with:\n          version: '6.8.*'\n          modules: qtserialport\n\n      - name: Fetch tags\n        run: git fetch --force --tags\n\n      - name: Build\n        run: |\n          mkdir -p build\n          cd build\n          qmake ../msrc_gui\n          make\n          macdeployqt msrc_gui.app -dmg\n\n      - name: Collect artifact\n        run: |\n          mkdir -p dist\n          cp build/msrc_gui.dmg dist/MSRC_Link_macOS.dmg\n\n      - name: Upload artifact (macOS)\n        uses: actions/upload-artifact@v4\n        with:\n          name: msrc-link-macos\n          path: dist/MSRC_Link_macOS.dmg\n          if-no-files-found: error\n\n  windows:\n    runs-on: windows-2022\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n\n      - name: Install Qt (static)\n        uses: orestonce/install-qt-static@v0.4.3\n        with:\n          version: Qt6.5.3-Windows-x86_64-MinGW13.2.0-ucrt-staticFull-20240527\n\n      - name: Fetch tags\n        run: git fetch --force --tags\n\n      - name: Build\n        shell: bash\n        run: |\n          mkdir -p build\n          cd build\n          qmake ../msrc_gui\n          make\n          mingw32-make release\n\n      - name: Collect Windows executable\n        shell: bash\n        run: |\n          mkdir -p dist\n          cp build/release/msrc_gui.exe dist/MSRC_Link_Windows.exe\n\n      - name: Upload artifact (Windows)\n        uses: actions/upload-artifact@v4\n        with:\n          name: msrc-link-windows\n          path: dist/MSRC_Link_Windows.exe\n          if-no-files-found: error\n\n  publish:\n    runs-on: ubuntu-latest\n    needs: [linux, macos, windows]\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n\n      - name: Download artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: dist\n\n      - name: Normalize dist layout\n        run: |\n          set -euo pipefail\n          find dist -type f -name \"MSRC_Link_Linux.AppImage\" -exec cp -f {} dist/ \\;\n          find dist -type f -name \"MSRC_Link_macOS.dmg\" -exec cp -f {} dist/ \\;\n          find dist -type f -name \"MSRC_Link_Windows.exe\" -exec cp -f {} dist/ \\;\n\n          test -f dist/MSRC_Link_Linux.AppImage\n          test -f dist/MSRC_Link_macOS.dmg\n          test -f dist/MSRC_Link_Windows.exe\n\n      - name: Generate attestation (Linux)\n        uses: actions/attest-build-provenance@v3\n        with:\n          subject-path: dist/MSRC_Link_Linux.AppImage\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Generate attestation (macOS)\n        uses: actions/attest-build-provenance@v3\n        with:\n          subject-path: dist/MSRC_Link_macOS.dmg\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Generate attestation (Windows)\n        uses: actions/attest-build-provenance@v3\n        with:\n          subject-path: dist/MSRC_Link_Windows.exe\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Write release body\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          LAST_RELEASE_TAG=$(gh api \\\n            repos/${{ github.repository }}/releases/latest \\\n            --jq '.tag_name')\n\n          {\n            echo \"Development (auto)\"\n            echo\n            echo \"Commits since ${LAST_RELEASE_TAG}:\"\n            echo\n            git log \"${LAST_RELEASE_TAG}..${{ github.sha }}\" \\\n              --pretty=format:'- [`%h`](https://github.com/${{ github.repository }}/commit/%H) %s'\n            echo\n          } > release_body.md\n\n      - name: Publish MSRC Link to Development release\n        uses: ncipollo/release-action@v1\n        with:\n          tag: dev-latest\n          name: Development (auto)\n          prerelease: true\n          allowUpdates: true\n          commit: ${{ github.sha }}\n          artifacts: dist/MSRC_Link_Linux.AppImage,dist/MSRC_Link_macOS.dmg,dist/MSRC_Link_Windows.exe\n          artifactContentType: application/octet-stream\n          replacesArtifacts: true\n          generateReleaseNotes: false\n          bodyFile: release_body.md",
+            "byteSize": 6056
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5MjcxNTAyMw==",
+    "nameWithOwner": "zhaojh329/rtty",
+    "url": "https://github.com/zhaojh329/rtty",
+    "stargazerCount": 4050,
+    "pushedAt": "2026-11-07T09:06:24Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b0429e7cb3531a143993af31f9da16ff16492409",
+        "tree": {
+          "oid": "be7572ab8fb90de847a30fc4e59cdfd487288a20"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".agents",
+          "type": "tree",
+          "oid": "ff893e9589963fbd765bc368511011a576354645"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "89fb6e4e9088cf9b84f8b1e20eff99048a2db1b1"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2304f789738b13ccb0112a26c25dbecdce021345"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "e4aa0cca89449d7b0cc8bef2c7d7cdd39324a382"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e12a669ac3ef530a5abb8c33249068f02504545e"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "fd7f8f4a284d1d23430f5584d6af9fd69bedfa56"
+        },
+        {
+          "name": "CONTRIBUTING_ZH.md",
+          "type": "blob",
+          "oid": "0e8b681b96bad83d225496a8eb7ef17377dfe173"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "4dcd9d2948d04a5216bf91f39ac9003828988b6d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "08ba54711aa7b4a7d23c446ec800fda425dfbcc8"
+        },
+        {
+          "name": "README_ZH.md",
+          "type": "blob",
+          "oid": "cca0f919f245c04707a53fbe9b13fb7f08a9bf4c"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "1c8f684076cb5e172862ce746312fdee26f0a972"
+        },
+        {
+          "name": "img",
+          "type": "tree",
+          "oid": "7b52c9c0d957626559e9d1be69b70fbe4751923e"
+        },
+        {
+          "name": "rtty.ini",
+          "type": "blob",
+          "oid": "06ecac8031db0ce9356d533291afac92396a63eb"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "808f6ac1b4f186d70c78f7ee2e8463a7231bf933"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "ec095358de70c6d119cc1a50e92d32d9374db6f7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "436e94da23f981e487263a652f9ed08577cf5ef0",
+          "object": {
+            "text": "name: build\non:\n  push:\n    branches:\n      - '**'\n    tags-ignore:\n      - '**'\n  pull_request:\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        include:\n          - ssl: none\n            name: none\n          - ssl: openssl\n            name: OPENSSL\n            pkg: libssl-dev\n          # Ubuntu only packages OpenSSL 3.x, so build 4.x from the release\n          - ssl: openssl4\n            name: OPENSSL\n            openssl_version: 4.0.3\n            openssl_sha256: 325b5c806167c13b40b1ffeadfe0248197c00eccc4cf123ec1e28d2d2fd216d9\n          - ssl: mbedtls\n            name: MBEDTLS\n            pkg: libmbedtls-dev\n          # Ubuntu only packages Mbed TLS 2.x, so build 4.x from the release\n          - ssl: mbedtls4\n            name: MBEDTLS\n            mbedtls_version: 4.1.1\n            mbedtls_sha256: 3359a349e23db3d5536fcee032ae7b2ecbfc08972fab643089b5cbf2a375c98c\n          - ssl: wolfssl\n            name: WOLFSSL\n            pkg: libwolfssl-dev\n    steps:\n      - uses: actions/checkout@v2\n        with:\n          submodules: true\n      - name: cache OpenSSL\n        if: matrix.openssl_version\n        id: cache-openssl\n        uses: actions/cache@v4\n        with:\n          path: ~/openssl\n          key: openssl-${{ matrix.openssl_version }}-ubuntu-24.04\n      - name: build OpenSSL\n        if: matrix.openssl_version && steps.cache-openssl.outputs.cache-hit != 'true'\n        env:\n          version: ${{ matrix.openssl_version }}\n          sha256: ${{ matrix.openssl_sha256 }}\n        run: |\n          cd \"$RUNNER_TEMP\"\n          curl -fsSLO \"https://github.com/openssl/openssl/releases/download/openssl-$version/openssl-$version.tar.gz\"\n          echo \"$sha256  openssl-$version.tar.gz\" | sha256sum -c\n          tar -xzf \"openssl-$version.tar.gz\"\n          cd \"openssl-$version\"\n          ./Configure --prefix=\"$HOME/openssl\" --libdir=lib no-docs no-tests shared\n          make -j\"$(nproc)\"\n          make install_sw\n      - name: cache Mbed TLS\n        if: matrix.mbedtls_version\n        id: cache-mbedtls\n        uses: actions/cache@v4\n        with:\n          path: ~/mbedtls\n          key: mbedtls-${{ matrix.mbedtls_version }}-ubuntu-24.04\n      - name: build Mbed TLS\n        if: matrix.mbedtls_version && steps.cache-mbedtls.outputs.cache-hit != 'true'\n        env:\n          version: ${{ matrix.mbedtls_version }}\n          sha256: ${{ matrix.mbedtls_sha256 }}\n        run: |\n          cd \"$RUNNER_TEMP\"\n          curl -fsSLO \"https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$version/mbedtls-$version.tar.bz2\"\n          echo \"$sha256  mbedtls-$version.tar.bz2\" | sha256sum -c\n          tar -xjf \"mbedtls-$version.tar.bz2\"\n          cmake -S \"mbedtls-$version\" -B mbedtls-build -DCMAKE_INSTALL_PREFIX=\"$HOME/mbedtls\" \\\n            -DUSE_SHARED_MBEDTLS_LIBRARY=ON -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DGEN_FILES=OFF\n          cmake --build mbedtls-build -j\"$(nproc)\"\n          cmake --install mbedtls-build\n      - name: build\n        env:\n          name: ${{ matrix.name }}\n          pkg: ${{ matrix.pkg }}\n          mbedtls_version: ${{ matrix.mbedtls_version }}\n          openssl_version: ${{ matrix.openssl_version }}\n        run: |\n          sudo apt install -y libev-dev libinih-dev\n          [ -n \"$pkg\" ] && sudo apt install -y $pkg\n          [ -n \"$openssl_version\" ] && export PKG_CONFIG_PATH=\"$HOME/openssl/lib/pkgconfig\"\n          [ -n \"$mbedtls_version\" ] && prefix_opt=\"-DCMAKE_PREFIX_PATH=$HOME/mbedtls\"\n          [ \"$name\" = \"none\" ] && cmake . -DSSL_SUPPORT=OFF || cmake . -DUSE_$name=ON $prefix_opt\n          make\n          # Fail if CMake fell back to another Mbed TLS than the one built above\n          if [ -n \"$mbedtls_version\" ]; then\n            ldd src/rtty | grep \"$HOME/mbedtls/lib/libtfpsacrypto\"\n          fi\n          # Fail if CMake fell back to the system OpenSSL\n          if [ -n \"$openssl_version\" ]; then\n            readelf -d src/rtty | grep \"libssl.so.${openssl_version%%.*}\"\n          fi\n",
+            "byteSize": 3999
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "ba546df44380870097aaf6c1c5bc76472a642caa",
+          "object": {
+            "text": "name: release\n\non:\n  push:\n    tags:\n    - 'v*'\n\njobs:\n  release:\n    runs-on: ubuntu-24.04\n\n    steps:\n      - id: get-version\n        uses: battila7/get-version-action@v2\n\n      - uses: actions/checkout@v4\n        with:\n          submodules: true\n\n      - id: release-asset\n        run: |\n          version=${{ steps.get-version.outputs.version-without-v }}\n          cd ..\n          cp -r rtty rtty-$version\n          rm -rf rtty-$version/.git* rtty-$version/src/{ssl,log,buffer}/.git*\n          tar zcfv rtty-$version.tar.gz rtty-$version\n\n      - uses: marvinpinto/action-automatic-releases@latest\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          draft: true\n          prerelease: false\n          files: ../rtty-*.tar.gz\n",
+            "byteSize": 751
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\n\nproject(rtty C)\n\nlist(APPEND CMAKE_MODULE_PATH \"${CMAKE_SOURCE_DIR}/cmake/Modules/\")\n\n#set(CMAKE_VERBOSE_MAKEFILE ON)\n\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n\nadd_subdirectory(src)\n",
+      "byteSize": 218
+    }
+  }
+}

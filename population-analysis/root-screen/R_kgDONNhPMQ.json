@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "R_kgDONNhPMQ",
+    "nameWithOwner": "lvgl/lvgl_pro",
+    "url": "https://github.com/lvgl/lvgl_pro",
+    "stargazerCount": 677,
+    "pushedAt": "2026-11-09T20:14:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "6a64e6a851619119c359a5ae0ca6e8091732a70c",
+        "tree": {
+          "oid": "5447bc5778eb947c24686a51b3ef7814fb4ff33d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "14adf9e3fe0e418e8a8008bd97f4e858d1f68400"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c83b1e0c1e835b8ea65dc897ecc7c97cc945974b"
+        },
+        {
+          "name": ".nojekyll",
+          "type": "blob",
+          "oid": "8b137891791fe96927ad78e64b0aad7bded08bdc"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "5ace72efd12b1c103a09794b77be1c552e8af193"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a227d7aa161426579e3aae17cacfeed875d8e593"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "925e3e5185be7f2492be62bc747409b8d971d9b0"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "d870a0497b5f7131bd1cd9915a1137fcdfc04524"
+        },
+        {
+          "name": "lvgl_widgets_xml",
+          "type": "tree",
+          "oid": "8d73f26a4294ca4bd5a2132f19635cabf4480bb7"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "75686536f403188bf8ae0b4f2c63f99cf111d5a2"
+        },
+        {
+          "name": "templates",
+          "type": "tree",
+          "oid": "a8336875271fef7d8be7e615ee229bbd3a52f659"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "c303236702182126e337844c865ebeaa809c25cc"
+        },
+        {
+          "name": "tutorials",
+          "type": "tree",
+          "oid": "caa8a1bc836d6ebdbc9d9ec1a75261d97e26d499"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compile_docs.yml",
+          "type": "blob",
+          "oid": "cdb435b423cf63f9144da02da508f21deac6ebf7",
+          "object": {
+            "text": "name: Build Docs \n\non:\n  workflow_dispatch: # allow manual triggering\n    inputs:\n      deploy:\n        description: 'Deploy after build'\n        default: 'false'\n        type: choice\n        options:\n          - 'false'\n          - 'true'\n  pull_request:\n    paths:\n      - 'docs/**'\n      - 'examples/**'\n      - 'tutorials/**'\n      - 'templates/**'\n      - 'lvgl_widgets_xml/**'\n      - '.github/workflows/compile_docs.yml'\n  push:\n    branches:\n      - master\n      - 'release/*'\n    paths:\n      - 'docs/**'\n      - 'src/**'\n      - 'examples/**'\n      - 'tutorials/**'\n      - 'templates/**'\n      - 'lvgl_widgets_xml/**'\n      - 'demos/**'\n      - '.github/workflows/compile_docs.yml'\n\n# https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#concurrency\n# Ensure that only one commit will be running tests at a time on each PR\nconcurrency:\n  group: ${{ github.ref }}-${{ github.workflow }}\n  cancel-in-progress: true\n\nenv:\n  EM_VERSION: 4.0.23\n  EM_CACHE_FOLDER: 'emsdk-cache'\n\njobs:\n  build-and-deploy:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          persist-credentials: false\n          fetch-depth: 0\n\n      - name: Setup Emscripten cache\n        id: cache-system-libraries\n        uses: actions/cache@v5\n        with:\n          path: ${{env.EM_CACHE_FOLDER}}\n          key: ${{env.EM_VERSION}}-${{ runner.os }}\n\n      - uses: mymindstorm/setup-emsdk@v16\n        with:\n          version: ${{env.EM_VERSION}}\n          actions-cache-folder: ${{env.EM_CACHE_FOLDER}}\n\n      - name: ccache\n        uses: hendrikmuhs/ccache-action@v1\n\n      - name: Build examples (with cache)\n        run: ./docs/scripts/build_html_examples.sh\n\n      - name: Setup Node        \n        uses: actions/setup-node@v4\n        with:\n          node-version: 20\n\n      - name: Install mdx linter\n        run: npm i @lvgl/mdx-lint\n\n      - name: Run mdx linter\n        run: |\n          npx @lvgl/mdx-lint \"docs/**/*.{md,mdx}\" \\\n          --fail-on-warning \\\n          --reporter github\n\n      - name: Convert xml files to md\n        run: |\n            mkdir -p /tmp/xml\n            for dir in examples tutorials templates lvgl_widgets_xml; do\n              python3 docs/scripts/xml_to_md.py \"$dir\" \"/tmp/xml/$dir\" \\\n                --source-base \"https://github.com/lvgl/lvgl_pro/blob/${{ github.sha }}/$dir\"\n            done\n     \n      - name: Deploy Latest\n        if: >\n          github.ref == 'refs/heads/master' &&\n          (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.deploy == 'true'))\n        run: |\n          git clone https://lvgl-bot:${{ secrets.LVGL_BOT_TOKEN }}@github.com/lvgl/pro-docs.git /tmp/pro-docs-latest\n\n          rm -rf /tmp/pro-docs-latest/latest\n          rm -rf /tmp/pro-docs-latest/xml/latest\n\n          mkdir -p /tmp/pro-docs-latest/latest/src\n          mkdir -p /tmp/pro-docs-latest/xml/latest\n\n          cp -r docs/. /tmp/pro-docs-latest/latest/src\n          mv /tmp/pro-docs-latest/latest/src/built_lv_examples /tmp/pro-docs-latest/latest/built_lv_examples\n          cp -r /tmp/xml/. /tmp/pro-docs-latest/xml/latest\n\n\n          rm -rf /tmp/pro-docs-latest/latest/src/scripts\n\n          # The docs site checks out docs/examples straight from this repo, so\n          # shipping a second copy inside the deployed content is dead weight.\n          rm -rf /tmp/pro-docs-latest/latest/src/examples\n\n          cd /tmp/pro-docs-latest\n          git config user.name lvgl-bot\n          git config user.email lvgl-bot@users.noreply.github.com\n          git add .\n          git diff --cached --quiet || git commit -m \"Deploy latest from commit ${{ github.sha }}\"\n          git push\n",
+            "byteSize": 3743
+          }
+        },
+        {
+          "name": "pr-check.yml",
+          "type": "blob",
+          "oid": "cd25e22232b47d3cb28c62a742d1bef37f0fff50",
+          "object": {
+            "text": "name: Pull Request Check\n\non:\n    pull_request:\n        types: [opened, edited, synchronize, reopened]\n    push:\n        branches:\n            - master\n\njobs:\n    common-template-files:\n        runs-on: ubuntu-latest\n\n        steps:\n            - name: Checkout current repository\n              uses: actions/checkout@v4\n\n            # The projects' copies must match templates/common, so syncing must change nothing.\n            - name: Check the common template files\n              run: |\n                  scripts/sync-common-template-files.sh\n                  if [ -n \"$(git status --porcelain)\" ]; then\n                      echo \"A project's copy of a common template file differs from templates/common.\"\n                      echo \"Edit templates/common, then run scripts/sync-common-template-files.sh.\"\n                      git status --short\n                      git diff\n                      exit 1\n                  fi\n\n    # The widget API tables in docs/built_in_widgets are generated from the XML\n    # schemas, so a schema edit without a regenerated page silently ships stale\n    # docs. Regenerate here and fail if anything moved.\n    widget-api-docs:\n        runs-on: ubuntu-latest\n\n        steps:\n            - name: Checkout current repository\n              uses: actions/checkout@v4\n\n            - name: Setup Node.js\n              uses: actions/setup-node@v4\n              with:\n                  node-version: '24'\n\n            - name: Regenerate the widget API docs\n              run: node docs/scripts/gen_widget_api.ts\n\n            - name: Fail if the committed docs are out of date\n              run: |\n                  if ! git diff --exit-code -- docs/built_in_widgets; then\n                    echo\n                    echo \"docs/built_in_widgets is out of date with lvgl_widgets_xml.\"\n                    echo \"Run 'node docs/scripts/gen_widget_api.ts' and commit the result.\"\n                    exit 1\n                  fi\n\n    # A job-level `if` cannot read `secrets`, which is why this is a separate job:\n    # it publishes \"is the token there\" as an output that pr-check can be gated on.\n    # Checking inside pr-check cannot work, because a step that exits 0 ends only\n    # itself and the CLI steps after it still run.\n    token:\n        runs-on: ubuntu-latest\n        outputs:\n            available: ${{ steps.probe.outputs.available }}\n\n        steps:\n            - name: Look for the CLI token\n              id: probe\n              env:\n                  LVGLPRO_CLI_TOKEN: ${{ secrets.LVGLPRO_CLI_TOKEN }}\n              run: |\n                  if [ -n \"$LVGLPRO_CLI_TOKEN\" ]; then\n                    echo 'available=true' >>\"$GITHUB_OUTPUT\"\n                  else\n                    echo 'available=false' >>\"$GITHUB_OUTPUT\"\n                    echo 'LVGLPRO_CLI_TOKEN is not set, so pr-check will be skipped.'\n                  fi\n\n    pr-check:\n        needs: token\n        if: needs.token.outputs.available == 'true'\n        runs-on: ubuntu-latest\n        env:\n            LVGLPRO_CLI_TOKEN: ${{ secrets.LVGLPRO_CLI_TOKEN }}\n\n        steps:\n            - name: Checkout current repository\n              uses: actions/checkout@v4\n\n            - name: Setup Node.js\n              uses: actions/setup-node@v4\n              with:\n                  node-version: '24.0.0'\n\n            - name: Setup emsdk\n              uses: mymindstorm/setup-emsdk@v14\n              with:\n                  version: 4.0.6\n\n            - name: Remove Generated Files\n              run: find examples/lvgl_open -path examples/lvgl_open/images -prune -o -type f \\( -name '*.c' -o -name '*.h' \\) -print | xargs rm -f\n\n            - name: Install CLI\n              run: npm install --global @lvgl/lvglpro@nightly\n\n            - name: Generate Code\n              run: |\n                  lvglpro generate examples/lvgl_open\n\n            - name: Compile Code\n              run: |\n                  lvglpro compile examples/lvgl_open --target cli\n\n            - name: Run tests\n              run: |\n                  lvglpro run-all-tests examples/lvgl_open\n",
+            "byteSize": 4081
+          }
+        },
+        {
+          "name": "stale-issues.yml",
+          "type": "blob",
+          "oid": "d21782b8b484684d7df9cd0227509017d7aaa6da",
+          "object": {
+            "text": "name: Mark stale issues and PRs\n\non:\n  schedule:\n    - cron: '0 0 * * *' # Runs daily\n\n  workflow_dispatch:\n\njobs:\n  stale:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/stale@v9\n        with:\n          days-before-stale: 30\n          stale-issue-message: 'This issue has been inactive for 30 days.'\n          days-before-close: -1   # Never close, just comment",
+            "byteSize": 375
+          }
+        },
+        {
+          "name": "tools-lvgl_app2pro.yml",
+          "type": "blob",
+          "oid": "e756f2f0d6fe3aac792dd040ccf2ad71f51ec9c5",
+          "object": {
+            "text": "name: lvgl_app2pro\n\n# Builds the two test apps, converts them with GDB, and checks the XML against\n# tests/reference_xml_projects. The screenshot comparison needs the Pro CLI and\n# is skipped here; run it locally with `tests/test.py --cli <path>`.\n\non:\n  pull_request:\n    paths:\n      - 'tools/lvgl_app2pro/**'\n      - 'lvgl_widgets_xml/**'\n      - '.github/workflows/tools-lvgl_app2pro.yml'\n  push:\n    branches:\n      - master\n    paths:\n      - 'tools/lvgl_app2pro/**'\n      - 'lvgl_widgets_xml/**'\n      - '.github/workflows/tools-lvgl_app2pro.yml'\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v4\n\n      # 3.10 is the documented floor for running the converter. It is\n      # deliberately not the interpreter GDB uses: GDB embeds its own, so this\n      # combination is also what most users have.\n      - name: Set up Python 3.10\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.10'\n\n      - name: Install GDB and what the example needs\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y gdb libsdl2-dev\n\n      - name: Install the plugin's dependencies for the interpreter GDB embeds\n        # lvglgdb imports numpy, Pillow and prettytable at module level, so it\n        # cannot load without them. They have to go to the *system* Python,\n        # which is the one GDB embeds - installing them with the 3.10 above\n        # would put them somewhere GDB never looks.\n        run: |\n          /usr/bin/python3 -m pip install --break-system-packages \\\n            -r tools/lvgl_app2pro/src/gdb_plugin/requirements.txt\n\n      - name: Check GDB can load the plugin\n        # The strongest preflight there is: if lvglgdb imports here, it will\n        # import during the run. Without it, a missing dependency surfaces much\n        # later and much less clearly.\n        run: |\n          gdb -batch \\\n            -ex \"python import sys; print('GDB Python:', sys.version)\" \\\n            -ex \"python sys.path.insert(0, 'tools/lvgl_app2pro/src/gdb_plugin')\" \\\n            -ex \"python import lvglgdb; print('lvglgdb', lvglgdb.__version__, 'loaded')\"\n\n      - name: Cache the LVGL checkout the example builds against\n        uses: actions/cache@v4\n        with:\n          path: tools/lvgl_app2pro/tests/.work/lvgl\n          key: lvgl-${{ hashFiles('tools/lvgl_app2pro/tests/test.py') }}\n\n      - name: Build, convert and compare\n        working-directory: tools/lvgl_app2pro\n        run: python3 tests/test.py\n\n      - name: Show what changed if the comparison failed\n        if: failure()\n        working-directory: tools/lvgl_app2pro\n        run: |\n          for app in test_ui lv_demo_widgets; do\n            diff -ru \"tests/reference_xml_projects/$app\" \\\n                     \"tests/.work/$app/converted\" || true\n          done\n\n      - name: Keep the converted projects for inspection\n        if: failure()\n        uses: actions/upload-artifact@v4\n        with:\n          name: converted\n          path: |\n            tools/lvgl_app2pro/tests/.work/*/converted\n            tools/lvgl_app2pro/tests/.work/*/*.png\n",
+            "byteSize": 3111
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

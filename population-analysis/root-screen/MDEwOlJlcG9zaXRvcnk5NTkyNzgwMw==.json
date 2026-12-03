@@ -1,0 +1,158 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5NTkyNzgwMw==",
+    "nameWithOwner": "seahorn/clam",
+    "url": "https://github.com/seahorn/clam",
+    "stargazerCount": 291,
+    "pushedAt": "2026-09-12T17:51:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e80f974582904365123076f40ee1da569d829f18",
+        "tree": {
+          "oid": "ab3a3d5f08fa06a412f3e49e1df19d3f200dd4b4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "d2b762b7fadd1150addc055d21224d212d7c71e6"
+        },
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "059536ffbff6170ab576ae6ab5868ea3aaa76750"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5c0edf668f8d9676a92758037bf52faded8aadb4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ebda69678723f9d858974dfa01a42c5c06f454e5"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "89fdbbe87e93971655ed2dad1c80835891d12eeb"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "c3b1793993a2107e07aa3b13a75abee20e575085"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fbade6512e287abd164f194f92b24f326e5bfd52"
+        },
+        {
+          "name": "clam_arch.jpg",
+          "type": "blob",
+          "oid": "f4e98dca958db5c437bd347784e531221d17401a"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "dd5f82d9f5f169e267ca3dcabe63b98309ad4c77"
+        },
+        {
+          "name": "demo",
+          "type": "tree",
+          "oid": "3e7039468ca7626ef5dd778195b6259ed892c098"
+        },
+        {
+          "name": "docker",
+          "type": "tree",
+          "oid": "728c00196cede9a62d2932c4c21f6aad27ced79e"
+        },
+        {
+          "name": "emacs-mode",
+          "type": "tree",
+          "oid": "6693d55d56276595a0fc2eedc163ea9ea5afbdcb"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "fe1d68e6256614ddd452140b3dbedaa5da5d02bc"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "fd5f50a0ee4c944c3ead31daea7b0da78c743d02"
+        },
+        {
+          "name": "py",
+          "type": "tree",
+          "oid": "a7f7a098c94b1ce4ce4c39f7cdc73005d7850f81"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "d53566fa3ef478b608c73a01f64559d2a3d85999"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "89c39368a6a6b814867dd384076dd094ba46b055"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "c4db0761c01da788190e10191f79f3d6b8e21e40"
+        },
+        {
+          "name": "vscode-mode",
+          "type": "tree",
+          "oid": "16fddca7ea7997bb1b48f02971573c2e05020355"
+        },
+        {
+          "name": "yaml-configurations",
+          "type": "tree",
+          "oid": "f4c7acdb80116a7f880109b3447e5d0e25c6dab8"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "nightly-clam-docker.yaml",
+          "type": "blob",
+          "oid": "593d33470e0a292e2661ccb660bedebb79733078",
+          "object": {
+            "text": "# Nightly: build master and every maintained dev<N> branch, and push the dev\n# images to DockerHub.\n#\n# The branch list is discovered at run time from the repository itself:\n#   - master, and\n#   - every branch whose name is *exactly* dev<N> (nothing before, nothing\n#     after) with N >= 14.\n# So dev15 and dev16 are built, while dev13, dev14-decoupling, dev10-dyn-link\n# and anything else are not. Cutting a new dev16/dev17/... branch is therefore\n# enough -- this file never needs an edit.\n#\n# master is built but never pushed; it only guards against master rotting.\n# dev<N> is built with LLVM_VERSION=<N> and pushed as seahorn/clam-llvm<N>:nightly.\n#\n# NOTE: scheduled workflows only run from the repository's default branch, so\n# this file must be present there for the cron to fire.\n\nname: Nightly\n\n# Controls when the action will run.\non:\n  # Triggers the workflow nightly for every branch discovered below.\n  schedule:\n    - cron: 0 0 * * *  # run every day at UTC 00:00\n  workflow_dispatch:\n    inputs:\n      Triggerer:\n        description: 'Triggered by:'\n        required: true\n        default: ''\n\njobs:\n  # Discover which branches to build and turn them into a matrix.\n  branches:\n    runs-on: ubuntu-latest\n    outputs:\n      matrix: ${{ steps.list.outputs.matrix }}\n    steps:\n      - name: List master and every dev<N> branch (N >= 14)\n        id: list\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          set -euo pipefail\n          # '^dev[0-9]+$' is anchored at both ends, so only a bare dev<N> matches:\n          # dev14, dev15, dev16, ... are kept, while dev14-decoupling,\n          # dev10-dyn-link, devfoo, mydev15 and the like are all rejected.\n          # awk then keeps N >= 14 and sort -n orders oldest release first.\n          devs=$(gh api \"repos/${GITHUB_REPOSITORY}/branches\" --paginate --jq '.[].name' \\\n                 | grep -E '^dev[0-9]+$' \\\n                 | sed 's/^dev//' \\\n                 | awk '$1 >= 14' \\\n                 | sort -n)\n          # master carries no llvm field: its Dockerfile pins its own LLVM\n          # release, so we pass no build args and let those defaults win.\n          matrix=$(jq -nc --arg devs \"$devs\" '\n            [{ref: \"master\", llvm: \"\", image: \"clam:master\", push: false}]\n            + ($devs | split(\"\\n\") | map(select(length > 0)) | map({\n                ref:   (\"dev\" + .),\n                llvm:  .,\n                image: (\"seahorn/clam-llvm\" + . + \":nightly\"),\n                push:  true\n              }))')\n          echo \"$matrix\" | jq .\n          echo \"matrix=$matrix\" >> \"$GITHUB_OUTPUT\"\n\n  build:\n    needs: branches\n    name: ${{ matrix.ref }}\n    runs-on: ubuntu-latest\n    strategy:\n      # Keep building the other branches even if one of them fails.\n      fail-fast: false\n      matrix:\n        include: ${{ fromJSON(needs.branches.outputs.matrix) }}\n\n    steps:\n      - name: Check out ${{ matrix.ref }}\n        uses: actions/checkout@v4\n        with:\n          ref: ${{ matrix.ref }}\n\n      - name: Build clam and run tests (${{ matrix.ref }})\n        run: |\n          set -euo pipefail\n          args=()\n          if [ -n \"${{ matrix.llvm }}\" ]; then\n            # dev15+ derives the base image from LLVM_VERSION; dev14 predates\n            # that arg and only understands BASE_IMAGE. Passing both keeps this\n            # workflow working across the old and the new Dockerfile.\n            args+=(--build-arg \"LLVM_VERSION=${{ matrix.llvm }}\")\n            args+=(--build-arg \"BASE_IMAGE=jammy-llvm${{ matrix.llvm }}\")\n          fi\n          docker build \"${args[@]}\" \\\n            -t ${{ matrix.image }} \\\n            -f docker/clam.Dockerfile .\n\n      # Logging in using this mechanism prints the following warning\n      # WARNING! Your password will be stored unencrypted in /home/runner/.docker/config.json.\n      # There does not seem to be an easy way around it though using docker actions may mitigate\n      # it.\n      - name: Login to DockerHub Registry\n        # only push dev<N> images, and only on the nightly run\n        if: ${{ matrix.push && github.event_name == 'schedule' }}\n        run: echo ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }} | docker login -u ${{ secrets.DOCKER_HUB_USERNAME }} --password-stdin\n\n      - name: Tag and push clam (nightly)\n        if: ${{ matrix.push && github.event_name == 'schedule' }}\n        run: |\n          docker push ${{ matrix.image }}\n",
+            "byteSize": 4408
+          }
+        },
+        {
+          "name": "per-commit-clam-docker.yaml",
+          "type": "blob",
+          "oid": "55254f3f8fa9ee6384f10a2bb08dac80b3736fc5",
+          "object": {
+            "text": "# Build and test clam on every push and pull request, for master and for every\n# maintained dev<N> branch (N >= 14).\n#\n# The branch patterns match a bare dev<N> exactly -- there is no leading or\n# trailing wildcard, so dev14-decoupling, dev10-dyn-link and friends never\n# trigger this workflow. They already cover dev14 through dev99, so branching a\n# new dev16/dev17/... needs no edit here: the LLVM major version is read off the\n# branch name and handed to the Dockerfile.\n#\n# Images are built and tested but never pushed; nightly publishing lives in\n# nightly-clam-docker.yaml.\n\nname: Per-Commit\n\non:\n  push:\n    branches:\n      - master\n      - 'dev1[4-9]'     # dev14 .. dev19\n      - 'dev[2-9][0-9]' # dev20 .. dev99\n  pull_request:\n    branches:\n      - master\n      - 'dev1[4-9]'\n      - 'dev[2-9][0-9]'\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out repo\n        uses: actions/checkout@v4\n\n      # The branch the code lives on: the pushed branch, or the branch a pull\n      # request will land on. dev15 -> 15, dev16 -> 16, ...; master yields an\n      # empty version so that its Dockerfile keeps pinning its own LLVM release.\n      - name: Derive LLVM version from branch name\n        id: llvm\n        env:\n          BRANCH: ${{ github.event_name == 'pull_request' && github.base_ref || github.ref_name }}\n        run: |\n          set -euo pipefail\n          case \"$BRANCH\" in\n            dev[0-9]*) version=\"${BRANCH#dev}\" ;;\n            *)         version=\"\" ;;\n          esac\n          echo \"Branch '$BRANCH' -> LLVM ${version:-Dockerfile default}\"\n          echo \"version=$version\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Build clam and run tests (LLVM ${{ steps.llvm.outputs.version || 'default' }})\n        env:\n          VERSION: ${{ steps.llvm.outputs.version }}\n        run: |\n          set -euo pipefail\n          args=()\n          tag=clam:ci\n          if [ -n \"$VERSION\" ]; then\n            # dev15+ derives the base image from LLVM_VERSION; dev14 predates\n            # that arg and only understands BASE_IMAGE. Passing both keeps this\n            # workflow working across the old and the new Dockerfile.\n            args+=(--build-arg \"LLVM_VERSION=$VERSION\")\n            args+=(--build-arg \"BASE_IMAGE=jammy-llvm$VERSION\")\n            tag=\"seahorn/clam-llvm$VERSION:ci\"\n          fi\n          docker build \"${args[@]}\" -t \"$tag\" -f docker/clam.Dockerfile .\n",
+            "byteSize": 2408
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# Range form: min is 3.3, but declare policies are current up to 4.0 so this\n# still configures under CMake 4.x (which rejects a bare min < 3.5).\ncmake_minimum_required(VERSION 3.3...4.0)\n\nproject(Clam)\n\n# Single source of truth for the LLVM release this branch targets. Everything\n# version-dependent below is derived from it: the find_package(LLVM) request,\n# the dev<N> branches of the sea-dsa/llvm-seahorn subprojects, the versioned\n# clang the test suite compiles its inputs with, and py/clam.py's llvm_version\n# (emitted into clam_config.py; see py/CMakeLists.txt). Migrating to a new LLVM\n# should start by bumping this one line.\n# Not derived from it (bump by hand, they live outside CMake's reach):\n# README.md, docker/clam.Dockerfile and .github/workflows/.\nset (CLAM_LLVM_VERSION 18 CACHE STRING \"Major version of LLVM to build against\")\n\n# Minor of the release series, needed only by find_package(LLVM). LLVMConfig's\n# version file declares itself compatible only with a request whose major AND\n# minor match, so a bare major works only for a series numbered <major>.0.x:\n# LLVM 15/16/17 were, but LLVM 18 ships only as 18.1.x and requesting \"18\"\n# means \"18.0\", which no installed LLVM 18 matches.\nset (CLAM_LLVM_VERSION_MINOR 1 CACHE STRING \"Minor version of the LLVM release series\")\n\n# Clam's major version tracks the LLVM release it targets (clam17 -> LLVM 17,\n# clam18 -> LLVM 18, ...).\nset (Clam_VERSION_MAJOR ${CLAM_LLVM_VERSION})\nset (Clam_VERSION_MINOR 0)\nset (Clam_VERSION_PATCH 0)\nset (Clam_VERSION_TWEAK \"rc0\")\n\nif(CMAKE_VERSION VERSION_GREATER \"3.13.0\")\ncmake_policy(SET CMP0074 NEW)\ncmake_policy(SET CMP0077 NEW)\nendif()\n\n## LLVM 16 and later require at least c++17\nset(CMAKE_CXX_STANDARD 17 CACHE STRING \"C++ standard to conform to\")\nset(CMAKE_CXX_STANDARD_REQUIRED YES)\nset(CMAKE_CXX_EXTENSIONS NO)\n\nif (CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR )\n  message (FATAL_ERROR\n    \"In-source builds are not allowed. Please clean your source tree and try again.\")\nendif()\n\n# determine if this is top-level or embedded project\nif (PROJECT_NAME STREQUAL CMAKE_PROJECT_NAME)\n  set(TopLevel TRUE)\nelse()\n  set(TopLevel FALSE)\nendif()\n\nif (NOT CRAB_ROOT)\n  set(CRAB_ROOT \"\" CACHE PATH \"Root of Crab source tree\")\nendif()\n\nif (NOT SEADSA_ROOT)\n  set(SEADSA_ROOT \"\" CACHE PATH \"Root of sea-dsa source tree\")\nendif()  \n\n# Save old CMAKE_FIND_LIBRARY_SUFFIXES\nset(_CLAM_ORIG_CMAKE_FIND_LIBRARY_SUFFIXES ${CMAKE_FIND_LIBRARY_SUFFIXES})\n\n# Default is release with debug info\nif(NOT CMAKE_BUILD_TYPE)\n  set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING\n    \"Choose the type of build, options are: None Debug Release RelWithDebInfo MinSizeRel.\" FORCE)\nendif()\n\nif (TopLevel)\n  if (NOT PACKAGE_VERSION)\n     set(PACKAGE_VERSION\n       \"${Clam_VERSION_MAJOR}.${Clam_VERSION_MINOR}.${Clam_VERSION_PATCH}\")\n     if (DEFINED Clam_VERSION_TWEAK)\n       set (PACKAGE_VERSION \"${PACKAGE_VERSION}-${Clam_VERSION_TWEAK}\")\n     endif()\n     set (Clam_VERSION_INFO ${PACKAGE_VERSION})\n  endif()\nendif ()\n\n#------- Clam options -------#\n# By default, we include all the source code if we are not an\n# embedded project, but user can change that.\noption(CLAM_INCLUDE_TRANSFORMS \"Include clam pre-processing transformations\" ON)\noption(CLAM_INCLUDE_SEAOPT \"Include llvm-seahorn as extra package\" ON)\noption(CLAM_INCLUDE_POST_TRANSFORMS \"Include clam post-processing transformations\" ON)\noption(CLAM_INCLUDE_PYTHON \"Include clam python scripts\" ON)\noption(CLAM_INCLUDE_TESTS \"Include clam tests\" ON)\noption(CLAM_INCLUDE_TOOLS \"Include clam tools\" ON)\n\nif (NOT TopLevel)\n  set(CLAM_INCLUDE_TRANSFORMS OFF)\n  set(CLAM_INCLUDE_SEAOPT OFF)\n  set(CLAM_INCLUDE_POST_TRANSFORMS OFF)  \n  set(CLAM_INCLUDE_PYTHON OFF)\n  set(CLAM_INCLUDE_TESTS OFF)\n  set(CLAM_INCLUDE_TOOLS OFF)\nelse()  \n  if (CLAM_INCLUDE_TRANSFORMS)\n    message(STATUS \"Clam: including LLVM pre-processing transformations\")\n  else()\n    message(STATUS \"Clam: excluding LLVM pre-processing transformations\")\n  endif()\n  if (CLAM_INCLUDE_POST_TRANSFORMS)\n    message(STATUS \"Clam: including LLVM post-processing transformations\")\n  else()\n    message(STATUS \"Clam: excluding LLVM post-processing transformations\")\n  endif()\n  if (CLAM_INCLUDE_PYTHON)\n    message(STATUS \"Clam: including python scripts\")\n  else()\n    message(STATUS \"Clam: excluding python scripts\")\n  endif()\n  if (CLAM_INCLUDE_TESTS)\n    message(STATUS \"Clam: including tests\")\n  else()\n    message(STATUS \"Clam: excluding tests\")\n  endif()\n  if (CLAM_INCLUDE_TOOLS)\n    message(STATUS \"Clam: including binary tools (clam and clam-pp)\")\n  else()\n    message(STATUS \"Clam: excluding binary tools (clam and clam-pp)\")\n  endif()\n  if (CLAM_INCLUDE_SEAOPT)\n    message(STATUS \"Clam: including llvm-seahorn\")\n  else()\n    message(STATUS \"Clam: excluding llvm-seahorn\")\n  endif()\nendif()\n\noption(CLAM_USE_COTIRE \"Use cotire to reduce compilation time\" OFF)\noption(CLAM_BUILD_LIBS_SHARED \"Build all Clam libraries dynamically\" OFF)\noption(CLAM_USE_DBM_BIGNUM \"Use big numbers for DBM weights\" OFF)\noption(CLAM_USE_DBM_SAFEINT \"Use safe integers for DBM weights\" OFF)\noption(CLAM_INCLUDE_ALL_DOMAINS \"Include all default abstract domains\" ON)\n\nif (CLAM_USE_DBM_BIGNUM AND CLAM_USE_DBM_SAFEINT)\n  message(FATAL_ERROR \"Crab: cannot use both big numbers and safe integers for DBM weights. Choose one\")\nendif()  \n  \nif (CLAM_USE_DBM_BIGNUM)\n  message(STATUS \"Crab: DBM-based domains will use big numbers for representing weights\")  \n  set(USE_DBM_BIGNUM TRUE)\nelse()\n  set(USE_DBM_BIGNUM FALSE)\n  if (CLAM_USE_DBM_SAFEINT)\n    message(STATUS \"Crab: DBM-based domains will use safe integers for representing weights\")  \n    set(USE_DBM_SAFEINT TRUE)\n  else()\n    set(USE_DBM_SAFEINT FALSE)\n    message(STATUS \"Crab: DBM-based domains will use unsafe (i.e., they can wraparound) integers for representing weights\")  \n  endif()\nendif()\n\nif (CLAM_INCLUDE_ALL_DOMAINS)\n  set(INCLUDE_ALL_DOMAINS TRUE)\nelse()\n  set(INCLUDE_ALL_DOMAINS FALSE)\nendif()\nif (TopLevel)\n  set(CLAM_IS_TOPLEVEL TRUE)\nelse()\n  set(CLAM_IS_TOPLEVEL FALSE)\nendif()\n\n\n# Add path for custom modules\nlist (APPEND CMAKE_MODULE_PATH \"${CMAKE_CURRENT_SOURCE_DIR}/cmake\")\n\n#------- Static/Dynamic libraries -------#\n# Support preference of static libs by adjusting CMAKE_FIND_LIBRARY_SUFFIXES\nif (NOT CLAM_BUILD_LIBS_SHARED)\n   set(CMAKE_FIND_LIBRARY_SUFFIXES \".a\" ${CMAKE_FIND_LIBRARY_SUFFIXES})\nendif ()   \n\nif (CLAM_BUILD_LIBS_SHARED)\n  message (STATUS \"Clam: library built dynamically except its external components \"\n                   \"sea-dsa and llvm-seahorn\")\n  set(CLAM_LIBS_TYPE SHARED)\n  set(CRAB_BUILD_LIBS_SHARED ON)\n  # sea-dsa provides this flag but it doesn't use it \n  # set(BUILD_SEA_DSA_LIBS_SHARED ON)\nelse()\n  message (STATUS \"Clam: libraries are built statically\")\n  set(CLAM_LIBS_TYPE STATIC)\n  set(CRAB_BUILD_LIBS_SHARED OFF)\n  #set(BUILD_SEA_DSA_LIBS_SHARED OFF)\nendif ()\n\n# so that executables outside the build tree can find later shared\n# libraries\n# Even if CLAM_LIBS_TYPE=STATIC we could have a mix of shared and\n# static libraries\nset(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)\nif(${CMAKE_SYSTEM_NAME} MATCHES \"Darwin\")\n  set(CMAKE_MACOSX_RPATH TRUE)  \nendif ()  \nif (NOT CMAKE_INSTALL_RPATH)\n  set(CMAKE_INSTALL_RPATH \"${CMAKE_INSTALL_PREFIX}/lib\")\nendif ()\n\n#------- Boost -------#\nif (TopLevel)  \n  set (CUSTOM_BOOST_ROOT \"\" CACHE PATH \"Path to custom boost installation.\")\n  if (CUSTOM_BOOST_ROOT)\n    set (BOOST_ROOT ${CUSTOM_BOOST_ROOT})\n    set (Boost_NO_SYSTEM_PATHS \"ON\")\n  endif()\n  option (CLAM_STATIC_EXE \"Static executable.\" OFF)\n  if (NOT CLAM_BUILD_LIBS_SHARED)  \n    set (Boost_USE_STATIC_LIBS ON)\n  endif ()\n  find_package (Boost 1.65 REQUIRED)\n  if (Boost_FOUND)\n    include_directories (${Boost_INCLUDE_DIRS})\n    if(NOT LLVM_ENABLE_EH)\n      add_definitions(-DBOOST_NO_EXCEPTIONS)\n    endif()\n  endif ()\nendif ()\n\n#------- Cotire -------#\nif (CLAM_USE_COTIRE)\n  # Required by cotire\n  set (ENV{CCACHE_SLOPPINESS} \"pch_defines,time_macros\")\n  include(cotire)\nendif ()\n\n#------- Download external dependencies -------#\n\ninclude(ExternalProject)\nset_property(DIRECTORY PROPERTY EP_STEP_TARGETS configure build test)\nfind_package(Git)\nif (GIT_FOUND)\n  include(seadsa-git)\n  include(llvm-seahorn-git)\n  include(crab-git)\n  \n  if (TopLevel)\n    if (CLAM_INCLUDE_SEAOPT)\n      add_custom_target (extra DEPENDS sea-dsa-git seahorn-llvm-git)\n    else()\n      add_custom_target (extra DEPENDS sea-dsa-git)\n    endif()\n  endif ()\n  add_custom_target (crab ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_LIST_FILE}\n                     DEPENDS crab-git)    \nelse ()\n  if (TopLevel)\n    message (STATUS \"Clam: could not find git. Not adding 'extra' and 'crab' targets.\")\n  endif ()\nendif ()\n\n\nif (TopLevel)\n  # LLVM 15 (Ubuntu package) and later expose zstd::libzstd_shared in their\n  # export set. Pull in zstd's imported targets first so find_package(LLVM) can\n  # resolve it.\n  find_package (zstd QUIET)\n  find_package(LLVM ${CLAM_LLVM_VERSION}.${CLAM_LLVM_VERSION_MINOR} CONFIG)\n  if (NOT LLVM_FOUND)\n    message (WARNING \"No LLVM ${CLAM_LLVM_VERSION} found. Install LLVM ${CLAM_LLVM_VERSION} or point cmake at it with -DLLVM_DIR=<prefix>/lib/cmake/llvm.\")\n    return()\n  else()\n    message(STATUS \"Clam: found LLVM ${LLVM_PACKAGE_VERSION}\")\n    message(STATUS \"Clam: using LLVMConfig.cmake in: ${LLVM_DIR}\")\n    \n    # We incorporate the CMake features provided by LLVM:\n    list(APPEND CMAKE_MODULE_PATH \"${LLVM_CMAKE_DIR}\")\n    # A zstd-enabled LLVM (the apt.llvm.org and Homebrew packages both are)\n    # references zstd::libzstd_shared from its export set, but the Findzstd\n    # module defining that target lives in LLVM_CMAKE_DIR, which only just\n    # joined the module path -- the early find_package(zstd) above cannot see\n    # it. Resolve the imported target now, before any target links LLVM.\n    # NB: the global \".a\"-first CMAKE_FIND_LIBRARY_SUFFIXES makes Findzstd take\n    # its static-only branch and skip the shared target, so prefer the shared\n    # library for the duration of the re-find.\n    if (LLVM_ENABLE_ZSTD AND NOT TARGET zstd::libzstd_shared)\n      unset(zstd_LIBRARY CACHE)\n      set(_clam_find_suffixes ${CMAKE_FIND_LIBRARY_SUFFIXES})\n      set(CMAKE_FIND_LIBRARY_SUFFIXES\n          ${CMAKE_SHARED_LIBRARY_SUFFIX} ${_clam_find_suffixes})\n      find_package(zstd REQUIRED)\n      set(CMAKE_FIND_LIBRARY_SUFFIXES ${_clam_find_suffixes})\n      unset(_clam_find_suffixes)\n    endif()\n    include(AddLLVM)\n    include(HandleLLVMOptions)\n    set(LLVM_RUNTIME_OUTPUT_INTDIR ${CMAKE_BINARY_DIR}/${CMAKE_CFG_INTDIR}/bin)\n    set(LLVM_LIBRARY_OUTPUT_INTDIR ${CMAKE_BINARY_DIR}/${CMAKE_CFG_INTDIR}/lib)\n    \n    set(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} ${LLVM_CXXFLAGS}\")\n    set(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} ${LLVM_LDFLAGS}\")\n    \n    include_directories(SYSTEM ${LLVM_INCLUDE_DIRS})\n    # No link_directories(${LLVM_LIBRARY_DIRS}): LLVMConfig.cmake hands us the\n    # LLVM libraries as absolute paths, so the -L is redundant. On macOS it is\n    # also harmful: it puts LLVM's lib dir ahead of the SDK, so ld resolves the\n    # libunwind that libc++abi re-exports to Homebrew's libunwind.1.dylib\n    # instead of the system one, which warns at link time and leaves the\n    # binaries depending on a keg-only dylib.\n    add_definitions(${LLVM_DEFINITIONS})\n    \n    if (NOT LLVM_BUILD_TYPE STREQUAL CMAKE_BUILD_TYPE)\n      message(WARNING\n\t\"LLVM_BUILD_TYPE and CMAKE_BUILD_TYPE differ:\\n\"\n\t\"\\tLLVM_BUILD_TYPE=${LLVM_BUILD_TYPE}\\n\"\n\t\"\\tCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}\\n\"\n\t\"Runtime errors might occur.\")\n      if (LLVM_BUILD_TYPE MATCHES \"Release|RelWithDebInfo\" AND \n          CMAKE_BUILD_TYPE MATCHES \"Release|RelWithDebInfo\")\n\tmessage(STATUS \"Assuming that mixing Release and RelWithDebInfo is allowed.\")\n      else()\n\tExternalProject_Get_Property (llvm INSTALL_DIR)\n\tset (LLVM_ROOT ${INSTALL_DIR})\n\tset (LLVM_DIR ${LLVM_ROOT}/lib/cmake/llvm CACHE PATH\n\t  \"Forced location of LLVM cmake config\" FORCE)\n\tmessage (WARNING \"Incompatible mix of LLVM_BUILD_TYPE and CMAKE_BUILD_TYPE. Run \\n\\tcmake --build . && cmake ${CMAKE_SOURCE_DIR}\")\n      return()\n       endif()\n    endif()\n  endif()\n endif()\n\nset(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -Wall\")\n\n# Force-include <utility> for the whole build. Recent Boost headers\n# (boost/move/adl_move_swap.hpp) do `using std::swap;` without including\n# <utility> themselves, which fails to compile under libc++ unless the\n# translation unit has already pulled in <utility>. This applies before the\n# add_subdirectory() calls below so it also covers sea-dsa and Crab.\nset(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -include utility\")\n\n# C++17 removed std::unary_function, which sea-dsa's Info.hh still derives from\n# for the typedefs boost::transform_iterator needs. libstdc++ keeps it as a\n# deprecated extension, so this only bites under libc++ (macOS); re-enable it\n# there rather than patching the dependency. Set before add_subdirectory() so\n# it covers sea-dsa itself.\nset(CMAKE_CXX_FLAGS\n    \"${CMAKE_CXX_FLAGS} -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION\")\n\n## ------ sea-dsa ------- ##\nif (TopLevel)\n  if (IS_DIRECTORY \"${SEADSA_ROOT}\" AND EXISTS ${SEADSA_ROOT}/CMakeLists.txt)\n    ## sea-dsa source code already exists out-of-the tree     \n    message(STATUS \"Clam: using sea-dsa found in ${SEADSA_ROOT}\")\n    include_directories (BEFORE ${SEADSA_ROOT}/include)\n    set(SEADSA_BINARY_DIR sea-dsa) ## needed if SEADSA_ROOT out of tree\n    add_subdirectory (${SEADSA_ROOT} ${SEADSA_BINARY_DIR})\n    set(SEA_DSA_LIBS SeaDsaAnalysis)\n  elseif (IS_DIRECTORY ${SEADSA_SOURCE_DIR} AND EXISTS ${SEADSA_SOURCE_DIR}/CMakeLists.txt)\n    ## sea-dsa source code already exists in-tree    \n    include_directories (BEFORE ${SEADSA_SOURCE_DIR}/include)\n    set(SEADSA_BINARY_DIR sea-dsa) \n    add_subdirectory (${SEADSA_SOURCE_DIR} ${SEADSA_BINARY_DIR})\n    set(SEA_DSA_LIBS SeaDsaAnalysis)\n  else()\n    message (WARNING \"Clam: sea-dsa is required but not found in ${SEADSA_SOURCE_DIR}. Run\\n\\tcmake --build . --target extra && cmake ${CMAKE_SOURCE_DIR}\")\n    return()\n  endif()\nendif()\n\n## ------ llvm-seahorn ------- ##\nif (IS_DIRECTORY ${SEAHORN_LLVM_SOURCE_DIR} AND\n    EXISTS ${SEAHORN_LLVM_SOURCE_DIR}/lib/CMakeLists.txt)\n  set (HAVE_LLVM_SEAHORN TRUE)\nendif()\n\nif (TopLevel)\n  if (HAVE_LLVM_SEAHORN)\n    include_directories(BEFORE llvm-seahorn/include)\n    add_subdirectory(llvm-seahorn/lib)\n    add_subdirectory(llvm-seahorn/tools)\n    set (LLVM_SEAHORN_LIBS SeaInstCombine SeaLoops)\n  else()  \n    message(WARNING \"Clam: no llvm-seahorn found in ${CMAKE_SOURCE_DIR}/llvm-seahorn\\n\"\n      \"The lack of this package might affect both performance and precision of Clam.\")\n  endif()\nendif()  \n\n## ------ Crab ------- ##\n# Using old policy allows to set CRAB_BUILD_LIBS_SHARED in Crab.\nset(CMAKE_POLICY_DEFAULT_CMP0077 OLD)\nif (IS_DIRECTORY \"${CRAB_ROOT}\" AND EXISTS ${CRAB_ROOT}/CMakeLists.txt)\n  ## Crab source code already exists out-of-the tree   \n  message(STATUS \"Clam: using Crab found in ${CRAB_ROOT}\")\n  set(CRAB_BINARY_DIR crab) ## needed if CRAB_ROOT out of tree.\n  add_subdirectory(${CRAB_ROOT} ${CRAB_BINARY_DIR})\n  include_directories (BEFORE ${CRAB_INCLUDE_DIRS})\nelseif(IS_DIRECTORY ${CRAB_SOURCE_DIR} AND EXISTS ${CRAB_SOURCE_DIR}/CMakeLists.txt)\n  ## Crab source code already exists in-tree  \n  set(CRAB_BINARY_DIR crab)\n  set(CRAB_ROOT ${CRAB_SOURCE_DIR})\n  add_subdirectory(${CRAB_SOURCE_DIR} ${CRAB_BINARY_DIR})\n  include_directories (BEFORE ${CRAB_INCLUDE_DIRS})\nelse()\n  message (WARNING \"Clam: no crab found. Run \\n\\tcmake --build . --target crab && cmake ${CMAKE_SOURCE_DIR}\")\n  return ()\nendif()\n\n#---------------------------------------#\n\ninclude_directories(BEFORE ${Clam_SOURCE_DIR}/include)\ninclude_directories (BEFORE ${CMAKE_BINARY_DIR}/include)\nadd_subdirectory(lib)\nconfigure_file(include/clam/config.h.cmake\n               ${CMAKE_BINARY_DIR}/include/clam/config.h) \nif (CLAM_INCLUDE_TOOLS)\n  add_subdirectory(tools)\nendif()\nif (CLAM_INCLUDE_PYTHON)\n  # py/clam.py reads its LLVM version and tool directory from clam_config.py,\n  # which py/CMakeLists.txt generates from CLAM_LLVM_VERSION and\n  # LLVM_TOOLS_BINARY_DIR -- so there is no hardcoded copy to keep in sync here.\n  add_subdirectory(py)\n  add_subdirectory(scripts)\nendif()\nif (CLAM_INCLUDE_TESTS)\n  configure_file(${Clam_SOURCE_DIR}/tests/clam_config.py.cmake\n                 ${Clam_SOURCE_DIR}/tests/clam_config.py) \n  add_subdirectory(tests)\nendif()\n\n# restore old CMAKE_FIND_LIBRARY_SUFFIXES\nset(CMAKE_FIND_LIBRARY_SUFFIXES ${_CLAM_ORIG_CMAKE_FIND_LIBRARY_SUFFIXES})     \n\n# HACK: propagate cmake variables to the parent project\nif (NOT TopLevel)\n   set(XCLAM_LIBS\n     ClamAnalysis)\n\n   if (CLAM_INCLUDE_POST_TRANSFORMS)\n     set(XCLAM_LIBS ${XCLAM_LIBS} ClamOptimizer)\n   endif()\n   \n   if (CLAM_INCLUDE_TRANSFORMS)\n     set(XCLAM_LIBS ${XCLAM_LIBS} LlvmPasses)\n   endif()\n  \n   set(CLAM_LIBS\n       ${XCLAM_LIBS}\n       ${CRAB_LIBS}\n       PARENT_SCOPE)\n     \n   set(CLAM_INCLUDE_DIRS\n       ${Clam_SOURCE_DIR}/include\n       ${CMAKE_BINARY_DIR}/include \n       ${CRAB_INCLUDE_DIRS}\n       PARENT_SCOPE)    \nendif ()  \n\n#-------------- Install files --------------#\nif (TopLevel)\n  set (PACKAGE_NAME Clam)\n  set (PACKAGE_STRING \"${PACKAGE_NAME} ${PACKAGE_VERSION}\")\n  \n  # Configure CPack.\n  include(TargetArch)\n  target_architecture(CMAKE_TARGET_ARCH)\n  #message (\"-- arch: ${CMAKE_TARGET_ARCH}\")\n  set(CPACK_PACKAGE_INSTALL_DIRECTORY \"Clam\")\n  set(CPACK_PACKAGE_VENDOR \"Clam\")\n  set(CPACK_PACKAGE_VERSION_MAJOR ${Clam_VERSION_MAJOR})\n  set(CPACK_PACKAGE_VERSION_MINOR ${Clam_VERSION_MINOR})\n  set(CPACK_PACKAGE_VERSION_PATCH ${Clam_VERSION_PATCH})\n  set(CPACK_PACKAGE_VERSION ${PACKAGE_VERSION})\n  #set(CPACK_RESOURCE_FILE_LICENSE \"${CMAKE_CURRENT_SOURCE_DIR}/LICENSE.txt\")\n  set(CPACK_RESOURCE_FILE_README \"${CMAKE_CURRENT_SOURCE_DIR}/README.md\")\n  set(CPACK_PACKAGE_DESCRIPTION_FILE \"${CMAKE_CURRENT_SOURCE_DIR}/README.md\")\n  if(CMAKE_BUILD_TYPE STREQUAL Release)\n    set(CPACK_PACKAGE_FILE_NAME\n      \"${CMAKE_PROJECT_NAME}-${CPACK_PACKAGE_VERSION}-${CMAKE_SYSTEM_NAME}-${CMAKE_TARGET_ARCH}\")\n  else()\n    set(CPACK_PACKAGE_FILE_NAME\n      \"${CMAKE_PROJECT_NAME}-${CPACK_PACKAGE_VERSION}-${CMAKE_SYSTEM_NAME}-${CMAKE_TARGET_ARCH}-${CMAKE_BUILD_TYPE}\")\n  endif()\n  if(WIN32 AND NOT UNIX)\n    set(CPACK_NSIS_MODIFY_PATH \"ON\")\n    set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL \"ON\")\n    set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS\n      \"ExecWait '$INSTDIR/tools/msbuild/install.bat'\")\n    set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS\n      \"ExecWait '$INSTDIR/tools/msbuild/uninstall.bat'\")\n  endif()\n  include(CPack)\nendif ()\n\ninstall(DIRECTORY include/ DESTINATION include PATTERN \"config.h.cmake\" EXCLUDE)\ninstall(FILES ${CMAKE_BINARY_DIR}/include/clam/config.h DESTINATION include/clam)\nif (TopLevel)\n  if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/ext/llvm/LICENSE.TXT)\n    install(FILES ext/llvm/LICENSE.TXT\n      DESTINATION .\n      RENAME llvm_license.txt)\n  endif()\n  install(FILES README.md DESTINATION .)\n  install(FILES LICENSE DESTINATION .)\nendif ()     \n",
+      "byteSize": 19037
+    }
+  }
+}

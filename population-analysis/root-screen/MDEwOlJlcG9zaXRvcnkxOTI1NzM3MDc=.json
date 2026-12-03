@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxOTI1NzM3MDc=",
+    "nameWithOwner": "daanx/mimalloc-bench",
+    "url": "https://github.com/daanx/mimalloc-bench",
+    "stargazerCount": 521,
+    "pushedAt": "2026-11-10T17:01:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c9ab9b2b5117dc9333392ccfabf6b7ecf1141b30",
+        "tree": {
+          "oid": "1b9749b3449297446767eb2b76e4da3feb0cd5f3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "4717ae1d3c395cd13ad938c9baeb98ff55516923"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "7d3203f2e0bcb30e2670dee45f5756c4c3102400"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a21ba6a79128480fb11d08f9675c31da14979941"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f16f8006ae1de70283b0aa489ae1b0b1db813243"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "d7d4a2bad8f7204db693eb52a8a190e9ed5a8166"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f327fe9ef6ade6cdf7110d9af6dc4ef89b26ec61"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5459eaaf5c75a4951bad4470a179099b3d35ecf4"
+        },
+        {
+          "name": "bench.sh",
+          "type": "blob",
+          "oid": "8b9bc5c5edeb44bcdbe1e7a2e1957ab020bcb343"
+        },
+        {
+          "name": "bench",
+          "type": "tree",
+          "oid": "b33cbc9fe2c5034373ac3588c7b7fd6758df21d4"
+        },
+        {
+          "name": "build-bench-env.sh",
+          "type": "blob",
+          "oid": "9b98cc4f7815f470f342b5d80948f66b047a15b7"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "6d5ba6456bcd5ee3e380ad176ce8f85eba1bfe51"
+        },
+        {
+          "name": "graph_many.py",
+          "type": "blob",
+          "oid": "5d6fe14139dea4c8b3cb71fd4e33734830635934"
+        },
+        {
+          "name": "graphs.py",
+          "type": "blob",
+          "oid": "116a7907d449397ae3ead18ff3d06b2a8e5bf5cb"
+        },
+        {
+          "name": "parse_results.py",
+          "type": "blob",
+          "oid": "a6e3d5fc4faf89cc18d6d083b099a33b96e82d87"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "79cbcbde28b6534c0385132122c81592f3fa9aab"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "fdfc00d922810b4eecd42f84e5d6f0cddf77ed71"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "all.yml",
+          "type": "blob",
+          "oid": "099f3756f4cc702346a98ed1265ccc8ff3accc38",
+          "object": {
+            "text": "name: Build and run everything\n\n# The following should ensure that the workflow only runs a single set of actions\n# for each PR. But it will not apply this to pushes to the main branch.\nconcurrency:\n  group: ${{ github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n\non:\n  push:\n  pull_request:\n  schedule:\n    - cron: '0 0 * * 1'\n\njobs:\n  build-and-run:\n    strategy:\n      matrix:\n        platform: [ubuntu, alpine, fedora]\n      fail-fast: false\n    uses: ./.github/workflows/platform.yml\n    name: ${{ matrix.platform }}\n    with:\n      platform: ${{ matrix.platform }}\n",
+            "byteSize": 595
+          }
+        },
+        {
+          "name": "platform.yml",
+          "type": "blob",
+          "oid": "ec2b7053ec71c23afe9e6e0c392c2ac23dd17879",
+          "object": {
+            "text": "name: Build and run everything\non:\n  workflow_call:\n    inputs:\n      platform:\n        description: 'Base container image to build on'\n        required: true\n        type: string\n\njobs:\n  build-base-with-docker:\n    runs-on: ubuntu-latest\n    name: Base Container\n    steps:\n      - name: Check out repository code\n        uses: actions/checkout@v7\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v4\n\n      - name: Build benchmarks in Docker\n        id: docker_build\n        uses: docker/build-push-action@v7\n        with:\n          context: .\n          file: Dockerfile\n          push: false\n          tags: bench\n          target: bench-env\n          build-args: |\n            platform=${{ inputs.platform }}\n          cache-from: type=gha,scope=buildkit_${{ inputs.platform }}\n          cache-to: type=gha,mode=max,scope=buildkit_${{ inputs.platform }}\n\n  build-and-benchmark-allocator:\n    runs-on: ubuntu-latest\n    needs: build-base-with-docker\n    strategy:\n      matrix:\n        allocator: [ff, fg, gd, hd, hm, iso, je, kp, lf, lp, lt, mesh, mng, mi, mi2, mi3, nomesh, pa, rp, scudo, s, sm, sn, sg, tbb, tc, yal, tcg]\n        testsuite: [allt]\n        # Used to provide a platform-specific predicate\n        predicate: [true, false]\n        exclude:\n          # Always exclude build when predicate is false.\n          - predicate: false\n\n          # Not currently working on any platform\n          - allocator: pa\n\n          # Alpine Specific disables.\n          # dh: glibc-specific\n          - allocator: dh\n            predicate: ${{ inputs.platform == 'alpine' }}\n          # fg: Uses execinfo.h, which is a GNU extension\n          - allocator: fg\n            predicate: ${{ inputs.platform == 'alpine' }}\n          # gd: ?\n          - allocator: gd\n            predicate: ${{ inputs.platform == 'alpine' }}\n          # hd: glibc-specific\n          - allocator: hd\n            predicate: ${{ inputs.platform == 'alpine' }}\n          # lp: /__w/mimalloc-bench/mimalloc-bench/extern/lp/Source/bmalloc/libpas/src/libpas/pas_thread_local_cache.c:218:22: error: call to undeclared function 'pthread_getname_np'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n          - allocator: lp\n            predicate: ${{ inputs.platform == 'alpine' }}\n          # lt: return type 'struct mallinfo' is incomplete\n          - allocator: lt\n            predicate: ${{ inputs.platform == 'alpine' }}\n          # sm: ../src/supermalloc.h:10:31: error: expected initializer before '__THROW'\n          - allocator: sm\n            predicate: ${{ inputs.platform == 'alpine' }}\n          # tcg: [...] specifies less restrictive attribute than its target [...]\n          - allocator: tcg\n            predicate: ${{ inputs.platform == 'alpine' }}\n      fail-fast: false\n    name: ${{ matrix.allocator }} - build and benchmark\n    steps:\n      - name: Check out repository code\n        uses: actions/checkout@v7\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v4\n\n      - name: Unload host AppArmor profiles\n        run: sudo aa-teardown || true\n\n      # Some tests (e.g. sh6bench) keep tens of thousands of allocations live at\n      # once and some allocators (e.g. hardened_malloc) map guard pages per\n      # large allocation, so they hit vm.max_map_count. Increase to make them pass.\n      - name: Raise vm.max_map_count for the benchmarks\n        run: sudo sysctl -w vm.max_map_count=1048576\n\n      - name: Build allocator and run benchmarks in Docker\n        id: docker_build\n        uses: docker/build-push-action@v7\n        with:\n          context: .\n          file: Dockerfile\n          push: false\n          target: benchmark\n          ## If allocators in lt,lf,fg,gd then use a smaller set of tests.\n          ## They were generally failing on lean or redis, and lf was also failing on mstress.\n          build-args: |\n            platform=${{ inputs.platform }}\n            allocator=${{ matrix.allocator }}\n            benchs=${{ (contains('lt,lf,gd', matrix.allocator) && 'cfrac espresso barnes larson-sized mstress rptest gs lua') || ('fg' == matrix.allocator && 'cfrac espresso barnes gs lua') || 'allt' }}\n            repeats=1\n          cache-from: type=gha,scope=buildkit_${{ inputs.platform }}\n",
+            "byteSize": 4310
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

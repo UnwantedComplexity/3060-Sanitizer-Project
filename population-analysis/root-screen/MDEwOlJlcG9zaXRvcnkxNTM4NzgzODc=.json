@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNTM4NzgzODc=",
+    "nameWithOwner": "aymanbagabas/Huawei-WMI",
+    "url": "https://github.com/aymanbagabas/Huawei-WMI",
+    "stargazerCount": 288,
+    "pushedAt": "2026-10-31T20:32:25Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "1ae8fb55b54c1ad6a7220276a9322468cd8225de",
+        "tree": {
+          "oid": "c4f9c146a439aa2e12ac507dcbb1c37bc3ce8e94"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "c63a3c49a1282b5b572d672a92c60302aa35445d"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2dee8117036020e08ce65b44893f94a4afaeddca"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a7a3fb7db1cf992a5a70d1797b190db1e4b683fb"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "830f1027543290601fcba965218fb9e45f71e56c"
+        },
+        {
+          "name": "99-Huawei.hwdb",
+          "type": "blob",
+          "oid": "a0523d855fac9aad519f9d772dc34bbfbadc6e41"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "e14abb7e2a0ba359e4980eaa565e25e5c095861b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "80b3ce2090d4dbd930da1ae866da0772f1017bd5"
+        },
+        {
+          "name": "dkms",
+          "type": "tree",
+          "oid": "0c544f4df37da0c5a5c3b84b7104a94a307976dd"
+        },
+        {
+          "name": "huawei-wmi.c",
+          "type": "blob",
+          "oid": "8eb0bd607774bc21859aec9ce472df3eed450262"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "0792613fa33a1e5d713c4514991af0e75c6f54a7",
+          "object": {
+            "text": "name: build\n\non:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n  schedule:\n    # Run weekly to catch breakage in mainline and pick up new LTS releases.\n    - cron: \"0 6 * * 1\"\n  workflow_dispatch:\n\njobs:\n  build:\n    name: kernel ${{ matrix.series }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        series: [\"^6\", \"mainline\"]\n\n    steps:\n      - name: Checkout module sources\n        uses: actions/checkout@v4\n\n      - name: Install build dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends \\\n            bc \\\n            bison \\\n            build-essential \\\n            cpio \\\n            flex \\\n            jq \\\n            kmod \\\n            libelf-dev \\\n            libssl-dev \\\n            xz-utils\n\n      - name: Cache kernel.org releases index\n        uses: actions/cache@v4\n        with:\n          path: releases.json\n          # Stable key so runs share one cache entry; the resolver below\n          # refreshes the file in-place when it is older than one hour.\n          key: kernel-releases-v1\n\n      - name: Resolve kernel version for series\n        id: resolve\n        run: |\n          set -euo pipefail\n          # Only refresh the cached index if it is missing or older than one hour.\n          if [ ! -f releases.json ] || [ -n \"$(find releases.json -mmin +60 2>/dev/null)\" ]; then\n            curl -fsSL -o releases.json https://www.kernel.org/releases.json\n          fi\n\n          series='${{ matrix.series }}'\n          resolved=$(jq -r --arg s \"$series\" '\n            if $s == \"mainline\" then\n              .releases[] | select(.moniker == \"mainline\") | .version + \"\\t\" + .source\n            else\n              # Strip the leading caret to get the major-version digit.\n              ($s | ltrimstr(\"^\")) as $major |\n              .releases\n              # Exclude the rolling mainline -rc entry so it never wins the\n              # comparison when it shares a major version with this row,\n              # and skip EOL releases entirely.\n              | map(select(.moniker != \"mainline\" and (.iseol | not)))\n              | map(select(.version | startswith($major + \".\")))\n              | (if length == 0 then empty else\n                  max_by(.version | split(\".\") | map(tonumber))\n                  | .version + \"\\t\" + .source\n                end)\n            end\n          ' releases.json)\n\n          if [ -z \"$resolved\" ]; then\n            echo \"::error::No active non-EOL kernel release matches series '${series}'.\" \\\n                 \"Drop the row from the CI matrix and remove any version guards that targeted it.\"\n            exit 1\n          fi\n\n          version=$(printf '%s\\n' \"$resolved\" | cut -f1)\n          source=$(printf '%s\\n' \"$resolved\" | cut -f2)\n          echo \"Resolved ${series} -> ${version} (${source})\"\n          echo \"version=${version}\" >> \"$GITHUB_OUTPUT\"\n          echo \"source=${source}\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Cache prepared kernel tree\n        id: kcache\n        uses: actions/cache@v4\n        with:\n          path: kernel\n          key: kernel-prepared-${{ steps.resolve.outputs.version }}-v1\n\n      - name: Fetch and prepare kernel ${{ steps.resolve.outputs.version }}\n        if: steps.kcache.outputs.cache-hit != 'true'\n        run: |\n          set -euo pipefail\n          mkdir -p kernel\n          src='${{ steps.resolve.outputs.source }}'\n          ver='${{ steps.resolve.outputs.version }}'\n\n          echo \"Downloading ${src}\"\n          curl -fsSL -o kernel.tar \"${src}\"\n          tar --strip-components=1 -C kernel -xf kernel.tar\n          rm -f kernel.tar\n\n          make -C kernel defconfig\n          # Enable the subsystems our module touches so its symbols resolve.\n          ./kernel/scripts/config --file kernel/.config \\\n            --enable CONFIG_ACPI_WMI \\\n            --enable CONFIG_NEW_LEDS \\\n            --enable CONFIG_LEDS_CLASS \\\n            --enable CONFIG_HUAWEI_WMI\n          make -C kernel olddefconfig\n          make -C kernel -j\"$(nproc)\" modules_prepare\n\n      - name: Build huawei-wmi.ko\n        env:\n          # modules_prepare alone does not produce Module.symvers, so modpost\n          # cannot resolve external kernel symbols. The symbols are real and\n          # resolved at insmod time; demote the modpost errors to warnings so\n          # the .ko still gets produced.\n          KBUILD_MODPOST_WARN: \"1\"\n        run: |\n          set -euo pipefail\n          make -C kernel M=\"$PWD\" modules\n\n      - name: Show module info\n        run: |\n          modinfo huawei-wmi.ko | head -n 20\n\n      - name: Upload built module\n        if: success()\n        uses: actions/upload-artifact@v4\n        with:\n          name: huawei-wmi-${{ steps.resolve.outputs.version }}.ko\n          path: huawei-wmi.ko\n          if-no-files-found: error\n",
+            "byteSize": 4860
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4MjgxNTc3MA==",
+    "nameWithOwner": "acidanthera/Lilu",
+    "url": "https://github.com/acidanthera/Lilu",
+    "stargazerCount": 3878,
+    "pushedAt": "2026-10-26T05:11:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "0249c3a918c68a43891350f35fded615b1575776",
+        "tree": {
+          "oid": "938dd72c45e0cd7bf96e61467d0522d696bc1806"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "827ab21b00d3947a0ab83f02a5506383e5b4e3af"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3bd500193e66181337f52443daa50f81a951b0f7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3a0ea17d6314b740e81038106c088e048dc58a8b"
+        },
+        {
+          "name": "Changelog.md",
+          "type": "blob",
+          "oid": "4ddfded216ac5cf1229115fab5c0341385000838"
+        },
+        {
+          "name": "KnownPlugins.md",
+          "type": "blob",
+          "oid": "96638483d81a03b23a0969e118574cb3f51eaa51"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "0c9c29f321b2520daecb4f728afb80fdad4a478f"
+        },
+        {
+          "name": "Lilu.xcodeproj",
+          "type": "tree",
+          "oid": "cfd5d8a62354a89515e510fe1139f8de05b3dd13"
+        },
+        {
+          "name": "Lilu",
+          "type": "tree",
+          "oid": "13cb8327e419d1ab1789883ad42c44c8d78d7d82"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0a2af6645c7d96255123e02ab5d8572122a41d13"
+        },
+        {
+          "name": "capstone",
+          "type": "tree",
+          "oid": "c27debcb43d37f668fdac81dbc3d3e0600870a27"
+        },
+        {
+          "name": "hde",
+          "type": "tree",
+          "oid": "5b1afa4531f83c4b74784f8bd3b30f8c86ba3fef"
+        },
+        {
+          "name": "lzvn",
+          "type": "tree",
+          "oid": "7cdc04c280ca5d8b3b8a707769a8187223ca854f"
+        },
+        {
+          "name": "sha256",
+          "type": "tree",
+          "oid": "3f7bd840d79c3a97e996ccafd9924eb6f1de5d85"
+        },
+        {
+          "name": "sonar-project.properties",
+          "type": "blob",
+          "oid": "6bac87a405f565673f3396d5ec9accb509b0aa17"
+        },
+        {
+          "name": "umm_malloc",
+          "type": "tree",
+          "oid": "5841cad30a4faf485bfc79edb55580171f11198c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "45bb75c2816daee24cbf349276ff3eaa5a0980c1",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n  release:\n    types: [published]\n\nenv:\n  PROJECT_TYPE: KEXT\n  ACID32: 1\n\njobs:\n  build:\n    name: Build\n    runs-on: macos-latest\n    env:\n      JOB_TYPE: BUILD\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/checkout@v4\n        with:\n          repository: acidanthera/MacKernelSDK\n          path: MacKernelSDK\n      - name: CI Bootstrap\n        run: |\n          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/ci-bootstrap.sh) && eval \"$src\" || exit 1\n\n      - run: xcodebuild -jobs 1 -arch x86_64 -arch ACID32 -configuration Debug\n      - run: xcodebuild -jobs 1 -arch x86_64 -arch ACID32 -configuration Release\n\n      - name: Upload to Artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: Artifacts\n          path: build/*/*.zip\n      - name: Upload to Release\n        if: github.event_name == 'release'\n        uses: svenstaro/upload-release-action@v2\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          file: build/*/*.zip\n          tag: ${{ github.ref }}\n          file_glob: true\n\n  analyze-clang:\n    name: Analyze Clang\n    runs-on: macos-latest\n    env:\n      JOB_TYPE: ANALYZE\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/checkout@v4\n        with:\n          repository: acidanthera/MacKernelSDK\n          path: MacKernelSDK\n      - name: CI Bootstrap\n        run: |\n          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/ci-bootstrap.sh) && eval \"$src\" || exit 1\n\n      - run: xcodebuild analyze -quiet -scheme Lilu -configuration Debug CLANG_ANALYZER_OUTPUT=plist-html CLANG_ANALYZER_OUTPUT_DIR=\"$(pwd)/clang-analyze\" && [ \"$(find clang-analyze -name \"*.html\")\" = \"\" ]\n      - run: xcodebuild analyze -quiet -scheme Lilu -configuration Release CLANG_ANALYZER_OUTPUT=plist-html CLANG_ANALYZER_OUTPUT_DIR=\"$(pwd)/clang-analyze\" && [ \"$(find clang-analyze -name \"*.html\")\" = \"\" ]\n\n  analyze-coverity:\n    name: Analyze Coverity\n    runs-on: macos-latest\n    env:\n      JOB_TYPE: COVERITY\n    if: github.repository_owner == 'acidanthera' && github.event_name != 'pull_request'\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/checkout@v4\n        with:\n          repository: acidanthera/MacKernelSDK\n          path: MacKernelSDK\n      - name: CI Bootstrap\n        run: |\n          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/ci-bootstrap.sh) && eval \"$src\" || exit 1\n\n      - name: Run Coverity\n        run: |\n          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/coverity/covstrap.sh) && eval \"$src\" || exit 1\n        env:\n          COVERITY_SCAN_TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n          COVERITY_SCAN_EMAIL: ${{ secrets.COVERITY_SCAN_EMAIL }}\n          COVERITY_BUILD_COMMAND: xcodebuild -configuration Release\n",
+            "byteSize": 2963
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

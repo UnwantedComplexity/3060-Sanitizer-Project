@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "R_kgDOSHojXQ",
+    "nameWithOwner": "espressif2022/esp_emote_gen_player",
+    "url": "https://github.com/espressif2022/esp_emote_gen_player",
+    "stargazerCount": 120,
+    "pushedAt": "2026-06-16T12:53:04Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "7139b46c6616d466ff153cb9d2ddf63661434f22",
+        "tree": {
+          "oid": "ebce1c652afa4cf17b7e63183584a4d589567794"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "354619eabb5036fb475cc665e66e0935d1867f96"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0856929322a5f3cc778a5951bf4b38322adbfedb"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "b1cfc952618d4d8828894c6d42fc267fa4b3a90d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fa97290c67a74c06984b544c490ca7ba3038af44"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "9fb0d36ec7ac4c7e134d99f23c3a70bd73972107"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "ab51b7e987d0107313a98d36a81ccda4a3c5db64"
+        },
+        {
+          "name": "idf_component.yml",
+          "type": "blob",
+          "oid": "644eb4bfaee592b9ff234176e04caa7937d7785e"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "ec7e94507e7252788a0fcd544850f268a96bcf5b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a5015dfd11a4879b332fd3576db687575da70818"
+        },
+        {
+          "name": "test_apps",
+          "type": "tree",
+          "oid": "9031d42ac127441bbe160bdbc10db1845e7e9e77"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "1e2d0fff584a90e87bddf14a86481e5af68fdc8d",
+          "object": {
+            "text": "# Copyright 2022 Espressif Systems (Shanghai) PTE LTD\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#     http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n# limitations under the License.\n\n# This workflow builds test_apps for multiple IDF versions.\n\nname: \"Build test_apps\"\n\non:\n    push:\n        branches:\n        - master\n    pull_request:\n        types: [opened, synchronize, reopened]\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    timeout-minutes: 120\n    strategy:\n      matrix:\n        idf-version: ['release-v5.3', 'release-v5.4', 'release-v5.5']\n      fail-fast: false\n    container: espressif/idf:${{matrix.idf-version}}\n    steps:\n      - uses: actions/checkout@v3\n        with:\n          submodules: 'recursive'\n\n      - name: Build test_apps\n        shell: bash\n        timeout-minutes: 100\n        run: |\n          . $IDF_PATH/export.sh\n          # pip install --upgrade idf-component-manager\n          pip install idf-build-apps\n          pip install numpy\n          pip install Pillow\n\n          cd $GITHUB_WORKSPACE\n          # Build both BSP configs: sdkconfig.bsp.esp-box (esp32s3) and sdkconfig.bsp.esp32_p4_function_ev_board (esp32p4)\n          IDF_CCACHE_ENABLE=1 idf-build-apps build -p test_apps --config-rules \"sdkconfig.bsp.*=\" -vv\n\n      - name: Upload build artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: test_apps-build-idf-${{matrix.idf-version}}\n          path: |\n            test_apps/build\n            test_apps/build_*\n          retention-days: 7\n          if-no-files-found: warn\n",
+            "byteSize": 1992
+          }
+        },
+        {
+          "name": "upload_component.yml",
+          "type": "blob",
+          "oid": "7afb889f165ec4830aaf2726810c108524c2229f",
+          "object": {
+            "text": "name: Push components to Espressif Component Service\n\non:\n  push:\n    branches:\n      - master\n\njobs:\n  upload_components:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@master\n        with:\n          submodules: 'recursive'\n      - name: Upload components to component service\n        uses: espressif/upload-components-ci-action@v1\n        with:\n          name: \"esp_emote_gen_player\"\n          namespace: \"espressif2022\"\n          api_token: ${{secrets.COMPONENTS_TOKEN}}\n",
+            "byteSize": 496
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "set(COMPONENT_DIR ${CMAKE_CURRENT_SOURCE_DIR})\nset(COMPONENT_REQUIRES json)\n\nidf_component_register(\n    SRCS\n        \"src/emote_gen_player.c\"\n        \"src/emote_gen_player_assets.c\"\n        \"src/fonts/font_puhui_basic_20_4.c\"\n    INCLUDE_DIRS \"include\"\n    REQUIRES ${COMPONENT_REQUIRES}\n)\n",
+      "byteSize": 291
+    }
+  }
+}

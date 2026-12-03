@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "R_kgDOKx_G6A",
+    "nameWithOwner": "KaiNorberg/PatchworkOS",
+    "url": "https://github.com/KaiNorberg/PatchworkOS",
+    "stargazerCount": 449,
+    "pushedAt": "2026-11-05T14:52:34Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "dbbdc990701ea51015be2911d15019c2880746e3",
+        "tree": {
+          "oid": "bb90e073444525ee172f7d61991acefdf067c2f1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "2aa387fa8c763da3abc1b02f0a04324b8dab64eb"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "dfe0770424b2a19faf507a501ebfc23be8f54e7b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a1d619fbf6d09fb366c88eca639a47c9a8370b62"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0962e232ad9611c8ac3a7591dd2cabab5d62ede3"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "eef19fded503d73bfa9fdb723106b94e60325a98"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "6e2bdcbdc8c5ba37b9995b72fb48abe8923eea6f"
+        },
+        {
+          "name": "Make.defaults",
+          "type": "blob",
+          "oid": "e71d32df3cd6481aae88ccf988b160008ae8c540"
+        },
+        {
+          "name": "Make.rules",
+          "type": "blob",
+          "oid": "d27ee065d4f801c849e56320a752929a3f7b2dcd"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "563da555f22f9999a434b74f0e793673434bd220"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a3f245a4cf262aabef706b7e75e835b4b76a3e38"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "b3cceba0ef00626a793d0604f18e5625a1cf980f"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "c36ec6a756dbc37237f88b0426997baf561f98a3"
+        },
+        {
+          "name": "meta",
+          "type": "tree",
+          "oid": "a3704453e6e559740c9f6e2841037065e7f84b28"
+        },
+        {
+          "name": "root",
+          "type": "tree",
+          "oid": "00d34ef6a1b61072038401791cd36246e14462ae"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "163ed698b884aa7adb2e13ca14dd6368418c110c"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "6300e4501121c74119625e27ef2f2b15e9211fda"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "static.yml",
+          "type": "blob",
+          "oid": "918c98d611b5c445d618faeed55db98d1348fff2",
+          "object": {
+            "text": "name: Deploy static content to Pages\n\non:\n  push:\n    branches: [\"main\"]\n\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: \"pages\"\n  cancel-in-progress: false\n\njobs:\n  deploy:\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Install Doxygen\n        run: sudo apt-get update && sudo apt-get install -y doxygen graphviz\n\n      - name: Clean old documentation\n        run: rm -rf meta/docs\n\n      - name: Generate Doxygen documentation\n        run: make doxygen\n\n      - name: Setup Pages\n        uses: actions/configure-pages@v5\n\n      - name: Upload artifact\n        uses: actions/upload-pages-artifact@v3\n        with:\n          path: 'meta/docs'\n\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 960
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "682fba3eafef10bd262740ab4acfd4647b0c49d6",
+          "object": {
+            "text": "name: Build and Test\n\non:\n  push:\n    branches: [\"main\"]\n  pull_request:\n    branches: [\"main\"]\n\njobs:\n  build_and_test:\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v4\n      with:\n        submodules: true\n\n    - name: Install build dependencies\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y clang llvm build-essential qemu-system-x86 mtools iasl\n\n    - name: Build PatchworkOS\n      run: make all DEBUG=1 TESTING=1 QEMU_EXIT_ON_PANIC=1\n\n    - name: Inspect kernel ELF\n      run: |\n        echo \"=== Kernel ELF Program Headers ===\"\n        readelf -l bin/kernel/kernel || true\n        echo \"=== Kernel ELF Section Headers ===\"\n        readelf -S bin/kernel/kernel || true\n        echo \"=== Kernel file size ===\"\n        ls -la bin/kernel/kernel\n\n    - name: Verify PatchworkOS.img exists\n      run: |\n        if [ ! -f bin/PatchworkOS.img ]; then\n          echo \"Error: bin/PatchworkOS.img not found after build!\"\n          exit 1\n        fi\n\n    - name: Run PatchworkOS with QEMU\n      id: qemu_test\n      run: |\n        setsid make run DEBUG=1 TESTING=1 QEMU_EXIT_ON_PANIC=1 QEMU_NOGRAPHIC=1 &\n        QEMU_PID=$!\n        echo \"QEMU process started with PID=$QEMU_PID\"\n        echo \"QEMU_PID=$QEMU_PID\" >> $GITHUB_OUTPUT\n\n        echo \"Leting QEMU run for a bit...\"\n        sleep 120\n\n        if ps -p $QEMU_PID > /dev/null\n        then\n          echo \"QEMU is still running, indicating no error.\"\n          echo \"Killing QEMU process (PID: $QEMU_PID)...\"\n          kill $QEMU_PID\n\n          if ps -p $QEMU_PID > /dev/null\n          then\n            echo \"QEMU process (PID=$QEMU_PID) did not terminate, forcing kill.\"\n            kill -9 $QEMU_PID\n          fi\n          exit 0\n        else\n          echo \"QEMU process (PID=$QEMU_PID) terminated unexpectedly, assuming kernel panicked.\"\n          exit 1\n        fi\n",
+            "byteSize": 1901
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

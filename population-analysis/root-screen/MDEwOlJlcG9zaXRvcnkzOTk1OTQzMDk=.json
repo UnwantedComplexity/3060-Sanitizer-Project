@@ -1,0 +1,84 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzOTk1OTQzMDk=",
+    "nameWithOwner": "weliem/bluez_inc",
+    "url": "https://github.com/weliem/bluez_inc",
+    "stargazerCount": 148,
+    "pushedAt": "2026-07-12T10:20:44Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "157c604422ce4b411990deb724b3be73926487ef",
+        "tree": {
+          "oid": "5b138cf2cb95624d84b1ea770ac16eaeafdff858"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4cf4ca407fd7cc883aff6be3e5007f74244cb14b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8b580caba45291dc3e08889e00040564fc54311b"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "d2583cb6d989954fd4d0e631a3f5ab0da930ae60"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "58e074513c886892fbcab0f34f888061f977b4c9"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5b65ba930b62f5394b26be727212b7654e3b6fb4"
+        },
+        {
+          "name": "binc",
+          "type": "tree",
+          "oid": "5694d6f5dfe2ac5fbe34201b168afbdd0330976a"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "27febadce3c6b915354d00eca9230c25a4d7e950"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "e6b3f71afe47734d4554639ed9fd4e472e6c630a",
+          "object": {
+            "text": "name: CMake Build\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Check out code\n        uses: actions/checkout@v4\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libglib2.0-dev\n\n      - name: Cache CMake build\n        uses: actions/cache@v4\n        with:\n          path: ${{github.workspace}}/build\n          key: ${{ runner.os }}-cmake-${{ hashFiles('**/CMakeLists.txt') }}\n          restore-keys: |\n            ${{ runner.os }}-cmake-\n\n      - name: Configure CMake\n        run: >\n          cmake -B ${{github.workspace}}/build -S . \n          -DCMAKE_C_FLAGS=\"-Werror\" \n          -DCMAKE_CXX_FLAGS=\"-Werror\" \n          -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/install\n\n      - name: Build Project\n        run: cmake --build ${{github.workspace}}/build -- -j$(nproc)\n\n      - name: Install Project\n        run: cmake --install ${{github.workspace}}/build\n\n      - name: Run Tests\n        if: always()\n        run: ctest --test-dir ${{github.workspace}}/build --output-on-failure\n\n      - name: Test Installation\n        run: |\n          echo \"--- Checking for installed libraries ---\"\n          ls -l ${{github.workspace}}/install/lib\n          test -d ${{github.workspace}}/install/lib\n          \n          echo \"--- Checking for installed headers ---\"\n          ls -l ${{github.workspace}}/install/include/binc\n          test -d ${{github.workspace}}/install/include/binc\n          echo \"Installation test passed.\"\n\n      - name: Upload Build Artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: installed-files\n          path: ${{github.workspace}}/install\n          retention-days: 5\n",
+            "byteSize": 1786
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\nproject(bluez_inc C)\n\nset(CMAKE_C_STANDARD 99)\n\n# Set default build type to Debug if not specified\n#if(NOT CMAKE_BUILD_TYPE)\n#  set(CMAKE_BUILD_TYPE Debug)\n#endif()\n\nmessage(STATUS \"Build type: ${CMAKE_BUILD_TYPE}\")\n\n# Show all the warnings\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wall -Werror -Wextra -Wno-unused-function -Wno-unused-parameter -Wstrict-prototypes -Wshadow -Wconversion\")\n\ninclude(FindPkgConfig)\npkg_check_modules(GLIB glib-2.0 gio-2.0 REQUIRED)\ninclude_directories(${GLIB_INCLUDE_DIRS})\n\nadd_subdirectory(binc)\nadd_subdirectory(examples/central)\nadd_subdirectory(examples/peripheral)\n",
+      "byteSize": 636
+    }
+  }
+}

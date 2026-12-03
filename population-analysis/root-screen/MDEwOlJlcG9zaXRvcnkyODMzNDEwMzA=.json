@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyODMzNDEwMzA=",
+    "nameWithOwner": "jstrieb/hackernews-button",
+    "url": "https://github.com/jstrieb/hackernews-button",
+    "stargazerCount": 104,
+    "pushedAt": "2026-11-11T22:48:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "9022b3d7a52440c96e6e5eab42c5d3af3b1c10cc",
+        "tree": {
+          "oid": "5879f50ed2317aa1a4b2f121790d1f476d2bef67"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "dc31deb64b0ba49548e0b7ad166dda27205c082c"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a3a52936e5cc7937dd0fc78512874395b152444a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "09b8ae38aa1f2d0c4294bab51f537f0e99d95920"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "49eaaa86c45a5c7e269a5180c6ebf308d9abe30d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "20d11d2fc37fc07b18121f8dcce2a118bdc9de32"
+        },
+        {
+          "name": "add-latest.js",
+          "type": "blob",
+          "oid": "508e0662636d188f4e3c4cce3eb6ce801351ad9d"
+        },
+        {
+          "name": "background.html",
+          "type": "blob",
+          "oid": "3c6367048056cd75cdfc5d6cf7ebcb026edab5a8"
+        },
+        {
+          "name": "background.js",
+          "type": "blob",
+          "oid": "5039353266bf4fab3b86be293d1cac3e394e1b23"
+        },
+        {
+          "name": "bloom-filter",
+          "type": "tree",
+          "oid": "2e7bc1a010adf47dedcb52d54f2dc2f9ddebf9e8"
+        },
+        {
+          "name": "bloom-wrap.js",
+          "type": "blob",
+          "oid": "24d1fd4cb888b60e4475629ee237a2d54e09b36e"
+        },
+        {
+          "name": "canonicalize.py",
+          "type": "blob",
+          "oid": "1b93c28a62bd5d68c378e093852f996c75a8764a"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "bc411bd52a9b3d25620b829124c36086a6b288db"
+        },
+        {
+          "name": "manifest.json",
+          "type": "blob",
+          "oid": "ed81a9e22cf2d3bd9bfaf893e1c6b86fe954fad9"
+        },
+        {
+          "name": "options.html",
+          "type": "blob",
+          "oid": "aeaa11fffd5da7c6768004bcf69d3283d4808254"
+        },
+        {
+          "name": "options.js",
+          "type": "blob",
+          "oid": "122ee8a99f7233937f27e298a23716486f9b2425"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "f8df814a5354be773449cd32ff865555c3269a85"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "generate-bloomfilter.yml",
+          "type": "blob",
+          "oid": "02467ded14c692a0f575fc821fd3697452af12f4",
+          "object": {
+            "text": "# Generate Bloom filters with submitted Hacker News stories periodically and\n# on-command for use in the accompanying browser extension.\n#\n# Created by Jacob Strieb\n# January 2021\n\n\nname: Generate Bloom Filters\n\n# Run once every 24 hours because the BigQuery database is updated once every\n# 24 hours. Also run when manually triggered.\non:\n  schedule:\n    # This time is based loosely around when the BigQuery data updates\n    - cron: \"5 16 * * *\"\n  workflow_dispatch:\n\n\njobs:\n  create-bloomfilter:\n    name: Create Bloom Filters\n    runs-on: ubuntu-latest\n    steps:\n      - name: Install dependencies\n        run: |\n          sudo apt-get install jo\n\n      - uses: actions/checkout@v2\n\n      - name: Set up BigQuery\n        run: |\n          # This BQ_JSON key is obtained by downloading the JSON key for a\n          # service account on BigQuery. It is then copied directly into a\n          # GitHub Actions secret (under Settings)\n          echo '${{ secrets.BQ_JSON }}' > bq.json\n          gcloud auth \\\n            activate-service-account \\\n            --key-file bq.json\n          # Unfortunately, bq outputs some dumb shit the first time we run it\n          # with the new authentication, so we do a dummy call here to prevent\n          # it from outputting the annoying welcome message directly into the\n          # CSV we are attempting to process\n          bq query \\\n            --project_id=hacker-news-analysis-300719 \\\n            --use_legacy_sql=false \\\n            'SELECT COUNT(*) FROM `bigquery-public-data.hacker_news.full`\n             WHERE type = \"story\"'\n\n      - name: Compile Bloom filter creation program\n        run: |\n          make create\n\n      - name: Pull BigQuery data\n        run: |\n          # Note that max_rows must be an unsigned, 32-bit int\n          bq query \\\n            --project_id=hacker-news-analysis-300719 \\\n            --format csv \\\n            --max_rows 99999999 \\\n            --use_legacy_sql=false \\\n            'SELECT\n              url,\n              score,\n              descendants,\n              time\n             FROM\n               `bigquery-public-data.hacker_news.full`\n             WHERE\n               type = \"story\"\n               AND dead IS NOT TRUE\n               AND deleted IS NOT TRUE\n               AND url != \"\"' \\\n            > data.csv\n          head -n 50 data.csv\n\n          # Put the data in a sqlite3 database\n          sqlite3 \\\n            data.db \\\n            \".mode csv\" \\\n            \".import data.csv hn\"\n\n      - name: Generate Bloom Filters\n        run: |\n          # Get the time of the last submission\n          LATEST=$(sqlite3 \\\n             -csv \\\n             data.db \\\n             \"SELECT CAST(time AS INT) AS inttime\n              FROM hn ORDER BY inttime DESC LIMIT 1\")\n          # TODO: Make this accurate -- not sure why but it's inaccurate now\n          printf \\\n            \"Last story submitted %d hours ago\\n\" \\\n            $((($(date +%s) - LATEST) / 3600))\n\n          # Generate one Bloom filter for each date range/threshold combination\n          # Used as sqlite3 date modifiers:\n          # https://sqlite.org/lang_datefunc.html\n          DATE_RANGES=(\n            # \"-1 month\"\n            \"-7 days\"\n            \"-24 hours\"\n          )\n\n          THRESHOLDS=(\n            0\n            10\n            75\n            250\n            500\n          )\n\n          # Apply the threshold to points (score) or comments (descendants)\n          THRESHOLD_KEY=\"score\"\n\n          mkdir generated\n\n          for THRESHOLD in \"${THRESHOLDS[@]}\"; do\n            FILENAME=\"hn-$THRESHOLD.bloom\"\n\n            # Make a Bloom filter for each threshold with no time restriction\n            echo \"Creating bloom filter for stories from all time and\" \\\n              \"$THRESHOLD+ $THRESHOLD_KEY. Writing to $FILENAME...\"\n\n            sqlite3 \\\n              -header \\\n              -csv \\\n              data.db \\\n              \"SELECT * FROM hn\n               WHERE CAST($THRESHOLD_KEY AS INT) >= $THRESHOLD\" \\\n              | python3 canonicalize.py \\\n              | bin/bloom-create \"generated/$FILENAME\"\n\n            # For the current threshold, make a bloom filter for each date range\n            for DATE_RANGE in \"${DATE_RANGES[@]}\"; do\n              DATE_RANGE_STR=\"$(echo $DATE_RANGE | sed 's/[- ]//g')\"\n              FILENAME=\"hn-$DATE_RANGE_STR-$THRESHOLD.bloom\"\n\n              echo \"Creating bloom filter for $DATE_RANGE and\" \\\n                \"$THRESHOLD+ $THRESHOLD_KEY. Writing to $FILENAME...\"\n\n              sqlite3 \\\n                -header \\\n                -csv \\\n                data.db \\\n                \"SELECT * FROM hn\n                 WHERE CAST($THRESHOLD_KEY AS INT) >= $THRESHOLD\n                 AND CAST(time AS INT) > strftime('%s', (\n                   SELECT CAST(time AS INT) AS inttime FROM hn\n                   ORDER BY inttime DESC LIMIT 1\n                 ), 'unixepoch', '$DATE_RANGE')\" \\\n                | python3 canonicalize.py \\\n                | bin/bloom-create \"generated/$FILENAME\"\n            done\n          done\n\n          # Output a JSON file with information about the thresholds and dates\n          #\n          # TODO: Fix to use $LATEST instead of now\n          DATES=()\n          for DATE_RANGE in \"${DATE_RANGES[@]}\"; do\n            DATE_RANGE_STR=\"$(echo $DATE_RANGE | sed 's/[- ]//g')\"\n            DATE=\"$(date -d \"now \"\"$DATE_RANGE\" +%s)\"\n            DATES+=(\"$DATE=$DATE_RANGE_STR\")\n          done\n\n          # 24 hours used in next_generated since this runs every 24 hours and\n          # takes 10 to 20 minutes to complete\n          jo \\\n            -p \\\n            thresholds=$(jo -a \"${THRESHOLDS[@]}\") \\\n            dates=$(jo \"${DATES[@]}\") \\\n            version=\"0.6\" \\\n            compressed=\"true\" \\\n            date_generated=\"$(date +%s)\" \\\n            next_generated=\"$(date -d \"now +24 hours +20 minutes\" +%s)\" \\\n            last_submitted=\"$(sqlite3 \\\n               -csv \\\n               data.db \\\n               \"SELECT CAST(time AS INT) AS inttime\n                FROM hn ORDER BY inttime DESC LIMIT 1\")\" \\\n            > generated/info.json\n\n      - name: Create Release\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          cd generated\n\n          # Keep the latest extension in the next release\n          curl \\\n            --location \\\n            --output \"hackernews-button.xpi\" \\\n            \"https://github.com/jstrieb/hackernews-button/releases/latest/download/hackernews-button.xpi\"\n\n          # TODO: Fix fatal name collision failure if run more than once a day?\n          gh release create \\\n            \"$(date +%Y%m%d)\" \\\n            --title \"$(date '+%b %d, %Y') Bloom filters\" \\\n            --notes \"Updated Bloom filters for Hacker News submitted stories for $(date '+%B %d, %^Y')\" \\\n            *\n",
+            "byteSize": 6818
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

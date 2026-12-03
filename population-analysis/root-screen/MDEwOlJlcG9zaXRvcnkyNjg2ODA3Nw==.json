@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNjg2ODA3Nw==",
+    "nameWithOwner": "fast-pack/MaskedVByte",
+    "url": "https://github.com/fast-pack/MaskedVByte",
+    "stargazerCount": 130,
+    "pushedAt": "2026-06-07T21:47:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e2298b7a28002e08f3f74755353b7229bfe6475b",
+        "tree": {
+          "oid": "d9c8ce581022447441aee13a17c1d3c0c982656d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "611aba7c99f47d660b5e99eaa4114bab4b5d2b91"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "edf6645defd9952878f1f84d5d994b7965041a77"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "2b234594358e433ed0a998bce21509eb2e3a9c49"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e06d2081865a766a8668acc12878f98b27fc9ea0"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "8500cebfa5b37be877d1877f1136b7c4a0270b10"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6a949e073a642745cfdb8a0b8ab05c2bcaad6aad"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "246c5e3f5fafe7a8638ac6765a6fe40b4da34397"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "3a7eb27de48035712c0d88f38651a230ff41b56a"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "11fcce8e6617c632d9d000ee4b98185f874861f3"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "cb6e900c06d06187a23453fad2dd4cc3de8c99f0"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "29ca96f4ebfe4bb4a160cd4c36adef35a9e64548"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ubuntu.yml",
+          "type": "blob",
+          "oid": "0decaa24ad07851aafd55d60cbc06d61c34f6eb9",
+          "object": {
+            "text": "name: Ubuntu \n\non: [push, pull_request]\n\njobs:\n  ubuntu-build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v3\n      - name: Use Makefile\n        run: |\n          make &&\n          ./unit \n      - name: Use CMake\n        run: |\n          cmake -B build &&\n          cmake --build build &&\n          ctest --test-dir build\n\n",
+            "byteSize": 347
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.15)\n\nproject(MaskedVByte VERSION 0.1.0 LANGUAGES C)\n\ninclude(GNUInstallDirs)\ninclude(CMakePackageConfigHelpers)\ninclude(CheckCCompilerFlag)\n\noption(MASKEDVBYTE_BUILD_EXAMPLES \"Build examples\" ON)\noption(MASKEDVBYTE_BUILD_TESTS \"Build tests\" ON)\n\n# Library\nadd_library(maskedvbyte\n    src/varintdecode.c\n    src/varintencode.c\n)\nadd_library(maskedvbyte::maskedvbyte ALIAS maskedvbyte)\n\n# Public headers\nset(MASKEDVBYTE_PUBLIC_HEADERS\n    include/varintdecode.h\n    include/varintencode.h\n)\n\n# Properties\nset_target_properties(maskedvbyte PROPERTIES\n    OUTPUT_NAME maskedvbyte\n    VERSION ${PROJECT_VERSION}\n    SOVERSION ${PROJECT_VERSION_MAJOR}\n    POSITION_INDEPENDENT_CODE ON\n)\n\ntarget_compile_features(maskedvbyte PUBLIC c_std_99)\n\ntarget_include_directories(maskedvbyte\n    PUBLIC\n        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>\n        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>\n)\n\n# On x86/x86-64 the vectorized decoder needs SSE4.1. On 64-bit ARM it uses the\n# NEON baseline via include/sse_to_neon.h, which needs no extra compiler flag.\nif (CMAKE_SYSTEM_PROCESSOR MATCHES \"x86_64|amd64|AMD64|i[3-6]86|x86\")\n    if (CMAKE_C_COMPILER_ID MATCHES \"Clang|AppleClang|GNU\")\n        check_c_compiler_flag(\"-msse4.1\" HAS_SSE41_FLAG)\n        if (HAS_SSE41_FLAG)\n            target_compile_options(maskedvbyte PRIVATE -msse4.1)\n        endif()\n    endif()\nendif()\n\n# Examples\nif (MASKEDVBYTE_BUILD_EXAMPLES)\n    add_executable(example examples/example.c)\n    target_link_libraries(example PRIVATE maskedvbyte)\n    target_compile_features(example PRIVATE c_std_99)\n    target_include_directories(example PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)\nendif()\n\n# Tests\nif (MASKEDVBYTE_BUILD_TESTS)\n    include(CTest)\n    add_executable(unit tests/unit.c)\n    target_link_libraries(unit PRIVATE maskedvbyte)\n    target_compile_features(unit PRIVATE c_std_99)\n    target_include_directories(unit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)\n    add_test(NAME maskedvbyte_unit COMMAND unit)\nendif()\n\n# Install rules\ninstall(TARGETS maskedvbyte\n    EXPORT maskedvbyteTargets\n    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}\n    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}\n    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}\n    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}\n)\n\ninstall(FILES ${MASKEDVBYTE_PUBLIC_HEADERS}\n    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}\n)\n\n# Package config and export\ninstall(EXPORT maskedvbyteTargets\n    NAMESPACE maskedvbyte::\n    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/maskedvbyte\n)\n\nconfigure_package_config_file(\n    cmake/maskedvbyteConfig.cmake.in\n    ${CMAKE_CURRENT_BINARY_DIR}/maskedvbyteConfig.cmake\n    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/maskedvbyte\n)\n\nwrite_basic_package_version_file(\n    ${CMAKE_CURRENT_BINARY_DIR}/maskedvbyteConfigVersion.cmake\n    VERSION ${PROJECT_VERSION}\n    COMPATIBILITY SameMajorVersion\n)\n\ninstall(FILES\n    ${CMAKE_CURRENT_BINARY_DIR}/maskedvbyteConfig.cmake\n    ${CMAKE_CURRENT_BINARY_DIR}/maskedvbyteConfigVersion.cmake\n    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/maskedvbyte\n)\n\n# Export from build tree for convenience\nexport(EXPORT maskedvbyteTargets\n    NAMESPACE maskedvbyte::\n    FILE ${CMAKE_CURRENT_BINARY_DIR}/maskedvbyteTargets.cmake\n)\n",
+      "byteSize": 3280
+    }
+  }
+}

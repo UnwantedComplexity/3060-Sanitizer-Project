@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMzI4MjM4MDE=",
+    "nameWithOwner": "KhronosGroup/Vulkan-ExtensionLayer",
+    "url": "https://github.com/KhronosGroup/Vulkan-ExtensionLayer",
+    "stargazerCount": 174,
+    "pushedAt": "2026-09-28T21:26:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "38ced57f063a288ecd4f401523638b7bdb3ac9d2",
+        "tree": {
+          "oid": "dfeeda3a2e6033f135d760950435a21f5f65eeb7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "453527f9e3f97d5913d5171f6caca0024cebe48c"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "90dfb5fbd31a94cf3d5e4a08544547e35a5eb317"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2950464006184e664a5772c6cc5addc5633e6478"
+        },
+        {
+          "name": "BUILD.md",
+          "type": "blob",
+          "oid": "ac402e29dd67c851480d02da3ef026dc7fd36225"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "62bb67348a4e61fa2611eb9367e0466f27d525fc"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "c0c1fde4238990366cafc26acb7a2d0e31ff0ef2"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "3307cb490e5614ccd0c2d461dd819f10b32bd3a4"
+        },
+        {
+          "name": "LICENSES",
+          "type": "tree",
+          "oid": "d39f5b66dc3101c3a640e5b046e0f90f2762f24a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fe0279651290f4fa2373796cc0f0ac9d3b2e2caf"
+        },
+        {
+          "name": "REUSE.toml",
+          "type": "blob",
+          "oid": "945c883e94efd996c0a741297856fae019bf8d60"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "fc77ecd4362c93b10a7ffbe76c564388cd390629"
+        },
+        {
+          "name": "layers",
+          "type": "tree",
+          "oid": "f22e1db7c2736a83d5d24fc28e06b20170608fd7"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "ff8b0efce4828a056e69962063f796f010383c71"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "3f29caa052397007444ecc495f04881230c25fb2"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "05303674a5f4d090844ac16bf27aa3beffd483d2"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "03f43ccc745692fd15039ac78afadbd658b8194f",
+          "object": {
+            "text": "# Copyright (c) 2023-2025 Valve Corporation\n# Copyright (c) 2023-2025 LunarG, Inc.\n\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#     http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n# limitations under the License.\n\nname: ci\n\nconcurrency:\n    group: ${{ github.workflow }}-${{ github.head_ref || github.run_id  }}\n    cancel-in-progress: true\n\non:\n    push:\n    pull_request:\n        branches:\n            - main\n\nenv:\n  CMAKE_GENERATOR: Ninja\n\npermissions:\n    contents: read\n\njobs:\n  linux:\n    env:\n      CMAKE_C_COMPILER_LAUNCHER: ccache\n      CMAKE_CXX_COMPILER_LAUNCHER: ccache\n    runs-on: ${{ matrix.os }}\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n    strategy:\n      matrix:\n        compiler: [{cc: gcc, cxx: g++}]\n        config: [debug, release]\n        os: [ubuntu-24.04]\n        include:\n          # Test Ubuntu-22.04 release build works.\n          - os: ubuntu-22.04\n            compiler: {cc: gcc, cxx: g++}\n            config: release\n          # Test clang support\n          - os: ubuntu-24.04\n            compiler: {cc: clang, cxx: clang++}\n            config: release\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-python@v7\n        with:\n          python-version: '3.10'\n      - uses: lukka/get-cmake@latest\n        with:\n          cmakeVersion: 3.22.1\n      - name: Install python deps\n        run: python -m pip install jsonschema pyparsing\n      - name: Setup ccache\n        uses: hendrikmuhs/ccache-action@v1.2\n        with:\n            key: ${{ matrix.os }}-${{ matrix.config }}-${{ matrix.compiler.cc }}-${{ matrix.compiler.cxx }}\n      - name: Install packages\n        run: sudo apt-get -qq update && sudo apt-get install -y libwayland-dev xorg-dev\n      - name: Build Vulkan-ExtensionLayer\n        run: python scripts/github_ci_build_desktop.py --config ${{ matrix.config }}\n        env:\n          CC: ${{ matrix.compiler.cc }}\n          CXX: ${{ matrix.compiler.cxx }}\n\n  windows:\n    runs-on: windows-latest\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n    strategy:\n      matrix:\n        arch: [ amd64, amd64_x86 ]\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-python@v7\n        with:\n          python-version: '3.10'\n      - uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: ${{ matrix.arch }}\n      - name: Install build dependencies\n        run: python -m pip install jsonschema pyparsing\n      - name: Build Vulkan-ExtensionLayer\n        run: python scripts/github_ci_build_desktop.py --config release\n\n  macos:\n    runs-on: macos-latest\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n    steps:\n      - uses: actions/checkout@v7\n      - uses: lukka/get-cmake@latest\n      - name: Setup ccache\n        uses: hendrikmuhs/ccache-action@v1.2\n      - run: cmake -S. -B build -D CMAKE_BUILD_TYPE=Debug -D BUILD_TESTS=ON -D BUILD_WERROR=ON -D UPDATE_DEPS=ON\n        env:\n          CMAKE_C_COMPILER_LAUNCHER: ccache\n          CMAKE_CXX_COMPILER_LAUNCHER: ccache\n      - run: cmake --build build\n      - run: cmake --install build --prefix /tmp\n\n  iOS:\n    runs-on: macos-latest\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n    steps:\n      - uses: actions/checkout@v7\n      - uses: lukka/get-cmake@latest\n      - name: Configure for iOS\n        run: |\n          cmake -S . -B build/ \\\n          -D CMAKE_SYSTEM_NAME=iOS \\\n          -D CMAKE_OSX_ARCHITECTURES=arm64 \\\n          -D BUILD_WERROR=ON \\\n          -D UPDATE_DEPS=ON \\\n          -D CMAKE_BUILD_TYPE=Debug\n        env:\n          LDFLAGS: -Wl,-fatal_warnings\n      - run: cmake --build build\n      - run: cmake --install build --prefix /tmp\n\n  android:\n    env:\n      CMAKE_C_COMPILER_LAUNCHER: ccache\n      CMAKE_CXX_COMPILER_LAUNCHER: ccache\n    runs-on: ubuntu-22.04\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n    strategy:\n      matrix:\n        abi: [ arm64-v8a ]\n        build_tests: [ \"ON\" ]\n        stl_type: [\"c++_shared\"]\n        include:\n        - abi: armeabi-v7a\n          build_tests: \"OFF\"\n          stl_type: c++_static\n\n    steps:\n      - uses: actions/checkout@v7\n      - uses: lukka/get-cmake@latest\n      - name: Setup ccache\n        uses: hendrikmuhs/ccache-action@v1.2\n        with:\n          key: android-${{ matrix.abi }}-${{ matrix.build_tests }}-${{ matrix.stl_type }}\n      - name: Configure\n        run: |\n          cmake -S . -B build/ --toolchain $ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake \\\n          -D ANDROID_PLATFORM=26 \\\n          -D CMAKE_ANDROID_ARCH_ABI=${{ matrix.abi }} \\\n          -D CMAKE_ANDROID_STL_TYPE=${{ matrix.stl_type }} \\\n          -D ANDROID_USE_LEGACY_TOOLCHAIN_FILE=NO \\\n          -D CMAKE_BUILD_TYPE=Debug \\\n          -D BUILD_TESTS=${{ matrix.build_tests }} \\\n          -D UPDATE_DEPS=ON \\\n          -D BUILD_WERROR=ON\n      - name: Build\n        run: cmake --build build/\n      - name: Install\n        run: cmake --install build --prefix build/install\n",
+            "byteSize": 5768
+          }
+        },
+        {
+          "name": "format.yml",
+          "type": "blob",
+          "oid": "fa54e2543980bc173dd61778298b611cbd6f06dc",
+          "object": {
+            "text": "# Copyright (c) 2023 Valve Corporation\n# Copyright (c) 2023 LunarG, Inc.\n\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#     http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n# limitations under the License.\n\nname: format\n\non:\n    push:\n    pull_request:\n        branches:\n            - main\n\npermissions:\n    contents: read\n\njobs:\n  code-format:\n    runs-on: ubuntu-22.04\n    strategy:\n      fail-fast: false\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: '0'\n      - uses: actions/setup-python@v7\n        with:\n          python-version: '3.10'\n      - name: clang-format version\n        run: clang-format --version\n      - name: Execute Source Code Format Checking Script\n        run: python3 scripts/check_code_format.py --fetch-main --target-refspec=FETCH_HEAD\n",
+            "byteSize": 1210
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# ~~~\n# Copyright (c) 2014-2026 Valve Corporation\n# Copyright (c) 2014-2026 LunarG, Inc.\n# Copyright (c) 2019      Intel Corporation.\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#     http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n# limitations under the License.\n# ~~~\ncmake_minimum_required(VERSION 3.22.1)\n\nproject(VEL LANGUAGES CXX)\n\nadd_subdirectory(scripts)\n\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nset(CMAKE_CXX_EXTENSIONS OFF)\nset(CMAKE_POSITION_INDEPENDENT_CODE ON)\nset(CMAKE_CXX_VISIBILITY_PRESET \"hidden\")\nset(CMAKE_VISIBILITY_INLINES_HIDDEN \"YES\")\n\ninclude(GNUInstallDirs)\n\nset_property(GLOBAL PROPERTY USE_FOLDERS ON)\n\nif(WIN32)\n    add_compile_definitions(VK_USE_PLATFORM_WIN32_KHR)\nelseif(ANDROID)\n    add_compile_definitions(VK_USE_PLATFORM_ANDROID_KHR)\nelseif(NOT APPLE)\n    option(BUILD_WSI_XCB_SUPPORT \"Build XCB WSI support\" ON)\n    option(BUILD_WSI_XLIB_SUPPORT \"Build Xlib WSI support\" ON)\n    option(BUILD_WSI_WAYLAND_SUPPORT \"Build Wayland WSI support\" ON)\n\n    if (BUILD_WSI_XCB_SUPPORT OR BUILD_WSI_XLIB_SUPPORT OR BUILD_WSI_WAYLAND_SUPPORT)\n        find_package(PkgConfig REQUIRED QUIET)\n    endif()\n\n    if(BUILD_WSI_XCB_SUPPORT)\n        pkg_check_modules(XCB REQUIRED QUIET IMPORTED_TARGET xcb)\n        add_compile_definitions(VK_USE_PLATFORM_XCB_KHR)\n    endif()\n\n    if(BUILD_WSI_XLIB_SUPPORT)\n        pkg_check_modules(X11 REQUIRED QUIET IMPORTED_TARGET x11)\n        add_compile_definitions(VK_USE_PLATFORM_XLIB_KHR VK_USE_PLATFORM_XLIB_XRANDR_EXT)\n    endif()\n\n    if(BUILD_WSI_WAYLAND_SUPPORT)\n        pkg_check_modules(WAYLAND_CLIENT QUIET REQUIRED IMPORTED_TARGET wayland-client)\n        add_compile_definitions(VK_USE_PLATFORM_WAYLAND_KHR)\n    endif()\nendif()\n\noption(BUILD_WERROR \"Treat compiler warnings as errors\")\nif (BUILD_WERROR)\n    add_compile_options(\"$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>\")\nendif()\n\nif(MSVC)\n    # PDBs aren't generated on Release builds by default.\n    add_compile_options(\"$<$<CONFIG:Release>:/Zi>\")\n    add_link_options(\"$<$<CONFIG:Release>:/DEBUG:FULL>\")\n    # Remove unreferenced code/data.\n    add_link_options(\"$<$<CONFIG:Release>:/OPT:REF>\")\n    # Merge duplicate data/functions\n    add_link_options(\"$<$<CONFIG:Release>:/OPT:ICF>\")\n\n    # Allow usage of unsafe CRT functions and minimize what Windows.h leaks\n    add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)\nendif()\n\nfind_package(VulkanHeaders CONFIG)\nfind_package(VulkanUtilityLibraries CONFIG)\n\n# Workaround AppleClang using the wrong headers when there are headers in /usr/local/include\nif (CMAKE_CXX_COMPILER_ID STREQUAL AppleClang AND TARGET Vulkan::Headers AND TARGET Vulkan::LayerSettings AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.25)\n    set_target_properties(Vulkan::Headers PROPERTIES SYSTEM OFF)\n    set_target_properties(Vulkan::LayerSettings PROPERTIES SYSTEM OFF)\n    set_target_properties(Vulkan::UtilityHeaders PROPERTIES SYSTEM OFF)\n    set_target_properties(Vulkan::SafeStruct PROPERTIES SYSTEM OFF)\nendif()\n\n\nadd_subdirectory(layers)\nadd_subdirectory(utils)\n\noption(BUILD_TESTS \"Build tests\")\nif(BUILD_TESTS)\n    enable_testing()\n    add_subdirectory(tests)\nendif()\n",
+      "byteSize": 3584
+    }
+  }
+}

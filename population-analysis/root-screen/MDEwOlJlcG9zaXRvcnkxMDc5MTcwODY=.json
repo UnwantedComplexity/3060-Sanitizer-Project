@@ -1,0 +1,100 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDc5MTcwODY=",
+    "nameWithOwner": "rust-lang/dlmalloc-rs",
+    "url": "https://github.com/rust-lang/dlmalloc-rs",
+    "stargazerCount": 126,
+    "pushedAt": "2026-11-09T19:04:09Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "bf5b114afd02d375d392d65bb411f7e3c54e7fd1",
+        "tree": {
+          "oid": "6d1aff0dc3e0ce5a7ed7a4b96c11475431115389"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8f0a4513dca824f7b5a24329d99879346d8abfee"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6aa106405a4b4a00d779beab77c90c9473a6d203"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "e35dc510528712578de391067d203e0086630a91"
+        },
+        {
+          "name": "LICENSE-APACHE",
+          "type": "blob",
+          "oid": "16fe87b06e802f094b3fbb0894b137bca2b16ef1"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "type": "blob",
+          "oid": "39e0ed6602151f235148e6c08413aa7eda5b9038"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "317d8c8bf1685bbf68ec7d786e244564a9763ef4"
+        },
+        {
+          "name": "fuzz",
+          "type": "tree",
+          "oid": "35f4ea3e8e6a555c1e1f9e33c2e9b4a7f2792959"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "6dfbfce148f8bd1406c049071ad2471ac2751fbf"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "d1aafdd712de9aa2a3aa0b0d6948e6e76fd33de5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "4ce4d1e5f6694e029ff1f7d703ed062ed2d0f5c9",
+          "object": {
+            "text": "name: CI\non: [push, pull_request]\n\njobs:\n  test:\n    name: Test\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        include:\n          - os: ubuntu-latest\n            rust: stable\n          - os: ubuntu-latest\n            rust: beta\n          - os: ubuntu-latest\n            rust: nightly\n          - os: macos-latest\n            rust: stable\n          - os: windows-latest\n            rust: stable\n          - os: ubuntu-latest\n            rust: stable\n            target: wasm32-wasip1\n          - os: ubuntu-latest\n            rust: stable\n            target: i686-unknown-linux-gnu\n            gcc_target: i686-linux-gnu\n    steps:\n    - uses: actions/checkout@v4\n    - run: rustup update ${{ matrix.rust }} --no-self-update && rustup default ${{ matrix.rust }}\n      shell: bash\n\n    # Configure cross-builds by adding the rustup target and configuring future\n    # cargo invocations.\n    - run: |\n        rustup target add ${{ matrix.target }}\n        echo CARGO_BUILD_TARGET=${{ matrix.target }} >> $GITHUB_ENV\n      if: matrix.target != ''\n\n    # For wasm install wasmtime as a test runner and configure it with Cargo.\n    - name: Setup `wasmtime`\n      uses: bytecodealliance/actions/wasmtime/setup@v1\n      if: matrix.target == 'wasm32-wasip1'\n    - run: echo CARGO_TARGET_WASM32_WASIP1_RUNNER=wasmtime >> $GITHUB_ENV\n      if: matrix.target == 'wasm32-wasip1'\n\n    - name: Install cross-compilation tools\n      run: |\n        set -ex\n\n        sudo apt-get update\n        sudo apt-get install -y gcc-${{ matrix.gcc_target }}\n\n        upcase=$(echo ${{ matrix.target }} | awk '{ print toupper($0) }' | sed 's/-/_/g')\n        echo CARGO_TARGET_${upcase}_LINKER=${{ matrix.gcc_target }}-gcc >> $GITHUB_ENV\n      if: matrix.gcc_target != ''\n\n    - run: cargo test\n    - run: cargo test --features debug\n    - run: cargo test --features global\n    - run: cargo test --release\n      env:\n        CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: true\n    - run: cargo test --release\n      env:\n        CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: false\n    - run: cargo test --features debug --release\n      env:\n        CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: true\n    - run: RUSTFLAGS='--cfg test_lots' cargo test --release\n      shell: bash\n      env:\n        CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: true\n    - run: RUSTFLAGS='--cfg test_lots' cargo test --release --features debug\n      shell: bash\n      env:\n        CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: true\n\n  rustfmt:\n    name: Rustfmt\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: Install Rust\n      run: rustup update stable && rustup default stable && rustup component add rustfmt\n    - run: cargo fmt -- --check\n\n  wasm:\n    name: WebAssembly\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: Install Rust\n      run: rustup update stable && rustup default stable && rustup target add wasm32-unknown-unknown\n    - run: cargo build --target wasm32-unknown-unknown\n    - run: cargo build --target wasm32-unknown-unknown --release\n\n  external-platform:\n    name: external-platform\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: Install Rust\n      run: rustup update stable && rustup default stable && rustup target add x86_64-fortanix-unknown-sgx\n    - run: cargo build --target x86_64-fortanix-unknown-sgx\n\n  fuzz:\n    name: Build Fuzzers\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: Install Rust\n      run: rustup update nightly && rustup default nightly\n    - run: cargo install cargo-fuzz\n    - run: cargo fuzz build --dev\n\n  miri:\n    name: Miri\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: Install Miri\n      run: |\n        rustup toolchain install nightly --component miri\n        rustup override set nightly\n        cargo miri setup\n    - name: Test with Miri Stack Borrows\n      run: cargo miri test\n    - name: Test with Miri Tree Borrows\n      run: cargo miri test\n      env:\n        MIRIFLAGS: -Zmiri-tree-borrows\n",
+            "byteSize": 4067
+          }
+        },
+        {
+          "name": "publish.yml",
+          "type": "blob",
+          "oid": "72570f27eb611e6258a2fff1a7ff61535659b412",
+          "object": {
+            "text": "# Publish the crate to crates.io after a tag is pushed to this repository.\nname: Publish to crates.io\n\non:\n  push:\n    tags:\n      - \"*\"\n\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    environment: publish\n    permissions:\n      id-token: write     # Required for OIDC token exchange\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6\n        id: auth\n      - name: Publish to crates.io\n        run: cargo publish\n        env:\n          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}\n",
+            "byteSize": 680
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMjg5OTIxMzI=",
+    "nameWithOwner": "zephyrproject-rtos/example-application",
+    "url": "https://github.com/zephyrproject-rtos/example-application",
+    "stargazerCount": 368,
+    "pushedAt": "2026-11-09T06:22:09Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "f0538369d6c4c68760dc57fd73437f8e1e0ea70d",
+        "tree": {
+          "oid": "61ab959efda58fdec5676f67381f7087591d8e92"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "dbd109ee566e46853bc2dba4c543cb22c82006fb"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8b2d0adae84c3d4757fa71c0e5dbed2471f565ab"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "a073494a2c95b1002aaedf9ad75574ab0902c539"
+        },
+        {
+          "name": "Kconfig",
+          "type": "blob",
+          "oid": "3bd03f2460c47a6e956ecf5487c71c96bf5f05a7"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c7662a0c4704f8070878ce60a148087a10ef6315"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "c672eb9c00979e8cf8c703f7cf839ecc6938b1d0"
+        },
+        {
+          "name": "boards",
+          "type": "tree",
+          "oid": "95e901632133cdf55744d10b7dfe4a064c0ff3e9"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "512a5d214993349cd6b4aa5922c41297f58e7686"
+        },
+        {
+          "name": "drivers",
+          "type": "tree",
+          "oid": "8b025b2bb3fae8be57730126083ab3e6fc7c67e5"
+        },
+        {
+          "name": "dts",
+          "type": "tree",
+          "oid": "6a27709649670f3c3e2181274b446f02d4582ea3"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "69ec8909045fb25aed3db030e12bbb2cbcaa55c6"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "1db562e9907e03946efd03e94c91e031541a7f58"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "fe8d9e5b887e85968759950f2d38237d1c913260"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "98fb5df3b1b4c88b0441ef4f1ec882bebf4acc7b"
+        },
+        {
+          "name": "west.yml",
+          "type": "blob",
+          "oid": "c3e4067602ed132941bfd3e5b50ceab7aed39bbe"
+        },
+        {
+          "name": "zephyr",
+          "type": "tree",
+          "oid": "bc121a383f6cf70afefa3ef93e71292d13971b74"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "f7df8ba89e2bc5dce446667ae22105fe5eb8d5c9",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n  schedule:\n    - cron: \"0 0 * * *\"\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    name: Build app and tests\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-24.04, macos-15, windows-2025]\n    runs-on: ${{ matrix.os }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          path: example-application\n          persist-credentials: false\n\n      - name: Set up Python\n        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: 3.12\n\n      - name: Setup Zephyr project\n        uses: zephyrproject-rtos/action-zephyr-setup@be8136a8bba01580485d98b7ad2d32477c36a49a # v1.0.15\n        with:\n          app-path: example-application\n          toolchains: arm-zephyr-eabi\n          ccache-cache-key: ${{ matrix.os }}\n\n      - name: Build firmware\n        working-directory: example-application\n        shell: bash\n        run: |\n          if [ \"${{ runner.os }}\" = \"Windows\" ]; then\n            EXTRA_TWISTER_FLAGS=\"--short-build-path -O/tmp/twister-out\"\n          fi\n          west twister -T app -v --inline-logs --integration $EXTRA_TWISTER_FLAGS\n\n      - name: Twister Tests\n        working-directory: example-application\n        shell: bash\n        run: |\n          if [ \"${{ runner.os }}\" = \"Windows\" ]; then\n            EXTRA_TWISTER_FLAGS=\"--short-build-path -O/tmp/twister-out\"\n          fi\n          west twister -T tests -v --inline-logs --integration $EXTRA_TWISTER_FLAGS\n",
+            "byteSize": 1591
+          }
+        },
+        {
+          "name": "dco.yml",
+          "type": "blob",
+          "oid": "5fb981984b6bad91f599cc977a1fcc709c2371fd",
+          "object": {
+            "text": "# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors\n# SPDX-License-Identifier: Apache-2.0\n\nname: DCO Check\n\non: [pull_request]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}\n  cancel-in-progress: true\n\njobs:\n  dco-check:\n    name: Check DCO sign-off\n    runs-on: ubuntu-24.04\n    # The sign-off check for dependabot should be skipped\n    if: github.actor != 'dependabot[bot]'\n    steps:\n      - name: Checkout\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          # Full history and the PR head so the action can resolve the base\n          # branch and merge-base (see actions/checkout#552).\n          fetch-depth: 0\n          ref: ${{ github.event.pull_request.head.sha }}\n          persist-credentials: false\n\n      - name: Check commit sign-off\n        uses: zephyrproject-rtos/action-dco@e3485a11e085fdc05fa4320e9cc3a86ccd665d89 # v1.0.0\n",
+            "byteSize": 976
+          }
+        },
+        {
+          "name": "docs.yml",
+          "type": "blob",
+          "oid": "e57b3b9f14df4cbdb7b119434b00d0c2fcad037f",
+          "object": {
+            "text": "# Copyright (c) 2024, Nordic Semiconductor ASA\n# SPDX-License-Identifier: Apache-2.0\n\nname: Documentation\n\non: [push, pull_request]\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    name: Build\n    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        doxygen-version: [1.9.6, 1.14.0]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n\n      - name: Install dependencies\n        run: |\n          DOXYGEN_VERSION=\"${{ matrix.doxygen-version }}\"\n          wget --no-verbose \"https://github.com/doxygen/doxygen/releases/download/Release_${DOXYGEN_VERSION//./_}/doxygen-${DOXYGEN_VERSION}.linux.bin.tar.gz\"\n          tar xf doxygen-${DOXYGEN_VERSION}.linux.bin.tar.gz\n          echo \"${PWD}/doxygen-${DOXYGEN_VERSION}/bin\" >> $GITHUB_PATH\n          pip install -r doc/requirements.txt\n\n      - name: Build\n        run: |\n          cd doc\n          doxygen\n\n          SPHINXOPTS=\"-W\" make html\n\n          mkdir deploy\n          mv _build_doxygen/html deploy/doxygen\n          mv _build_sphinx/html/* deploy\n\n      - name: Setup pages\n        if: github.event_name != 'pull_request' && matrix.doxygen-version == '1.14.0'\n        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0\n\n      - name: Upload pages artifact\n        if: github.event_name != 'pull_request' && matrix.doxygen-version == '1.14.0'\n        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0\n        with:\n          path: doc/deploy\n\n      - name: Upload artifacts\n        if: github.event_name == 'pull_request'\n        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n        with:\n          name: docs-doxygen-${{ matrix.doxygen-version }}\n          path: doc/deploy\n\n  deploy:\n    name: Deploy\n    runs-on: ubuntu-22.04\n    needs: build\n    if: github.event_name != 'pull_request'\n    permissions:\n      pages: write\n      id-token: write\n    steps:\n      - name: Deploy to GitHub Pages\n        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1\n",
+            "byteSize": 2156
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# Copyright (c) 2021 Nordic Semiconductor ASA\n# SPDX-License-Identifier: Apache-2.0\n#\n# This CMake file is picked by the Zephyr build system because it is defined\n# as the module CMake entry point (see zephyr/module.yml).\n\n\n# This is needed so that custom driver classes using system calls are taken into\n# account\nzephyr_syscall_include_directories(include)\n\nzephyr_include_directories(include)\n\nadd_subdirectory(drivers)\nadd_subdirectory(lib)\n",
+      "byteSize": 445
+    }
+  }
+}

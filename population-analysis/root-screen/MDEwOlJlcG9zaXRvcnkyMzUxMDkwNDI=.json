@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMzUxMDkwNDI=",
+    "nameWithOwner": "bucanero/apollo-ps3",
+    "url": "https://github.com/bucanero/apollo-ps3",
+    "stargazerCount": 622,
+    "pushedAt": "2026-10-29T21:39:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c88b85a9f4eb08a95b5b2a7ae4cbf5cb88d7c67b",
+        "tree": {
+          "oid": "6538d643dbdfe216729850d78ae901fddd2f3808"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "715c0676f2d71212eaa934e8d7ca6f0226fcb8e6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d9ddce29f72e95d6641543f74931806f0a814c36"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "46c8c97aba8bb32c29ffa35b638a0e8d6e9d70a9"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "9dd59d494c8e2eefa05aa968c7cb590b6bcd28dc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "5c2f1ea9299053ece40352415a868a17946327e1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "72c602a8d3e43a7425ad89242c821a6a6c2fa61a"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "542687a84ed8e264517dd626140efa8f7a70d43d"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "def6333092caa550e7780da6d021a88e08a25fae"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "23958f1493bffdd40e8d637c617aa7dbe248513f"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "e11eae62f01eb9131a71ad8877333ab3db505852"
+        },
+        {
+          "name": "pkgfiles",
+          "type": "tree",
+          "oid": "8ebba7f12ea728a2abc7052bab7e52ca5035e324"
+        },
+        {
+          "name": "sfo.xml",
+          "type": "blob",
+          "oid": "22294f71a3d029f6ba67e209402ea1687c5f381e"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "e56970d3acc57f07fd1bf66feffb1e6a129725a7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "000c435731fee6c3a4b2b1f96487f5f6cc5b4690",
+          "object": {
+            "text": "name: Build package\n\non: [ push, pull_request, workflow_dispatch ]\n\njobs:\n  build_pkg:\n    runs-on: ubuntu-22.04\n    steps:\n\n    - name: Checkout\n      uses: actions/checkout@v4\n\n    - name: Checkout dbglogger\n      uses: actions/checkout@v4\n      with:\n        repository: bucanero/dbglogger\n        path: dbglogger\n\n    - name: Checkout apollo-lib\n      uses: actions/checkout@v4\n      with:\n        repository: bucanero/apollo-lib\n        path: apollo-lib\n\n    - name: Checkout libxmp-lite-ps4\n      uses: actions/checkout@v4\n      with:\n        repository: bucanero/libxmp-lite-ps4\n        path: libxmp-lite-ps4\n\n    - name: Checkout mini18n\n      uses: actions/checkout@v4\n      with:\n        repository: bucanero/mini18n\n        path: mini18n\n\n    - name: Set env vars\n      id: slug\n      run: |\n        echo \"sha_name=$(echo ${GITHUB_SHA} | cut -c1-8)\" >> $GITHUB_ENV\n        sudo apt install python2.7\n\n      # using pre-compiled sdk\n    - name: Download PSL1GHT Toolchain\n      run: |\n        curl -sL https://github.com/bucanero/ps3toolchain/releases/download/ubuntu-latest-fad3b5fb/ps3dev-ubuntu-latest-2020-08-31.tar.gz | tar xvz -C ./\n        curl -sL https://github.com/ps3dev/PSL1GHT/raw/master/ppu/include/sysutil/sysutil.h -o ps3dev/ppu/include/sysutil/sysutil.h\n        echo \"PS3DEV=${GITHUB_WORKSPACE}/ps3dev\" >> $GITHUB_ENV\n        echo \"PSL1GHT=${GITHUB_WORKSPACE}/ps3dev\" >> $GITHUB_ENV\n\n    - name: Install mbedTLS\n      run: |\n        curl -sL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-2.28.10/mbedtls-2.28.10.tar.bz2 | tar xvj -C ./\n        curl -sL https://github.com/bucanero/ps3libraries/raw/refs/heads/master/patches/mbedtls-2.28.10.patch -o mbedtls-2.28.10.patch\n        cd mbedtls-2.28.10\n        patch -p1 < ../mbedtls-2.28.10.patch\n        cd library\n        chmod +x ps3-build.sh\n        ./ps3-build.sh\n        cp lib*.a $PS3DEV/portlibs/ppu/lib/\n        cp -R ../include/mbedtls $PS3DEV/portlibs/ppu/include/\n\n    - name: Install cURL\n      run: |\n        curl -sL https://gist.github.com/bucanero/c0b3e143657df54f28e2027abca13c71/raw/e0f879ba4ac6a29f03f024b58084a5fa95ed1a57/curl-ps3-build.sh -o curl-ps3-build.sh\n        chmod +x curl-ps3-build.sh\n        ./curl-ps3-build.sh\n\n    - name: Install dbglogger\n      working-directory: dbglogger\n      run: |\n        make install\n\n    - name: Install apollo-lib\n      working-directory: apollo-lib\n      run: |\n        make install\n\n    - name: Install libxmp-lite\n      working-directory: libxmp-lite-ps4\n      run: |\n        make -f Makefile.ps3 install\n\n    - name: Install mini18n\n      working-directory: mini18n\n      run: |\n        make install\n\n    - name: Build Apollo App Package\n      run: |\n        make createzip\n        make pkg\n\n    - name: Push package artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: apollo-ps3-build_${{ env.sha_name }}\n        path: apollo-ps3.pkg\n        if-no-files-found: error\n",
+            "byteSize": 2946
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMzE0OTcxNTI=",
+    "nameWithOwner": "doldecomp/ttyd",
+    "url": "https://github.com/doldecomp/ttyd",
+    "stargazerCount": 153,
+    "pushedAt": "2026-09-27T22:35:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "62131fc31866f85a12e4817a8dc37f0c25eb5f8c",
+        "tree": {
+          "oid": "85c211c7dcd29650c54fbbe4edee3f89e3f3d34b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "98beb6d427c8f6956d0085d8972956e972c34549"
+        },
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "59bb90a54a89ab69fb37c4875631c31779eb8935"
+        },
+        {
+          "name": ".flake8",
+          "type": "blob",
+          "oid": "3dd31e6e91374afb055d5fccfdbe844f6b1f2b2d"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "47d43017a2205cd08f3cf0bc043dd617fe9c858a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "009a92632cf91c71d902ae6b18c37c1bbde434a6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "036a42fe97d97362a61922e0b57c6f0115e070cd"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "59ced44bd49d6df3d24dd2fab9e5790f3ff7e9a1"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "338c5e5fd4eb364a9d0ee85614644095e13598a4"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e80c15b1435bead9155624ddfe3404e13ef44b0d"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "bdc4cede6389b887609b0d6892927b3f8427aad0"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "f2215ee1317fbc641fef0a03b010f4ab61e4f00d"
+        },
+        {
+          "name": "configure.py",
+          "type": "blob",
+          "oid": "53bd6d6b6741745fb3beea6b27a544e365bac321"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "cde2e5428cdb402e21c3b5427e17913bbb24c554"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "f8fee0f2c2f0b16741a1f85c126884c5413583fd"
+        },
+        {
+          "name": "orig",
+          "type": "tree",
+          "oid": "6a4a5fc1e5808cd8531eb3e6d58a12b614d1f94a"
+        },
+        {
+          "name": "rels",
+          "type": "tree",
+          "oid": "8b527fe46228af5fefb19093bebec9576eba6d02"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d20420f529d2f1d023b59b0a9108f682b0512184"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "a150895a737e1e96e8aa25d116f182990432c99b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "4f9ecfc6e8f4a7e30496feb6f45f37be4c9ee87a",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n\njobs:\n  build:\n    container: ghcr.io/doldecomp/ttyd-build:main\n\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        version: [G8MJ01]\n\n    steps:\n      # Checkout the repository\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          submodules: recursive\n\n      # Set Git config\n      - name: Git config\n        run: git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      # Normalize file mod times\n      - name: Restore timestamps\n        run: |\n          uv run https://raw.githubusercontent.com/MestreLion/git-tools/refs/tags/v2022.12/git-restore-mtime \\\n              --merge --commit-time\n\n      # Copy the original files to the workspace\n      - name: Prepare\n        run: cp -a /orig .\n\n      # Restore cached files\n      - name: Cache build\n        uses: actions/cache@v4\n        with:\n          path: |\n            build\n            .ninja_deps\n            .ninja_log\n          key: ${{ runner.os }}-${{ matrix.version }}-${{ github.sha }}\n          restore-keys: ${{ runner.os }}-${{ matrix.version }}-\n\n      # Build the project\n      - name: Build\n        run: |\n          python configure.py --map --version ${{ matrix.version }} \\\n              --binutils /binutils --compilers /compilers\n          ninja all_source progress build/${{ matrix.version }}/report.json\n\n      # Upload map files\n      - name: Upload map\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.version }}_maps\n          path: build/${{ matrix.version }}/**/*.MAP\n\n      # Upload progress report\n      - name: Upload report\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.version }}_report\n          path: build/${{ matrix.version }}/report.json\n",
+            "byteSize": 1838
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

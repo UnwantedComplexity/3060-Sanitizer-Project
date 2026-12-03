@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDOVheuLg",
+    "nameWithOwner": "noon-at-cgn/geforce-sriov",
+    "url": "https://github.com/noon-at-cgn/geforce-sriov",
+    "stargazerCount": 167,
+    "pushedAt": "2026-11-10T05:55:00Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "54ef92886664641704c0f36a05fda81e377e55a2",
+        "tree": {
+          "oid": "85f15968781d046ea1b878477ad7a8b1e9307f01"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "41f4971275b0ec1d88b9e2a5d659856904f2751c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ea7630e73af0d8c1c8c32c69603efdd4039b5735"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "584bffd2cbe8c555d60e60532d4c0a4be09abe6e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f13a6ad670c90318477e61c09d42b21742182421"
+        },
+        {
+          "name": "LICENSES",
+          "type": "tree",
+          "oid": "74fc92f6b267ff2b6cb136a24630064fefcb47fc"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "44276b5f155bad2a333ab6850f6c3693c985697b"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "35f53445f40f44ba548db035baca16f5e7d1ec6d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "30bb0d78063b8cb9748f26bec3cbb14eb487f9fb"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "9884afce2a776a30f4a6cd7d755bddb54adc5843"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "ae039f40334f0853fdc7a1b088e42209ddc4b6bd"
+        },
+        {
+          "name": "driver",
+          "type": "tree",
+          "oid": "a731f928e394e8432574fa05b411c7725ce7929d"
+        },
+        {
+          "name": "hook",
+          "type": "tree",
+          "oid": "3edb834c4fd4ffa1e8ee109ef75d633f3c22305b"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "40e08374abf790be16ca340e798b65275bd776bd"
+        },
+        {
+          "name": "kernel",
+          "type": "tree",
+          "oid": "710fe6d45d9a473007562d7ffe96d0000e00050b"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "80ae0f98f76645bff376c680ccbc3228d5dc381f"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "8d8b39b066861d7878e9303dde28fdac35588063"
+        },
+        {
+          "name": "systemd",
+          "type": "tree",
+          "oid": "e3d2e510695a599f895581dfd6848afaf6bcd2ea"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "4d9f213b508365934c747c7801cd4dd38c8e4d07"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "1f37d36731e10b20441fcf0fff97a97e79d37c6a",
+          "object": {
+            "text": "# SPDX-License-Identifier: MIT\n# Build and test without hardware: no job loads a module, touches a PCI device\n# or installs outside a staging directory.\nname: ci\n\non:\n  push:\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n  userspace:\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        cc: [gcc, clang]\n    steps:\n      - uses: actions/checkout@v4\n      - name: Build\n        run: make CC=${{ matrix.cc }}\n      - name: Test\n        run: make CC=${{ matrix.cc }} test\n      - name: Staged install\n        run: |\n          make CC=${{ matrix.cc }} install DESTDIR=\"$RUNNER_TEMP/stage\" PREFIX=/usr DEVICES=0000:01:00.0\n          find \"$RUNNER_TEMP/stage\" -type f | sort\n          test -x \"$RUNNER_TEMP/stage/usr/bin/geforce-sriov\"\n          test -f \"$RUNNER_TEMP/stage/usr/src/geforce-sriov-0.2.2/dkms.conf\"\n          test -f \"$RUNNER_TEMP/stage/usr/src/geforce-sriov-0.2.2/include/gs_devices.h\"\n          grep -qx 'bdfs=0000:01:00.0' \"$RUNNER_TEMP/stage/etc/geforce-sriov/config\"\n          grep -qx 'identity=on' \"$RUNNER_TEMP/stage/etc/geforce-sriov/config\"\n          grep -qx 'identity_force_host=on' \"$RUNNER_TEMP/stage/etc/geforce-sriov/config\"\n          ./geforce-sriov --version\n\n  kernel-module:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - name: Kernel headers\n        run: sudo apt-get update && sudo apt-get install -y \"linux-headers-$(uname -r)\"\n      - name: Build module\n        run: make module KDIR=\"/lib/modules/$(uname -r)/build\"\n",
+            "byteSize": 1521
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

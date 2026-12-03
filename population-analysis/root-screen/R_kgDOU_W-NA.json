@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "R_kgDOU_W-NA",
+    "nameWithOwner": "charlesvestal/fm1-amb",
+    "url": "https://github.com/charlesvestal/fm1-amb",
+    "stargazerCount": 127,
+    "pushedAt": "2026-11-11T16:54:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "da0047dc468a7f4f299e0d54fd12bac0c0c11a96",
+        "tree": {
+          "oid": "e36b0907eeea5f2aee2ee8ad9df05595693da929"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4ff5e4ab93ca10e7f0cd0b641e172a9e8356cac0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ac2191c39d9252fc7a576a5fb132d9152739b54f"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "6649d0fc3771f53523d82bc6bbdd85e14aa0a4f0"
+        },
+        {
+          "name": "BUILDING.md",
+          "type": "blob",
+          "oid": "afa49fbfe515c1546096b6d560e5d7a48346bf92"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "14e2f777f6c395e7e04ab4aa306bbcc4b0c1120e"
+        },
+        {
+          "name": "LICENSING.md",
+          "type": "blob",
+          "oid": "663afa326c70aa093896240270374eee1ce32f65"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c019e004b898cb587a2f32710afd4eb3af41fcf7"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "233c2ba5d35d7d46c1f04ddcf986779902761f79"
+        },
+        {
+          "name": "base",
+          "type": "commit",
+          "oid": "3ae2a65ddd02e15bf9ce925b5a7136d5d207ee25"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "8760f7a16b5938c9625baf59b1700f612b31d274"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "e71999d0de0fb95fb608b11693c0f2386d18e95d"
+        },
+        {
+          "name": "firmware.json",
+          "type": "blob",
+          "oid": "c78d8df26f43a56660e232b3fece0cbe3647932e"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "35bade5782238df12af7db0d7262a28d85f326a6"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "c5a6d7b1a955b13aced1779a0176ff3d57760aa9"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "b8fcacf18b5e22163a90c226fe3f33fb95d43985"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "52e1e7e5503a218c8ae513b7d7f4200b7318e718",
+          "object": {
+            "text": "# SPDX-License-Identifier: MPL-2.0\n# AMB-1's release: built from source on GitHub by the shared FM-1 builder, its packages signed with build\n# provenance (BUILDING.md, Publishing a release). From fm1-base's template, as LOOM-8's; after X0X's\n# (charlesvestal/fm1-x0x#25, by Kerem Kilic) and Melodee's (keremimo/melodee 4f5fb6d).\nname: Build and attest firmware\n\non:\n  push:\n    tags: ['v[0-9]*']\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: amb-release-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  prepare:\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n      - name: Prepare a draft without replacing a public release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GH_REPO: ${{ github.repository }}\n          TITLE: AMB-1\n        run: |\n          set -euo pipefail\n          if [[ \"$GITHUB_REF\" != refs/tags/* ]]; then exit 0; fi\n          version=${GITHUB_REF_NAME#v}\n          # (the versions base/tools/build.py --release takes)\n          [[ \"$version\" =~ ^[0-9]{1,2}\\.[0-9]{1,2}(\\.[0-9]{1,2})?(-[A-Za-z0-9]+)?$ ]]\n          flags=(--prerelease=false)\n          if [[ \"$version\" == *-* ]]; then flags=(--prerelease --latest=false); fi\n          if draft=$(gh release view \"$GITHUB_REF_NAME\" --json isDraft --jq .isDraft); then\n            [[ \"$draft\" == true ]] || { echo 'Refusing to rebuild a public release'; exit 1; }\n          else\n            gh release create \"$GITHUB_REF_NAME\" --verify-tag --draft \\\n              --title \"$TITLE $version\" --generate-notes \"${flags[@]}\"\n          fi\n\n  firmware:\n    needs: prepare\n    # The Firmware Hub recognises attestations from this reviewed builder tag.\n    uses: zvenson/fm1-build/.github/workflows/build.yml@v1\n    permissions:\n      contents: write\n      id-token: write\n      attestations: write\n    with:\n      sdk: true\n      tests-block: true\n      build: |\n        set -euo pipefail\n        pkg=amb\n        # the builder checks out without submodules: fm1-base (base/) and its felucca-bsp (base/bsp/), at the\n        # commits this one links\n        git submodule update --init --recursive\n        # the fonts' OpenType features (base/tools/gen_font.py): Pillow's raqm, which loads the system's FriBiDi\n        sudo apt-get install -y -qq libfribidi0\n        python3 -c \"from PIL import features; assert features.check('raqm'), 'Pillow without raqm'\"\n        test \"$(git -C \"$AC79_SDK\" rev-parse HEAD)\" = d179b4484759423312073f5fbb232501aa491047\n        # Emscripten for the .rfm1 (host apps: RemoteFM1), a fixed version from emsdk at a fixed commit\n        git clone -q https://github.com/emscripten-core/emsdk.git \"$RUNNER_TEMP/emsdk\"\n        git -C \"$RUNNER_TEMP/emsdk\" checkout -q a2b92777574c2feda07994cd4f1079a3dfc151f8   # emsdk 6.0.10\n        \"$RUNNER_TEMP/emsdk/emsdk\" install 6.0.10\n        \"$RUNNER_TEMP/emsdk/emsdk\" activate 6.0.10\n        set +u; source \"$RUNNER_TEMP/emsdk/emsdk_env.sh\"; set -u\n        emcc --version\n        mkdir -p build/release-assets\n        if [[ \"$GITHUB_REF\" == refs/tags/* ]]; then\n          version=${GITHUB_REF_NAME#v}\n          ./build.sh --release \"$version\"\n          cp \"app/build/$pkg-$version.fwsc\" build/release-assets/\n          cp \"app/build/$pkg.bin\" \"build/release-assets/$pkg-$version-app.bin\"\n          # (the tests check the update path against app/build/$pkg.fwsc: there, the release package itself)\n          cp \"app/build/$pkg-$version.fwsc\" \"app/build/$pkg.fwsc\"\n          # the app for host apps (base/README.md, .rfm1)\n          ./build.sh --rfm1 --release \"$version\"\n          cp \"app/build/$pkg-$version.rfm1\" build/release-assets/\n        else\n          ./build.sh\n          cp \"app/build/$pkg.fwsc\" build/release-assets/\n          cp \"app/build/$pkg.bin\" \"build/release-assets/$pkg-app.bin\"\n          ./build.sh --rfm1\n          cp app/build/rfm1/\"$pkg\"-dev+*.rfm1 \"build/release-assets/$pkg.rfm1\"\n        fi\n        # the firmware described for hubs (base/docs/FIRMWARE-JSON.md)\n        cp app/build/firmware.json build/release-assets/\n      test: |\n        set -euo pipefail\n        pkg=amb\n        [ -f \"app/build/$pkg.fwsc\" ]\n        sh tests/run_tests.sh\n      packages: build/release-assets/*\n\n  verify:\n    needs: firmware\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n      attestations: read\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          name: packages\n          path: build/attested\n      - name: Verify checksums and signed source provenance\n        working-directory: build/attested\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          set -euo pipefail\n          sha256sum --check SHA256SUMS\n          for package in build/release-assets/*.fwsc build/release-assets/*-app.bin build/release-assets/*.rfm1 \\\n              build/release-assets/firmware.json; do\n            gh attestation verify \"$package\" --repo \"$GITHUB_REPOSITORY\" \\\n              --signer-workflow zvenson/fm1-build/.github/workflows/build.yml \\\n              --source-ref \"$GITHUB_REF\" --source-digest \"$GITHUB_SHA\"\n          done\n      - name: Publish the verified draft\n        if: startsWith(github.ref, 'refs/tags/')\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GH_REPO: ${{ github.repository }}\n        run: gh release edit \"$GITHUB_REF_NAME\" --draft=false\n",
+            "byteSize": 5351
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

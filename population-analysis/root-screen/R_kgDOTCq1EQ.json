@@ -1,0 +1,115 @@
+{
+  "repository": {
+    "id": "R_kgDOTCq1EQ",
+    "nameWithOwner": "maximqaxd/wince-dc",
+    "url": "https://github.com/maximqaxd/wince-dc",
+    "stargazerCount": 119,
+    "pushedAt": "2026-07-03T17:27:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c929784ba13226cc36b024e016ada099a6b71232",
+        "tree": {
+          "oid": "5b2a0664dc00e46c3593e3486edaecbee9577833"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "00e778b5903b6f4a39287a3e7fa07707f1d5eaea"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "30acfeaf77db9366e81b30423d174028b78874ff"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "1ee94768d4a8cd62837e2ca114ef9a2acbba4bc4"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "76b66955609b71a1bbe3f2c3c851621ad47dd8a3"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "337fb2afcc04de760e45f93b775d3c249fe70363"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7a83e586cd2bc992a312240d3b936a02c076d986"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "1b3bbe93c4f6bc3bcc2dcdda50dd2a8d83c580cc"
+        },
+        {
+          "name": "drivers",
+          "type": "tree",
+          "oid": "14183c8d45f29f8ca0f4f36d5223cf69f8155e78"
+        },
+        {
+          "name": "extradata",
+          "type": "tree",
+          "oid": "72ac11070de7f4297a419e5396dc7b3924d65830"
+        },
+        {
+          "name": "net",
+          "type": "tree",
+          "oid": "3b33ef6a24f9555b6033530d8d14183534332d82"
+        },
+        {
+          "name": "reference",
+          "type": "tree",
+          "oid": "3b92534188762ffd16d7e74e17adc3ae13ea3f05"
+        },
+        {
+          "name": "screens",
+          "type": "tree",
+          "oid": "be662d0be210f768b923e4f4d3ae753bea3f21de"
+        },
+        {
+          "name": "shell",
+          "type": "tree",
+          "oid": "895697d0091f988a629e150e85c9d2d266bf1bf3"
+        },
+        {
+          "name": "toolchain",
+          "type": "tree",
+          "oid": "47f9968044e4be00e3953d1d35ff8e9aac62b18d"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "d19118b048c65e5487546c6ecd3a0104e6de8c65"
+        },
+        {
+          "name": "vendor",
+          "type": "tree",
+          "oid": "7078b61250ba8fea2fb78ac444ebf55321cc473e"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "# wince-dc - self-contained build of the Dreamcast WinCE modules (SH-4) + the bootable\n# image. No external SDK: everything is vendored under vendor/. We don't use CMake's\n# compiler model (the 1999 Renesas-SH cl.exe isn't a CMake-known compiler), so the\n# project language is NONE and every step is an explicit custom command driving the\n# vendored cl.exe / shasm.exe / link.exe and the makeimg image pipeline.\ncmake_minimum_required(VERSION 3.20)\nproject(wince_dc NONE)\n\nset(REPO       ${CMAKE_CURRENT_SOURCE_DIR})\nset(SH_BIN     ${REPO}/vendor/sh-toolchain/bin/I386/SH)\nset(HOST_BIN   ${REPO}/vendor/sh-toolchain/bin/I386)\nset(CL         ${SH_BIN}/cl.exe)\nset(SHASM      ${SH_BIN}/shasm.exe)\nset(LINK       ${HOST_BIN}/link.exe)\nset(SDK        ${REPO}/vendor/wcesdk)\nset(SDK_INC    ${SDK}/inc)\nset(SDK_LIB    ${SDK}/lib/retail)\nset(CE3_ASM_INC ${REPO}/vendor/sh-toolchain/ce3-ppc2k/include)\nset(OUTDIR     ${CMAKE_BINARY_DIR}/modules)         # built .dll/.exe land here\nfile(MAKE_DIRECTORY ${OUTDIR})\n\n# SH-4 CE compile flags (same as the old build-*.bat CF).\nset(CFLAGS /nologo /c /W3 -DUNDER_CE=212 -D_WIN32_WCE=212 -DUNICODE -D_UNICODE -DSH4=1 -DSHx=1)\n\n# cl.exe/link.exe load their backend DLLs (c1*.dll, mspdb*.dll, ...) from the toolchain\n# bins via PATH (the old .bats put SH_BIN;HOST_BIN on PATH). Prepend them per-command via\n# `cmake -E env --modify path_list_prepend` (handles the ';' correctly, unlike a raw env).\nset(ENVPFX ${CMAKE_COMMAND} -E env\n    --modify \"PATH=path_list_prepend:${SH_BIN}\"\n    --modify \"PATH=path_list_prepend:${HOST_BIN}\" --)\n\n# add_sh_module(NAME TYPE dll|exe ENTRY <sym> [DEF <file>] OUT <file>\n#               SOURCES <c...> [ASM <src...>] [LIBS <name.lib...>] [INCLUDES <dir...>])\n# Includes are passed as /I (no INCLUDE env), libs as full paths (no LIB env), so there\n# are no semicolon-list pitfalls; cl/link find their backend DLLs next to themselves.\nfunction(add_sh_module NAME)\n  cmake_parse_arguments(M \"\" \"TYPE;ENTRY;DEF;OUT\" \"SOURCES;ASM;LIBS;INCLUDES;EXTRALIBS\" ${ARGN})\n  set(objs \"\")\n  set(incflags /I${SDK_INC})\n  foreach(d ${M_INCLUDES})\n    list(APPEND incflags /I${d})\n  endforeach()\n  foreach(src ${M_SOURCES})\n    get_filename_component(base ${src} NAME_WE)\n    set(obj ${OUTDIR}/${NAME}_${base}.obj)\n    add_custom_command(OUTPUT ${obj}\n      COMMAND ${ENVPFX} \"${CL}\" ${CFLAGS} ${incflags} /Fo${obj} ${src}\n      DEPENDS ${src} VERBATIM)\n    list(APPEND objs ${obj})\n  endforeach()\n  foreach(src ${M_ASM})\n    get_filename_component(base ${src} NAME_WE)\n    set(obj ${OUTDIR}/${NAME}_${base}.obj)\n    add_custom_command(OUTPUT ${obj}\n      COMMAND ${ENVPFX} \"${SHASM}\" -cpu=SH4 -DSH4=1 -DSHx=1 -nologo -I${CE3_ASM_INC} -object=${obj} ${src}\n      DEPENDS ${src} VERBATIM)\n    list(APPEND objs ${obj})\n  endforeach()\n  set(out ${OUTDIR}/${M_OUT})\n  set(lf /nologo /machine:SH4 /subsystem:windowsce,2.12 /entry:${M_ENTRY})\n  set(byprod \"\")\n  if(M_TYPE STREQUAL \"dll\")\n    list(APPEND lf /dll)\n    get_filename_component(_ob ${M_OUT} NAME_WE)   # link /dll also emits the import lib + exp\n    set(byprod BYPRODUCTS ${OUTDIR}/${_ob}.lib ${OUTDIR}/${_ob}.exp)\n  endif()\n  if(M_DEF)\n    list(APPEND lf /def:${M_DEF})\n  endif()\n  set(libs \"\")\n  foreach(l ${M_LIBS})\n    list(APPEND libs ${SDK_LIB}/${l})\n  endforeach()\n  foreach(l ${M_EXTRALIBS})      # full-path libs built by us (e.g. the generated dcspi.lib)\n    list(APPEND libs ${l})\n  endforeach()\n  add_custom_command(OUTPUT ${out}\n    COMMAND ${ENVPFX} \"${LINK}\" ${lf} /out:${out} ${objs} ${libs}\n    ${byprod}\n    DEPENDS ${objs} ${M_EXTRALIBS} VERBATIM)\n  add_custom_target(${NAME} ALL DEPENDS ${out})\n  set_property(GLOBAL APPEND PROPERTY WINCE_MODULES ${out})\nendfunction()\n\n# ---- SPI transport ----------------------------------------------------------------\nadd_sh_module(dcspi TYPE dll ENTRY DllMain DEF ${REPO}/drivers/dcspi/dcspi.def OUT dcspi.dll\n  SOURCES ${REPO}/drivers/dcspi/dcspi.c\n  LIBS coredll.lib corelibc.lib)\n\n# ---- SD-card storage: SD block driver + ChaN FatFs (WDM/AFS mount layer is WIP) ----\nadd_sh_module(sdcard TYPE dll ENTRY DllMain OUT sdcard.dll\n  SOURCES ${REPO}/drivers/sdcard/sdcard.c ${REPO}/drivers/sdcard/sdblk.c\n          ${REPO}/drivers/sdcard/diskio.c ${REPO}/shell/syslog.c ${REPO}/shell/dcboot.c\n          ${REPO}/drivers/sdcard/fatfs/ff.c ${REPO}/drivers/sdcard/fatfs/ccsbcs.c\n  INCLUDES ${REPO}/drivers/sdcard ${REPO}/drivers/sdcard/fatfs ${REPO}/drivers/dcspi ${REPO}/shell\n  LIBS coredll.lib corelibc.lib wdm.lib\n  EXTRALIBS ${OUTDIR}/dcspi.lib)\nadd_dependencies(sdcard dcspi)\n\n# ---- universal microstk link shim (mppp.dll) --------------------------------------\nadd_sh_module(mppp TYPE dll ENTRY dllentry DEF ${REPO}/net/netif/netif.def OUT mppp.dll\n  SOURCES ${REPO}/net/netif/netif.c ${REPO}/net/netif/bba_hw.c ${REPO}/net/netif/ras.c\n          ${REPO}/net/netif/w5500.c ${REPO}/net/netif/flashrom.c\n          ${REPO}/shell/syslog.c ${REPO}/shell/dcboot.c\n  ASM     ${REPO}/net/netif/g2lock.src\n  INCLUDES ${REPO}/drivers/dcspi ${REPO}/shell\n  LIBS coredll.lib corelibc.lib)\n\n# ---- DCWin desktop shell + PVR2 compositor ----------------------------------------\nadd_sh_module(dcshell TYPE exe ENTRY WinMainCRTStartup OUT dcshell.exe\n  SOURCES ${REPO}/shell/dcshell.c ${REPO}/shell/dcgfx.c ${REPO}/shell/dcinput.c ${REPO}/shell/vmustore.c\n  LIBS coredll.lib corelibc.lib ddraw.lib d3dim.lib dinput.lib dxguid.lib mapledev.lib psguid.lib wdm.lib)\n\n# ---- DCWin client apps (each links the client lib) --------------------------------\nforeach(app dcwcalc dcwclock dcwexp dcwtask dcwmem)\n  add_sh_module(${app} TYPE exe ENTRY WinMainCRTStartup OUT ${app}.exe\n    SOURCES ${REPO}/shell/${app}.c ${REPO}/shell/dcwlib.c\n    LIBS coredll.lib corelibc.lib)\nendforeach()\nadd_sh_module(dcwnet TYPE exe ENTRY WinMainCRTStartup OUT dcwnet.exe\n  SOURCES ${REPO}/shell/dcwnet.c ${REPO}/shell/dcwlib.c\n  LIBS coredll.lib corelibc.lib winsock.lib mras.lib)\nadd_sh_module(dcwlog TYPE exe ENTRY WinMainCRTStartup OUT dcwlog.exe   # the System Log viewer\n  SOURCES ${REPO}/shell/dcwlog.c ${REPO}/shell/dcwlib.c ${REPO}/shell/syslog.c\n  LIBS coredll.lib corelibc.lib)\n\n# ---- Internet Explorer: fullscreen Trident WebBrowser host -------------------------\n# NOT a dcw* app: the shell launches it via the display hand-off (GfxLaunch), so it owns\n# the GWES display and hosts the stock WebBrowser control. Needs IMGHTML=1 in the image.\nadd_sh_module(iexplore TYPE exe ENTRY WinMainCRTStartup OUT iexplore.exe\n  SOURCES ${REPO}/shell/iexplore.cpp ${REPO}/shell/iehost.cpp ${REPO}/shell/ieproto.cpp\n          ${REPO}/shell/dcgfx.c ${REPO}/shell/dcinput.c\n  LIBS coredll.lib corelibc.lib ole32.lib oleaut32.lib uuid.lib winsock.lib urlmon.lib\n       ddraw.lib d3dim.lib dinput.lib dxguid.lib mapledev.lib psguid.lib wdm.lib)\n\n# ---- boot loader (autorun): NT-style menu (Normal / Internet Explorer), then boots the choice ---\nadd_sh_module(dcwboot TYPE exe ENTRY WinMainCRTStartup OUT dcwboot.exe\n  SOURCES ${REPO}/shell/dcwboot.c ${REPO}/shell/dcgfx.c ${REPO}/shell/dcinput.c\n  ASM     ${REPO}/shell/trampoline.src\n  LIBS coredll.lib corelibc.lib ddraw.lib d3dim.lib dinput.lib dxguid.lib mapledev.lib psguid.lib\n       winsock.lib wdm.lib)\n\n# ---- music player: WAV + MP3 (minimp3), DirectSound, spectrum viz, clickable UI ----\n# Built but NOT baked into the ROM (no platform.bib entry) - keep it compiling without bloating\n# the networking image; re-add the dcwplay.exe line to platform.bib to ship it.\nadd_sh_module(dcwplay TYPE exe ENTRY WinMainCRTStartup OUT dcwplay.exe\n  SOURCES ${REPO}/shell/dcwplay.c ${REPO}/shell/dcwlib.c ${REPO}/shell/mp3impl.cpp\n  INCLUDES ${REPO}/vendor/minimp3 ${REPO}/shell\n  LIBS coredll.lib corelibc.lib dsound.lib)\n\n# ====================================================================================\n# Bootable image pipeline (opt-in: `cmake --build build --target gdi`).\n#   modules -> deploy into image/OS -> makeimg -> NK.bin -> wrap -> 0winceos.bin -> disc\n# The read-only vendored release tree (vendor/wcesdk/image) is seeded into a writable\n# build work-dir; our freshly-built modules overlay image/OS before makeimg runs.\n#\n# Configurable:\n#   -DKERNEL=retail|debug   retail = silent nknodbg.exe; debug = patched (no-KD) SCIF-console\n#                           nkscifkd.exe + the checked DLL overlay (vendor/wcesdk/image-debug).\n#   -DAUTORUN=<exe>         program baked into HKLM\\init \"Autorun\" (default dcshell.exe).\n# ====================================================================================\n# Kernel and the system-DLL set are independent knobs:\n#   -DKERNEL=retail|debug  retail = silent nknodbg.exe; debug = patched (no-KD) SCIF-console\n#                          nkscifkd.exe. The kernel only changes boot logging.\n#   -DDLLS=retail|debug    retail (default) = the stock retail OS DLLs (what real games run on);\n#                          debug = overlay the checked DLLs from vendor/wcesdk/image-debug.\n# So a SCIF console over the working retail userland is `-DKERNEL=debug` (DLLS stays retail);\n# the checked DLLs are opt-in (they assert/break some titles, e.g. DDHAL under DirectDraw).\nset(KERNEL  \"retail\"       CACHE STRING \"image kernel: retail (silent nknodbg) or debug (SCIF-console nkscifkd)\")\nset(IEKERNEL \"${KERNEL}\"   CACHE STRING \"IE/HTML image kernel: retail or debug (SCIF). Defaults to KERNEL; set debug for a SCIF console in the chainloaded IE image while testing the browser\")\nset(DLLS    \"retail\"       CACHE STRING \"system DLLs: retail (stock) or debug (checked overlay)\")\nset(AUTORUN \"dcwboot.exe\"  CACHE STRING \"program baked into the image's HKLM\\\\init Autorun value (default dcwboot.exe = the NT-style boot menu that can chainload the IE image; use dcshell.exe to boot straight to the desktop)\")\nset_property(CACHE KERNEL   PROPERTY STRINGS retail debug)\nset_property(CACHE IEKERNEL PROPERTY STRINGS retail debug)\nset_property(CACHE DLLS   PROPERTY STRINGS retail debug)\n\nif(KERNEL STREQUAL \"debug\")\n  set(KERNEL_IMGFLAG \"IMGSERIALDBG=1\")            # fmerge picks the patched nkscifkd.exe\nelse()\n  set(KERNEL_IMGFLAG \"IMGNODEBUGGER=1\")           # fmerge picks the silent nknodbg.exe\nendif()\nif(IEKERNEL STREQUAL \"debug\")\n  set(IEKERNEL_IMGFLAG \"IMGSERIALDBG=1\")\nelse()\n  set(IEKERNEL_IMGFLAG \"IMGNODEBUGGER=1\")\nendif()\nif(DLLS STREQUAL \"debug\")\n  set(IMG_DEBUG_DIR \"${SDK}/image-debug\")         # overlay checked coredll/gwes/microstk/...\nelse()\n  set(IMG_DEBUG_DIR \"none\")\nendif()\nmessage(STATUS \"image: KERNEL=${KERNEL} IEKERNEL=${IEKERNEL} DLLS=${DLLS} AUTORUN=${AUTORUN}\")\n\nset(IMG_SEED ${SDK}/image)\nset(IMG_WORK ${CMAKE_BINARY_DIR}/image)\nset(NKBIN    ${IMG_WORK}/NK.bin)\nset(WINCEOS  ${CMAKE_BINARY_DIR}/0winceos.bin)\nset(DISCDIR  ${CMAKE_BINARY_DIR}/disc)\n\nget_property(MODS GLOBAL PROPERTY WINCE_MODULES)\nstring(REPLACE \";\" \"|\" MODS_BAR \"${MODS}\")        # '|'-join so -DMODS survives as one arg\n\n# The 1999 romimage/fmerge can't parse forward-slash paths (it mangles the path join),\n# so feed it native backslash paths for the env values.\nfile(TO_NATIVE_PATH \"${IMG_WORK}\" IMG_WORK_NAT)\nfile(TO_NATIVE_PATH \"${SDK}\"      SDK_NAT)\n\n# makeimg environment (no PATH here; the tools dir is prepended separately via --modify so\n# the ';' stays intact). KERNEL_IMGFLAG selects which kernel fmerge bakes in.\nset(IMG_ENV\n  \"CEVersion=212\" \"CESubsystem=windowsce,2.12\" \"CEConfigName=Dreamcast\"\n  # forward slashes on purpose: a trailing '\\' would escape the closing quote on the\n  # command line and blank the var (romimage then collapses every path to flat). Win32\n  # accepts mixed separators, so $(_FLATRELEASEDIR)/OS/foo.dll resolves fine.\n  # IMGHTML core split: IE (shdocvw/mshtml) needs the FULL CoreOS_HTML coredll/gwes/ole32 (it\n  # imports GDI/USER/OLE by ordinal that the Standard \"game\" CoreOS doesn't export). But filesys\n  # must stay Standard - the HTML filesys.exe faults on our patched (Standard) kernel and the\n  # CD-ROM never mounts. Standard filesys runs on the HTML coredll (export superset). The open\n  # risk this tests on HW: whether the HTML coredll/gwes run on the Standard patched kernel.\n  \"RELEASEDIR_STDCORE=/CoreOS_Standard/\" \"RELEASEDIR_HTMLCORE=/CoreOS_HTML/\"\n  \"RELEASEDIR_HTMLFS=/CoreOS_Standard/\"   # filesys only: kernel-matched for the CD-ROM mount\n  \"RELEASEDIR_OS=/OS/\" \"RELEASEDIR_SAMPLES=/Samples/\" \"RELEASEDIR_APPS=/Applications/\"\n  \"${KERNEL_IMGFLAG}\" \"IMGNOSHELL=1\" \"IMGDIRECTDRAW=1\" \"IMGDIRECT3DIM=1\" \"IMGDDHAL=1\"\n  \"IMGDIRECTSOUND=1\" \"IMGDIRECTINPUT=1\" \"IMGMICROSTK=1\" \"IMGNOCOMM=1\" \"IMGNOPCMCIA=1\"\n  \"IMGNOCEDDK=1\" \"INITNOCOMM=1\" \"INITMICROSTK=1\" \"INITSERIAL=1\" \"INITMODEM=1\"\n  \"INITDIRECTSHOW=1\" \"COUNTRY=USA\" \"_HOSTCPUTYPE=i386\" \"_TGTPROJ=DRAGON\"\n  \"_DEPTREES=winceos gemini mcputech dshowdm6\"\n  \"WCEDREAMCASTROOT=${SDK_NAT}\" \"_PUBLICROOT=${SDK_NAT}\" \"_FLATRELEASEDIR=${IMG_WORK_NAT}\")\n\n# IMGHTML bakes the Trident/IE stack (mshtml/shdocvw/wininet/urlmon/jscript/schannel/imgutil/\n# pngfilt/mlang/oleaut32 + their gemini.reg COM registration) into NK.bin, for iexplore.exe.\n# It pulls ~3.3 MB + a large registry; toggle off (-DHTML=off) to get the lean image back.\noption(HTML \"bake the Trident/IE stack (IMGHTML) for the browser\" OFF)\nif(HTML)\n  list(APPEND IMG_ENV \"IMGHTML=1\")\nendif()\nmessage(STATUS \"image: HTML(IMGHTML)=${HTML}\")\n\n# Prep the work-dir (seed + optional debug overlay + our modules + Autorun) then makeimg.\nadd_custom_command(OUTPUT ${NKBIN}\n  COMMAND ${CMAKE_COMMAND} -DSEED=${IMG_SEED} -DWORK=${IMG_WORK} -DDEBUG_DIR=${IMG_DEBUG_DIR}\n          -DAUTORUN=${AUTORUN} -DMODS=${MODS_BAR} -P ${REPO}/cmake/prep-image.cmake\n  COMMAND ${CMAKE_COMMAND} -E env --modify \"PATH=path_list_prepend:${SDK}/tools\"\n          ${IMG_ENV} -- \"${SDK}/tools/makeimg.exe\"\n  WORKING_DIRECTORY ${IMG_WORK}\n  DEPENDS ${MODS} ${REPO}/cmake/prep-image.cmake VERBATIM\n  COMMENT \"makeimg: building ${KERNEL} CE ROM (NK.bin)\")\n\n# Wrap NK.bin into the bootable 0winceos.bin (plants the SH-4 full-MMU magic word).\nadd_custom_command(OUTPUT ${WINCEOS}\n  COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File ${REPO}/toolchain/wrap-image.ps1\n          -NkBin ${NKBIN} -Out ${WINCEOS} -DcSdk ${SDK}\n  DEPENDS ${NKBIN} VERBATIM\n  COMMENT \"wrap-image: NK.bin -> 0winceos.bin\")\n\nadd_custom_target(image DEPENDS ${WINCEOS})\n\n# ---- second image: the IMGHTML (Trident/IE) ROM, built by default so the disc can chainload it ---\n# dcwboot's boot menu chainloads this 0WINCEOSHTML.BIN over the running kernel (the IE/Trident stack\n# bloats the ROM ~6 MB, too big to vendor in the lean main image). It's a full IMGHTML build with\n# iexplore.exe baked into ROM (platform.bib IF IMGHTML) and autorun = dcshell.exe (so it boots\n# straight to the desktop, where dcshell shows the IE icon). Same kernel/DLL knobs as the main image.\n# Toggle off (-DIEIMAGE=off) for a fast lean-only build with no browser.\noption(IEIMAGE \"also build the IMGHTML/IE image (0winceoshtml.bin) for dcwboot to chainload\" ON)\nif(IEIMAGE)\n  set(IMG_WORK_HTML ${CMAKE_BINARY_DIR}/image-html)\n  set(NKBIN_HTML    ${IMG_WORK_HTML}/NK.bin)\n  set(WINCEOSHTML   ${CMAKE_BINARY_DIR}/0winceoshtml.bin)\n  file(TO_NATIVE_PATH \"${IMG_WORK_HTML}\" IMG_WORK_HTML_NAT)\n  # Same env as the main image but pointed at the HTML work-dir + IMGHTML on.\n  set(IMG_ENV_HTML ${IMG_ENV})\n  list(REMOVE_ITEM IMG_ENV_HTML \"_FLATRELEASEDIR=${IMG_WORK_NAT}\")\n  list(APPEND IMG_ENV_HTML \"_FLATRELEASEDIR=${IMG_WORK_HTML_NAT}\" \"IMGHTML=1\")\n  # The IE image can run a different kernel than the main image (IEKERNEL) - e.g. main retail +\n  # IE SCIF for browser testing. Swap the kernel fmerge flag if they differ.\n  if(NOT IEKERNEL STREQUAL KERNEL)\n    list(REMOVE_ITEM IMG_ENV_HTML \"${KERNEL_IMGFLAG}\")\n    list(APPEND IMG_ENV_HTML \"${IEKERNEL_IMGFLAG}\")\n  endif()\n  # DEPENDS ${NKBIN} serialises the two makeimg runs (they share SDK tool temp state).\n  add_custom_command(OUTPUT ${NKBIN_HTML}\n    COMMAND ${CMAKE_COMMAND} -DSEED=${IMG_SEED} -DWORK=${IMG_WORK_HTML} -DDEBUG_DIR=${IMG_DEBUG_DIR}\n            -DAUTORUN=dcshell.exe -DMODS=${MODS_BAR} -P ${REPO}/cmake/prep-image.cmake\n    COMMAND ${CMAKE_COMMAND} -E env --modify \"PATH=path_list_prepend:${SDK}/tools\"\n            ${IMG_ENV_HTML} -- \"${SDK}/tools/makeimg.exe\"\n    WORKING_DIRECTORY ${IMG_WORK_HTML}\n    DEPENDS ${MODS} ${NKBIN} ${REPO}/cmake/prep-image.cmake VERBATIM\n    COMMENT \"makeimg: building the IMGHTML/IE CE ROM (NK.bin)\")\n  add_custom_command(OUTPUT ${WINCEOSHTML}\n    COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File ${REPO}/toolchain/wrap-image.ps1\n            -NkBin ${NKBIN_HTML} -Out ${WINCEOSHTML} -DcSdk ${SDK}\n    DEPENDS ${NKBIN_HTML} VERBATIM\n    COMMENT \"wrap-image: IE NK.bin -> 0winceoshtml.bin\")\n  add_custom_target(ieimage DEPENDS ${WINCEOSHTML})\n  add_dependencies(ieimage iexplore)\nendif()\n\n# Build the bootable GDI (Half-Life DC pipeline: buildgdi + ip.bin) -> disc.gdi.\n#   -DEXTRADATA=<dir>  optional folder whose contents go into the disc's \\CD-ROM\n#                      (e.g. a game's files; our 0winceos.bin always overrides 0WINCEOS.BIN).\nset(EXTRADATA \"extradata\" CACHE STRING \"folder whose contents go into the disc's \\\\CD-ROM (relative paths resolve against the repo root; default: the repo's extradata/ drop folder)\")\n# \\CD-ROM staging dir. We keep some files OUT of the lean ROM and ship them on the disc instead:\n# dcwplay.exe (the self-contained media player) always; the IMGHTML/IE image (0WINCEOSHTML.BIN) when\n# IEIMAGE is on, so dcwboot can chainload it; plus everything in the EXTRADATA drop folder. (iexplore\n# itself is NOT staged here - it lives in the IE image's ROM, since that image is chainloaded from an\n# arbitrary disc and can't rely on \\CD-ROM.)\nset(CDROM ${CMAKE_BINARY_DIR}/cdrom)\nset(GDI_STAGE\n  COMMAND ${CMAKE_COMMAND} -E rm -rf ${CDROM}\n  COMMAND ${CMAKE_COMMAND} -E make_directory ${CDROM}\n  COMMAND ${CMAKE_COMMAND} -E copy ${OUTDIR}/dcwplay.exe ${CDROM}/dcwplay.exe)\nif(IEIMAGE)\n  list(APPEND GDI_STAGE COMMAND ${CMAKE_COMMAND} -E copy ${WINCEOSHTML} ${CDROM}/0WINCEOSHTML.BIN)\nendif()\nif(EXTRADATA)\n  get_filename_component(EXTRADATA_ABS \"${EXTRADATA}\" ABSOLUTE BASE_DIR \"${REPO}\")\n  if(EXISTS \"${EXTRADATA_ABS}\")\n    list(APPEND GDI_STAGE COMMAND ${CMAKE_COMMAND} -E copy_directory \"${EXTRADATA_ABS}\" ${CDROM})\n    message(STATUS \"gdi: EXTRADATA=${EXTRADATA_ABS}\")\n  endif()\nendif()\nadd_custom_target(gdi\n  ${GDI_STAGE}\n  COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File ${REPO}/toolchain/make-gdi.ps1\n          -Image ${WINCEOS} -OutDir ${DISCDIR} -ExtraData ${CDROM}\n  DEPENDS ${WINCEOS}\n  COMMENT \"make-gdi: 0winceos.bin (+ disc apps) -> disc.gdi\"\n  USES_TERMINAL)\nadd_dependencies(gdi dcwplay)\nif(IEIMAGE)\n  add_dependencies(gdi ieimage)\nendif()\n\n# Same pipeline as `gdi` but with a FULL, contiguously-padded data track (-Full -> ~1.1 GB, no\n# sparse gap). Slower/larger; use for GDEMU / loaders that dislike the gapped multi-track layout.\nadd_custom_target(gdi-full\n  ${GDI_STAGE}\n  COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File ${REPO}/toolchain/make-gdi.ps1\n          -Image ${WINCEOS} -OutDir ${DISCDIR} -ExtraData ${CDROM} -Full\n  DEPENDS ${WINCEOS}\n  COMMENT \"make-gdi (FULL, no truncate): 0winceos.bin (+ disc apps) -> disc.gdi\"\n  USES_TERMINAL)\nadd_dependencies(gdi-full dcwplay)\nif(IEIMAGE)\n  add_dependencies(gdi-full ieimage)\nendif()\n",
+      "byteSize": 19224
+    }
+  }
+}

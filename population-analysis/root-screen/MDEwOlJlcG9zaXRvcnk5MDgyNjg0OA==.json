@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5MDgyNjg0OA==",
+    "nameWithOwner": "nimaltd/ee24",
+    "url": "https://github.com/nimaltd/ee24",
+    "stargazerCount": 184,
+    "pushedAt": "2026-11-10T16:18:11Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "700c1539a2d2a191fc48377d97166cb46bb01f80",
+        "tree": {
+          "oid": "9040f47e01567235d74a1ca9808a63a0391bbce3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "0252acadc397d675f53dbd2de88a7dfe2a163dd2"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "b5e50a8b474e5242773c2b3859c5d049f9bd6319"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "32f462e4bf4a327a6daa2c075af752c6723fc4fc"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c78c8e0b7344b3d2a7eca32bf50bd3756a2d46a3"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "77baa3e4b8019e154e0c9d6b40a200c439101486"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "0b9ad17da80cb1f2e94c86d3df72f111e865a0d8"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "8d89d631c719a3e6608e4f7f8fbb3f372c022d93"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "6dbb6eba975aaaf42248bcd483e568e26894f74b"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "2a17fe2c8ad59d307c6608c09194cd34cd5930f9"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "022f61619b26977201d43ef21c424c3dc3eb8e23"
+        },
+        {
+          "name": "libnima.yml",
+          "type": "blob",
+          "oid": "4e7c16aa8300b2dd1efa6b9adbb6b92d60c5c716"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "aaa7b0bc42ba4747eff22e75399c579779a93f32"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "f328d5b24d9af5153a75bdcce6c8b3de804c34a2"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "75462da9395056ac31455ea24b66ee5193f137f0",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [main, master]\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  test:\n    name: Host unit tests\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      # The same command a developer runs locally. One definition of \"run the\n      # tests\", so CI and a workstation cannot drift apart.\n      - name: Build and test\n        run: python3 test/run_tests.py\n\n  arm-build:\n    name: Cross compile for Cortex-M\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      # ee24 waits and locks through osal, so it is built here against the real\n      # one, from its default branch, which is also what the installer fetches.\n      - name: Fetch osal\n        uses: actions/checkout@v7\n        with:\n          repository: nimaltd/osal\n          path: osal\n\n      # Third party action, pinned to the v1.13.0 commit rather than the tag, so\n      # the code that runs here cannot change without this line changing.\n      - name: Install arm-none-eabi-gcc\n        uses: carlosperate/arm-none-eabi-gcc-action@98c40e51546516419841748d3210c290df0d2c6c\n\n      # Proves the library builds for the target it is written for. The test\n      # stubs stand in for the application's main.h, and osal's own stubs for\n      # the RTOS headers. Once with both configuration files as they ship, then\n      # for every RTOS by polling and by DMA. Defining a file's include guard\n      # skips it, and the settings are given on the command line instead.\n      - name: Compile\n        run: |\n          flags=\"-mcpu=cortex-m4 -mthumb -std=c11 -Wall -Wextra -Wpedantic -Werror -Wundef -Os\"\n          include=\"-Itest/stub -Iosal/src -Iosal/test/stub\"\n          timeouts=\"-DEE24_POLL_CHUNK=32U -DEE24_TIMEOUT_MUTEX_MS=HAL_MAX_DELAY \\\n            -DEE24_TIMEOUT_TRANSFER_MS=35U -DEE24_TIMEOUT_PAGE_MS=15U\"\n          arm-none-eabi-gcc -c src/ee24.c -o /tmp/ee24.o $include $flags\n          for rtos in NONE CMSIS_V1 CMSIS_V2 THREADX; do\n            for transfer in POLLING DMA; do\n              arm-none-eabi-gcc -c src/ee24.c -o /tmp/ee24_${rtos}_$transfer.o $include $flags \\\n                -DOSAL_CONFIG_H -DOSAL_RTOS=OSAL_RTOS_$rtos \\\n                -DEE24_CONFIG_H -DEE24_TRANSFER=EE24_TRANSFER_$transfer $timeouts\n            done\n          done\n",
+            "byteSize": 2291
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\n\nproject(ee24\n    VERSION     4.0.0\n    LANGUAGES   C\n    DESCRIPTION \"Driver for 24xx I2C EEPROMs, 24C01 to 24C512, on the STM32 HAL\"\n    HOMEPAGE_URL \"https://github.com/nimaltd/ee24\")\n\noption(EE24_BUILD_TESTS \"Build the host unit tests\" OFF)\n\n# ee24.h includes the platform main.h, which it does not ship, for the HAL's\n# I2C and GPIO types. Point EE24_CONFIG_DIR at the folder holding it, normally\n# Core/Inc in a CubeMX project. The tests supply a stub instead.\nif(EE24_BUILD_TESTS AND NOT DEFINED EE24_CONFIG_DIR)\n    set(EE24_CONFIG_DIR \"${CMAKE_CURRENT_SOURCE_DIR}/test/stub\")\nendif()\n\nadd_library(ee24 STATIC src/ee24.c)\nadd_library(nimaltd::ee24 ALIAS ee24)\n\ntarget_include_directories(ee24 PUBLIC\n    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>)\n\ntarget_compile_features(ee24 PUBLIC c_std_11)\n\nif(DEFINED EE24_CONFIG_DIR)\n    target_include_directories(ee24 PUBLIC ${EE24_CONFIG_DIR})\nendif()\n\n# ee24 waits and locks through osal. Add nimaltd/osal to the build as well, with\n# add_subdirectory(osal), before or after this one. The tests use a fake osal\n# instead, which lets them hold or refuse the mutex.\nif(EE24_BUILD_TESTS)\n    target_include_directories(ee24 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/test/fake)\nelse()\n    target_link_libraries(ee24 PUBLIC nimaltd::osal)\nendif()\n\nif(EE24_BUILD_TESTS)\n    enable_testing()\n    add_subdirectory(test)\nendif()\n",
+      "byteSize": 1410
+    }
+  }
+}

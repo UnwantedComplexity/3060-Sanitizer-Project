@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0Mjc1MjYxMg==",
+    "nameWithOwner": "quadprog/quadprog",
+    "url": "https://github.com/quadprog/quadprog",
+    "stargazerCount": 223,
+    "pushedAt": "2026-10-19T23:31:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d37244a8737fb6ddd9d445088220c5e4d66ef283",
+        "tree": {
+          "oid": "7e400299ba30630cc2d6e3af2eccb2698420869d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0e36e4a612b3904c38856f2333c430e889a9c2f7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "09cf8b8f6db797523a77bf4c042c7e740ae572cc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8cdb8451d9b90c1d4000c6f22eb86471a4568be6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "735f4504ad63ed106e61b5f11ae6ad1a88985508"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "a9dc8f2d3fbcba325fcf1e5f8a0b6b42116bc4aa"
+        },
+        {
+          "name": "environment.yml",
+          "type": "blob",
+          "oid": "9af060e4275e141ebcc54a39c1e4840db5ddd422"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "3ac661b1c2a7f0209a784ec09b0229efcd77d360"
+        },
+        {
+          "name": "quadprog",
+          "type": "tree",
+          "oid": "6dfabd26852cc86b97055b61667bf88fde63fcad"
+        },
+        {
+          "name": "requirements_develop.txt",
+          "type": "blob",
+          "oid": "67ff0a60d8332bf0a06a75e3c139dc48054978b8"
+        },
+        {
+          "name": "requirements_test.txt",
+          "type": "blob",
+          "oid": "8fac0898a5d6e2fa61e0bfb3363e20c508e3e02f"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "0f12720456b73cdb46f836631925ada8d60c2a4e"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "ee2729923a82cff26963cf0cc508deb8c36d822f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-and-test.yaml",
+          "type": "blob",
+          "oid": "5fcf445d7636f9237539a61beb757b7fc737e826",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n  workflow_dispatch:\n\ndefaults:\n  run:\n    shell: bash -l {0}\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build_wheels:\n    name: Build wheels\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-15-intel, macos-15]\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.3.1\n        env:\n          # Disable building for PyPy, 32bit, free-threaded\n          CIBW_SKIP: pp* cp3??t-* *-win32 *-manylinux_i686 *-musllinux*\n          CIBW_BEFORE_TEST: pip install -r requirements_test.txt\n          CIBW_TEST_COMMAND: pytest {project}/tests\n",
+            "byteSize": 842
+          }
+        },
+        {
+          "name": "release.yaml",
+          "type": "blob",
+          "oid": "67d210836ab493f04c31fd720f97daeb2f14ada8",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags: [\"v*\"]\n\njobs:\n  build_wheels:\n    name: Build wheels\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-15-intel, macos-15]\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.3.1\n        env:\n          # Disable building for PyPy, 32bit, free-threaded\n          CIBW_SKIP: pp* cp3??t-* *-win32 *-manylinux_i686 *-musllinux*\n          CIBW_BEFORE_TEST: pip install -r requirements_test.txt\n          CIBW_TEST_COMMAND: pytest {project}/tests\n\n      - uses: actions/upload-artifact@v4.4.3\n        with:\n          name: wheels-${{ matrix.os }}\n          path: ./wheelhouse/*.whl\n          retention-days: 1\n\n  build_sdist:\n    name: Build sdist\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v4\n        with:\n          python-version: \"3.14\"\n\n      - name: Build sdist\n        run: |\n          python -m pip install build\n          python -m build --sdist --outdir dist\n\n      - uses: actions/upload-artifact@v4.4.3\n        with:\n          path: ./dist/*.tar.gz\n          retention-days: 1\n\n  upload_to_pypi:\n    name: Upload to PyPI\n    needs: [build_wheels, build_sdist]\n    runs-on: ubuntu-latest\n    permissions:\n      id-token: write\n    steps:\n      - uses: actions/download-artifact@v4.1.7\n        with:\n          path: dist\n          merge-multiple: true\n\n      - name: Publish\n        uses: pypa/gh-action-pypi-publish@release/v1\n",
+            "byteSize": 1605
+          }
+        },
+        {
+          "name": "test-release.yaml",
+          "type": "blob",
+          "oid": "60494d956ccc27db9a75c56f55e89ee54da265a7",
+          "object": {
+            "text": "name: Test release\n\non:\n  workflow_dispatch:\n\njobs:\n  build_wheels:\n    name: Build wheels\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-15-intel, macos-15]\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.3.1\n        env:\n          # Disable building for PyPy, 32bit, free-threaded\n          CIBW_SKIP: pp* cp3??t-* *-win32 *-manylinux_i686 *-musllinux*\n          CIBW_BEFORE_TEST: pip install -r requirements_test.txt\n          CIBW_TEST_COMMAND: pytest {project}/tests\n\n      - uses: actions/upload-artifact@v4.4.3\n        with:\n          name: wheels-${{ matrix.os }}\n          path: ./wheelhouse/*.whl\n          retention-days: 1\n\n  build_sdist:\n    name: Build sdist\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v4\n        with:\n          python-version: \"3.14\"\n\n      - name: Build sdist\n        run: |\n          python -m pip install build\n          python -m build --sdist --outdir dist\n\n      - uses: actions/upload-artifact@v4.4.3\n        with:\n          path: ./dist/*.tar.gz\n          retention-days: 1\n\n  upload_to_pypi:\n    name: Upload to Test PyPI\n    needs: [build_wheels, build_sdist]\n    runs-on: ubuntu-latest\n    permissions:\n      id-token: write\n    steps:\n      - uses: actions/download-artifact@v4.1.7\n        with:\n          path: dist\n          merge-multiple: true\n\n      - name: Publish\n        uses: pypa/gh-action-pypi-publish@release/v1\n        with:\n          repository-url: https://test.pypi.org/legacy/\n",
+            "byteSize": 1681
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

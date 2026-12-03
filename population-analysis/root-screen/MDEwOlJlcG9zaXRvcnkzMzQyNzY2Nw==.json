@@ -1,0 +1,118 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMzQyNzY2Nw==",
+    "nameWithOwner": "capstone-rust/capstone-rs",
+    "url": "https://github.com/capstone-rust/capstone-rs",
+    "stargazerCount": 287,
+    "pushedAt": "2026-09-26T13:12:42Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "04f196369ee64f4ad1821a9453670e9a9ce9b25a",
+        "tree": {
+          "oid": "3386fda49a8778578e4052078a774f918534cfbe"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".cirrus.yml",
+          "type": "blob",
+          "oid": "1fead30ab2b7cfd42d7c0e61999312bd9b7a4412"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "00611a240e67d9b25e2677f79147867403c5fab5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4375c62e6ede28cbb6d5faaf7177fbe11229f4c7"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "fd715525e5896f36d192ed487e56aef093213ef1"
+        },
+        {
+          "name": "Cargo.lock",
+          "type": "blob",
+          "oid": "60eafa3c1913836b033d080d4dd1ca8a5f0921b9"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "42e6ffd6fc38b2ec894419ced67bb0b55469332f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "edf3669f05b4ed75a358a03fec28f45a4005c7a7"
+        },
+        {
+          "name": "capstone-rs",
+          "type": "tree",
+          "oid": "6b51cf529e23156e125ac22f961448a6bc1ab2e8"
+        },
+        {
+          "name": "capstone-sys",
+          "type": "tree",
+          "oid": "dcf5619a5986777b71e6735bc47c88aafdecfa04"
+        },
+        {
+          "name": "cstool",
+          "type": "tree",
+          "oid": "6b29efe751be9a4406d436bca4d6347f335a1de0"
+        },
+        {
+          "name": "flake.lock",
+          "type": "blob",
+          "oid": "faa26f56c721a37730958708ab6fc1ac6cf294ac"
+        },
+        {
+          "name": "flake.nix",
+          "type": "blob",
+          "oid": "2fff051d0a0db82a2a5b98044f05504c75d42d5d"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "32fb215ad5bb306d2f722c9edfd648b280f9760f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "extra-checks.yml",
+          "type": "blob",
+          "oid": "810a0c2a3d7a1cae3830a2a90bcdfdec22bc78f0",
+          "object": {
+            "text": "on:\n  - push\n  - pull_request\n\nname: extra-checks\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v2\n\n      - uses: actions-rs/toolchain@v1\n        with:\n          profile: minimal\n          toolchain: stable\n          override: true\n          components: rustfmt, clippy\n\n      - name: install valgrind\n        env:\n          JOB: valgrind-test\n          PROFILES: debug release\n        run: |\n          sudo apt-get update -y\n          sudo apt-get install -y libc6-dbg jq binutils-dev libcurl4-openssl-dev zlib1g-dev libdw-dev libiberty-dev\n          # Need valgrind >= 3.16 to workaround, so install from snap\n          # https://github.com/capstone-rust/capstone-rs/issues/133\n          sudo snap install valgrind --classic\n\n      - name: valgrind-test\n        env:\n          JOB: valgrind-test\n          PROFILES: debug release\n        run: ./capstone-rs/ci/test.sh\n\n      - name: code coverage\n        env:\n          JOB: cov\n        run: ./capstone-rs/ci/test.sh\n\n      - name: cargo fmt\n        uses: actions-rs/cargo@v1\n        with:\n          command: fmt\n          args: --all -- --check\n\n      - name: cargo clippy\n        uses: actions-rs/cargo@v1\n        with:\n          command: clippy\n          args: -- -D warnings\n\n      - name: cargo clippy (all features)\n        uses: actions-rs/cargo@v1\n        with:\n          command: clippy\n          args: --all-features -- -D warnings\n",
+            "byteSize": 1432
+          }
+        },
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "9c777fc6f55500452cfeaf997356717842718035",
+          "object": {
+            "text": "on:\n  - push\n  - pull_request\n\nname: main\n\njobs:\n  test:\n    strategy:\n      fail-fast: false\n      matrix:\n        rust:\n          - version: 1.81.0 # MSRV\n            env: SKIP_CARGO_UPDATE=1\n          - version: stable\n          - version: beta\n          - version: nightly\n        os:\n          - ubuntu-latest\n          - windows-latest\n          - macos-latest\n    runs-on: ${{ matrix.os }}\n\n    steps:\n      - uses: actions/checkout@v2\n\n      - uses: actions-rs/toolchain@v1\n        with:\n          profile: minimal\n          toolchain: ${{ matrix.rust.version }}\n          override: true\n\n      - name: install recent bash on macos\n        if: ${{ startsWith(matrix.os, 'macos') }}\n        run: brew install bash\n\n      - name: test\n        run: env ${{ matrix.rust.env }} ./capstone-rs/ci/test.sh\n\n      - name: test (with bindgen)\n        run: env ${{ matrix.rust.env }} FEATURES=\"use_bindgen\" ./capstone-rs/ci/test.sh\n\n      - name: test (only enable x86 and arm64)\n        run: env ${{ matrix.rust.env }} FEATURES=std,full,arch_x86,arch_arm64 NO_DEFAULT_FEATURES=1 ./capstone-rs/ci/test.sh\n\n  feature-checks:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v2\n      - uses: actions-rs/toolchain@v1\n        with:\n          profile: minimal\n          toolchain: stable\n          override: true\n      - name: test feature combinations\n        run: python3 scripts/feature-checks.py\n",
+            "byteSize": 1412
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

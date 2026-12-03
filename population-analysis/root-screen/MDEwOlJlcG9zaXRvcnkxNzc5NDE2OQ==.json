@@ -1,0 +1,103 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNzc5NDE2OQ==",
+    "nameWithOwner": "ndless-nspire/Ndless",
+    "url": "https://github.com/ndless-nspire/Ndless",
+    "stargazerCount": 1042,
+    "pushedAt": "2026-11-06T22:22:40Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "37d61aa22762171ffc9b0abf2565f13d09aec70f",
+        "tree": {
+          "oid": "cf6ba7c9818b7bb10f8b6e2842035a5f23442c23"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a2c2f5b2ee5c1e732673259bc4ffecd9e3cefbed"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "4fd2453c635f5a8be63ad10f24eadac0d96d6db4"
+        },
+        {
+          "name": "Formula",
+          "type": "tree",
+          "oid": "307c208abb9616b81268f3f39f2dfeae6b421228"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "b0080b2a4b2035aa220c41fea6786f3cc8daac96"
+        },
+        {
+          "name": "Makefile.include",
+          "type": "blob",
+          "oid": "c04a5c9dc5ce7127b01f7ccdd089fbf349edd676"
+        },
+        {
+          "name": "Mozilla-Public-License-v1.1.html",
+          "type": "blob",
+          "oid": "e5ceff6830d0beafc514edc98f2e2b6884e0622b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a626f6f1515b3d41c17e03e5ed0f674fdd9955a5"
+        },
+        {
+          "name": "ndless-sdk",
+          "type": "tree",
+          "oid": "c10bfadc52c3262fb9b86f09d9bc04e02dcd569e"
+        },
+        {
+          "name": "ndless",
+          "type": "tree",
+          "oid": "87e3ec4fa3a37f21c156b25a4bdce5ca2f819a98"
+        },
+        {
+          "name": "ports",
+          "type": "tree",
+          "oid": "454fc2a51558d22c7cab7e3c8c7429d660a1bd12"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "4adb2630a33f82d05003fe58a786317b09e59d29",
+          "object": {
+            "text": "name: CI\n\non: [ push, pull_request, workflow_dispatch ]\n\njobs:\n  build:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ ubuntu-24.04 ]\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          submodules: 'recursive'\n          fetch-depth: 0 # Required for submodules.\n\n      # needed both at compile- and runtime for the toolchain\n      - name: Install toolchain dependencies\n        run: sudo apt install -y curl libgmp-dev libmpfr-dev libmpc-dev\n\n      # ndless-sdk\n      # build the toolchain first\n      - uses: actions/cache@v5\n        id: toolchain-cache\n        with:\n          path: ndless-sdk/toolchain/install\n          key: ${{ matrix.os }}-${{ hashFiles('ndless-sdk/toolchain/build_toolchain.sh') }}\n      - name: Build toolchain\n        if: steps.toolchain-cache.outputs.cache-hit != 'true'\n        working-directory: ndless-sdk/toolchain\n        run: ./build_toolchain.sh\n      \n      # ndless\n      - name: Set up PATH\n        run: |\n          echo \"$GITHUB_WORKSPACE/ndless-sdk/toolchain/install/bin\" >> $GITHUB_PATH\n          echo \"$GITHUB_WORKSPACE/ndless-sdk/bin\" >> $GITHUB_PATH\n      - name: Install dependencies\n        run: sudo apt install -y libboost-program-options-dev\n      - name: Build\n        run: make -j$(nproc --all)\n      - name: Package\n        run: make dist && mv dist/ndless.zip output-${{ matrix.os }}.zip\n      - name: Upload Build Artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          path: output-${{ matrix.os }}.zip\n          archive: false\n",
+            "byteSize": 1567
+          }
+        },
+        {
+          "name": "packages.yml",
+          "type": "blob",
+          "oid": "6577dcad057f889edee2028d08b7fc3e77089504",
+          "object": {
+            "text": "name: SDK packages\n\non: [ push, pull_request, workflow_dispatch ]\n\npermissions:\n  contents: read\n\njobs:\n  package:\n    name: ${{ matrix.distro }} / ${{ matrix.arch }}\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        distro: [ debian, fedora, alpine ]\n        arch: [ x86_64, aarch64 ]\n        include:\n          - distro: debian\n            image: debian:13\n          - distro: fedora\n            image: fedora:43\n          - distro: alpine\n            image: alpine:3.23\n          - arch: x86_64\n            runner: ubuntu-24.04\n            platform: linux/amd64\n          - arch: aarch64\n            runner: ubuntu-24.04-arm\n            platform: linux/arm64\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          submodules: recursive\n          fetch-depth: 0\n          persist-credentials: false\n      - name: Package version\n        env:\n          REF_TYPE: ${{ github.ref_type }}\n          REF_NAME: ${{ github.ref_name }}\n        run: |\n          version=\"${REF_NAME#[vr]}\"\n          if [[ \"$REF_TYPE\" != tag || ! \"$version\" =~ ^[0-9]+(\\.[0-9]+)*$ ]]; then\n            version=\"0.$(git rev-list --count HEAD).$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT\"\n          fi\n          echo \"PACKAGE_VERSION=$version\" >> \"$GITHUB_ENV\"\n      - name: Cache toolchain\n        id: toolchain-cache\n        uses: actions/cache@v5\n        with:\n          path: ndless-sdk/toolchain/install\n          key: packages-${{ matrix.image }}-${{ matrix.arch }}-${{ hashFiles('ndless-sdk/toolchain/build_toolchain.sh', '.github/packaging/build.sh', format('.github/packaging/{0}.sh', matrix.distro)) }}\n      - name: Build package\n        env:\n          IMAGE: ${{ matrix.image }}\n          PLATFORM: ${{ matrix.platform }}\n          DISTRO: ${{ matrix.distro }}\n          TOOLCHAIN_CACHE_HIT: ${{ steps.toolchain-cache.outputs.cache-hit }}\n        run: |\n          mkdir -p \"$RUNNER_TEMP/packages\"\n          docker run --rm --platform \"$PLATFORM\" \\\n            -v \"$GITHUB_WORKSPACE:/src\" -w /src \\\n            -v \"$RUNNER_TEMP/packages:/out\" \\\n            -e PACKAGE_VERSION -e TOOLCHAIN_CACHE_HIT -e \"PARALLEL=-j$(nproc)\" \\\n            \"$IMAGE\" sh \".github/packaging/$DISTRO.sh\" build\n      - name: Upload packages\n        uses: actions/upload-artifact@v7\n        with:\n          name: ndless-sdk-${{ matrix.distro }}-${{ matrix.arch }}\n          path: ${{ runner.temp }}/packages/*\n          if-no-files-found: error\n          compression-level: 0\n\n  macos:\n    name: ${{ matrix.manager }} / ${{ matrix.arch }}\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        manager: [ homebrew, macports ]\n        arch: [ x86_64, aarch64 ]\n        include:\n          - arch: x86_64\n            runner: macos-15-intel\n          - arch: aarch64\n            runner: macos-15\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          submodules: recursive\n          fetch-depth: 0\n          persist-credentials: false\n      - name: Package version\n        env:\n          REF_TYPE: ${{ github.ref_type }}\n          REF_NAME: ${{ github.ref_name }}\n        run: |\n          version=\"${REF_NAME#[vr]}\"\n          if [[ \"$REF_TYPE\" != tag || ! \"$version\" =~ ^[0-9]+(\\.[0-9]+)*$ ]]; then\n            version=\"0.$(git rev-list --count HEAD).$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT\"\n          fi\n          echo \"PACKAGE_VERSION=$version\" >> \"$GITHUB_ENV\"\n      - name: Build package\n        env:\n          MANAGER: ${{ matrix.manager }}\n        run: sh \".github/packaging/$MANAGER.sh\"\n      - name: Upload packages\n        uses: actions/upload-artifact@v7\n        with:\n          name: ndless-sdk-osx-${{ matrix.manager }}-${{ matrix.arch }}\n          path: ${{ runner.temp }}/packages/*\n          if-no-files-found: error\n          compression-level: 0\n\n  nightly:\n    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)\n    needs: [ package, macos ]\n    runs-on: ubuntu-24.04\n    concurrency:\n      group: sdk-packages-nightly\n      cancel-in-progress: false\n    permissions:\n      contents: write\n    steps:\n      - name: Download packages\n        uses: actions/download-artifact@v8\n        with:\n          pattern: ndless-sdk-*\n          path: packages\n      - name: Update nightly release\n        shell: bash\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GH_REPO: ${{ github.repository }}\n          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}\n        run: |\n          latest=\"$(gh api \"repos/$GH_REPO/commits/$DEFAULT_BRANCH\" --jq .sha)\"\n          if [[ \"$latest\" != \"$GITHUB_SHA\" ]]; then\n            echo \"Skipping nightly for superseded commit $GITHUB_SHA\"\n            exit 0\n          fi\n\n          mkdir nightly definitions\n          for package in packages/ndless-sdk-*; do\n            definitions=\"definitions/${package##*/}\"\n            mkdir -p \"$definitions\"\n            for file in \"$package\"/*; do\n              case \"${file##*/}\" in\n                ndless-sdk.rb|Portfile) cp \"$file\" \"$definitions/\" ;;\n                *) cp \"$file\" nightly/ ;;\n              esac\n            done\n            if [[ -f \"$definitions/ndless-sdk.rb\" || -f \"$definitions/Portfile\" ]]; then\n              tar -czf \"nightly/${package##*/}-definitions-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz\" \\\n                -C \"$definitions\" .\n            fi\n          done\n\n          release_id=\"$(gh api --paginate \"repos/$GH_REPO/releases?per_page=100\" \\\n            --jq '.[] | select(.tag_name == \"nightly\") | .id')\"\n          if [[ -n \"$release_id\" ]]; then\n            pages=\"$(gh api --paginate --slurp \\\n              \"repos/$GH_REPO/releases/$release_id/assets?per_page=100\")\"\n            assets=\"$(jq 'add' <<< \"$pages\")\"\n          else\n            gh release create nightly --draft --target \"$GITHUB_SHA\" --prerelease \\\n              --latest=false --title Nightly\n            assets='[]'\n          fi\n\n          # Keep published files until uploads finish.\n          for file in nightly/*; do\n            name=\"${file##*/}\"\n            asset_id=\"$(jq -r --arg name \"$name\" \\\n              '.[] | select(.name == $name) | .id' <<< \"$assets\")\"\n            if [[ -n \"$asset_id\" ]]; then\n              checksum=\"$(sha256sum \"$file\")\"\n              digest=\"$(jq -r --arg name \"$name\" \\\n                '.[] | select(.name == $name) | .digest' <<< \"$assets\")\"\n              if [[ \"$digest\" == \"sha256:${checksum%% *}\" ]]; then\n                continue\n              fi\n              state=\"$(jq -r --arg name \"$name\" \\\n                '.[] | select(.name == $name) | .state' <<< \"$assets\")\"\n              if [[ \"$state\" == starter ]]; then\n                gh api --method DELETE \"repos/$GH_REPO/releases/assets/$asset_id\"\n              else\n                echo \"Asset already exists with different contents: $name\" >&2\n                exit 1\n              fi\n            fi\n            gh release upload nightly \"$file\"\n          done\n\n          {\n            echo \"Unstable SDK packages built from $GH_REPO@$GITHUB_SHA.\"\n            echo\n            echo \"This prerelease is updated automatically after successful default-branch builds.\"\n            echo\n            for file in nightly/*; do\n              name=\"${file##*/}\"\n              printf -- '- [%s](https://github.com/%s/releases/download/nightly/%s)\\n' \\\n                \"$name\" \"$GH_REPO\" \"$name\"\n            done\n          } > \"$RUNNER_TEMP/nightly-notes.md\"\n\n          tag=\"$(gh api \"repos/$GH_REPO/git/matching-refs/tags/nightly\" \\\n            --jq '.[] | select(.ref == \"refs/tags/nightly\") | .object.sha')\"\n          if [[ -n \"$tag\" ]]; then\n            gh api --method PATCH \"repos/$GH_REPO/git/refs/tags/nightly\" \\\n              -f \"sha=$GITHUB_SHA\" -F force=true\n          else\n            gh api --method POST \"repos/$GH_REPO/git/refs\" \\\n              -f ref=refs/tags/nightly -f \"sha=$GITHUB_SHA\"\n          fi\n          gh release edit nightly --draft=false --prerelease --latest=false --title Nightly \\\n            --notes-file \"$RUNNER_TEMP/nightly-notes.md\"\n\n          old_names=\"$(jq -r '.[].name' <<< \"$assets\")\"\n          while IFS= read -r asset; do\n            case \"$asset\" in\n              ndless-sdk*.deb|ndless-sdk-*.rpm|ndless-sdk-*.apk|ndless-sdk-*@ndless.invalid-*.rsa.pub|ndless-sdk--*.bottle.*|ndless-sdk-*.darwin_*.tbz2|ndless-sdk-osx-*-definitions-*.tar.gz|ndless-sdk.rb|Portfile)\n                if [[ ! -f \"nightly/$asset\" ]]; then\n                  gh release delete-asset nightly \"$asset\" --yes\n                fi\n                ;;\n            esac\n          done <<< \"$old_names\"\n",
+            "byteSize": 8671
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

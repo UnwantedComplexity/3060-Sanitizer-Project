@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "R_kgDOHbnR8g",
+    "nameWithOwner": "vshymanskyy/Preferences",
+    "url": "https://github.com/vshymanskyy/Preferences",
+    "stargazerCount": 109,
+    "pushedAt": "2026-08-14T00:03:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "cbf7c87de93b86e8896467de416958c10f49aff7",
+        "tree": {
+          "oid": "602ce6b332de9485da580d3bb2827bfead60dc8f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "427d099d52c4c28bc75bf2950e2fa2d63cee7d49"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "04e86157a5c85aa6a3cd750632d678c8bc0dfb61"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e36c084dc2a022b96900257b0f41bb008348c282"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ddee92051ee8b1ce4bc7e9181c47b9ad26e18d88"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "b4152baa5aa557d0f63e4ca12a3896acfacf1cf8"
+        },
+        {
+          "name": "keywords.txt",
+          "type": "blob",
+          "oid": "fe2d4333e6e1f32ea9238c80da7d2639c3e9663d"
+        },
+        {
+          "name": "library.json",
+          "type": "blob",
+          "oid": "591762b705f25bb65bbeefe51219c1fa0cf4b919"
+        },
+        {
+          "name": "library.properties",
+          "type": "blob",
+          "oid": "728b594fa90c3097a1032ec775e1101e8880d17b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "001366b131658051330361fb9e1d946f97e79e36"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "af2efae69172eee7b2e3e8f741d55fc0cc502f1e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "tests.yml",
+          "type": "blob",
+          "oid": "ca73f3ef9445df08a9fcb859d99a6248b9165c4a",
+          "object": {
+            "text": "name: Tests\n\non:\n  push:\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n  arduino-lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: arduino/arduino-lint-action@v3\n        with:\n          library-manager: update\n          compliance: strict\n\n  build-arduino:\n    name: Arduino ${{ matrix.board.name }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n\n    strategy:\n      fail-fast: false\n      matrix:\n        board:\n          - name: ESP8266 D1 mini\n            fqbn: esp8266:esp8266:d1_mini\n            platform: esp8266:esp8266\n            package_url: http://arduino.esp8266.com/stable/package_esp8266com_index.json\n            libraries: \"\"\n          - name: Wio Terminal\n            fqbn: Seeeduino:samd:seeed_wio_terminal\n            platform: Seeeduino:samd\n            package_url: https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json\n            libraries: Seeed Arduino SFUD\n          - name: Raspberry Pi Pico\n            fqbn: rp2040:rp2040:rpipico\n            platform: rp2040:rp2040\n            package_url: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json\n            libraries: \"\"\n          - name: Realtek AmebaD\n            fqbn: realtek:AmebaD:Ameba_AMB21_AMB22\n            platform: realtek:AmebaD\n            package_url: https://github.com/Ameba-AIoT/ameba-arduino-d/raw/master/Arduino_package/package_realtek_amebad_index.json\n            libraries: \"\"\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Setup Arduino CLI\n        uses: arduino/setup-arduino-cli@v2\n\n      - name: Install board core\n        run: |\n          arduino-cli config init --overwrite\n          arduino-cli config add board_manager.additional_urls \"${{ matrix.board.package_url }}\"\n          arduino-cli core update-index\n          arduino-cli core install \"${{ matrix.board.platform }}\"\n\n      - name: Install board libraries\n        if: matrix.board.libraries != ''\n        run: arduino-cli lib install \"${{ matrix.board.libraries }}\"\n\n      - name: Compile sketch\n        run: arduino-cli compile --fqbn \"${{ matrix.board.fqbn }}\" --library . \"examples/StartCounter\"\n\n  build-platformio:\n    name: PIO ${{ matrix.env }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n\n    strategy:\n      fail-fast: false\n      matrix:\n        env:\n          - native\n          - esp8266\n          - esp8266-spiffs\n          - wioterminal\n          - rp2040connect\n          - rp2350\n          #- teensy36\n          #- teensy41\n          #- nrf52832\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Set up Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: \"3.x\"\n\n      - name: Cache PlatformIO packages\n        uses: actions/cache@v6\n        with:\n          path: ~/.platformio\n          key: pio-${{ matrix.env }}-${{ hashFiles('tests/platformio.ini') }}\n          restore-keys: |\n            pio-${{ matrix.env }}-\n\n      - name: Install PlatformIO\n        run: pip install --upgrade platformio\n\n      - name: Package library\n        working-directory: tests\n        run: pio pkg pack ../ --output Preferences.tar.gz\n\n      - name: Run test\n        working-directory: tests\n        run: |\n          if [ \"${{ matrix.env }}\" = \"native\" ]; then\n            pio test -e native\n          else\n            pio test -e ${{ matrix.env }} --without-uploading --without-testing\n          fi\n",
+            "byteSize": 3497
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

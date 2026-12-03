@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNzA0NDQ1MjU=",
+    "nameWithOwner": "spieglt/whatfiles",
+    "url": "https://github.com/spieglt/whatfiles",
+    "stargazerCount": 952,
+    "pushedAt": "2026-09-17T03:49:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "01af09a99afbe87137dd8a1f31a01e5f6282db55",
+        "tree": {
+          "oid": "b78f4e043605a9f22cc260a8e494713aac4fa782"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "80a7865f0b93cadd42ede6856a2d165b2cf75a5b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2ad99270045700e77430358afdecf01ad97af80f"
+        },
+        {
+          "name": "CODE_REVIEW.md",
+          "type": "blob",
+          "oid": "08073fef8e986ae698022dacd3b6de32f5f8165c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "810fce6e9bf2aa10265b85614db5ac65941ecf81"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "402554e9b510bf38169b30c5eddf22dad97a544c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "813a29fea7fb37edf4342e8e50d4e0b79f6d8385"
+        },
+        {
+          "name": "RELEASE_NOTES.md",
+          "type": "blob",
+          "oid": "0157167c35384f20046aa8e07dd8f9eb2048887f"
+        },
+        {
+          "name": "SYSCALLS.md",
+          "type": "blob",
+          "oid": "f31ff363dfc2578eb4005ac3cb32682845727136"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "96233b34ccba706a9f89dca87a9282a3cd836e0a"
+        },
+        {
+          "name": "notes",
+          "type": "blob",
+          "oid": "c7277764e8798df97953ea156b3573a12ef00a85"
+        },
+        {
+          "name": "scraps",
+          "type": "tree",
+          "oid": "fc28a7f6832a3d41eee8a63421414be558000bb3"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d4ad161ba08cb10862a7b79496c110d5c857f534"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "7d39d0f3b9b21ec2d4568c3743fda997faa067b2"
+        },
+        {
+          "name": "whatfiles.geany",
+          "type": "blob",
+          "oid": "4219693f643b3c283f529f4e0267b688f8395c80"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "f727331b82b85fb7853234db583bf4038dca325d",
+          "object": {
+            "text": "name: build and test\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  test:\n    name: test on ${{ matrix.arch }}\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: x86_64\n            runner: ubuntu-24.04\n            arch_dir: x86_64\n          # arm64 runners are free for public repositories, and this is the only\n          # place the arm64 register code actually runs rather than just compiling.\n          - arch: arm64\n            runner: ubuntu-24.04-arm\n            arch_dir: arm64\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: build, warnings are errors\n        run: make CFLAGS=\"-O2 -g -Werror\"\n\n      - name: task map unit test\n        run: make bin/hashmap && ./bin/hashmap\n\n      - name: test suite\n        run: ./tests/run_tests.sh\n\n      # Kernels before 5.3 cannot be asked whether a stop is a syscall entry or\n      # exit, so whatfiles reads registers and tracks it per thread instead.\n      - name: build without kernel syscall info\n        run: |\n          gcc -std=gnu99 -Wall -Wextra -Werror -O2 -DWF_NO_SYSCALL_INFO \\\n            -o /tmp/whatfiles-fallback src/*.c src/${{ matrix.arch_dir }}/registers.c\n\n      - name: test suite, reading registers\n        run: WHATFILES=/tmp/whatfiles-fallback ./tests/run_tests.sh\n\n      # A sandbox or an SELinux policy can refuse process_vm_readv, leaving the\n      # word-at-a-time ptrace path.\n      - name: build without process_vm_readv\n        run: |\n          gcc -std=gnu99 -Wall -Wextra -Werror -O2 -DWF_NO_PROCESS_VM_READV \\\n            -o /tmp/whatfiles-peek src/*.c src/${{ matrix.arch_dir }}/registers.c\n\n      - name: test suite, reading memory through ptrace\n        run: WHATFILES=/tmp/whatfiles-peek ./tests/run_tests.sh\n\n  sanitizers:\n    name: address and undefined behavior\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: build with sanitizers\n        run: |\n          gcc -std=gnu99 -g -fsanitize=address,undefined -fno-omit-frame-pointer \\\n            -o /tmp/whatfiles-asan src/*.c src/x86_64/registers.c\n\n      - name: test suite\n        run: WHATFILES=/tmp/whatfiles-asan ./tests/run_tests.sh\n        env:\n          ASAN_OPTIONS: detect_leaks=1\n          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1\n\n  # Kept in separate jobs: gcc-multilib and the arm cross toolchain conflict on\n  # the runner image, and a failure here should say which target broke.\n  cross-compile-arm32:\n    name: arm32 build\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: install the arm toolchain\n        run: |\n          sudo apt-get update\n          # The C library and kernel headers for the target are Recommends of the\n          # compiler package, so they have to be named explicitly here, or the\n          # cross compiler reads the host's /usr/include and fails.\n          sudo apt-get install -y --no-install-recommends \\\n            gcc-arm-linux-gnueabihf libc6-dev-armhf-cross linux-libc-dev-armhf-cross\n\n      - name: build\n        run: |\n          if ! make CC=arm-linux-gnueabihf-gcc ARCH_DIR=arm32 CFLAGS=\"-O2 -Werror\" > /tmp/build.log 2>&1; then\n            cat /tmp/build.log\n            # Surface the compiler output as annotations, readable without\n            # admin rights on the repository.\n            grep -E 'error|warning' /tmp/build.log | head -12 | while IFS= read -r line; do\n              echo \"::error::$line\"\n            done\n            exit 1\n          fi\n          cat /tmp/build.log\n\n  cross-compile-x86:\n    name: 32-bit x86 build\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: install 32-bit headers and libraries\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends gcc-multilib\n\n      - name: build\n        run: make CC=\"gcc -m32\" ARCH_DIR=x86 CFLAGS=\"-O2 -Werror\"\n\n  android:\n    name: android, every ABI\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: build with the NDK\n        run: |\n          for abi in arm64 arm32 x86_64 x86; do\n            echo \"== $abi\"\n            make android NDK=\"$ANDROID_NDK_LATEST_HOME\" ANDROID_ABI=\"$abi\" CFLAGS=\"-O2 -Werror\"\n          done\n",
+            "byteSize": 4299
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "ca7c17840443afb92b7d22cebe334723876a7419",
+          "object": {
+            "text": "name: release\n\n# Publishing a release builds the binaries and attaches them to it. For a\n# release that already exists, run this by hand and give it the tag.\non:\n  release:\n    types: [ published ]\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: tag of an existing release to attach binaries to\n        required: true\n\npermissions:\n  contents: write\n\nenv:\n  TAG: ${{ github.event.release.tag_name || inputs.tag }}\n\njobs:\n  linux:\n    name: linux ${{ matrix.arch }}\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: x86_64\n            runner: ubuntu-24.04\n          - arch: arm64\n            runner: ubuntu-24.04-arm\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ github.event.release.tag_name || inputs.tag }}\n\n      # Statically linked, so the binary does not depend on the runner's glibc\n      # being newer than the machine it ends up on.\n      - name: build\n        run: make CFLAGS=\"-O2 -static\"\n\n      - name: the binary reports the version in the tag\n        run: |\n          expected=${TAG#v}\n          actual=$(./bin/whatfiles -a | head -1 | awk '{print $3}')\n          test \"$expected\" = \"$actual\" || {\n            echo \"::error::tag $TAG expects version $expected, binary says $actual\"\n            exit 1\n          }\n\n      - name: test suite\n        run: ./tests/run_tests.sh\n\n      - name: attach to the release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          name=whatfiles-$TAG-linux-${{ matrix.arch }}\n          cp bin/whatfiles \"$name\"\n          sha256sum \"$name\" > \"$name.sha256\"\n          gh release upload \"$TAG\" \"$name\" \"$name.sha256\" --clobber\n\n  linux-arm32:\n    name: linux arm32\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ github.event.release.tag_name || inputs.tag }}\n\n      - name: install the arm toolchain\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends \\\n            gcc-arm-linux-gnueabihf libc6-dev-armhf-cross linux-libc-dev-armhf-cross\n\n      - name: build\n        run: make CC=arm-linux-gnueabihf-gcc ARCH_DIR=arm32 CFLAGS=\"-O2 -static\"\n\n      - name: attach to the release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          name=whatfiles-$TAG-linux-arm32\n          cp bin/whatfiles \"$name\"\n          sha256sum \"$name\" > \"$name.sha256\"\n          gh release upload \"$TAG\" \"$name\" \"$name.sha256\" --clobber\n\n  android:\n    name: android\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ github.event.release.tag_name || inputs.tag }}\n\n      # Dynamically linked: every device has bionic, and static linking against\n      # it is not supported.\n      - name: build every ABI\n        run: |\n          for abi in arm64 arm32 x86_64 x86; do\n            make android NDK=\"$ANDROID_NDK_LATEST_HOME\" ANDROID_ABI=\"$abi\" CFLAGS=\"-O2\"\n            mv bin/whatfiles-android \"whatfiles-$TAG-android-$abi\"\n          done\n\n      - name: attach to the release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          sha256sum whatfiles-$TAG-android-* > \"whatfiles-$TAG-android.sha256\"\n          gh release upload \"$TAG\" whatfiles-$TAG-android-* \"whatfiles-$TAG-android.sha256\" --clobber\n",
+            "byteSize": 3371
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

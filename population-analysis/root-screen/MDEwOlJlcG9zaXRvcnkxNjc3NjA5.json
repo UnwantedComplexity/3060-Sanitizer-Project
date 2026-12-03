@@ -1,0 +1,151 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNjc3NjA5",
+    "nameWithOwner": "fragglet/lhasa",
+    "url": "https://github.com/fragglet/lhasa",
+    "stargazerCount": 109,
+    "pushedAt": "2026-06-17T22:35:32Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "ISC"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "75ed83559f23e9538e0045c62f53f77ab03d03d6",
+        "tree": {
+          "oid": "fed523b9553a306ecf35925ac49a5a6e373b4779"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ddf66000dac5a864902c836d580254bd0703a989"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2f84aae2aaa1ec29d8239b19425d940481e1e45c"
+        },
+        {
+          "name": ".lvimrc",
+          "type": "blob",
+          "oid": "2d695f12a5e06db27cf287bdb360a28e93c78ac9"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "ed0ab083070530fdaa04b46157415ea79c2d93eb"
+        },
+        {
+          "name": "COPYING.md",
+          "type": "blob",
+          "oid": "b61c5d3ad06f27164dec38e5478a39cfb703806f"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "91ff36e4c7d32e181285f3dd742adfaf43252906"
+        },
+        {
+          "name": "NEWS.md",
+          "type": "blob",
+          "oid": "25d51f42ddcc71cda0e185d49bdfdb9eefb709fd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "446cd3535cd796b678599f2e54d5cab0e0f3fd9b"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "ee8984fe5214ac1287b9c51dced4fdcd07eac45d"
+        },
+        {
+          "name": "TODO",
+          "type": "blob",
+          "oid": "4c0539ba9d3f25b783376d452275241b926541f3"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "87a05af0f550846973111d739189cbe3939f55e6"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "82c90eb0cb8a181155430e87473275dc690d043a"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "1a25aeb805fbde497ce76b1145fa4a52bcf98bec"
+        },
+        {
+          "name": "gencov",
+          "type": "blob",
+          "oid": "21ca5b153f59b25f7587bcf9963f37888c519585"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "1652109a2bf382cbb81b4d2508d0a6890e8334fe"
+        },
+        {
+          "name": "liblhasa.pc.in",
+          "type": "blob",
+          "oid": "416f5bc97dd56d8d99e7a18be9c95db2a387ddde"
+        },
+        {
+          "name": "m4",
+          "type": "tree",
+          "oid": "17c5b9fa63657f8c8f02c4a874494e8a9d14bb11"
+        },
+        {
+          "name": "pkg",
+          "type": "tree",
+          "oid": "50f84ce107e2eea76765cbbfa80da8c37e30aa0e"
+        },
+        {
+          "name": "rpm.spec.in",
+          "type": "blob",
+          "oid": "77638c0172d7e8a8050e6d2cea1acae4fc9f6861"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "8cca25c10e244eba271849712e033ed842f24550"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "f2eebafaef8b5d4c964e1ae5f393568aa280e4b1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "make.yml",
+          "type": "blob",
+          "oid": "ee758ebaa4d5221c187227e6c27440bc9ef4e865",
+          "object": {
+            "text": "name: Continuous Integration\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n  schedule:  # Nightly build\n    - cron: \"30 2 * * *\"\n\njobs:\n  build_and_coverage:\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v6\n    - name: configure\n      run: |\n        LDFLAGS=\"$CFLAGS\" ./autogen.sh  \\\n            --enable-coverage\n    - name: make\n      run: make -j\n    - name: make check\n      run: |\n        make -j check || (cat test/test-suite.log; false)\n    - name: Generate coverage reports\n      run: |\n        ./gencov lib/*.c src/*.c\n        mkdir artifacts\n        tar cf - lib/*.gcov src/*.gcov | tar -C artifacts -xf -\n    - name: Upload coverage-annotated source files\n      uses: actions/upload-artifact@v6\n      with:\n        path: \"artifacts\"\n        name: coverage_reports\n\n  ubsan_build:\n    runs-on: ubuntu-latest\n    env:\n      CC: clang\n      # TODO: Add -fsanitize=address and memory too.\n      CFLAGS: \"-fsanitize=undefined\n               -fno-omit-frame-pointer\n               -fno-sanitize-recover=all\n               -fno-sanitize=shift-base\"\n\n    steps:\n    - uses: actions/checkout@v6\n    - name: Install dependencies\n      run: |\n        sudo apt update\n        sudo apt -q install valgrind\n    - name: configure\n      run: |\n        LDFLAGS=\"$CFLAGS\" ./autogen.sh\n    - name: make check\n      run: |\n        make -j check || (cat test/test-suite.log; false)\n\n  windows_x86_build:\n    runs-on: windows-latest\n\n    defaults:\n      run:\n        shell: msys2 {0}\n\n    steps:\n    - name: Setup msys2\n      uses: msys2/setup-msys2@v2\n      with:\n        msystem: MINGW32\n        update: true\n        install: base-devel git autoconf automake libtool groff zip dos2unix mingw-w64-i686-gcc\n    - uses: actions/checkout@v6\n    - name: Find Git version\n      id: version\n      run: |\n        if git describe --exact-match --tags >/dev/null; then\n          VERSION=$(git describe --exact-match --tags)\n          VERSION=${VERSION/#v/}\n        else\n          VERSION=$(git rev-parse --short HEAD)\n          VERSION=git-$VERSION\n        fi\n        echo \"VERSION=$VERSION-win32\" >> $GITHUB_OUTPUT\n\n    # TODO: --disable-shared is here because pkg/win32 doesn't package the dll..\n    - name: configure\n      run: ./autogen.sh --disable-shared --host=i686-w64-mingw32\n    - name: make\n      run: make -j\n    # TODO: Tests are not currently run on Windows\n    - name: Make windows package\n      run: |\n        cd pkg/win32\n        make\n    - name: Upload build\n      uses: actions/upload-artifact@v6\n      with:\n        path: \"pkg/win32/staging\"\n        name: lhasa-${{steps.version.outputs.VERSION}}\n\n  windows_x64_build:\n    runs-on: windows-latest\n\n    defaults:\n      run:\n        shell: msys2 {0}\n\n    steps:\n    - name: Setup msys2\n      uses: msys2/setup-msys2@v2\n      with:\n        msystem: MINGW64\n        update: true\n        install: base-devel git autoconf automake libtool groff zip dos2unix mingw-w64-x86_64-gcc\n    - uses: actions/checkout@v6\n    - name: Find Git version\n      id: version\n      run: |\n        if git describe --exact-match --tags >/dev/null; then\n          VERSION=$(git describe --exact-match --tags)\n          VERSION=${VERSION/#v/}\n        else\n          VERSION=$(git rev-parse --short HEAD)\n          VERSION=git-$VERSION\n        fi\n        echo \"VERSION=$VERSION-win64\" >> $GITHUB_OUTPUT\n\n    # TODO: --disable-shared is here because pkg/win64 doesn't package the dll..\n    - name: configure\n      run: ./autogen.sh --disable-shared --host=x86_64-w64-mingw32\n    - name: make\n      run: make -j\n    # TODO: Tests are not currently run on Windows\n    # TODO: win64 packaging requires updated pkg directory\n    #- name: Make windows package\n    #  run: |\n    #    cd pkg/win64\n    #    make\n    #- name: Upload build\n    #  uses: actions/upload-artifact@v6\n    #  with:\n    #    path: \"pkg/win64/staging\"\n    #    name: lhasa-${{steps.version.outputs.VERSION}}\n",
+            "byteSize": 3922
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

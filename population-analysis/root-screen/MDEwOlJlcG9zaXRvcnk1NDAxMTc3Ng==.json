@@ -1,0 +1,130 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1NDAxMTc3Ng==",
+    "nameWithOwner": "mrubyc/mrubyc",
+    "url": "https://github.com/mrubyc/mrubyc",
+    "stargazerCount": 498,
+    "pushedAt": "2026-11-05T02:01:06Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "5bb8ae6466cc5f8ba87ca8dad4ee4f62b5d4dc14",
+        "tree": {
+          "oid": "dd533a7aa18d87d88be6227e7f853c52190c0570"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "878aa7217a980c6bb766e1f125144fb744162495"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "38f3dad46167d88753563e31997bc77725765e1b"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "8c8032282788174d02775f9a304de5081fb395ce"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "d630f7bd4e0e7067e8b04ca274a6d08786368288"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "4d1fb75f6b98919885edb5bee717a90f4bf3a1fb"
+        },
+        {
+          "name": "LICENSE.unicode",
+          "type": "blob",
+          "oid": "38028758806a43c6c1fafd1dc8f5ff5dad432268"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "9c516caac95dca39d2ff4457685accacc77f3fd6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b53bfb845c8fe437030137f66fe6f62aa294a935"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "7bad5bc3dcca162bc5440c0109bbe3469b908ae9"
+        },
+        {
+          "name": "hal",
+          "type": "tree",
+          "oid": "a24c3dc6e7ea528107b9f14d56c8cea95af5c866"
+        },
+        {
+          "name": "mrblib",
+          "type": "tree",
+          "oid": "4a1ba40cc2e2e4a6a5044bbef5793f3ed9a10e89"
+        },
+        {
+          "name": "sample_c",
+          "type": "tree",
+          "oid": "b380289b06993344a185ec11b4a533b15cddcad2"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a04e1c57687a7d55531a60d01d529226ea1ff66c"
+        },
+        {
+          "name": "support",
+          "type": "tree",
+          "oid": "2524004cafd0ee4f8668796c0dba9bf1d28176d6"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "76624aa95d78aff5bcbd923d4c81623e48aa2f5f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "autogen.yml",
+          "type": "blob",
+          "oid": "978f03bfb89e45ade01db955cd553c9ddd3bba41",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - 'release*'\n\npermissions:\n  contents: write\n\njobs:\n  release:\n    runs-on: ubuntu-22.04\n\n    steps:\n    - uses: actions/checkout@v6\n\n    - name: Generate release autogen files\n      run: |\n        make -C src autogen\n        sed -E -e '/^[A-Z]+_VERSION/!d' mrblib/global.rb > src/VERSION\n\n    - name: Create release archive with autogen files\n      run: |\n        VERSION=${GITHUB_REF_NAME}\n        PREFIX=\"mrubyc-${VERSION}\"\n        git archive --prefix=\"${PREFIX}/\" HEAD | tar x\n        cp src/_autogen_*.h src/VERSION \"${PREFIX}/src/\"\n        tar czf \"mrubyc-${VERSION}.tar.gz\" \"${PREFIX}/\"\n\n    - name: Create GitHub Release\n      uses: softprops/action-gh-release@v2\n      with:\n        files: mrubyc-*.tar.gz\n        generate_release_notes: true\n",
+            "byteSize": 796
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "62fb8473f346f811c6e27c2400198b832ff3e662",
+          "object": {
+            "text": "name: mruby/c Tests\non:\n  push:\n    branches: [ main, master ]\n  pull_request:\n    branches: [ main, master ]\n\njobs:\n  test:\n    runs-on: ubuntu-22.04\n    strategy:\n      matrix:\n        test_type: [host_gcc, host_gcc_no_libc, host_clang, host_clang_no_libc, arm, arm_no_libc, mips, mips_no_libc]\n      fail-fast: false\n\n    steps:\n    - uses: actions/checkout@v6\n\n    - name: Clone PicoRuby\n      run: git clone https://github.com/picoruby/picoruby\n\n    - name: Restore Cache\n      uses: actions/cache@v5\n      with:\n        path: /tmp/.buildx-cache\n        key: Linux-buildx-${{ github.sha }}\n        restore-keys: |\n          Linux-buildx-\n\n    - name: Set up QEMU\n      uses: docker/setup-qemu-action@v4\n\n    - name: Set up Docker Buildx\n      uses: docker/setup-buildx-action@v4\n\n    - name: Cache Docker layers\n      uses: actions/cache@v5\n      with:\n        path: /tmp/.buildx-cache\n        key: ${{ runner.os }}-buildx-${{ github.sha }}\n        restore-keys: |\n          ${{ runner.os }}-buildx-\n        enableCrossOsArchive: true\n\n    - name: Get runner UID\n      run: echo \"RUNNER_UID=$(id -u)\" >> $GITHUB_ENV\n\n    - name: Build test container\n      uses: docker/build-push-action@v7\n      with:\n        context: .\n        load: true\n        tags: mrubyc-test:latest\n        build-args: |\n          USER_ID=${{ env.RUNNER_UID }}\n        cache-from: type=local,src=/tmp/.buildx-cache\n        cache-to: type=local,dest=/tmp/.buildx-cache-new,mode=max\n        platforms: linux/amd64\n\n    - name: Move cache\n      run: |\n        rm -rf /tmp/.buildx-cache\n        mv /tmp/.buildx-cache-new /tmp/.buildx-cache\n\n    - name: Run ${{ matrix.test_type }} tests\n      run: |\n        case ${{ matrix.test_type }} in\n          \"host_gcc\")\n            docker run \\\n              -e CC=gcc \\\n              -e PICORB_DEBUG=1 \\\n              -e MRUBY_CONFIG=femtoruby-test \\\n              -e RUBY=\"build/femtoruby-test/bin/femtoruby\" \\\n              --rm -v ${{ github.workspace }}:/work/mrubyc mrubyc-test \\\n              bash -c \"rake clean && rake && ruby /work/mrubyc/test/0_runner.rb\"\n            ;;\n          \"host_gcc_no_libc\")\n            docker run \\\n              -e CC=gcc \\\n              -e PICORB_DEBUG=1 \\\n              -e MRUBY_CONFIG=femtoruby-test \\\n              -e RUBY=\"build/femtoruby-test/bin/femtoruby\" \\\n              -e PICORB_NO_LIBC_ALLOC=1 \\\n              --rm -v ${{ github.workspace }}:/work/mrubyc mrubyc-test \\\n              bash -c \"rake clean && rake && ruby /work/mrubyc/test/0_runner.rb\"\n            ;;\n          \"host_clang\")\n            docker run \\\n              -e CC=clang \\\n              -e PICORB_DEBUG=1 \\\n              -e MRUBY_CONFIG=femtoruby-test \\\n              -e RUBY=\"build/femtoruby-test/bin/femtoruby\" \\\n              --rm -v ${{ github.workspace }}:/work/mrubyc mrubyc-test \\\n              bash -c \"rake clean && rake && ruby /work/mrubyc/test/0_runner.rb\"\n            ;;\n          \"host_clang_no_libc\")\n            docker run \\\n              -e CC=clang \\\n              -e PICORB_DEBUG=1 \\\n              -e MRUBY_CONFIG=femtoruby-test \\\n              -e RUBY=\"build/femtoruby-test/bin/femtoruby\" \\\n              -e PICORB_NO_LIBC_ALLOC=1 \\\n              --rm -v ${{ github.workspace }}:/work/mrubyc mrubyc-test \\\n              bash -c \"rake clean && rake && ruby /work/mrubyc/test/0_runner.rb\"\n            ;;\n          \"arm\")\n            docker run \\\n              -e PICORB_DEBUG=1 \\\n              -e MRUBY_CONFIG=arm-linux-gnueabihf \\\n              -e RUBY=\"qemu-arm -L /usr/arm-linux-gnueabihf build/arm-linux-gnueabihf/bin/femtoruby\" \\\n              --rm -v ${{ github.workspace }}:/work/mrubyc mrubyc-test \\\n              bash -c \"rake clean && rake && ruby /work/mrubyc/test/0_runner.rb\"\n            ;;\n          \"arm_no_libc\")\n            docker run \\\n              -e PICORB_DEBUG=1 \\\n              -e MRUBY_CONFIG=arm-linux-gnueabihf \\\n              -e RUBY=\"qemu-arm -L /usr/arm-linux-gnueabihf build/arm-linux-gnueabihf/bin/femtoruby\" \\\n              -e PICORB_NO_LIBC_ALLOC=1 \\\n              --rm -v ${{ github.workspace }}:/work/mrubyc mrubyc-test \\\n              bash -c \"rake clean && rake && ruby /work/mrubyc/test/0_runner.rb\"\n            ;;\n          \"mips\")\n            docker run \\\n              -e PICORB_DEBUG=1 \\\n              -e MRUBY_CONFIG=mips-linux-gnu \\\n              -e RUBY=\"qemu-mips -L /usr/mips-linux-gnu build/mips-linux-gnu/bin/femtoruby\" \\\n              --rm -v ${{ github.workspace }}:/work/mrubyc mrubyc-test \\\n              bash -c \"rake clean && rake && ruby /work/mrubyc/test/0_runner.rb\"\n            ;;\n          \"mips_no_libc\")\n            docker run \\\n              -e PICORB_DEBUG=1 \\\n              -e MRUBY_CONFIG=mips-linux-gnu \\\n              -e RUBY=\"qemu-mips -L /usr/mips-linux-gnu build/mips-linux-gnu/bin/femtoruby\" \\\n              -e PICORB_NO_LIBC_ALLOC=1 \\\n              --rm -v ${{ github.workspace }}:/work/mrubyc mrubyc-test \\\n              bash -c \"rake clean && rake && ruby /work/mrubyc/test/0_runner.rb\"\n            ;;\n        esac\n      shell: bash\n\n      #    - name: Setup tmate session\n      #      if: ${{ failure() }}\n      #      uses: mxschmitt/action-tmate@v3\n      #      with:\n      #        limit-access-to-actor: true\n",
+            "byteSize": 5245
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

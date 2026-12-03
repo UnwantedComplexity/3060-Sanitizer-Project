@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "R_kgDOSiNLfw",
+    "nameWithOwner": "einoko/Tomato32",
+    "url": "https://github.com/einoko/Tomato32",
+    "stargazerCount": 105,
+    "pushedAt": "2026-10-13T19:16:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "1f38458f10a7d3b953cfa1d386e89aa13f8d4120",
+        "tree": {
+          "oid": "ea23fd105468b9b351e1ff67b50eb96bd3aff1bc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "27273f2d1f20e42e9d1e27f82427d43edf0063ff"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a7f0235a764e805b7eb5654dda572a8f4aa8a90a"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "ae830136b8832834e2c5fd4d3ed3253fe2055e3c"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "9c32d481f092bc6dae048fdfe01bdf160b62c737"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6c27adc43b902c1aef96a59c5063ca91679cd827"
+        },
+        {
+          "name": "THIRD_PARTY_NOTICES.md",
+          "type": "blob",
+          "oid": "d272bb58bbd639692f010e10961f3a160aa58cbb"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "3063e04e88acb24c12b09346f244e48d347a1158"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "f4e4669f3a57b566596a3b9c2668b7ec135afe0b"
+        },
+        {
+          "name": "format.sh",
+          "type": "blob",
+          "oid": "50453c6a9a477f9ccd19a5344dd550f1a3034625"
+        },
+        {
+          "name": "lv_conf.h",
+          "type": "blob",
+          "oid": "db777908dbba34ba24f862aeaac7a2a03cfa4759"
+        },
+        {
+          "name": "lvgl",
+          "type": "tree",
+          "oid": "e3366c12ab55d96fa457796529f95d0bd09eeaf1"
+        },
+        {
+          "name": "platform",
+          "type": "tree",
+          "oid": "b6e24212af61ef2483c7720356cc6a495b24c51c"
+        },
+        {
+          "name": "update-lvgl.sh",
+          "type": "blob",
+          "oid": "5c4e4a5c098101515b4d06b8302d00ba109e4c58"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "0a99d52d5ec78b2ebb2dd5ea66b6b87fce6810c0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "deploy-installer.yml",
+          "type": "blob",
+          "oid": "656956653659020f03944786482ee253de3e94fb",
+          "object": {
+            "text": "name: Deploy browser installer\n\non:\n  push:\n    branches:\n      - main\n  release:\n    types:\n      - published\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: github-pages\n  cancel-in-progress: false\n\njobs:\n  deploy:\n    name: Build installer and publish Pages site\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v6\n        with:\n          ref: main\n\n      - name: Set up Node.js\n        uses: actions/setup-node@v6\n        with:\n          node-version: 22\n          cache: npm\n          cache-dependency-path: web/installer/package-lock.json\n\n      - name: Install installer dependencies\n        working-directory: web/installer\n        run: npm ci\n\n      - name: Build static installer\n        working-directory: web/installer\n        run: npm run build\n\n      - name: Stage published firmware for same-origin downloads\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n          GITHUB_REPOSITORY: ${{ github.repository }}\n        run: python3 web/installer/scripts/prepare_pages.py --dist web/installer/dist\n\n      - name: Configure GitHub Pages\n        uses: actions/configure-pages@v6\n\n      - name: Upload Pages artifact\n        uses: actions/upload-pages-artifact@v5\n        with:\n          path: web/installer/dist\n\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v5\n",
+            "byteSize": 1541
+          }
+        },
+        {
+          "name": "firmware-release.yml",
+          "type": "blob",
+          "oid": "a16422ec1596dc62594caf2a52b30c187fdf729a",
+          "object": {
+            "text": "name: Build firmware release\n\non:\n  push:\n    tags:\n      - \"v*\"\n\npermissions:\n  contents: write\n\njobs:\n  build-release:\n    name: Build and package ESP32-S3 firmware\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    steps:\n      - name: Check out tagged source\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n\n      - name: Log in to Docker Hub\n        env:\n          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}\n          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}\n        run: |\n          for attempt in 1 2 3 4; do\n            if printf '%s' \"$DOCKERHUB_TOKEN\" | docker login docker.io \\\n              --username \"$DOCKERHUB_USERNAME\" \\\n              --password-stdin; then\n              exit 0\n            fi\n\n            if [ \"$attempt\" -eq 4 ]; then\n              echo \"ERROR: Docker Hub login failed after 4 attempts.\" >&2\n              exit 1\n            fi\n\n            delay=$((5 << (attempt - 1)))\n            echo \"Docker Hub login attempt ${attempt} failed; retrying in ${delay}s.\"\n            sleep \"$delay\"\n          done\n\n      - name: Build firmware with ESP-IDF\n        env:\n          TOMATO32_VERSION: ${{ github.ref_name }}\n        run: ./platform/esp32/build.sh\n\n      - name: Log out of Docker Hub\n        if: always()\n        run: docker logout docker.io || true\n\n      - name: Package browser firmware bundle\n        run: >-\n          python3 platform/esp32/package_release.py\n          --version \"$GITHUB_REF_NAME\"\n          --build-dir platform/esp32/build\n          --output-dir dist\n\n      - name: Create or update draft GitHub Release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          set -euo pipefail\n          tag=\"$GITHUB_REF_NAME\"\n          archive=\"dist/tomato32-firmware-${tag}.zip\"\n          checksum=\"${archive}.sha256\"\n\n          if gh release view \"$tag\" --json isDraft --jq '.isDraft' >/tmp/tomato32-release-is-draft 2>/dev/null; then\n            if [[ \"$(cat /tmp/tomato32-release-is-draft)\" != \"true\" ]]; then\n              echo \"A published release already exists for ${tag}; refusing to replace it.\" >&2\n              exit 1\n            fi\n            gh release upload \"$tag\" \"$archive\" \"$checksum\" --clobber\n          else\n            gh release create \"$tag\" \"$archive\" \"$checksum\" \\\n              --draft \\\n              --verify-tag \\\n              --generate-notes \\\n              --title \"Tomato32 ${tag}\"\n          fi\n",
+            "byteSize": 2444
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.14)\nproject(esp32_pomodoro C)\n\nset(LV_BUILD_CONF_PATH ${CMAKE_CURRENT_SOURCE_DIR}/lv_conf.h CACHE PATH \"\" FORCE)\nset(CONFIG_LV_BUILD_DEMOS OFF CACHE BOOL \"\" FORCE)\nset(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL \"\" FORCE)\nset(LV_BUILD_SET_CONFIG_OPTS OFF CACHE BOOL \"\" FORCE)\n\nadd_subdirectory(lvgl)\nadd_subdirectory(app)\nadd_subdirectory(platform/simulator)",
+      "byteSize": 387
+    }
+  }
+}

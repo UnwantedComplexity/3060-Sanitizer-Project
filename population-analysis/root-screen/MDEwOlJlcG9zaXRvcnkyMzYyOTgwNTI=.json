@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMzYyOTgwNTI=",
+    "nameWithOwner": "vidardb/pgrocks-fdw",
+    "url": "https://github.com/vidardb/pgrocks-fdw",
+    "stargazerCount": 132,
+    "pushedAt": "2026-09-01T17:51:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "f949747ca689042c15db7a997591e36d4d5aabbf",
+        "tree": {
+          "oid": "b870e0ae2077ab2799a935116a00fa138fc9990d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "129e884d2c2f3223bdadb728c1121a5b7df6a906"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5adeb908f66f341772a024229bc5a310aaf6029d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f6929fd02023fc397aa3a4ae7e16c5240e810130"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "c55b61fd45c284a0309b78674334cc46d6b55a88"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "fcf24a049f2d2101ff778b3125867093b7ea0540"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d99eeec2493c0a6fd75f9f8ca638ed7ba3d4bd74"
+        },
+        {
+          "name": "debug_info",
+          "type": "blob",
+          "oid": "68830aeb5af193b1f2fcd65fa9edc413f847e587"
+        },
+        {
+          "name": "docker_image",
+          "type": "tree",
+          "oid": "22511783bcc50876fbc92de69af33235a4158136"
+        },
+        {
+          "name": "expected",
+          "type": "tree",
+          "oid": "2f538ffbeb2215b4267dd78f6e2f3b52f2325b57"
+        },
+        {
+          "name": "github-banner.png",
+          "type": "blob",
+          "oid": "b91daa067e880fc36151b36f13a857523bf2f3b9"
+        },
+        {
+          "name": "kv_fdw--0.0.1.sql",
+          "type": "blob",
+          "oid": "981d65e1c291b8f821a0284ee30e437ee283dacd"
+        },
+        {
+          "name": "kv_fdw.control",
+          "type": "blob",
+          "oid": "d89db28e5cfb12d2abe9b3da99b3a52971417bb6"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "2d615c91805ca09ca676880621e3adabe2de8d25"
+        },
+        {
+          "name": "sql",
+          "type": "tree",
+          "oid": "530de2fe7d74af51368abaae903174422a7c1016"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "24fbb435729f444a90a85fac03c404d25f87efd1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "64a370735a38760ed1b1571eb6a6e2737be530b3",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n\n  workflow_dispatch:\n\njobs:\n  build_and_test:\n    name: build + happy path\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n\n    # Pinned base rather than the runner image: trixie carries both a PGDG\n    # postgresql-18 package and librocksdb-dev at 9.10. Taking both from\n    # packages keeps this job to about a minute, which is what makes it usable\n    # as the per-push check; build_with_rocksdb covers the from-source path\n    # against a newer RocksDB.\n    container: debian:trixie\n\n    env:\n      OUT_DIR: ${{ github.workspace }}/test-output\n      PGHOST: /tmp\n      PGUSER: postgres\n\n    steps:\n      - name: Install PostgreSQL 18 and RocksDB\n        run: |\n          set -eux\n          export DEBIAN_FRONTEND=noninteractive\n          apt-get update -qq\n          apt-get install -y --no-install-recommends \\\n            build-essential ca-certificates curl git gnupg librocksdb-dev locales\n          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \\\n            | gpg --dearmor -o /usr/share/keyrings/pgdg.gpg\n          echo \"deb [signed-by=/usr/share/keyrings/pgdg.gpg] http://apt.postgresql.org/pub/repos/apt trixie-pgdg main\" \\\n            > /etc/apt/sources.list.d/pgdg.list\n          apt-get update -qq\n          apt-get install -y --no-install-recommends postgresql-18 postgresql-server-dev-18\n          sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen\n          locale-gen\n\n      - uses: actions/checkout@v5\n\n      - name: Report toolchain versions\n        run: |\n          pg_config --version\n          dpkg -s librocksdb-dev | grep '^Version:'\n          g++ --version | head -1\n\n      - name: Build\n        run: make\n\n      - name: Install\n        run: make install\n\n      # If kv_fdw.so were missing or unloadable, shared_preload_libraries would\n      # make the postmaster exit with FATAL, so a successful start is itself the\n      # check that what we built is loadable.\n      - name: Start PostgreSQL with kv_fdw preloaded\n        run: |\n          set -eux\n          install -d -o postgres -g postgres /tmp/pgdata\n          su postgres -c \"/usr/lib/postgresql/18/bin/initdb -D /tmp/pgdata --auth trust -U postgres\"\n          {\n            echo \"shared_preload_libraries = 'kv_fdw'\"\n            echo \"unix_socket_directories = '/tmp'\"\n          } >> /tmp/pgdata/postgresql.conf\n          su postgres -c \"/usr/lib/postgresql/18/bin/pg_ctl -D /tmp/pgdata -l /tmp/pg.log -w start\"\n          psql -c 'SELECT version()'\n\n      # Diffs the full psql transcript of each script against expected/, so a\n      # behaviour change fails the build rather than just a crash.\n      - name: Run the happy path\n        run: bash scripts/run_tests.sh\n\n      - name: Collect logs\n        if: failure()\n        run: |\n          mkdir -p \"$OUT_DIR\"\n          cp /tmp/pg.log \"$OUT_DIR/postmaster.log\" 2>/dev/null || true\n\n      - name: Upload logs\n        if: failure()\n        uses: actions/upload-artifact@v5\n        with:\n          name: pgrocks-fdw-logs\n          path: test-output/\n          if-no-files-found: ignore\n\n  build_with_rocksdb:\n    # Builds PostgreSQL and RocksDB from source, so it is slow and runs\n    # alongside build_and_test rather than instead of it. RocksDB 10 is a\n    # newer major than the 9.10 that trixie packages, which is the point: it\n    # is the only job that sees the version this is meant to move to.\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    steps:\n      - uses: actions/checkout@v5\n      - run: |\n          export ROCKSDB_VERSION=10.10.1\n          . ./scripts/install_dependencies.sh\n          . ./scripts/postgres_build.sh\n          . ./scripts/rocksdb_build.sh\n          . ./scripts/pgrocks_fdw_build.sh\n  build_with_vidardb:\n    # Temporarily off for push and pull_request: the ACCESS_TOKEN secret no\n    # longer authenticates against vidardb/vidardb-engine, so the job cannot\n    # get past the clone and would fail every build for a reason unrelated to\n    # the change under test. It still runs on workflow_dispatch, so it can be\n    # exercised once the token is rotated; drop this condition to restore it.\n    if: ${{ github.event_name == 'workflow_dispatch' }}\n    # Still pinned to 22.04: vidardb-engine is a fork of RocksDB 6.x, so it\n    # keeps the constraint the other jobs have now shed, namely that code of\n    # that age does not compile on a current gcc.\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v5\n      - run: |\n          export VIDARDB_VERSION=1.0.0\n          export ACCESS_TOKEN=\"${{ secrets.ACCESS_TOKEN }}\"\n          . ./scripts/install_dependencies.sh\n          . ./scripts/postgres_build.sh\n          . ./scripts/vidardb_build.sh\n          . ./scripts/pgrocks_fdw_build.sh true\n  build_docker_image:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: make docker-image\n",
+            "byteSize": 4921
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.1)\n\nproject(kv_fdw)\n\nset(CMAKE_CXX_STANDARD 11)\nset(CMAKE_C_STANDARD 99)\n\n#init pg enviroment\nexecute_process(COMMAND pg_config --includedir-server OUTPUT_VARIABLE PG_INCLUDE OUTPUT_STRIP_TRAILING_WHITESPACE)\nexecute_process(COMMAND pg_config --sharedir OUTPUT_VARIABLE PG_SHARE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)\nexecute_process(COMMAND pg_config --libdir OUTPUT_VARIABLE PG_LIB_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)\n\ninclude_directories(${PG_INCLUDE})\ninclude_directories(${PROJECT_NAME} \n    ./src/\n    )\n\nadd_library(${PROJECT_NAME}   SHARED\n    src/server/kv_storage.cc\n    src/server/kv_manager.cc\n    src/server/kv_worker.cc\n    src/server/kv_storage.cc\n    src/kv_fdw.c\n    src/kv_utility.c\n    src/ipc/kv_posix.cc\n    src/ipc/kv_message.cc\n    src/ipc/kv_channel.cc\n    src/ipc/kv_mq.cc\n    src/client/kv_client.cc\n    )\n\ntarget_link_directories(${PROJECT_NAME} PRIVATE ${PG_LIB_DIR})\ntarget_link_libraries(${PROJECT_NAME}  protobuf-c ecpg pthread rocksdb)\n\n# cancel prefix \"lib\"\nSET_TARGET_PROPERTIES(${PROJECT_NAME}  PROPERTIES PREFIX \"\") \n\ninstall(TARGETS ${PROJECT_NAME}  DESTINATION ${PG_LIB_DIR})\ninstall(FILES kv_fdw.control kv_fdw--0.0.1.sql DESTINATION ${PG_SHARE_DIR}/extension)\n",
+      "byteSize": 1234
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1MTc4NzU2Mg==",
+    "nameWithOwner": "porres/pd-cyclone",
+    "url": "https://github.com/porres/pd-cyclone",
+    "stargazerCount": 278,
+    "pushedAt": "2026-11-09T05:20:29Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "9bc7fd16bc3a6f3d31b48c2664e6bbbdfc76a186",
+        "tree": {
+          "oid": "f31a60b63000a4b21ae185a98de71ed5cd5cdf7a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "17dd314a6a6ee4cc19fb8a31829d416594077454"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "96be2a267ff7f147d43366d9a762f3e2d4eeaf64"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4764fa3bc74ac76943196d477d842793277d2271"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "cfda9b23a670c8373481a82afa6e9acc74a252c5"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "c70c227b59c72e3f82eefe6e68f71e82c66e0b34"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "7acb060bced0dfcbdbd0c4c32de72496acb6d38f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "082868ff5d26a6111cb70010fcbc5014ba302e5c"
+        },
+        {
+          "name": "README.pdf",
+          "type": "blob",
+          "oid": "47c56733786addedd7aa00ce590a3e144537d692"
+        },
+        {
+          "name": "cyclone_objects",
+          "type": "tree",
+          "oid": "83ce2a3369770a6cf1733130af1d1a3109091d13"
+        },
+        {
+          "name": "documentation",
+          "type": "tree",
+          "oid": "903ff0e7fcb2b44dcf53eb8f1a3de2da152ec7ba"
+        },
+        {
+          "name": "maintenance",
+          "type": "tree",
+          "oid": "42ffa49aa642f29e8c190a2b11a5aef2d68a1169"
+        },
+        {
+          "name": "md-help",
+          "type": "tree",
+          "oid": "68610d5c13b0c80ea00cd7f0f6dbd608c02b3d82"
+        },
+        {
+          "name": "pd-lib-builder",
+          "type": "tree",
+          "oid": "35eaaeb6847cecbbd4c08fac15f9de040ad2203b"
+        },
+        {
+          "name": "shared",
+          "type": "tree",
+          "oid": "7ac1d399ff0a1499cbe692b42238455cd80c5f6f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "c-cpp.yml",
+          "type": "blob",
+          "oid": "5ef2f953cb0531db1dc926f7c757ab8c232a5a62",
+          "object": {
+            "text": "name: C/C++ CI\n\non:\n  push:\n    branches: [ \"master\", \"CI\", \"actions\"]\n    paths-ignore: ['md-help/**']\n  pull_request:\n    branches: [ \"master\", \"CI\", \"actions\"]\n    paths-ignore: ['md-help/**', 'Help-files/**']\n\njobs:\n  Linux-Build:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v3\n    - name: Install PureData\n      run: sudo apt-get install puredata -y\n\n    - name: Download pd-Sources\n      run: |\n        curl -L -o pure-data.zip https://github.com/pure-data/pure-data/archive/refs/tags/0.56-1.zip\n        unzip pure-data.zip\n        rm pure-data.zip\n        mv pure-data-* pure-data\n\n    - name: Build pd-cyclone\n      run: | \n        make install PDINCLUDEDIR=./pure-data/src PDLIBDIR=./pd-cyclone extension=l_amd64\n        \n    - name: Upload Artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: cyclone-linux\n        path: ./pd-cyclone/cyclone/*\n\n  Linux-ARM64-Build:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout source\n        uses: actions/checkout@v3\n\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@v3\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v3\n\n      - name: Create Dockerfile\n        run: |\n          cat <<'EOF' > Dockerfile\n          FROM arm64v8/debian:bookworm\n          RUN apt-get update && apt-get install -y \\\n              build-essential \\\n              puredata \\\n              curl \\\n              unzip \\\n              make\n          WORKDIR /build\n          COPY . .\n          RUN PD_URL=https://github.com/pure-data/pure-data/archive/refs/tags/0.56-1.zip && \\\n              curl -L -o pure-data.zip $PD_URL && \\\n              unzip pure-data.zip && \\\n              rm pure-data.zip && \\\n              mv pure-data-* pure-data\n          RUN make install PDINCLUDEDIR=./pure-data/src PDLIBDIR=./pd-cyclone extension=l_arm64\n          EOF\n\n      - name: Build Docker image and extract artifacts\n        run: |\n          docker buildx build --platform linux/arm64 -t pd-cyclone-arm64 . --load\n          container_id=$(docker create pd-cyclone-arm64)\n          docker cp \"$container_id\":/build/pd-cyclone ./pd-cyclone-arm64\n          docker rm \"$container_id\"\n\n      - name: Upload ARM64 Artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: cyclone-linux-arm64\n          path: ./pd-cyclone-arm64\n\n  Windows-Build:\n    runs-on: windows-latest\n    timeout-minutes: 25\n    steps:\n    - uses: actions/checkout@v3\n      with:\n        submodules: recursive\n        fetch-depth: 0\n\n    - uses: actions/setup-python@v4\n      with:\n        python-version: '3.10'\n\n    - name: \"Install mingw deps\"\n      uses: msys2/setup-msys2@v2\n      with:\n        install: make mingw-w64-x86_64-gcc mingw64/mingw-w64-x86_64-ntldd-git mingw-w64-x86_64-fluidsynth mingw64/mingw-w64-x86_64-cmake unzip curl\n        update: true\n\n    - name: Get Pd\n      shell: msys2 {0}\n      run: | \n        curl -L -o pure-data.zip http://msp.ucsd.edu/Software/pd-0.56-1.msw.zip\n        unzip pure-data.zip\n        rm pure-data.zip\n        rename pd-0.56-1 pure-data pd-0.56-1\n\n    - name: Build pd-cyclone\n      shell: msys2 {0}\n      run: |\n        make install PDDIR=./pure-data PDLIBDIR=./pd-cyclone extension=m_amd64\n        \n    - name: Upload Artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: cyclone-windows\n        path: ./pd-cyclone/cyclone/*\n\n  Mac-Intel:\n    runs-on: macos-15-intel\n    steps:\n    - uses: actions/checkout@v3\n      with:\n        submodules: recursive\n        fetch-depth: 0\n\n    - name: Downloads pd sources\n      run: |\n        curl -L -o pure-data.zip https://github.com/pure-data/pure-data/archive/refs/tags/0.56-1.zip\n        unzip pure-data.zip\n        rm pure-data.zip\n        mv pure-data-* pure-data\n\n    - name: Build pd-cyclone\n      run: |\n        make install PDLIBDIR=./pd-cyclone extension=d_amd64 PDINCLUDEDIR=./pure-data/src\n        \n    - name: Upload Artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: cyclone-mac-intel\n        path: ./pd-cyclone/cyclone/*\n\n  Mac-ARM:\n    runs-on: macos-latest\n    steps:\n    - uses: actions/checkout@v3\n      with:\n        submodules: recursive\n        fetch-depth: 0\n\n    - name: Downloads pd sources\n      run: |\n        curl -L -o pure-data.zip https://github.com/pure-data/pure-data/archive/refs/tags/0.56-1.zip\n        unzip pure-data.zip\n        rm pure-data.zip\n        mv pure-data-* pure-data\n\n    - name: Build pd-cyclone\n      run: |\n        make install PDLIBDIR=./pd-cyclone extension=d_amd64 PDINCLUDEDIR=./pure-data/src\n        \n    - name: Upload Artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: cyclone-mac-arm\n        path: ./pd-cyclone/cyclone/*\n",
+            "byteSize": 4744
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required (VERSION 3.0)\nproject (cyclone C)\n\noption(BUILD_SHARED_LIBS \"Build shared libraries\" ON)\noption(BUILD_SINGLE_LIBRARY \"Compile everything into one single library.\" OFF)\n\nset(PD_INCLUDE_DIR \"\" CACHE PATH \"Path to pure-data sources (this can be the pure-data/src folder in the sources of libpd)\")\nif (NOT PD_INCLUDE_DIR)\n    message(FATAL_ERROR \"Please provide a path to the pure-data source files.\")\nendif()\n\nset(PD_LIBRARY \"\" CACHE PATH \"Path to pure-data / libpd library (pd.lib or libpd.lib)\")\nif (NOT PD_LIBRARY)\n    message(FATAL_ERROR \"Please provide a path to the pure-data / libpd library.\")\nendif()\n\nif(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)\n    set(CMAKE_INSTALL_PREFIX \"${PROJECT_SOURCE_DIR}/libs\" CACHE PATH \"Installation path\" FORCE)\nendif()\n\nif (WIN32)\n    set(CMAKE_THREAD_LIBS_INIT CACHE PATH \"Path to pthreads library\")\n    set(PTHREADS_INCLUDE_DIR CACHE PATH \"Path to the pthreads library header files\")\n    # We need pthreads.\n    # Please provide the path to the pthreads library include path and\n    # the path to the pthread library by specifying the following arguments\n    # on the CMake command-line:\n    # -DCMAKE_THREAD_LIBS_INIT:PATH=<path to library, either MSVC (for example pthreadVC2.lib) or GNUC version>\n    # -DPTHREADS_INCLUDE_DIR:PATH=<path to the pthread header files>\n    if (NOT CMAKE_THREAD_LIBS_INIT OR NOT PTHREADS_INCLUDE_DIR)\n        message(FATAL_ERROR \"Please provide a path to the pthreads library and its headers.\")\n    endif()\n    set(CMAKE_THREAD_PREFER_PTHREAD ON)\nendif()\n\nif(WIN32)\n    # Use Windows APIs compatible with most versions\n    set(CMAKE_C_FLAGS  \"${CMAKE_C_FLAGS} -DWINVER=0x502 -DWIN32 -D_WIN32\")\nendif()\nif (MSVC)\n    set(CMAKE_C_FLAGS  \"${CMAKE_C_FLAGS} -DHAVE_STRUCT_TIMESPEC\")\n    add_definitions(\"/D_CRT_SECURE_NO_WARNINGS /wd4091 /wd4996\")\n    if(${CMAKE_SIZEOF_VOID_P} EQUAL 8)\n        # Select appropriate long int type on 64-bit Windows\n        set(CMAKE_C_FLAGS  \"${CMAKE_C_FLAGS} -DPD_LONGINTTYPE=\\\"long long\\\"\")\n    endif()\nelse()\n    add_definitions(-DHAVE_UNISTD_H=1)\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-int-to-pointer-cast -Wno-pointer-to-int-cast\")\n    set(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS} -ffast-math -funroll-loops -fomit-frame-pointer -O3\")\n    set(CMAKE_C_FLAGS_DEBUG \"${CMAKE_C_FLAGS} -g -O0\")\n    if(NOT APPLE)\n        set(CMAKE_SHARED_LINKER_FLAGS \"${CMAKE_SHARED_LINKER_FLAGS} -Wl,-Bsymbolic\")\n    endif()\nendif()\n\nset(CMAKE_POSITION_INDEPENDENT_CODE ON)\nset(CMAKE_MACOSX_RPATH ON)\n\nforeach (_BUILD_TYPE RELEASE DEBUG)\n    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${_BUILD_TYPE} ${CMAKE_INSTALL_PREFIX})\n    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${_BUILD_TYPE} ${CMAKE_INSTALL_PREFIX})\n    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${_BUILD_TYPE} ${CMAKE_INSTALL_PREFIX})\nendforeach()\n\ninclude_directories(${PD_INCLUDE_DIR})\ninclude_directories(${PTHREADS_INCLUDE_DIR})\ninclude_directories(shared)\n\nfind_package(Threads REQUIRED)\n\nset(CONTROL_CLASSES\n    accum\n    acos\n    anal\n    asin\n    bangbang\n    borax\n    bucket\n    cartopol\n    counter\n    cosh\n    cycle\n    decide\n    decode\n    flush\n    forward\n    fromsymbol\n    funnel\n    gate\n    histo\n    listfunnel\n    linedrive\n    maximum\n    mean\n    midiflush\n    midiformat\n    midiparse\n    minimum\n    next\n    onebang\n    past\n    peak\n    poltocar\n    sinh\n    spell\n    split\n    spray\n    sprintf\n    sustain\n    switch\n    tanh\n    togedge\n    trough\n    universal\n    unjoin\n    uzi\n    xbendin\n    xbendin2\n    xbendout\n    xbendout2\n    xnotein\n    xnoteout\n    zl\n    # new ones in cyclone 0.3\n    acosh\n    asinh\n    atanh\n    atodb\n    dbtoa\n    join\n    # FIXME loadmess needs sys_noloadbang\n    pong\n    pak\n    rdiv\n    rminus\n    round\n    scale\n\n    #GUI\n    comment\n\n    # classes with dependencies\n    capture\n    mtr\n    coll\n    tosymbol\n    append\n    clip\n    prepend\n    thresh\n    substitute\n    speedlim\n    match\n    iter\n    buddy\n    bondo\n    pv\n    prob\n    active\n    mousefilter\n    mousestate\n    offer\n    funbuff\n    drunk\n    urn\n    table\n    seq\n    grab\n)\n\nif (MSVC)\n    # Remove controls that are not compatible with MSVC\n    list(REMOVE_ITEM CONTROL_CLASSES\n    funbuff # needs POSIX libgen.h\n    round # needs alloca\n    pong # needs alloca\n    )\nendif(MSVC)\n\nset(SIGNAL_CLASSES\n    acos\n    acosh\n    allpass\n    asin\n    asinh\n    atan\n    atan2\n    atanh\n    average\n    avg\n    change\n    click\n    clip\n    cosh\n    cosx\n    count\n    comb\n    curve\n    cycle\n    delta\n    deltaclip\n    edge\n    line\n    lores\n    maximum\n    minimum\n    mstosamps\n    onepole\n    overdrive\n    peakamp\n    phasewrap\n    pink\n    pong\n    pow\n    rampsmooth\n    rand\n    reson\n    sampstoms\n    sinh\n    sinx\n    slide\n    snapshot\n    spike\n    svf\n    tanh\n    tanx\n    teeth\n    train\n    trapezoid\n    triangle\n    zerox\n    # new in cyclone 0.3\n    atodb\n    cross\n    dbtoa\n    degrade\n    downsamp\n    equals\n    greaterthan\n    greaterthaneq\n    lessthan\n    lessthaneq\n    modulo\n    notequals\n    phaseshift\n    rdiv\n    rminus\n    round\n    scale\n    thresh\n    trunc\n\n    # classes with dependencies\n    frameaccum\n    framedelta\n    capture\n    cartopol\n    delay\n    plusequals\n    minmax\n    poltocar\n    matrix\n    sah\n    gate\n    selector\n    kink\n    vectral\n    bitand\n    bitnot\n    bitor\n    bitsafe\n    bitshift\n    bitxor\n    # GUI\n    scope\n    buffir\n    lookup\n    index\n    peek\n    poke\n    record\n    wave\n    play\n)\n\nadd_library(cyclone_shared STATIC\n    shared/common/file.h\n    shared/common/file.c\n    shared/common/grow.h\n    shared/common/grow.c\n    shared/common/magicbit.h\n    shared/common/magicbit.c\n    shared/common/random.h\n    shared/common/random.c\n    shared/control/gui.h\n    shared/control/gui.c\n    shared/control/mifi.h\n    shared/control/mifi.c\n    shared/control/rand.h\n    shared/control/rand.c\n    shared/control/s_cycloneutf8.h\n    shared/control/s_cycloneutf8.c\n    shared/control/tree.h\n    shared/control/tree.c\n    shared/signal/cybuf.h\n    shared/signal/cybuf.c\n)\n\nlink_libraries(${PD_LIBRARY})\nlink_libraries(${CMAKE_THREAD_LIBS_INIT})\nlink_libraries(cyclone_shared)\n\n# Add main cyclone library\n\nset(SETUP_DECLS \"\")\nset(SETUP_CALLS \"\")\nif(BUILD_SINGLE_LIBRARY)\n    string(APPEND SETUP_DECLS \"// control classes\\n\\n\")\n    string(APPEND SETUP_CALLS \"    // control classes\\n\\n\")\n    foreach(NAME ${CONTROL_CLASSES})\n        string(APPEND SETUP_DECLS \"void ${NAME}_setup();\\n\")\n        string(APPEND SETUP_CALLS \"    ${NAME}_setup();\\n\")\n    endforeach(NAME)\n    string(APPEND SETUP_DECLS \"\\n// signal classes\\n\\n\")\n    string(APPEND SETUP_CALLS \"\\n    // signal classes\\n\\n\")\n    foreach(NAME ${SIGNAL_CLASSES})\n        string(APPEND SETUP_DECLS \"void ${NAME}_tilde_setup();\\n\")\n        string(APPEND SETUP_CALLS \"    ${NAME}_tilde_setup();\\n\")\n    endforeach(NAME)\nendif(BUILD_SINGLE_LIBRARY)\n\nconfigure_file(cyclone_objects/binaries/single_lib.c.in\n    ${CMAKE_CURRENT_BINARY_DIR}/cyclone_objects/binaries/single_lib.c)\n\nadd_library(cyclone cyclone_objects/binaries/cyclone_lib.c\n    ${CMAKE_CURRENT_BINARY_DIR}/cyclone_objects/binaries/single_lib.c\n)\n\n# Add libraries for objects\n\nif(BUILD_SHARED_LIBS AND NOT BUILD_SINGLE_LIBRARY)\n    set(LIB_BUILD_MODE SHARED)\nelse()\n    set(LIB_BUILD_MODE STATIC)\nendif()\n\nif(BUILD_SINGLE_LIBRARY)\n    add_definitions(-DCYCLONE_SINGLE_LIBRARY=1)\nendif()\n\nforeach(NAME ${CONTROL_CLASSES})\n    add_library(${NAME} ${LIB_BUILD_MODE} cyclone_objects/binaries/control/${NAME}.c)\nendforeach(NAME)\n\nforeach(NAME ${SIGNAL_CLASSES})\n    add_library(signal_${NAME} ${LIB_BUILD_MODE} cyclone_objects/binaries/audio/${NAME}.c)\n    set_target_properties(signal_${NAME} PROPERTIES OUTPUT_NAME ${NAME}~)\nendforeach(NAME)\n\n# Link objects to main library if building a single library\n\nif(BUILD_SINGLE_LIBRARY)\n    foreach(NAME ${CONTROL_CLASSES})\n        target_link_libraries(cyclone ${NAME})\n    endforeach(NAME)\n    foreach(NAME ${SIGNAL_CLASSES})\n        target_link_libraries(cyclone signal_${NAME})\n    endforeach(NAME)\nendif(BUILD_SINGLE_LIBRARY)\n\n# Install\n\ninstall(DIRECTORY\n    cyclone_objects/abstractions/\n    documentation/help_files/\n    documentation/extra_files/\n    DESTINATION .\n    FILES_MATCHING PATTERN \"*.pd\"\n)\n\ninstall(FILES\n    LICENSE.txt\n    README.pdf\n    DESTINATION .\n)\n\nif (MINGW)\n    # pthreadGC-3.dll is required for Windows installation. It can be found in\n    # the MinGW directory (usually C:\\MinGW\\bin) directory and should be\n    # copied to the current directory before installation or packaging.\n\n    install(FILES\n        maintenance/windows_dll/pthreadGC-3.dll\n        maintenance/windows_dll/libgcc_s_dw2-1.dll\n        DESTINATION .\n    )\nendif(MINGW)\n\n# Install upper case aliases on Linux\nif(UNIX AND NOT APPLE)\n    if(NOT IS_ABSOLUTE ${CMAKE_INSTALL_PREFIX})\n        set(CMAKE_INSTALL_PREFIX \"${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_INSTALL_PREFIX}\")\n    endif()\n\n    macro(create_symlinks old new)\n        if (NOT BUILD_SINGLE_LIBRARY)\n            install(CODE \"execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink \\\n                ${CMAKE_INSTALL_PREFIX}/lib${old}${CMAKE_DEBUG_POSTFIX}.so \\\n                ${CMAKE_INSTALL_PREFIX}/lib${new}${CMAKE_DEBUG_POSTFIX}.so)\")\n        endif()\n        install(CODE \"execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink \\\n            ${CMAKE_INSTALL_PREFIX}/${old}-help.pd ${CMAKE_INSTALL_PREFIX}/${new}-help.pd)\")\n    endmacro()\n\n    create_symlinks(append Append)\n    create_symlinks(bucket Bucket)\n    create_symlinks(clip Clip)\n    create_symlinks(decode Decode)\n    create_symlinks(histo Histo)\n    create_symlinks(mousestate MouseState)\n    create_symlinks(peak Peak)\n    create_symlinks(table Table)\n    create_symlinks(togedge TogEdge)\n    create_symlinks(trough Trough)\n    create_symlinks(uzi Uzi)\n\n    create_symlinks(clip~ Clip~)\n    create_symlinks(line~ Line~)\n    create_symlinks(scope~ Scope~)\n    create_symlinks(snapshot~ Snapshot~)\nendif(UNIX AND NOT APPLE)\n",
+      "byteSize": 9968
+    }
+  }
+}

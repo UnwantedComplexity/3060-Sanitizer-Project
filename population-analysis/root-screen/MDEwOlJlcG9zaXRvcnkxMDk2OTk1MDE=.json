@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDk2OTk1MDE=",
+    "nameWithOwner": "openv/vcontrold",
+    "url": "https://github.com/openv/vcontrold",
+    "stargazerCount": 131,
+    "pushedAt": "2026-11-04T15:38:33Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "f66b465c75f5044dd615cf773b69a93a8921fc89",
+        "tree": {
+          "oid": "b35a1647b34d7deb9d7700ca3737d61073c55543"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1a405a929b218a38dc4fccc8729b5b82369ffd8d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bcab4a3a98a8123ae642fd5a708c2eeb28891810"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "b80c6051161c31ac986a1e43679ad114042a1b97"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "LICENSES",
+          "type": "tree",
+          "oid": "b52c0ebc3075fd40dd6aed6361e149f5dcbc8499"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "31fd5c6be9473a557768a502057e25f5ef0847bc"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "195706c9db8ec5cdca73713f5c97606d9d2b08dc"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "8f7574b54adc063ed6409f0feaa386eb1650326c"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "756d80bf93bda9d6a81cc2529df177bd24c8ab2b"
+        },
+        {
+          "name": "xml",
+          "type": "tree",
+          "oid": "61abcc7922745ad561bb616237fdc561d4e760e0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "5723756557aab1a925429c17374794be002c09b4",
+          "object": {
+            "text": "name: BuildAll\n\non:\n  push:\n    tags:\n    - v[0-9]+.[0-9]+.[0-9]+\n  workflow_dispatch:\n\njobs:\n  build_linux_rpi:\n    name: Build for Raspberry Pi on RaspiOs\n    uses: ./.github/workflows/build_linux_rpi.yml\n    with:\n      target: raspios_lite:latest\n      artifact_archive: artifacts-build_rpi\n\n  build_linux_rpi64:\n    name: Build for arm64 Raspberry Pi on RaspiOs\n    uses: ./.github/workflows/build_linux_rpi.yml\n    with:\n      target: raspios_lite_arm64:latest\n      artifact_archive: artifacts-build_rpi64\n\n  build_linux:\n    name: Build for Linux (default)\n    uses: ./.github/workflows/build_linux.yml\n    with:\n      artifact_archive: artifacts-build_linux\n\n  build_cygwin_x86_64:\n    name: Build for Windows with Cygwin (x86_64)\n    uses: ./.github/workflows/build_windows_cygwin.yml\n    with:\n      platform: x86_64\n      artifact_archive: artifacts-build_cygwin_x86_64\n\n  upload:\n    needs: [build_linux_rpi, build_linux, build_linux_rpi64, build_cygwin_x86_64]\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      - name: Hack around https://github.com/actions/checkout/issues/290\n        run: |\n          git fetch --tags --force\n\n      - name: Get Linux RPi build\n        uses: actions/download-artifact@v4\n        with:\n          name: artifacts-build_rpi\n          path: artifacts\n\n      - name: Get Linux RPi arm64 build\n        uses: actions/download-artifact@v4\n        with:\n          name: artifacts-build_rpi64\n          path: artifacts\n\n      - name: Get Linux build\n        uses: actions/download-artifact@v4\n        with:\n          name: artifacts-build_linux\n          path: artifacts\n\n      - name: Get Cygwin (x86_64) build\n        uses: actions/download-artifact@v4\n        with:\n          name: artifacts-build_cygwin_x86_64\n          path: artifacts\n\n      - name: Sum files\n        run: |\n          for FILE in artifacts/* ; do md5sum ${FILE} > ${FILE}.md5sum ; sha256sum ${FILE} > ${FILE}.sha256sum ; done\n          ls -laF artifacts/\n\n      - name: Release\n        if: ${{startsWith(github.ref, 'refs/tags/')}}\n        uses: ncipollo/release-action@58ae73b360456532aafd58ee170c045abbeaee37\n        with:\n          artifacts: \"artifacts/*\"\n          allowUpdates: true\n          generateReleaseNotes: true\n          omitDraftDuringUpdate: true\n",
+            "byteSize": 2382
+          }
+        },
+        {
+          "name": "build_linux.yml",
+          "type": "blob",
+          "oid": "3cbcd3afa082875acfa6c06a414b852edbbf4310",
+          "object": {
+            "text": "name: Builds for Linux\n\non:\n  workflow_call:\n    inputs:\n      artifact_archive:\n        required: true\n        type: string\n  workflow_dispatch:\n    inputs:\n      artifact_archive:\n        required: true\n        type: string\n        default: artifacts-build_linux\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n         fetch-depth: 0\n    - name: Hack around https://github.com/actions/checkout/issues/290\n      run: |\n        git fetch --tags --force\n\n    - name: Build on Ubuntu Linux\n      run: |\n        sudo apt-get update -y --allow-releaseinfo-change\n        sudo apt-get install -y build-essential git cmake libxml2-dev python3-docutils zip checkinstall\n        mkdir build\n        cmake -S . -B ./build  -DCMAKE_C_FLAGS=\"-Wall\" -DCMAKE_VERBOSE_MAKEFILE=ON\n        cmake --build ./build\n\n    - name: Set env vars\n      run: |\n        ARCH=\"$(dpkg --print-architecture)\"\n        echo \"ARCH=${ARCH}\">> ${GITHUB_ENV}\n        BUILD_DIR=\"./build\"\n        echo \"BUILD_DIR=${BUILD_DIR}\" >> ${GITHUB_ENV}\n        VERSION=$(sed -n -e '/^#define VERSION /{s/#define VERSION \"\\(.*\\)\"/\\1/;s/unknown/'\"$(date +0.0.%Y%m%d)\"'/g;p}' ${BUILD_DIR}/version.h)\n        echo \"VERSION=${VERSION}\" >> ${GITHUB_ENV}\n        GH_REPO=$(echo -n \"${GITHUB_REPOSITORY}\" | cut -d \"/\" -f 2)\n        echo \"GH_REPO=${GH_REPO}\" >> ${GITHUB_ENV}\n        GH_USER=$(echo -n \"${GITHUB_REPOSITORY}\" | cut -d \"/\" -f 1)\n        echo \"GH_USER=${GH_USER}\" >> ${GITHUB_ENV}\n        DEPLOYFILEPREFIX=\"${GH_REPO}_${VERSION}\"\n        echo DEPLOYFILEPREFIX=\"${DEPLOYFILEPREFIX}\" >> ${GITHUB_ENV}\n        DEPLOYFILEPREFIX_BIN=\"${DEPLOYFILEPREFIX}-${GITHUB_RUN_NUMBER}_${ARCH}\"\n        echo DEPLOYFILEPREFIX_BIN=\"${DEPLOYFILEPREFIX_BIN}\" >> ${GITHUB_ENV}\n        cat ${GITHUB_ENV}\n\n    - name: Checkinstall deb package creation\n      run: |\n        sudo checkinstall --strip=no --install=no --pkgname=\"${GH_REPO}\" --pkgversion=\"${VERSION}\" --pkgrelease=${GITHUB_RUN_NUMBER} --arch=\"${ARCH}\" --maintainer=\"${GH_USER}@GitHub\" --pkgsource=\"https://github.com/${GH_USER}/${GH_REPO}/releases/download/v${VERSION}/${DEPLOYFILEPREFIX}.orig.tar.gz\" --pkgaltsource=\"https://github.com/${GH_USER}/${GH_REPO}/\" --pkglicense=\"GPLv3\" --pakdir=./build/ -D -y cmake --build ./build/ --target install\n\n    - name: Collect files\n      run: |\n        sudo chown -R $USER:$USER ./build/\n        for FILE in ./build/doc/man/*.1 ; do gzip ${FILE} ; done\n        zip -j ./build/${DEPLOYFILEPREFIX_BIN}.zip ./build/vcontrold ./build/vclient ./build/doc/man/vcontrold.1.gz ./build/doc/man/vclient.1.gz COPYING README.md\n\n    - name: Archive Source\n      # this is just to provide a *.orig.tar.gz source archive as it is tradition for Debian packages\n      # TODO: Use .gitattributes to set export-ignore instead of tar --delete\n      run: |\n        git archive --prefix \"${GH_REPO}-${VERSION}/\" -o \"./build/${DEPLOYFILEPREFIX}.orig.tar\" ${GITHUB_SHA}\n        tar -rf \"./build/${DEPLOYFILEPREFIX}.orig.tar\" --owner=root --group=root --transform=\"s#^.*build/#${GH_REPO}-${VERSION}/src/#\" ./build/version.h\n        tar --delete -f \"./build/${DEPLOYFILEPREFIX}.orig.tar\" --wildcards \"${GH_REPO}-${VERSION}/.*\"\n        gzip --best \"./build/${DEPLOYFILEPREFIX}.orig.tar\"\n        tar tzvf \"./build/${DEPLOYFILEPREFIX}.orig.tar.gz\" --force-local\n\n    - name: Collect files 2\n      run: |\n        mkdir artifact-upload\n        mv ./build/*.zip ./build/*.deb ./build/*.tar.gz ./artifact-upload/\n        ls -laF ./artifact-upload/\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: ${{ inputs.artifact_archive }}\n        path: |\n           artifact-upload/*\n        if-no-files-found: error",
+            "byteSize": 3730
+          }
+        },
+        {
+          "name": "build_linux_rpi.yml",
+          "type": "blob",
+          "oid": "6e438d809db2c5965405c9661ad227042376d9c1",
+          "object": {
+            "text": "name: Builds for RPi on RaspiOS\n\non:\n  workflow_call:\n    inputs:\n      target:\n        description: 'RPi base_image target'\n        # see https://github.com/pguyot/arm-runner-action\n        required: true\n        default: 'raspios_lite:latest'\n        type: string\n        # type: choice\n        # options:\n        # - raspios_lite:latest\n        # - raspios_lite_arm64:latest\n        # - raspi_1_bullseye:20220121\n      artifact_archive:\n        required: true\n        type: string\n  workflow_dispatch:\n    inputs:\n      target:\n        description: 'RPi base_image target'\n        # see https://github.com/pguyot/arm-runner-action\n        required: true\n        default: 'raspios_lite:latest'\n        type: choice\n        options:\n        - raspios_lite:latest\n        - raspios_lite_arm64:latest\n        - raspi_1_bullseye:20220121\n      artifact_archive:\n        required: true\n        type: string\n        default: artifacts-build_raspios\n\njobs:\n  build:\n    runs-on: ubuntu-22.04\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n         fetch-depth: 0\n    - name: Hack around https://github.com/actions/checkout/issues/290\n      run: |\n        git fetch --tags --force\n\n    - name: Install newer e2fsprogs\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y build-essential wget\n\n        wget https://kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.0/e2fsprogs-1.47.0.tar.xz\n\n        tar -xf e2fsprogs-1.47.0.tar.xz\n        cd e2fsprogs-1.47.0\n\n        ./configure\n        make -j\"$(nproc)\"\n        sudo make install\n\n        e2fsck -V\n\n    - name: Build on RaspiOs\n      uses: pguyot/arm-runner-action@v2.6.5\n      with:\n        image_additional_mb: 1024\n        base_image: ${{ inputs.target }}\n        copy_artifact_path: build\n        import_github_env: true\n        commands: |\n            apt-get update -y --allow-releaseinfo-change\n            apt-get install -y build-essential git cmake libxml2-dev python3-docutils zip checkinstall\n            mkdir build\n            cmake -S . -B ./build  -DCMAKE_C_FLAGS=\"-Wall\" -DCMAKE_VERBOSE_MAKEFILE=ON\n            cmake --build ./build\n            ARCH=\"$(dpkg --print-architecture)\"\n            echo \"ARCH=${ARCH}\" > ./build/env\n            BUILD_DIR=\"./build\"\n            echo \"BUILD_DIR=${BUILD_DIR}\" >> ./build/env\n            VERSION=$(sed -n -e '/^#define VERSION /{s/#define VERSION \"\\(.*\\)\"/\\1/;s/unknown/'\"$(date +0.0.%Y%m%d)\"'/g;p}' ${BUILD_DIR}/version.h)\n            echo \"VERSION=${VERSION}\" >> ./build/env\n            GH_REPO=$(echo -n \"${GITHUB_REPOSITORY}\" | cut -d \"/\" -f 2)\n            echo \"GH_REPO=${GH_REPO}\" >> ./build/env\n            GH_USER=$(echo -n \"${GITHUB_REPOSITORY}\" | cut -d \"/\" -f 1)\n            echo \"GH_USER=${GH_USER}\" >> ./build/env\n            DEPLOYFILEPREFIX=\"${GH_REPO}_${VERSION}\"\n            echo DEPLOYFILEPREFIX=\"${DEPLOYFILEPREFIX}\" >> ./build/env\n            DEPLOYFILEPREFIX_BIN=\"${DEPLOYFILEPREFIX}-${GITHUB_RUN_NUMBER}_${ARCH}\"\n            echo DEPLOYFILEPREFIX_BIN=\"${DEPLOYFILEPREFIX_BIN}\" >> ./build/env\n            # Make sure the install destinations exist before checkinstall monitors install\n            sudo mkdir -p /usr/share/man/man1 /usr/sbin /usr/bin\n            # checkinstall re-runs the build as root; without this, git refuses\n            # the repository (dubious ownership) and a build is regenerated\n            sudo git config --global --add safe.directory /vcontrold\n            # --fstrans=no disables installwatch's filesystem translation sandbox\n            sudo checkinstall --fstrans=no --strip=no --install=no --pkgname=\"${GH_REPO}\" --pkgversion=\"${VERSION}\" --pkgrelease=${GITHUB_RUN_NUMBER} --arch=\"${ARCH}\" --maintainer=\"${GH_USER}@GitHub\" --pkgsource=\"https://github.com/${GH_USER}/${GH_REPO}/releases/download/v${VERSION}/${DEPLOYFILEPREFIX}.orig.tar.gz\" --pkgaltsource=\"https://github.com/${GH_USER}/${GH_REPO}/\" --pkglicense=\"GPLv3\" --pakdir=./build/ -D -y cmake --build ./build/ --target install\n\n    - name: Set env vars\n      run: |\n        source ./build/env\n        cat ./build/env >> ${GITHUB_ENV}\n        cat ${GITHUB_ENV}\n\n    - name: Collect files\n      run: |\n        sudo chown -R $USER:$USER ./build/\n        for FILE in ./build/doc/man/*.1 ; do gzip ${FILE} ; done\n        zip -j ./build/${DEPLOYFILEPREFIX_BIN}.zip ./build/vcontrold ./build/vclient ./build/doc/man/vcontrold.1.gz ./build/doc/man/vclient.1.gz COPYING README.md\n        dpkg --info \"./build/${DEPLOYFILEPREFIX_BIN}.deb\"\n        dpkg --contents \"./build/${DEPLOYFILEPREFIX_BIN}.deb\"\n        mkdir artifact-upload\n        mv ./build/*.zip ./build/*.deb ./artifact-upload/\n        ls -laF ./artifact-upload/\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: ${{ inputs.artifact_archive }}\n        path: |\n           artifact-upload/*\n        if-no-files-found: error\n",
+            "byteSize": 4890
+          }
+        },
+        {
+          "name": "build_windows_cygwin.yml",
+          "type": "blob",
+          "oid": "e89578d78a9b6496626c1e33e4bbc3264e486d53",
+          "object": {
+            "text": "name: Builds for Windows with Cygwin\n\non:\n  workflow_call:\n    inputs:\n      platform:\n        required: true\n        type: string\n      artifact_archive:\n        required: true\n        type: string\n  workflow_dispatch:\n    inputs:\n      platform:\n        description: 'Cygwin platform'\n        required: true\n        default: 'x86_64'\n        type: choice\n        options:\n        - x86_64\n      artifact_archive:\n        required: true\n        type: string\n        default: artifacts-build_cygwin\nenv:\n  #CYGWIN_NOWINPATH: 1\n  CHERE_INVOKING: 1\n\njobs:\n  build:\n    runs-on: windows-latest\n    defaults:\n      run:\n        shell: C:\\cygwin\\bin\\bash.exe --login --norc -eo pipefail -o igncr '{0}'\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n         fetch-depth: 0\n    - name: Hack around https://github.com/actions/checkout/issues/290\n      shell: powershell\n      run: |\n        git fetch --tags --force\n\n    - name: Prepare environment\n      shell: bash\n      run: |\n        git config --global core.autocrlf input\n\n    - name: Install Cygwin environment\n      uses: cygwin/cygwin-install-action@v4\n      with:\n        platform: ${{ inputs.platform }}\n        packages: cygwin-devel,make,git,gcc-core,libxml2,libxml2-devel,cmake,p7zip,libiconv,libiconv-devel,python3-docutils\n\n    - name: Cmake configure\n      env:\n        CYGWIN_NOWINPATH: 1\n      run: |\n        export PATH=/usr/bin:$(cygpath ${SYSTEMROOT})/system32\n        git config --global core.autocrlf input\n        mkdir build\n        cmake -S . -B ./build  -DCMAKE_C_FLAGS=\"-Wall\" -DCMAKE_VERBOSE_MAKEFILE=ON -DMANPAGES=ON\n        ls -laF build\n\n    - name: Cmake build\n      env:\n        CYGWIN_NOWINPATH: 1\n      run: |\n        export PATH=/usr/bin:$(cygpath ${SYSTEMROOT})/system32\n        git config --global --add safe.directory $(pwd)\n        cmake --build build\n        ls -laF build\n\n    - name: Set env vars\n      run: |\n        ARCH=\"${{inputs.platform}}\"\n        echo \"ARCH=${ARCH}\" >> ${GITHUB_ENV}\n        BUILD_DIR=\"./build\"\n        echo \"BUILD_DIR=${BUILD_DIR}\" >> ${GITHUB_ENV}\n        VERSION=$(sed -n -e '/^#define VERSION /{s/#define VERSION \"\\(.*\\)\"/\\1/;s/unknown/'\"$(date +0.0.%Y%m%d)\"'/g;p}' ${BUILD_DIR}/version.h)\n        echo \"VERSION=${VERSION}\" >> ${GITHUB_ENV}\n        GH_REPO=$(echo -n \"${GITHUB_REPOSITORY}\" | cut -d \"/\" -f 2)\n        echo \"GH_REPO=${GH_REPO}\" >> ${GITHUB_ENV}\n        GH_USER=$(echo -n \"${GITHUB_REPOSITORY}\" | cut -d \"/\" -f 1)\n        echo \"GH_USER=${GH_USER}\" >> ./build/env\n        DEPLOYFILEPREFIX=\"${GH_REPO}_${VERSION}\"\n        echo DEPLOYFILEPREFIX=\"${DEPLOYFILEPREFIX}\" >> ${GITHUB_ENV}\n        DEPLOYFILEPREFIX_BIN=\"${DEPLOYFILEPREFIX}-${GITHUB_RUN_NUMBER}_${ARCH}\"\n        echo DEPLOYFILEPREFIX_BIN=\"${DEPLOYFILEPREFIX_BIN}\" >> ${GITHUB_ENV}\n        cat ${GITHUB_ENV}\n\n    - name: Collect files\n      run: |\n        mkdir artifact-upload\n        echo ${VERSION} > ./build/VERSION\n        cd ./build && cp ../COPYING ../README.md . && 7z a ../artifact-upload/vcontrold_$(echo -n ${VERSION} | sed -e s/^v//)-${GITHUB_RUN_NUMBER}-cygwin_${ARCH}.zip *.exe COPYING VERSION README.md\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: ${{ inputs.artifact_archive }}\n        path: |\n           artifact-upload/*\n        if-no-files-found: error\n\n    - name: Cleanup\n      shell: powershell\n      # this prevents the intrinsic \"Post Checkout\" step from accessing git.exe from Cygwin\n      run: Rename-Item C:\\cygwin\\bin\\git.exe cygwin_git.exe\n",
+            "byteSize": 3534
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "a02815cc92ac933fd71cd0d3da1aa9964626aa8d",
+          "object": {
+            "text": "name: \"CodeQL\"\n\non:\n  push:\n  #  branches: [ \"master\", \"main\" ]\n  pull_request:\n  #  # The branches below must be a subset of the branches above\n  #  branches: [ \"master\", \"main\" ]\n  #schedule:\n  #  - cron: '15 20 * * 2'\n  workflow_dispatch:\n\njobs:\n  analyze:\n    name: Analyze\n    runs-on: ubuntu-latest\n    permissions:\n      actions: read\n      contents: read\n      security-events: write\n\n    strategy:\n      fail-fast: false\n      matrix:\n        language: [ 'cpp' ]\n        # CodeQL supports [ 'cpp', 'csharp', 'go', 'java', 'javascript', 'python', 'ruby' ]\n        # Learn more about CodeQL language support at https://aka.ms/codeql-docs/language-support\n\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 0\n    - name: Hack around https://github.com/actions/checkout/issues/290\n      run: |\n        git fetch --tags --force\n\n    - name: Installing needed dependencies\n      run: |\n          sudo apt-get install -y -qq libxml2-dev python3-docutils\n\n    # Initializes the CodeQL tools for scanning.\n    - name: Initialize CodeQL\n      uses: github/codeql-action/init@v3\n      with:\n        languages: ${{ matrix.language }}\n\n    - name: Build Application\n      run: |\n        mkdir build\n        cmake -S . -B build -DVSIM=ON -DMANPAGES=ON -DCMAKE_VERBOSE_MAKEFILE=ON\n        cmake --build build\n\n    - name: Perform CodeQL Analysis\n      uses: github/codeql-action/analyze@v3\n",
+            "byteSize": 1442
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "6d907cc7c6574cdd99f3d3a7ff82d9cd6af5bc28",
+          "object": {
+            "text": "name: Test Workflow\n# This workflow is just for testing techniques in GitHub Actions workflows\n# it is not part of the CI or CD of this repository\n\non:\n  push:\n    branches:\n    - 'test*'\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n         fetch-depth: 0\n    - name: Hack around https://github.com/actions/checkout/issues/290\n      run: |\n        git fetch --tags --force\n\n    - name: Some git info\n      run: |\n        git pull\n        git show-ref -d\n\n    - name: Build on Ubuntu Linux\n      run: |\n        sudo apt-get install -y build-essential git cmake libxml2-dev python3-docutils zip checkinstall\n        mkdir build\n        cmake -S . -B ./build  -DCMAKE_C_FLAGS=\"-Wall\" -DCMAKE_VERBOSE_MAKEFILE=ON -DVSIM=ON\n        cmake --build ./build\n\n    - name: Set env vars\n      run: |\n        ARCH=\"$(dpkg --print-architecture)\"\n        echo \"ARCH=${ARCH}\">> ${GITHUB_ENV}\n        BUILD_DIR=\"./build\"\n        echo \"BUILD_DIR=${BUILD_DIR}\" >> ${GITHUB_ENV}\n        VERSION=$(sed -n -e '/^#define VERSION /{s/#define VERSION \"\\(.*\\)\"/\\1/;s/unknown/'\"$(date +0.0.%Y%m%d)\"'/g;p}' ${BUILD_DIR}/version.h)\n        echo \"VERSION=${VERSION}\" >> ${GITHUB_ENV}\n        GH_REPO=$(echo -n \"${GITHUB_REPOSITORY}\" | cut -d \"/\" -f 2)\n        echo \"GH_REPO=${GH_REPO}\" >> ${GITHUB_ENV}\n        GH_USER=$(echo -n \"${GITHUB_REPOSITORY}\" | cut -d \"/\" -f 1)\n        echo \"GH_USER=${GH_USER}\" >> ./build/env\n        DEPLOYFILEPREFIX=\"${GH_REPO}_${VERSION}\"\n        echo DEPLOYFILEPREFIX=\"${DEPLOYFILEPREFIX}\" >> ${GITHUB_ENV}\n        DEPLOYFILEPREFIX_BIN=\"${DEPLOYFILEPREFIX}-${GITHUB_RUN_NUMBER}_${ARCH}\"\n        echo DEPLOYFILEPREFIX_BIN=\"${DEPLOYFILEPREFIX_BIN}\" >> ${GITHUB_ENV}\n        printenv\n        git describe --tags --always --dirty\n        cat ${GITHUB_ENV}\n\n    - name: Collect files\n      run: |\n        PRIMARY_GROUP=$(id -g)\n        sudo chown -R ${USER}:$(PRIMARY_GROUP) ./build/\n        mkdir artifacts\n        for FILE in vcontrold vclient vsim version.h ; do cp -af ./build/${FILE} ./artifacts/ ; done\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        path: |\n           artifacts/*\n        if-no-files-found: error\n",
+            "byteSize": 2254
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# SPDX-FileCopyrightText: 2017-2026 Tobias Leupold <tl@stonemx.de>\n#\n# SPDX-License-Identifier: BSD-3-Clause\n\ncmake_minimum_required(VERSION 3.22.0)\nproject(vcontrold C)\n\nif(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)\n    # CMAKE_INSTALL_PREFIX defaults to /usr/local, but it should go to /usr\n    set(CMAKE_INSTALL_PREFIX /usr)\nendif()\n\noption(MANPAGES \"Build man pages via rst2man\" ON)\noption(VCLIENT \"Build the vclient helper program (for communication with vcontrold)\" ON)\noption(VSIM \"Build the vsim helper program (for development and testing purposes)\" OFF)\n\n# additional define to compile on macOS Catalina by hmueller01\nif (APPLE)\n    set (CMAKE_C_FLAGS \"-D_DARWIN_C_SOURCE ${CMAKE_C_FLAGS}\")\nendif (APPLE)\n\nfind_package(LibXml2 REQUIRED)\n\nif(MANPAGES)\n    find_program(RST2MAN NAMES rst2man rst2man.py)\n    if(RST2MAN)\n        message(STATUS \"Found rst2man: ${RST2MAN}\")\n    else()\n        message(FATAL_ERROR \"Could not find a rst2man executable. Either set the \\\"MANPAGES\\\" \"\n                            \"option to \\\"OFF\\\" (via cmake -DMANPAGES=OFF) or install Python's \"\n                            \"Docutils (cf. http://docutils.sourceforge.net/).\")\n    endif()\nendif()\n\nadd_custom_target(\n    UpdateVersion ALL\n    COMMAND ${CMAKE_COMMAND}\n        -DBASE_DIR=${CMAKE_CURRENT_SOURCE_DIR}\n        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}\n        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/UpdateVersion.cmake\n    COMMENT \"Updating version header.\"\n    BYPRODUCTS ${CMAKE_BINARY_DIR}/version.h\n)\ninclude_directories(${CMAKE_BINARY_DIR})\n\nadd_definitions(-D_XOPEN_SOURCE=700)\n\ninclude_directories(\n    ${LIBXML2_INCLUDE_DIR}\n)\n\nset(vcontrold_SRCS\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/io.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/common.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/xmlconfig.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/parser.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/socket.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/semaphore.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/framer.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/unit.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/arithmetic.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/vcontrold.c\n)\n\nset(vclient_SRCS\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/common.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/socket.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/io.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/client.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/vclient.c\n)\n\nset(vsim_SRCS\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/socket.c\n    ${CMAKE_CURRENT_SOURCE_DIR}/src/vsim.c\n)\n\n\nfind_package(Threads)\nset(LIBS\n    ${LIBS}\n    ${LIBXML2_LIBRARIES}\n    ${CMAKE_THREAD_LIBS_INIT}\n    ${CMAKE_DL_LIBS}\n)\n\nadd_executable(vcontrold ${vcontrold_SRCS})\ntarget_link_libraries(vcontrold ${LIBS})\nadd_dependencies(vcontrold UpdateVersion)\n\nif(VCLIENT)\n    add_executable(vclient ${vclient_SRCS})\n    add_dependencies(vclient UpdateVersion)\nendif()\n\nif(VSIM)\n    add_executable(vsim ${vsim_SRCS})\n    add_dependencies(vsim UpdateVersion)\nendif()\n\nif(MANPAGES)\n    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/doc/man)\nendif()\n\ninstall(TARGETS vcontrold DESTINATION ${CMAKE_INSTALL_PREFIX}/sbin)\nif(VCLIENT)\n    install(TARGETS vclient DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)\nendif()\nif(VSIM)\n    install(TARGETS vsim DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)\nendif()\n",
+      "byteSize": 3235
+    }
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMjQ3MjkwODc=",
+    "nameWithOwner": "tinygs/tinyGS",
+    "url": "https://github.com/tinygs/tinyGS",
+    "stargazerCount": 1493,
+    "pushedAt": "2026-10-27T22:17:06Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "0890fb1c73dd29e5a88972d1d59348e4c8c7122e",
+        "tree": {
+          "oid": "73fc22e5a514d09a46c0007ef09ebd389adcf130"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "84de234221ac86b98c1396bf9e6fbe5d68439c9e"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1ab01333075b1c47d397fd1e8e931c154b0afd06"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "94aa1aecf8929945c299694cf1fa67585c92e3b1"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "7c486f183c3cefc46ffae9d5768b04f61ab068b7"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "49bf35710bab0393f4a9044dfd608b3d8e652e70"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5959d8cc377408951a84315ece528b22daa286dc"
+        },
+        {
+          "name": "default.csv",
+          "type": "blob",
+          "oid": "6f68ce16feca7408caaf580d6e1fb80a1a60aab8"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "35ea19d33866a1b6eaf5d69aa605b89d110a6c48"
+        },
+        {
+          "name": "git_rev_macro.py",
+          "type": "blob",
+          "oid": "ee580303b564b0aa306fe3cb68a4000b0a703af4"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "9f94c5c99bdc8b1b4653be7583132b4f54ec2b2f"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "e6fb04ee61e7d0c3868c950e07d2444903952e3a"
+        },
+        {
+          "name": "merge.bat",
+          "type": "blob",
+          "oid": "aa68367935c65a42db4b680ea3fe53b1cac989c4"
+        },
+        {
+          "name": "merge.sh",
+          "type": "blob",
+          "oid": "cff8d06f2e1ff4ba3f0b50a9ffaf5a1a19dfb8e3"
+        },
+        {
+          "name": "platformio.ini",
+          "type": "blob",
+          "oid": "a4809b8d6ac97beace4fa01cfcbc857199d094fc"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "041d8e00360c021bcd26b983c9d20ed660cf4896"
+        },
+        {
+          "name": "tinyGS",
+          "type": "tree",
+          "oid": "f03f3eff991df04c6f86c5b9720ae4da90b9cf72"
+        },
+        {
+          "name": "tinygs_4M_partition_table.csv",
+          "type": "blob",
+          "oid": "177c7dcb76e53158599b630dd12db69e663d2488"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-platformio.yml",
+          "type": "blob",
+          "oid": "894eaa03d17a2ac24c04b23dfcd809a448eaf9ce",
+          "object": {
+            "text": "name: Build Firmware\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n\njobs:\n  build:\n\n    runs-on: ubuntu-latest\n\n    strategy:\n      fail-fast: false\n      matrix:\n        env: [ESP32, ESP32-S3, ESP32-C3]\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n      - name: Cache pip\n        uses: actions/cache@v5\n        with:\n          path: ~/.cache/pip\n          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}\n          restore-keys: |\n            ${{ runner.os }}-pip-\n      - name: Cache PlatformIO\n        uses: actions/cache@v5\n        with:\n          path: ~/.platformio\n          key: ${{ runner.os }}-platformio-${{ hashFiles('platformio.ini') }}\n      - name: Set up Python\n        uses: actions/setup-python@v6\n        with:\n          python-version: '3.x'\n      - name: Install PlatformIO\n        run: |\n          python -m pip install --upgrade pip\n          pip install --upgrade platformio esptool\n      - name: Run PlatformIO\n        run: pio run -e ${{ matrix.env }}\n      - name: Determine tag\n        id: tag\n        run: |\n          if [ \"${{ github.event_name }}\" = \"release\" ]; then\n            echo \"TAG=${{ github.event.release.tag_name }}\" >> $GITHUB_OUTPUT\n          else\n            TAG=$(git describe --tags --always)\n            echo \"TAG=$TAG\" >> $GITHUB_OUTPUT\n          fi\n      - name: Create merged binary\n        run: |\n          CHIP=esp32\n          BOOT_ADDR=0x1000\n          if [[ \"${{ matrix.env }}\" == *\"S3\"* ]]; then CHIP=esp32s3; BOOT_ADDR=0x0; fi\n          if [[ \"${{ matrix.env }}\" == *\"C3\"* ]]; then CHIP=esp32c3; BOOT_ADDR=0x0; fi\n          BOOT_APP0=$(find ~/.platformio/packages -name \"boot_app0.bin\" -path \"*/partitions/*\" | head -1)\n          python -m esptool --chip \"$CHIP\" merge_bin -o .pio/build/${{ matrix.env }}/firmware-full.bin \\\n            --flash_mode dio --flash_freq 40m --flash_size 4MB \\\n            \"$BOOT_ADDR\" .pio/build/${{ matrix.env }}/bootloader.bin \\\n            0x8000 .pio/build/${{ matrix.env }}/partitions.bin \\\n            0xe000 \"$BOOT_APP0\" \\\n            0x10000 .pio/build/${{ matrix.env }}/firmware.bin\n      - name: Rename binaries\n        run: |\n          mv .pio/build/${{ matrix.env }}/firmware.bin .pio/build/${{ matrix.env }}/tinygs-${{ matrix.env }}-${{ steps.tag.outputs.TAG }}-ota.bin\n          mv .pio/build/${{ matrix.env }}/firmware-full.bin .pio/build/${{ matrix.env }}/tinygs-${{ matrix.env }}-${{ steps.tag.outputs.TAG }}-full.bin\n      - name: Archive build artifacts\n        if: github.event_name == 'workflow_dispatch'\n        uses: actions/upload-artifact@v7\n        with:\n          name: firmware-${{ matrix.env }}\n          path: |\n            .pio/build/${{ matrix.env }}/tinygs-${{ matrix.env }}-${{ steps.tag.outputs.TAG }}-ota.bin\n            .pio/build/${{ matrix.env }}/tinygs-${{ matrix.env }}-${{ steps.tag.outputs.TAG }}-full.bin\n      - name: Upload firmware to release\n        if: github.event_name == 'release'\n        uses: softprops/action-gh-release@v2\n        with:\n          files: |\n            .pio/build/${{ matrix.env }}/tinygs-${{ matrix.env }}-${{ steps.tag.outputs.TAG }}-ota.bin\n            .pio/build/${{ matrix.env }}/tinygs-${{ matrix.env }}-${{ steps.tag.outputs.TAG }}-full.bin\n",
+            "byteSize": 3310
+          }
+        },
+        {
+          "name": "deploy-web-installer.yml",
+          "type": "blob",
+          "oid": "57298ff4ff5f7c0bb93ca0389fe9ac96d8b051b9",
+          "object": {
+            "text": "name: Deploy to Web Installer\n\non:\n  workflow_run:\n    workflows: [\"Build Firmware\"]\n    types: [completed]\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: 'Release tag to deploy (e.g. v1.2.3)'\n        required: true\n      dry_run:\n        description: 'Dry run \u2014 build manifest and print changes without pushing'\n        type: boolean\n        default: true\n\njobs:\n  deploy:\n    # Only run when the build succeeded AND it was triggered by a release\n    if: >\n      github.event_name == 'workflow_dispatch' ||\n      (github.event.workflow_run.conclusion == 'success' &&\n       github.event.workflow_run.event == 'release')\n\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Get release tag\n        id: tag\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          if [[ \"${{ github.event_name }}\" == \"workflow_dispatch\" ]]; then\n            TAG=\"${{ inputs.tag }}\"\n          else\n            TAG=$(gh api repos/${{ github.repository }}/releases/latest --jq '.tag_name')\n          fi\n          echo \"TAG=$TAG\" >> $GITHUB_OUTPUT\n          DIR=$(echo \"$TAG\" | tr '/ ' '__')\n          echo \"DIR=release_${DIR}\" >> $GITHUB_OUTPUT\n          echo \"DRY_RUN=${{ inputs.dry_run || 'false' }}\" >> $GITHUB_OUTPUT\n\n      - name: Download release assets\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          TAG=\"${{ steps.tag.outputs.TAG }}\"\n          mkdir -p bin_staging\n\n          # Download only the *-full.bin assets (merged binaries ready to flash from 0x0)\n          gh release download \"$TAG\" \\\n            --repo ${{ github.repository }} \\\n            --pattern \"*-full.bin\" \\\n            --dir bin_staging\n\n          ls -la bin_staging/\n\n      - name: Rename binaries to web installer convention\n        run: |\n          TAG=\"${{ steps.tag.outputs.TAG }}\"\n          DIR=\"${{ steps.tag.outputs.DIR }}\"\n          mkdir -p \"web_bin/${DIR}\"\n\n          # Map PlatformIO env names \u2192 chipFamily names used in manifest.json\n          # Convention: esp32_<tag>_merged.bin  (matching existing releases)\n          declare -A CHIP_MAP=(\n            [\"ESP32\"]=\"esp32\"\n            [\"ESP32-S3\"]=\"esp32_s3\"\n            [\"ESP32-C3\"]=\"esp32_c3\"\n          )\n\n          for ENV in \"${!CHIP_MAP[@]}\"; do\n            SRC=\"bin_staging/tinygs-${ENV}-${TAG}-full.bin\"\n            DST=\"web_bin/${DIR}/${CHIP_MAP[$ENV]}_${TAG}_merged.bin\"\n            if [[ -f \"$SRC\" ]]; then\n              cp \"$SRC\" \"$DST\"\n              echo \"Copied: $SRC \u2192 $DST\"\n            else\n              echo \"WARNING: $SRC not found, skipping\"\n            fi\n          done\n\n          ls -la \"web_bin/${DIR}/\"\n\n      - name: Generate manifest.json\n        run: |\n          TAG=\"${{ steps.tag.outputs.TAG }}\"\n          DIR=\"${{ steps.tag.outputs.DIR }}\"\n\n          # Map env name \u2192 ESP Web Tools chipFamily string\n          # https://esphome.github.io/esp-web-tools/\n          declare -A FAMILY_MAP=(\n            [\"ESP32\"]=\"ESP32\"\n            [\"ESP32-S3\"]=\"ESP32-S3\"\n            [\"ESP32-C3\"]=\"ESP32-C3\"\n          )\n          declare -A CHIP_MAP=(\n            [\"ESP32\"]=\"esp32\"\n            [\"ESP32-S3\"]=\"esp32_s3\"\n            [\"ESP32-C3\"]=\"esp32_c3\"\n          )\n\n          # Build the builds array, only for binaries that actually exist\n          BUILDS=\"[\"\n          FIRST=true\n          for ENV in ESP32 ESP32-S3 ESP32-C3; do\n            BIN=\"${CHIP_MAP[$ENV]}_${TAG}_merged.bin\"\n            if [[ -f \"web_bin/${DIR}/${BIN}\" ]]; then\n              [[ \"$FIRST\" == \"false\" ]] && BUILDS+=\",\"\n              BUILDS+=\"{\\\"chipFamily\\\":\\\"${FAMILY_MAP[$ENV]}\\\",\\\"parts\\\":[{\\\"path\\\":\\\"${BIN}\\\",\\\"offset\\\":0}]}\"\n              FIRST=false\n            fi\n          done\n          BUILDS+=\"]\"\n\n          cat > \"web_bin/${DIR}/manifest.json\" <<EOF\n          {\n            \"name\": \"tinyGS\",\n            \"version\": \"${TAG}\",\n            \"new_install_prompt_erase\": true,\n            \"builds\": ${BUILDS}\n          }\n          EOF\n\n          echo \"Generated manifest:\"\n          cat \"web_bin/${DIR}/manifest.json\"\n\n      - name: Checkout web installer repository\n        uses: actions/checkout@v6\n        with:\n          repository: ${{ secrets.WEB_INSTALLER_REPO }}\n          token: ${{ secrets.WEB_INSTALLER_TOKEN }}\n          path: web_installer_repo\n\n      - name: Copy new release into web installer\n        run: |\n          DIR=\"${{ steps.tag.outputs.DIR }}\"\n          mkdir -p \"web_installer_repo/bin/${DIR}\"\n          cp -r \"web_bin/${DIR}/.\" \"web_installer_repo/bin/${DIR}/\"\n\n      - name: Update index.html with new release option\n        run: |\n          TAG=\"${{ steps.tag.outputs.TAG }}\"\n          DIR=\"${{ steps.tag.outputs.DIR }}\"\n          INDEX=\"web_installer_repo/index.html\"\n\n          # Insert new <option> after the <optgroup label=\"Release\"> line\n          # Uses the same format as existing entries\n          NEW_OPTION=\"      <option data-manifest=\\\"/bin/${DIR}/manifest.json\\\"\\n        data-ethernet=\\\"/bin/${DIR}/manifest.json\\\"\\n        value=\\\"${TAG}\\\" selected>${TAG}</option>\"\n\n          # Only insert if not already present\n          if ! grep -q \"${DIR}\" \"$INDEX\"; then\n            # Remove any existing 'selected' attribute from other options first\n            sed -i 's/ selected / /g; s/ selected>//g; s/ selected$//g' \"$INDEX\"\n            sed -i \"s|<optgroup label=\\\"Release\\\">|<optgroup label=\\\"Release\\\">\\n${NEW_OPTION}|\" \"$INDEX\"\n            echo \"Inserted option for ${TAG} into index.html\"\n          else\n            echo \"Option for ${TAG} already present in index.html\"\n          fi\n\n      - name: Commit and push to web installer\n        run: |\n          TAG=\"${{ steps.tag.outputs.TAG }}\"\n          DIR=\"${{ steps.tag.outputs.DIR }}\"\n          cd web_installer_repo\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git add \"bin/${DIR}/\" index.html\n          git diff --cached --quiet || git commit -m \"chore: add firmware release ${TAG}\"\n          if [[ \"${{ steps.tag.outputs.DRY_RUN }}\" == \"true\" ]]; then\n            echo \"DRY RUN: skipping git push\"\n            git show --stat HEAD\n          else\n            git push\n          fi\n\n      - name: Create release in web installer repository\n        env:\n          GH_TOKEN: ${{ secrets.WEB_INSTALLER_TOKEN }}\n        run: |\n          TAG=\"${{ steps.tag.outputs.TAG }}\"\n          if [[ \"${{ steps.tag.outputs.DRY_RUN }}\" == \"true\" ]]; then\n            echo \"DRY RUN: skipping release creation for ${TAG} in tinygs/tinygs_web_installer\"\n          else\n            gh release create \"$TAG\" \\\n              --repo \"${{ secrets.WEB_INSTALLER_REPO }}\" \\\n              --title \"${TAG}\" \\\n              --notes \"Automated firmware release ${TAG} from [tinyGS](https://github.com/${{ github.repository }}/releases/tag/${TAG}).\" \\\n              || echo \"Release ${TAG} already exists in web installer, skipping\"\n          fi\n",
+            "byteSize": 6920
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

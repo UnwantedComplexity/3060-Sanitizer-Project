@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3MjMwNzY1MA==",
+    "nameWithOwner": "brandur/redis-cell",
+    "url": "https://github.com/brandur/redis-cell",
+    "stargazerCount": 1262,
+    "pushedAt": "2026-09-07T23:07:49Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "be8d93c2466ce8ba37037c31124a0cb4d4d1a80e",
+        "tree": {
+          "oid": "c4b9dba89196ea7988638a73e663032a69363892"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d499fb8337770359a40a0f0328d6376e78302bea"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "993a92c5de4c05cb99fa9692c07f5c62a751ec1a"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "0d3ece4eb66b578569915751181876926d7e343b"
+        },
+        {
+          "name": "Cargo.lock",
+          "type": "blob",
+          "oid": "3fb154e0d5cebc282a919f1e8753682fca9b43ac"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "b5de12a6e8d4fcc9aafa22b62aa9cc2a47887aae"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "086889633d7ca25fd0ea6953430d6d0af6aa391a"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "bfb7e981f888ae05c958d54809042ddc2fd154a7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9e74d36481a732f1c7a111353c9032d453b27222"
+        },
+        {
+          "name": "build.rs",
+          "type": "blob",
+          "oid": "d5ee409043b270b20bd239c6c6fbb2cb5963af87"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "d3efdde3aec0931518d13a13a5a8611c55764304"
+        },
+        {
+          "name": "redis.Dockerfile",
+          "type": "blob",
+          "oid": "0025341167f0fdbc5501c7513f41c39d5752c72c"
+        },
+        {
+          "name": "redis.conf",
+          "type": "blob",
+          "oid": "8bebaed5fb9a0a1dfbfdc1b2e2d326701feb5c72"
+        },
+        {
+          "name": "rustfmt.toml",
+          "type": "blob",
+          "oid": "43462fac7cf62aa1d718793b84d50f4030d0ecec"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a4b7490f5238f3215dd9eca3244fd25535177298"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "9b6d7514236de4e91b1a7c088143825dc0dd43d4"
+        },
+        {
+          "name": "valkey.Dockerfile",
+          "type": "blob",
+          "oid": "1739f29fb22a1d6709bcd452e2304c1e4a9ac074"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yaml",
+          "type": "blob",
+          "oid": "2eff12d6056e712d7e8a8ea3678dcbe1b50e4d07",
+          "object": {
+            "text": "name: redis-cell CI\n\non:\n  pull_request:\n  push:\n  schedule:\n    # Weekly.\n    - cron: \"0 0 * * 0\"\n\njobs:\n  #\n  # BUILD JOBS\n  #\n\n  build:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        rust_toolchain:\n          - stable\n          - nightly\n    timeout-minutes: 5\n\n    steps:\n      - name: \"Checkout\"\n        uses: actions/checkout@v5\n\n      - name: \"Install: Rust toolchain\"\n        uses: actions-rust-lang/setup-rust-toolchain@v1\n        with:\n          components: clippy, rustfmt\n          toolchain: ${{ matrix.rust_toolchain }}\n\n      - name: \"Cargo: Check\"\n        run: cargo check\n\n      - name: \"Cargo: Build\"\n        run: cargo build\n\n      - name: \"Cargo: Test\"\n        run: cargo test\n\n      - name: \"Check: Clippy\"\n        run: cargo clippy -- -D warnings\n\n      - name: \"Check: Rustfmt\"\n        uses: actions-rust-lang/rustfmt@v1\n\n  e2e-redis:\n    runs-on: ubuntu-latest\n    name: End-to-end tests against Redis\n    steps:\n      - name: \"Checkout\"\n        uses: actions/checkout@v5\n\n      - name: Install stable\n        uses: dtolnay/rust-toolchain@stable\n      - name: Build Redis with Redis Cell module\n        uses: docker/build-push-action@v6\n        with:\n          file: redis.Dockerfile\n          tags: redis-cell:latest\n          push: false\n      - name: Run end-to-end tests\n        run: cargo test --release --features e2e-test --test e2e -- --nocapture\n\n  e2e-valkey:\n    runs-on: ubuntu-latest\n    name: End-to-end tests against Valkey\n    steps:\n      - name: \"Checkout\"\n        uses: actions/checkout@v5\n\n      - name: Install stable\n        uses: dtolnay/rust-toolchain@stable\n      - name: Build Valkey with Redis Cell module\n        uses: docker/build-push-action@v6\n        with:\n          file: valkey.Dockerfile\n          tags: valkey-cell:latest\n          push: false\n      - name: Run end-to-end tests\n        run: cargo test --release --features e2e-test,valkey --test e2e -- --nocapture\n\n  # RELEASE JOBS\n  #\n  # Note that releases are only pushed on `vX.X.X` tags, and those releases are\n  # only *drafts*. We still expect someone to go in and manually edit the title\n  # description to give the final product a more human touch.\n  #\n\n  # This is pretty insane, but unfortunately a side effect inherent to the\n  # design/misdesign of GitHub Actions:\n  #\n  # We want to publish a number of different build artifacts (one per\n  # architecture), but any use of the `actions/create-release` action cuts a\n  # brand new release instead of reusing an existing one. To work around the\n  # problem, we cut the release in this separate job. Unfortunately, because\n  # outputs cannot be shared across jobs, that prevents other jobs from\n  # accessing the upload URL, which is need to publish artifacts.\n  #\n  # The workaround is to put the upload URL in a file and publish that as an\n  # artifact. Other jobs then download it, export it to other steps, and\n  # publish artifacts independently.\n  release_create:\n    if: contains(github.ref, 'tags/v')\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: \"Create release\"\n        id: create_release\n        uses: actions/create-release@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          draft: true\n          release_name: \"${{ github.ref }}\"\n          tag_name: ${{ github.ref }}\n\n      - name: \"Save release URL to file\"\n        run: echo \"${{ steps.create_release.outputs.upload_url }}\" > release_url.txt\n\n      - name: \"Upload release URL file\"\n        uses: actions/upload-artifact@v4\n        with:\n          name: release_url\n          path: release_url.txt\n\n  release_linux:\n    if: contains(github.ref, 'tags/v')\n    needs:\n      - build\n      - release_create\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        target:\n          - aarch64-unknown-linux-gnu\n          - armv7-unknown-linux-gnueabihf\n          - x86_64-unknown-linux-gnu\n    timeout-minutes: 10\n\n    steps:\n      - name: \"Checkout\"\n        uses: actions/checkout@v5\n\n      - name: \"Install: Rust toolchain\"\n        uses: actions-rust-lang/setup-rust-toolchain@v1\n        with:\n          components: clippy, rustfmt\n          toolchain: ${{ matrix.rust_toolchain }}\n\n      - name: \"Cargo: Build release\"\n        run: cargo build --release --target=${{ matrix.target }}\n\n      - name: \"Download release URL file\"\n        uses: actions/download-artifact@v5\n        with:\n          name: release_url\n\n      - name: \"Get release info\"\n        id: get_release_info\n        run: |\n          echo \"file_name=${REPOSITORY_NAME##*/}-${TAG_REF_NAME##*/}-${{ matrix.target }}.tar.gz\" >> $GITHUB_OUTPUT # RepositoryName-v1.0.0-arch.tar.gz\n\n          value=`cat release_url.txt`\n          echo \"upload_url=${value}\" >> $GITHUB_OUTPUT\n        env:\n          REPOSITORY_NAME: ${{ github.repository }}\n          TAG_REF_NAME: ${{ github.ref }}\n\n      - name: \"Create release bundle\"\n        run: |\n          main() {\n            local src=$(pwd)\n            local stage=$(mktemp -d)\n            echo $stage\n\n            cp target/${{ matrix.target }}/release/libredis_cell.* $stage/\n            cd $stage\n            tar czf $src/${{ steps.get_release_info.outputs.file_name }} *\n\n            cd $src\n            rm -rf $stage\n          }\n          main\n\n      - name: \"Upload release asset\"\n        uses: actions/upload-release-asset@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          asset_content_type: application/zip\n          asset_name: ${{ steps.get_release_info.outputs.file_name }}\n          asset_path: ./${{ steps.get_release_info.outputs.file_name }}\n          upload_url: ${{ steps.get_release_info.outputs.upload_url }}\n\n  # A separate release step for Mac OS. Technically this seems like something\n  # that might fit into a build matrix, but in practice the architecture\n  # targets for Mac OS versus Ubuntu are completing exclusive, so the exclude\n  # list would be huge. Unfortunately this results in more copy + paste, but so\n  # it is.\n  release_macos:\n    if: contains(github.ref, 'tags/v')\n    needs:\n      - build\n      - release_create\n    runs-on: macos-latest\n    strategy:\n      matrix:\n        target:\n          - x86_64-apple-darwin\n    timeout-minutes: 10\n\n    steps:\n      - name: \"Checkout\"\n        uses: actions/checkout@v5\n\n      - name: \"Install: Rust toolchain\"\n        uses: actions-rust-lang/setup-rust-toolchain@v1\n        with:\n          components: clippy, rustfmt\n          target: ${{ matrix.target }}\n          toolchain: ${{ matrix.rust_toolchain }}\n\n      - name: \"Cargo: Build release\"\n        run: cargo build --release --target=${{ matrix.target }}\n\n      - name: \"Download release URL file\"\n        uses: actions/download-artifact@v5\n        with:\n          name: release_url\n\n      - name: \"Get release info\"\n        id: get_release_info\n        run: |\n          echo \"file_name=${REPOSITORY_NAME##*/}-${TAG_REF_NAME##*/}-${{ matrix.target }}.tar.gz\" >> $GITHUB_OUTPUT # RepositoryName-v1.0.0-arch.tar.gz\n\n          value=`cat release_url.txt`\n          echo \"upload_url=${value}\" >> $GITHUB_OUTPUT\n\n        env:\n          REPOSITORY_NAME: ${{ github.repository }}\n          TAG_REF_NAME: ${{ github.ref }}\n\n      - name: \"Create release bundle\"\n        run: |\n          main() {\n            local src=$(pwd)\n            local stage=$(mktemp -d)\n            echo $stage\n\n            cp target/${{ matrix.target }}/release/libredis_cell.* $stage/\n            cd $stage\n            tar czf $src/${{ steps.get_release_info.outputs.file_name }} *\n\n            cd $src\n            rm -rf $stage\n          }\n          main\n\n      - name: \"Upload release asset\"\n        uses: actions/upload-release-asset@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          asset_content_type: application/zip\n          asset_name: ${{ steps.get_release_info.outputs.file_name }}\n          asset_path: ./${{ steps.get_release_info.outputs.file_name }}\n          upload_url: ${{ steps.get_release_info.outputs.upload_url }}\n",
+            "byteSize": 8036
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

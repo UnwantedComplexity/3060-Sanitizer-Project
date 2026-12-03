@@ -1,0 +1,143 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNzgzNjQ4MzY=",
+    "nameWithOwner": "autoMBD/AMBD-MC",
+    "url": "https://github.com/autoMBD/AMBD-MC",
+    "stargazerCount": 143,
+    "pushedAt": "2026-10-13T23:12:35Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a4dfba4f5ca4a7875916e26c8b8364ad44bbec83",
+        "tree": {
+          "oid": "54be8c8112ccb88ad3db43d7a70ae6b00eb39077"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".agents",
+          "type": "tree",
+          "oid": "98c41c533f62d87eeee16cd1205f35e5b887accd"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "4880435d88ed1a4569013dec4a2ce0b0a6e7942f"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bdd652889f7293d4cf1fe532b889b7648b98fc62"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e26ac0d2450c86b9fb33f62f09c2021b90474094"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "a8940814430d1d4d55e34675a65a741b1e8563b7"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "44e89ea239f4665f8d233ad8701e9030dedad0e4"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b236f1301091860e0809fcd32b9479aa445e7fea"
+        },
+        {
+          "name": "ambd_mc.m",
+          "type": "blob",
+          "oid": "4371bea1665273962d99e8e1ebc272880bd3117a"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "809a9059215b8b9e1e9b271e6eed33bf3c2a4eb0"
+        },
+        {
+          "name": "legacy",
+          "type": "tree",
+          "oid": "102be8b63b146be5fa095555b3e246600cbc02de"
+        },
+        {
+          "name": "mc-models",
+          "type": "tree",
+          "oid": "6672c033f8655a0dc548f105fdab5a45a609da90"
+        },
+        {
+          "name": "mkdocs.yml",
+          "type": "blob",
+          "oid": "cef9d19bb6db81ab2b88913e07ab093af780230e"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "fb07a5206d6280aaa517f139a70aefb1d5e7286b"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "8499cf484cdd3d3bc3a1ad22653ac024646960e5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "github_workflows_ci.yml",
+          "type": "blob",
+          "oid": "8c4e054ae84057f9ac84eaa256a578574b61c3c7",
+          "object": {
+            "text": "name: Basic CI (no MATLAB required)\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  basic-checks:\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest]\n    runs-on: ${{ matrix.os }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Set up Python\n        uses: actions/setup-python@v6\n        with:\n          python-version: '3.11'\n\n      - name: Complete MIT source headers and saved model annotations\n        shell: bash\n        run: |\n          python tools/test_check_spdx.py --models || exit $?\n\n      - name: Test header validation and ownership scope\n        run: python -m unittest discover -s tests/headers -v\n\n      - name: Detect large files (>10MB)\n        shell: bash\n        run: |\n          echo \"Searching for files larger than 10MB...\"\n          big=$(git ls-files -z | xargs -0 -I{} bash -c 'f=\"{}\"; s=$(stat -c%s \"$f\" 2>/dev/null || echo 0); if [ \"$s\" -gt $((10*1024*1024)) ]; then echo \"$f|$s\"; fi' || true)\n          if [ -n \"$big\" ]; then\n            echo \"Found large files (name|size):\"\n            echo \"$big\"\n            echo \"Please avoid committing large binaries. Consider using git-lfs or remove them.\"\n            exit 1\n          else\n            echo \"No large files found.\"\n          fi\n\n      - name: Test environment manager (no MATLAB, no downloads)\n        run: python -m unittest discover -s tests/agent -v\n\n      - name: Parse PowerShell entry point\n        shell: pwsh\n        run: |\n          $parseErrors = $null\n          $parseTokens = $null\n          [void][System.Management.Automation.Language.Parser]::ParseFile(\n            (Join-Path $PWD 'tools/agent/agent-env.ps1'), [ref]$parseTokens, [ref]$parseErrors)\n          if ($parseErrors.Count) { throw ($parseErrors | Out-String) }\n",
+            "byteSize": 1816
+          }
+        },
+        {
+          "name": "github_workflows_deploy-docs.yml",
+          "type": "blob",
+          "oid": "1d44638b477f2adb23c9acd3c152d61815cb60e7",
+          "object": {
+            "text": "name: Build and deploy docs\n\non:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 15\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Set up Python\n        uses: actions/setup-python@v4\n        with:\n          python-version: '3.11'\n          cache: pip\n          cache-dependency-path: tools/requirements-docs.txt\n\n      - name: Install pinned documentation dependencies\n        run: python -m pip install -r tools/requirements-docs.txt\n\n      - name: Test publication checker\n        run: python -m unittest discover -s tests/docs -v\n\n      - name: Build docs with strict validation\n        run: python -m mkdocs build --strict\n\n      - name: Check rendered links, search, sitemap and publication scope\n        run: python tools/docs/check_site.py .agent-env/docs/site\n\n      - name: Check external and repository source links\n        if: matrix.os == 'ubuntu-latest'\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        run: python tools/docs/check_site.py .agent-env/docs/site --external\n\n      - name: Upload reviewed site artifact\n        if: matrix.os == 'ubuntu-latest'\n        uses: actions/upload-artifact@v4\n        with:\n          name: site\n          path: .agent-env/docs/site\n          include-hidden-files: true\n          if-no-files-found: error\n          retention-days: 7\n\n  deploy:\n    needs: build\n    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions:\n      pages: write\n      id-token: write\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    concurrency:\n      group: pages\n      cancel-in-progress: false\n    steps:\n      - name: Download validated artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: site\n          path: site\n\n      - name: Setup Pages\n        uses: actions/configure-pages@v4\n\n      - name: Upload Pages artifact\n        uses: actions/upload-pages-artifact@v4\n        with:\n          path: site\n\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v4\n\n      - name: Verify deployed homepage, search and sitemap\n        env:\n          PAGES_URL: ${{ steps.deployment.outputs.page_url }}\n        run: |\n          python3 - <<'PY'\n          import os\n          from pathlib import Path\n          import time\n          from urllib.request import Request, urlopen\n\n          base = os.environ[\"PAGES_URL\"].rstrip(\"/\") + \"/\"\n          for name in (\"index.html\", \"search/search_index.json\", \"sitemap.xml\"):\n              expected = (Path(\"site\") / name).read_bytes()\n              for attempt in range(6):\n                  try:\n                      request = Request(base + name, headers={\"Cache-Control\": \"no-cache\"})\n                      with urlopen(request, timeout=20) as response:\n                          actual = response.read()\n                      if actual == expected:\n                          print(\"Verified deployed artifact:\", name)\n                          break\n                  except OSError as error:\n                      print(\"Retry:\", name, error)\n                  if attempt == 5:\n                      raise SystemExit(\"Deployed artifact differs or is unreachable: \" + name)\n                  time.sleep(5)\n          PY\n",
+            "byteSize": 3530
+          }
+        },
+        {
+          "name": "mathworks-upstream.yml",
+          "type": "blob",
+          "oid": "4d345017b542fd350deacf480432579573834a09",
+          "object": {
+            "text": "name: MathWorks upstream releases\n\non:\n  workflow_dispatch:\n  pull_request:\n    paths:\n      - 'tools/agent/**'\n      - '.github/workflows/mathworks-upstream.yml'\n  schedule:\n    - cron: '0 3 * * 1'\n\npermissions:\n  contents: read\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@v6\n      - uses: actions/setup-python@v6\n        with:\n          python-version: '3.11'\n      - name: Compare official releases and selected skill/tool definitions\n        id: releases\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        run: |\n          python tools/agent/agent_env.py CheckUpdates --output .agent-env/update-report.json\n          python - <<'PY'\n          import json, os\n          from pathlib import Path\n          report = json.loads(Path('.agent-env/update-report.json').read_text())\n          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:\n              out.write('available=' + str(report['updates_available']).lower() + '\\n')\n          PY\n      - name: Publish report and reviewable candidate lock\n        if: steps.releases.outputs.available == 'true' || github.event_name == 'workflow_dispatch'\n        uses: actions/upload-artifact@v6\n        with:\n          name: mathworks-update-report\n          path: |\n            .agent-env/update-report.json\n            .agent-env/candidate.lock.json\n          if-no-files-found: error\n          include-hidden-files: true\n          retention-days: 30\n      - name: Summarize\n        run: |\n          python - <<'PY'\n          import json, os\n          from pathlib import Path\n          report = json.loads(Path('.agent-env/update-report.json').read_text())\n          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:\n              out.write('MathWorks updates available: ' + str(report['updates_available']) + '\\n\\n')\n              out.write('Download the artifact to review version, skill and tool changes.\\n')\n          PY\n",
+            "byteSize": 1961
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "e33d0834a6e49b9f38d25d9fcf94839a5aa81e93",
+          "object": {
+            "text": "name: Release package\n\non:\n  pull_request:\n    branches: [main]\n  push:\n    branches: [main]\n    tags: ['v*']\n  workflow_dispatch:\n    inputs:\n      ref:\n        description: Existing version tag (must match release.json)\n        required: true\n        type: string\n      mode:\n        description: Keep a draft or publish after runtime review\n        type: choice\n        options: [draft, prerelease, release]\n        default: draft\n      runtime_reviewed:\n        description: Required runtime scenarios were reviewed; limitations are stated in release notes\n        type: boolean\n        default: false\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: release-${{ github.event.inputs.ref || github.ref }}\n  cancel-in-progress: false\n\njobs:\n  check:\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest]\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 20\n    outputs:\n      commit: ${{ steps.source.outputs.commit }}\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          ref: ${{ github.event.inputs.ref || github.ref }}\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@v6\n        with:\n          python-version: '3.11'\n      - name: Resolve immutable source\n        id: source\n        shell: bash\n        run: echo \"commit=$(git rev-parse HEAD)\" >> \"$GITHUB_OUTPUT\"\n      - name: Test packaging and publication boundaries\n        run: python -m unittest discover -s tests/release -v\n      - name: Check license headers and saved model annotations\n        run: python tools/test_check_spdx.py --models\n      - name: Test existing header policy\n        run: python -m unittest discover -s tests/headers -v\n      - name: Install documentation dependencies\n        run: python -m pip install -r tools/requirements-docs.txt\n      - name: Test documentation boundaries\n        run: python -m unittest discover -s tests/docs -v\n      - name: Build documentation\n        run: python -m mkdocs build --strict\n      - name: Inspect documentation links and publication boundary\n        run: python tools/docs/check_site.py .agent-env/docs/site\n      - name: Preflight release\n        run: python tools/release/package.py --ref HEAD --check\n      - name: Build package\n        run: python tools/release/package.py --ref HEAD --output .agent-env/releases/package\n      - name: Verify complete output\n        run: python tools/release/package.py --ref HEAD --verify .agent-env/releases/package\n      - name: Upload only checked distribution assets\n        if: matrix.os == 'ubuntu-latest'\n        uses: actions/upload-artifact@v6\n        with:\n          name: release-package\n          path: |\n            .agent-env/releases/package/AMBD-MC-*.zip\n            .agent-env/releases/package/SHA256SUMS\n            .agent-env/releases/package/release-metadata.json\n            .agent-env/releases/package/RELEASE_NOTES.md\n          include-hidden-files: true\n          if-no-files-found: error\n          retention-days: 7\n\n  publish:\n    needs: check\n    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          ref: ${{ needs.check.outputs.commit }}\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@v6\n        with:\n          python-version: '3.11'\n      - uses: actions/download-artifact@v6\n        with:\n          name: release-package\n          path: .agent-env/releases/package\n      - name: Create draft, check GitHub downloads, optionally publish\n        env:\n          GH_TOKEN: ${{ github.token }}\n          RELEASE_REF: ${{ github.event.inputs.ref || github.ref_name }}\n          RELEASE_MODE: ${{ github.event.inputs.mode || 'draft' }}\n          RUNTIME_REVIEWED: ${{ github.event.inputs.runtime_reviewed || 'false' }}\n        run: |\n          args=()\n          if [ \"$RUNTIME_REVIEWED\" = true ]; then args+=(--runtime-reviewed); fi\n          python tools/release/publish.py --ref \"$RELEASE_REF\" --assets .agent-env/releases/package --mode \"$RELEASE_MODE\" \"${args[@]}\"\n",
+            "byteSize": 4190
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

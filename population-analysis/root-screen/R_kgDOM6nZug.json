@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "R_kgDOM6nZug",
+    "nameWithOwner": "RocketGod-git/flipper-zero-rf-jammer",
+    "url": "https://github.com/RocketGod-git/flipper-zero-rf-jammer",
+    "stargazerCount": 808,
+    "pushedAt": "2026-11-11T12:05:52Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "2ff743eebcc0008fd0cfa6f5b6621f8ba004eb5e",
+        "tree": {
+          "oid": "f370623fa18e9f390c336ef91b210c7d46529eab"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "dfe0770424b2a19faf507a501ebfc23be8f54e7b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d80f5ebb807bd0eae54fed3e78e16a4640bf841a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "dd6a4750db6b8195f80169631459bb41bd5ae738"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e62ec04cdeece724caeeeeaeb6ae1f6af1bb6b9a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "04364f3017a5f679e9453704546c2d69659e4ef7"
+        },
+        {
+          "name": "application.fam",
+          "type": "blob",
+          "oid": "c09a5adf69ccc59dee836bd25ff4e1bb3a9ee6e9"
+        },
+        {
+          "name": "helpers",
+          "type": "tree",
+          "oid": "cad5326fd319852552c21aab1b6db977b40cbcd0"
+        },
+        {
+          "name": "icons",
+          "type": "tree",
+          "oid": "57edaf2d22f78f567326dbe040a81180cacfb284"
+        },
+        {
+          "name": "jammer_app.c",
+          "type": "blob",
+          "oid": "64ce46625aad65edcc0c14f5c603f1ae82fea0d5"
+        },
+        {
+          "name": "jammer_app.h",
+          "type": "blob",
+          "oid": "96e9bf081d3317ef8592bd9aba73623c789bba88"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "auto-build.yml",
+          "type": "blob",
+          "oid": "6da214cdeb387579b2ae6b0908adca9c1d876ab3",
+          "object": {
+            "text": "name: Daily Auto Build FAP\n\non:\n  schedule:\n    - cron: \"0 12 * * *\"\n  workflow_dispatch:\n    inputs:\n      force_build:\n        description: \"Force build even if no SDK update\"\n        required: false\n        default: false\n        type: boolean\n\npermissions:\n  contents: write\n\njobs:\n\n  check-sdk-updates:\n    runs-on: ubuntu-latest\n    env:\n      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true\n    outputs:\n      any-updated: ${{ steps.compare.outputs.any-updated }}\n      updated-map: ${{ steps.compare.outputs.updated-map }}\n\n    steps:\n      # Restore-only: the cache is saved by the save-sdk-cache job, and only\n      # after every triggered build has succeeded. This way a failed build\n      # retries on the next scheduled run instead of being skipped forever.\n      - name: Restore SDK version cache\n        uses: actions/cache/restore@v4\n        with:\n          path: .sdk-versions\n          key: sdk-versions-${{ github.run_id }}\n          restore-keys: sdk-versions-\n\n      - name: Fetch current SDK versions and compare\n        id: compare\n        run: |\n          mkdir -p .sdk-versions\n\n          FORCE=\"${{ github.event.inputs.force_build }}\"\n\n          fetch_version() {\n            local channel=\"$1\"\n            local index_url=\"$2\"\n\n            if [ -z \"$index_url\" ]; then\n              index_url=\"https://update.flipperzero.one/firmware/directory.json\"\n            fi\n\n            local json_channel\n            case \"$channel\" in\n              release) json_channel=\"release\" ;;\n              dev)     json_channel=\"development\" ;;\n              *)       json_channel=\"$channel\" ;;\n            esac\n\n            curl -sf \"$index_url\" \\\n              | jq -r --arg ch \"$json_channel\" \\\n                '.channels[] | select(.id == $ch) | .versions[0].version // .versions[0].timestamp | tostring' \\\n              2>/dev/null || echo \"unknown\"\n          }\n\n          ANY_UPDATED=\"false\"\n          UPDATED_MAP=\"{}\"\n\n          check_variant() {\n            local tag=\"$1\"\n            local channel=\"$2\"\n            local index_url=\"$3\"\n\n            local cache_file=\".sdk-versions/${tag}\"\n            local current_version\n            current_version=$(fetch_version \"$channel\" \"$index_url\")\n\n            local cached_version=\"none\"\n            if [ -f \"$cache_file\" ]; then\n              cached_version=$(cat \"$cache_file\")\n            fi\n\n            echo \"[$tag] cached=$cached_version  current=$current_version\"\n\n            local updated=\"false\"\n            if [ \"$FORCE\" = \"true\" ] || [ \"$current_version\" != \"$cached_version\" ]; then\n              updated=\"true\"\n              ANY_UPDATED=\"true\"\n              echo \"  \u2192 Update detected (or force), will build.\"\n            else\n              echo \"  \u2192 No change, skipping build.\"\n            fi\n\n            echo \"$current_version\" > \"$cache_file\"\n\n            UPDATED_MAP=$(echo \"$UPDATED_MAP\" | jq -c \\\n              --arg k \"$tag\" --arg v \"$updated\" '. + {($k): $v}')\n          }\n\n          check_variant \"official-release\"  \"release\" \"\"\n          check_variant \"official-dev\"      \"dev\"     \"\"\n          check_variant \"unleashed-release\" \"release\" \"https://up.unleashedflip.com/directory.json\"\n          check_variant \"unleashed-dev\"     \"dev\"     \"https://up.unleashedflip.com/directory.json\"\n          check_variant \"momentum-release\"  \"release\" \"https://up.momentum-fw.dev/firmware/directory.json\"\n          check_variant \"momentum-dev\"      \"dev\"     \"https://up.momentum-fw.dev/firmware/directory.json\"\n\n          echo \"Summary: any-updated=$ANY_UPDATED\"\n          echo \"updated-map: $(echo \"$UPDATED_MAP\" | jq -c .)\"\n\n          {\n            echo \"any-updated=$ANY_UPDATED\"\n            echo \"updated-map=$(echo \"$UPDATED_MAP\" | jq -c .)\"\n          } >> \"$GITHUB_OUTPUT\"\n\n      # Hand the fresh version files to the save-sdk-cache job.\n      # include-hidden-files is required because .sdk-versions is a dot-dir.\n      - name: Upload SDK versions for deferred cache save\n        uses: actions/upload-artifact@v4\n        with:\n          name: sdk-versions\n          path: .sdk-versions/\n          include-hidden-files: true\n\n  build:\n    needs: check-sdk-updates\n    if: needs.check-sdk-updates.outputs.any-updated == 'true'\n    runs-on: ubuntu-latest\n    env:\n      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: Official Release\n            sdk-channel: release\n            sdk-index-url: \"\"\n            release-tag: official-release\n          - name: Official Dev\n            sdk-channel: dev\n            sdk-index-url: \"\"\n            release-tag: official-dev\n          - name: Unleashed Release\n            sdk-channel: release\n            sdk-index-url: https://up.unleashedflip.com/directory.json\n            release-tag: unleashed-release\n          - name: Unleashed Dev\n            sdk-channel: dev\n            sdk-index-url: https://up.unleashedflip.com/directory.json\n            release-tag: unleashed-dev\n          - name: Momentum Release\n            sdk-channel: release\n            sdk-index-url: https://up.momentum-fw.dev/firmware/directory.json\n            release-tag: momentum-release\n          - name: Momentum Dev\n            sdk-channel: dev\n            sdk-index-url: https://up.momentum-fw.dev/firmware/directory.json\n            release-tag: momentum-dev\n\n    name: \"Build for ${{ matrix.name }}\"\n    steps:\n      - name: Check if this variant needs a build\n        id: should-build\n        run: |\n          MAP='${{ needs.check-sdk-updates.outputs.updated-map }}'\n          TAG='${{ matrix.release-tag }}'\n          UPDATED=$(echo \"$MAP\" | jq -r --arg t \"$TAG\" '.[$t] // \"false\"')\n          echo \"updated=$UPDATED\" >> \"$GITHUB_OUTPUT\"\n          if [ \"$UPDATED\" != \"true\" ]; then\n            echo \"No SDK update for $TAG \u2014 skipping.\"\n          fi\n\n      - name: Checkout\n        if: steps.should-build.outputs.updated == 'true'\n        uses: actions/checkout@v4\n\n      - name: Get timestamp\n        if: steps.should-build.outputs.updated == 'true'\n        id: timestamp\n        run: |\n          TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)\n          echo \"timestamp=$TIMESTAMP\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Build with ufbt\n        if: steps.should-build.outputs.updated == 'true'\n        uses: flipperdevices/flipperzero-ufbt-action@v0.1.2\n        id: build-app\n        with:\n          sdk-channel: ${{ matrix.sdk-channel }}\n          sdk-index-url: ${{ matrix.sdk-index-url }}\n\n      # fap-dir is the action's dist directory (always a directory).\n      # Do NOT use fap-artifacts here \u2014 it's a newline-delimited file list\n      # that also includes .fal files.\n      - name: Verify .fap artifacts exist\n        if: steps.should-build.outputs.updated == 'true'\n        id: verify\n        run: |\n          FAP_DIR=\"${{ steps.build-app.outputs.fap-dir }}\"\n\n          if [ -z \"$FAP_DIR\" ] || [ ! -d \"$FAP_DIR\" ]; then\n            echo \"ERROR: fap-dir '$FAP_DIR' is not a directory.\"\n            exit 1\n          fi\n\n          FAP_COUNT=$(find \"$FAP_DIR\" -maxdepth 1 -name \"*.fap\" | wc -l)\n          echo \"Found $FAP_COUNT .fap file(s) in $FAP_DIR:\"\n          find \"$FAP_DIR\" -maxdepth 1 -name \"*.fap\"\n\n          if [ \"$FAP_COUNT\" -eq 0 ]; then\n            echo \"ERROR: No .fap files found.\"\n            exit 1\n          fi\n\n          echo \"fap-glob=$FAP_DIR/*.fap\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Get app info\n        if: steps.should-build.outputs.updated == 'true'\n        id: app-info\n        run: |\n          APP_NAME=$(grep -E \"name\\s*=\" application.fam \\\n            | sed 's/.*name\\s*=\\s*\"\\([^\"]*\\)\".*/\\1/' | head -1)\n          APP_NAME_CLEAN=$(echo \"$APP_NAME\" \\\n            | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g')\n          echo \"name=$APP_NAME\" >> \"$GITHUB_OUTPUT\"\n          echo \"clean_name=$APP_NAME_CLEAN\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Upload artifacts\n        if: steps.should-build.outputs.updated == 'true'\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.release-tag }}-${{ steps.timestamp.outputs.timestamp }}\n          path: ${{ steps.verify.outputs.fap-glob }}\n\n      - name: Create Release\n        if: steps.should-build.outputs.updated == 'true'\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ matrix.release-tag }}-${{ steps.timestamp.outputs.timestamp }}\n          name: ${{ steps.app-info.outputs.name }} - ${{ matrix.name }} (${{ steps.timestamp.outputs.timestamp }})\n          files: ${{ steps.verify.outputs.fap-glob }}\n          fail_on_unmatched_files: true\n          body: |\n            ## ${{ steps.app-info.outputs.name }}\n\n            **Firmware:** ${{ matrix.name }}\n            **Built:** ${{ steps.timestamp.outputs.timestamp }}\n\n            ### Installation\n            1. Download the `.fap` file below\n            2. Copy it to your Flipper Zero's `apps` folder via qFlipper or SD card\n            3. The app will appear in your applications menu\n\n            ### Compatibility\n            - \u2705 ${{ matrix.name }}\n            - \u274c Other firmware/channel combinations\n          draft: false\n          prerelease: ${{ contains(matrix.sdk-channel, 'dev') }}\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n  # Persist the new SDK versions ONLY after every triggered build succeeded.\n  # If any build fails, the cache stays on the old versions and the next\n  # scheduled run detects the same \"update\" and retries automatically.\n  save-sdk-cache:\n    needs: [check-sdk-updates, build]\n    if: needs.build.result == 'success'\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download SDK versions\n        uses: actions/download-artifact@v4\n        with:\n          name: sdk-versions\n          path: .sdk-versions\n\n      - name: Save SDK version cache\n        uses: actions/cache/save@v4\n        with:\n          path: .sdk-versions\n          key: sdk-versions-${{ github.run_id }}\n\n  cleanup-old-releases:\n    needs: [check-sdk-updates, build]\n    if: always() && needs.check-sdk-updates.result == 'success'\n    runs-on: ubuntu-latest\n    steps:\n      - name: Delete releases and tags older than 10 weeks\n        run: |\n          CUTOFF_DATE=$(date -u -d \"70 days ago\" +%s)\n\n          RELEASES=$(curl -s \\\n            -H \"Authorization: token ${{ secrets.GITHUB_TOKEN }}\" \\\n            -H \"Accept: application/vnd.github+json\" \\\n            \"https://api.github.com/repos/${{ github.repository }}/releases?per_page=100\")\n\n          OLD_RELEASE_DATA=$(echo \"$RELEASES\" | jq -c \\\n            --argjson cutoff \"$CUTOFF_DATE\" \\\n            '.[] | select(\n              (.created_at | gsub(\"\\\\.[0-9]+Z$\"; \"Z\") | fromdateiso8601) < $cutoff\n            ) | {id: .id, tag: .tag_name}')\n\n          if [ -z \"$OLD_RELEASE_DATA\" ]; then\n            echo \"No releases older than 10 weeks found.\"\n            exit 0\n          fi\n\n          echo \"$OLD_RELEASE_DATA\" | while IFS= read -r entry; do\n            RELEASE_ID=$(echo \"$entry\" | jq -r '.id')\n            TAG_NAME=$(echo \"$entry\"  | jq -r '.tag')\n\n            echo \"Deleting release $RELEASE_ID (tag: $TAG_NAME)\"\n\n            curl -s -X DELETE \\\n              -H \"Authorization: token ${{ secrets.GITHUB_TOKEN }}\" \\\n              -H \"Accept: application/vnd.github+json\" \\\n              \"https://api.github.com/repos/${{ github.repository }}/releases/$RELEASE_ID\"\n\n            curl -s -X DELETE \\\n              -H \"Authorization: token ${{ secrets.GITHUB_TOKEN }}\" \\\n              -H \"Accept: application/vnd.github+json\" \\\n              \"https://api.github.com/repos/${{ github.repository }}/git/refs/tags/$TAG_NAME\"\n\n            echo \"Deleted release $RELEASE_ID and tag $TAG_NAME\"\n          done\n",
+            "byteSize": 11675
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

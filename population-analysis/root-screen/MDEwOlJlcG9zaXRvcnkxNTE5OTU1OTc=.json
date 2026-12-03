@@ -1,0 +1,81 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNTE5OTU1OTc=",
+    "nameWithOwner": "tianocore/edk2-test",
+    "url": "https://github.com/tianocore/edk2-test",
+    "stargazerCount": 107,
+    "pushedAt": "2026-10-29T09:08:14Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "63f168d5e8ed6c39a33d87a8bc3361ecb0f372c9",
+        "tree": {
+          "oid": "9b397bad531a4d9152128aebb4c098e05b483386"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b55f2cc319d6e2a4a8645c2df577c2bf08464cf3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e04ef8de60976f3c45d0d99ccac5816a0d8addc5"
+        },
+        {
+          "name": "Contributions.txt",
+          "type": "blob",
+          "oid": "138b483f767c38dec9b726999c82acf11b88d9b4"
+        },
+        {
+          "name": "License.txt",
+          "type": "blob",
+          "oid": "78cecb5013bd5e764b388086b405649af1b47c0a"
+        },
+        {
+          "name": "Maintainers.txt",
+          "type": "blob",
+          "oid": "1eab559adf9e0066dce0c61f065c054bfe1f3ad7"
+        },
+        {
+          "name": "Readme.md",
+          "type": "blob",
+          "oid": "26eb345a75123ea8fb0c7f57a4b31fffd479fb3c"
+        },
+        {
+          "name": "uefi-sct",
+          "type": "tree",
+          "oid": "00d3857a5bdd0ef8c22f664f2b3a6191c17c011c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "AssignReviewers.yaml",
+          "type": "blob",
+          "oid": "44279cc575ca5c4a6b6448476bad66e79f58f31f",
+          "object": {
+            "text": "## @file\r\n# Assign reviewers from a REVIEWERS file using CODEOWNERS syntax\r\n#\r\n# Copyright 2006 - 2016 Unified EFI, Inc.<BR>\r\n# Copyright (c) 2025, Arm Inc. All rights reserved.<BR>\r\n# SPDX-License-Identifier: BSD-2-Clause-Patent\r\n##\r\n\r\nname: Add Pull Request Reviewers\r\n\r\non:\r\n  pull_request_target:\r\n    branches:\r\n      - master\r\n    types: [opened, ready_for_review, reopened, synchronize]\r\n  workflow_dispatch:\r\n\r\nenv:\r\n  GET_MAINTAINER_REL_PATH: \"uefi-sct/HowToBuild/scripts/GetMaintainer.py\"\r\n\r\njobs:\r\n  sanity-check:\r\n    runs-on: ubuntu-latest\r\n    steps:\r\n      - name: Confirm Workflow Trigger\r\n        run: |\r\n          echo \"Sanity Check: Workflow was triggered.\"\r\n          echo \"Event Name: ${{ github.event_name }}\"\r\n          echo \"Repository: ${{ github.repository }}\"\r\n          echo \"Branch: ${{ github.ref }}\"\r\n          echo \"PR Number: ${{ github.event.number || 'N/A' }}\"\r\n          echo \"PR Draft Status: ${{ github.event.pull_request.draft || 'N/A' }}\"\r\n\r\n  auto-request-review:\r\n    name: Add Pull Request Reviewers\r\n    # Do not run on draft PRs and only run on PRs in the tianocore organization\r\n    if: ${{ github.event.pull_request.draft == false && github.repository_owner == 'tianocore' }}\r\n    runs-on: ubuntu-latest\r\n\r\n    permissions:\r\n      contents: read\r\n      issues: write\r\n      pull-requests: write\r\n\r\n    steps:\r\n      - name: Print Workflow Trigger Information\r\n        run: |\r\n          echo \"Triggering event: ${{ github.event_name }}\"\r\n          echo \"Repository: ${{ github.repository }}\"\r\n          echo \"Branch: ${{ github.ref }}\"\r\n          echo \"PR draft status: ${{ github.event.pull_request.draft }}\"\r\n          echo \"Repository owner: ${{ github.repository_owner }}\"\r\n\r\n\r\n\r\n      - name: Generate Token\r\n        id: generate-token\r\n        uses: actions/create-github-app-token@v2\r\n        with:\r\n          app-id: ${{ secrets.TIANOCORE_ASSIGN_REVIEWERS_APPLICATION_ID }}\r\n          private-key: ${{ secrets.TIANOCORE_ASSIGN_REVIEWERS_APPLICATION_PRIVATE_KEY }}\r\n        continue-on-error: false\r\n\r\n      - name: Debug Token Step\r\n        run: |\r\n          if [ -z \"${{ steps.generate-token.outputs.token }}\" ]; then\r\n            echo \"Error: Token generation failed.\"\r\n            exit 1\r\n          else\r\n            echo \"Token successfully generated.\"\r\n          fi\r\n\r\n      - name: Checkout Repository\r\n        uses: actions/checkout@v4\r\n        with:\r\n          fetch-depth: 1\r\n          sparse-checkout: |\r\n            .github\r\n            uefi-sct/HowToBuild/scripts/\r\n            Maintainers.txt\r\n        continue-on-error: false\r\n\r\n      - name: Setup Python\r\n        uses: actions/setup-python@v5\r\n        with:\r\n          python-version: '3.x'\r\n          cache: 'pip'\r\n          cache-dependency-path: '.github/scripts/requirements.txt'\r\n\r\n      - name: Debug Python Setup\r\n        run: |\r\n          python --version || echo \"Python setup failed.\"\r\n          pip --version || echo \"PIP setup failed.\"\r\n\r\n      - name: Install PIP Modules\r\n        run: |\r\n          echo \"Starting PIP module installation...\"\r\n          pip install -r .github/scripts/requirements.txt --upgrade || echo \"PIP installation failed.\"\r\n\r\n      - name: Debug Installed PIP Modules\r\n        run: pip list\r\n\r\n      - name: Add Reviewers to Pull Request\r\n        env:\r\n          GH_TOKEN: ${{ steps.generate-token.outputs.token }}\r\n          ORG_NAME: ${{ github.repository_owner }}\r\n          PR_NUMBER: ${{ github.event.number }}\r\n          REPO_NAME: ${{ github.event.pull_request.base.repo.name }}\r\n          TARGET_BRANCH: ${{ github.event.pull_request.base.ref }}\r\n          WORKSPACE_PATH: ${{ github.workspace }}\r\n        run: |\r\n          echo \"Starting Add Reviewers step...\"\r\n          python .github/scripts/RequestPrReviewers.py || echo \"Failed to add reviewers.\"\r\n        \r\n      - name: Final Debug Message\r\n        run: echo \"Workflow execution completed.\"\r\n",
+            "byteSize": 3914
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

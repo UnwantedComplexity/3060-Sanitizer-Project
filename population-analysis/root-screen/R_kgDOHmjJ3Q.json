@@ -1,0 +1,151 @@
+{
+  "repository": {
+    "id": "R_kgDOHmjJ3Q",
+    "nameWithOwner": "isaacbrodsky/h3-duckdb",
+    "url": "https://github.com/isaacbrodsky/h3-duckdb",
+    "stargazerCount": 257,
+    "pushedAt": "2026-10-16T05:17:44Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "ae1c424773752f775e0549971818454f61255291",
+        "tree": {
+          "oid": "ad96a8bba979c8a382a851dd2b1e7594231889e4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4d80078d4aeaf8eabc18dd4b7f3898631933ea50"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b8ded1c0ab4242a9e11971f9435c65a3742f2d7a"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "d10e87d9652ec44bf7fb60c4ac6b7192bb38970c"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "2d3809a2ed66117134c79488b3742e19aaab1c9b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "b190509c3b8c46a086c01857bdb52792ae6ea24a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a431b3af503f31406397fff0c5ad4302be1efbd4"
+        },
+        {
+          "name": "duckdb",
+          "type": "commit",
+          "oid": "069cc9f9b5be802405797faecc284961b07c70ef"
+        },
+        {
+          "name": "duckdb_capi",
+          "type": "tree",
+          "oid": "e49ee3fdbd0bd2bdf9d0bc2cc5772a7957463f52"
+        },
+        {
+          "name": "extension-ci-tools",
+          "type": "commit",
+          "oid": "3fd6109fc01555673b7c7123eba8d0d143fe8ce4"
+        },
+        {
+          "name": "h3",
+          "type": "commit",
+          "oid": "1b536c34225191ba24a75a840f634d4a48c3b206"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "c8142d64badfa95f92533b4a7663df452d9aa084"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "101d4458180e0f2cc163931b27991cebf1bc8740"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "d155df0becb7fa063e928b86c9c238568c404de5"
+        },
+        {
+          "name": "vcpkg.json",
+          "type": "blob",
+          "oid": "0967ef424bce6791893e9a57bb952f80fd536e93"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "_extension_deploy.yml",
+          "type": "blob",
+          "oid": "3d2f2aa591c59be929a81025e77bd00533fc4e07",
+          "object": {
+            "text": "#\n# Reusable workflow that deploys the artifacts produced by .github/workflows/_extension_distribution.yml\n#\n# Note: this workflow can be used to deploy an extension from a GH artifact. It is intended for Out-of-tree\n#       extensions that live the duckdb GitHub organisation (only repo's within the same organisation can share secrets\n#       through reusable workflows)\n\n\nname: Extension Deployment\non:\n  workflow_call:\n    inputs:\n      # The name of the extension\n      extension_name:\n        required: true\n        type: string\n      # DuckDB version to build against\n      duckdb_version:\n        required: true\n        type: string\n      # The version of the https://github.com/duckdb/extension-ci-tools submodule of the extension. In most cases will be identical to `duckdb_version`.\n      # Passing this explicitly is required because of https://github.com/actions/toolkit/issues/1264\n      ci_tools_version:\n        required: true\n        type: string\n      # Override the repo for the CI tools (for testing CI tools itself)\n      override_ci_tools_repository:\n        required: false\n        type: string\n        default: \"duckdb/extension-ci-tools\"\n      # ';' separated list of architectures to exclude, for example: 'linux_amd64;osx_arm64'\n      exclude_archs:\n        required: false\n        type: string\n        default: \"\"\n      # Whether to upload this deployment as the latest. This may overwrite a previous deployment.\n      deploy_latest:\n        required: false\n        type: boolean\n        default: false\n      # Whether to upload this deployment under a versioned path. These will not be deleted automatically\n      deploy_versioned:\n        required: false\n        type: boolean\n        default: false\n      # Postfix added to artifact names. Can be used to guarantee unique names when this workflow is called multiple times\n      artifact_postfix:\n        required: false\n        type: string\n        default: \"\"\n      # Override the default deploy script with a custom script\n      deploy_script:\n        required: false\n        type: string\n        default: \"./duckdb/scripts/extension-upload-single.sh\"\n      # Override the default matrix parse script with a custom script\n      matrix_parse_script:\n        required: false\n        type: string\n        default: \"./extension-ci-tools/scripts/modify_distribution_matrix.py\"\n      # auto/enabled/disabled: when enabled (or enabled through auto) will skip redundant architectures to reduce CI load\n      reduced_ci_mode:\n        required: false\n        type: string\n        default: 'auto'\n\njobs:\n  generate_matrix:\n    name: Generate matrix\n    runs-on: ubuntu-latest\n    outputs:\n      deploy_matrix: ${{ steps.parse-matrices.outputs.deploy_matrix }}\n    steps:\n      - uses: actions/checkout@v6\n        name: Checkout Extension CI tools\n        with:\n          path: 'extension-ci-tools'\n          ref: ${{ inputs.ci_tools_version }}\n          repository: ${{ inputs.override_ci_tools_repository }}\n\n      - id: parse-matrices\n        run: |\n          python3 ${{ inputs.matrix_parse_script }} --input extension-ci-tools/config/distribution_matrix.json --deploy_matrix --output deploy_matrix.json --exclude \"${{ inputs.exclude_archs }}\" --pretty --reduced_ci_mode ${{ inputs.reduced_ci_mode }}\n          deploy_matrix=\"`cat deploy_matrix.json`\"\n          echo deploy_matrix=$deploy_matrix >> $GITHUB_OUTPUT\n          echo `cat $GITHUB_OUTPUT`\n\n  deploy:\n    name: Deploy\n    runs-on: ubuntu-latest\n    needs: generate_matrix\n    if: ${{ needs.generate_matrix.outputs.deploy_matrix != '{}' && needs.generate_matrix.outputs.deploy_matrix != '' }}\n    strategy:\n      matrix: ${{fromJson(needs.generate_matrix.outputs.deploy_matrix)}}\n\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n          submodules: 'recursive'\n\n      - name: Checkout DuckDB to version\n        run: |\n          cd duckdb\n          git checkout ${{ inputs.duckdb_version }}\n\n      - uses: actions/download-artifact@v7\n        with:\n          name: ${{ inputs.extension_name }}-${{ inputs.duckdb_version }}-extension-${{matrix.duckdb_arch}}${{inputs.artifact_postfix}}${{startsWith(matrix.duckdb, 'wasm') && '.wasm' || ''}}\n          path: |\n            /tmp/extension\n\n      - name: Deploy\n        shell: bash\n        env:\n          AWS_ACCESS_KEY_ID: ${{ secrets.S3_DUCKDB_ORG_DEPLOY_ID }}\n          AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_DUCKDB_ORG_DEPLOY_KEY }}\n          AWS_DEFAULT_REGION: ${{ secrets.S3_DUCKDB_ORG_REGION }}\n          AWS_ENDPOINT_URL: ${{ secrets.S3_DUCKDB_ORG_ENDPOINT }}\n          BUCKET_NAME: ${{ secrets.S3_DUCKDB_ORG_BUCKET }}\n          DUCKDB_EXTENSION_SIGNING_PK: ${{ secrets.S3_DUCKDB_ORG_EXTENSION_SIGNING_PK }}\n          DUCKDB_DEPLOY_SCRIPT_MODE: for_real\n          PIP_BREAK_SYSTEM_PACKAGES: 1\n        run: |\n          pwd\n          python3 -m pip install awscli\n          git config --global --add safe.directory '*'\n          cd duckdb\n          git fetch --tags\n          export DUCKDB_VERSION=`git tag --points-at HEAD`\n          export DUCKDB_VERSION=${DUCKDB_VERSION:=`git log -1 --format=%h`}\n          cd ..\n          git fetch --tags\n          export EXT_VERSION=`git tag --points-at HEAD`\n          export EXT_VERSION=${EXT_VERSION:=`git log -1 --format=%h`}\n          ${{ inputs.deploy_script }} ${{ inputs.extension_name }} $EXT_VERSION $DUCKDB_VERSION ${{ matrix.duckdb_arch }} $BUCKET_NAME ${{inputs.deploy_latest || 'true' && 'false'}} ${{inputs.deploy_versioned || 'true' && 'false'}}\n",
+            "byteSize": 5524
+          }
+        },
+        {
+          "name": "coverage.yml",
+          "type": "blob",
+          "oid": "ddecdbfd855c14cda1abc8a6dc43db8e95d0e855",
+          "object": {
+            "text": "name: coverage\n\non:\n  push:\n    branches:\n      - main\n  pull_request:\n  workflow_dispatch:\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.head_ref || '' }}-${{ github.base_ref || '' }}-${{ github.ref != 'refs/heads/main' || github.sha }}\n  cancel-in-progress: true\n\njobs:\n  coverage:\n    name: coverage\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          submodules: true\n\n      - name: Install lcov\n        run: |\n          sudo apt update\n          sudo apt-get install lcov\n\n      - name: Configure\n        run: make configure\n\n      - name: Coverage\n        run: make coverage\n\n      - uses: codecov/codecov-action@v7\n        with:\n          fail_ci_if_error: true\n          token: ${{ secrets.CODECOV_TOKEN }}\n",
+            "byteSize": 789
+          }
+        },
+        {
+          "name": "test-ubsan.yml",
+          "type": "blob",
+          "oid": "7c567f7791479acb75f28f721945f3f9961eb77f",
+          "object": {
+            "text": "name: test-ubsan\n\non:\n  push:\n    branches:\n      - main\n  pull_request:\n  workflow_dispatch:\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.head_ref || '' }}-${{ github.base_ref || '' }}-${{ github.ref != 'refs/heads/main' || github.sha }}\n  cancel-in-progress: true\n\njobs:\n  ubsan:\n    name: ubsan\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          submodules: true\n\n      - name: Configure\n        run: make configure\n\n      - name: UBSan\n        run: make ubsan\n",
+            "byteSize": 540
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "0a8f973b14fd48420678304b2682b3579e406ffd",
+          "object": {
+            "text": "#\n# This workflow calls the main distribution pipeline from DuckDB to build, test and (optionally) release the extension\n#\nname: Main Extension Distribution Pipeline\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.head_ref || '' }}-${{ github.base_ref || '' }}-${{ github.ref != 'refs/heads/main' || github.sha }}\n  cancel-in-progress: true\n\njobs:\n  duckdb-stable-build:\n    name: Build extension binaries (stable)\n    uses: duckdb/extension-ci-tools/.github/workflows/_extension_distribution.yml@v1.5.6\n    with:\n      duckdb_version: v1.5.6\n      ci_tools_version: v1.5.6\n      extension_name: h3\n      extra_toolchains: python3\n\n#  duckdb-stable-deploy:\n#    name: Deploy extension binaries\n#    needs: duckdb-stable-build\n#    uses: ./.github/workflows/_extension_deploy.yml\n#    secrets: inherit\n#    with:\n#      duckdb_version: v1.5.5\n#      ci_tools_version: v1.5.5\n#      extension_name: h3\n#      deploy_latest: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' }}\n#      deploy_versioned: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' }}\n\n  code-quality-check:\n    name: Code Quality Check\n    uses: duckdb/extension-ci-tools/.github/workflows/_extension_code_quality.yml@v1.5.6\n    with:\n      duckdb_version: v1.5.6\n      ci_tools_version: v1.5.6\n      extension_name: h3\n      format_checks: 'format'\n\n  verify-wasm:\n    needs: duckdb-stable-build\n    runs-on: ubuntu-latest\n    steps:\n      - run: sudo apt-get install -y wabt\n      - uses: actions/checkout@v6\n      - uses: actions/download-artifact@v8\n        with:\n          pattern: '*wasm*'\n          path: wasm_artifacts\n      - run: ./scripts/verify_wasm.sh wasm_artifacts\n",
+            "byteSize": 1779
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.5...3.29)\noption(DUCKDB_WASM_EXTENSION \"Whether compiling for Wasm target\" OFF)\n\n###\n# Configuration\n###\nif(NOT DEFINED EXTENSION_NAME)\n    message(FATAL_ERROR \"DuckDB extension name is required\")\nendif()\nif (DEFINED TARGET_DUCKDB_VERSION_MAJOR)\n    add_definitions(-DDUCKDB_EXTENSION_API_VERSION_MAJOR=${TARGET_DUCKDB_VERSION_MAJOR})\nendif()\nif (DEFINED TARGET_DUCKDB_VERSION_MINOR)\n    add_definitions(-DDUCKDB_EXTENSION_API_VERSION_MINOR=${TARGET_DUCKDB_VERSION_MINOR})\nendif()\nif (DEFINED TARGET_DUCKDB_VERSION_PATCH)\n    add_definitions(-DDUCKDB_EXTENSION_API_VERSION_PATCH=${TARGET_DUCKDB_VERSION_PATCH})\nendif()\n\nadd_definitions(-DDUCKDB_EXTENSION_NAME=${EXTENSION_NAME})\n\nif (DEFINED DUCKDB_EXTENSION_API_VERSION_UNSTABLE)\n    add_definitions(-DDUCKDB_EXTENSION_API_VERSION_UNSTABLE=${DUCKDB_EXTENSION_API_VERSION_UNSTABLE})\nendif()\n\n###\n# Build\n###\nproject(${EXTENSION_NAME} LANGUAGES C CXX)\n\nset(CMAKE_POSITION_INDEPENDENT_CODE ON)\nset(CMAKE_C_STANDARD_REQUIRED 1)\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_CXX_STANDARD_REQUIRED 1)\nset(CMAKE_CXX_STANDARD 20)\n\n# Avoid building tooling we won't need for release\nset(BUILD_BENCHMARKS\n    OFF\n    CACHE BOOL \"\" FORCE)\nset(BUILD_FILTERS\n    OFF\n    CACHE BOOL \"\" FORCE)\nset(BUILD_GENERATORS\n    OFF\n    CACHE BOOL \"\" FORCE)\nset(BUILD_TESTING\n    OFF\n    CACHE BOOL \"\" FORCE)\nset(BUILD_FUZZERS\n    OFF\n    CACHE BOOL \"\" FORCE)\nset(ENABLE_DOCS\n    OFF\n    CACHE BOOL \"\" FORCE)\nset(ENABLE_TESTING\n    OFF\n    CACHE BOOL \"\" FORCE)\nset(ENABLE_LINTING\n    OFF\n    CACHE BOOL \"\" FORCE)\nset(ENABLE_FORMAT\n    OFF\n    CACHE BOOL \"\" FORCE)\n\n# Hide symbols\nset(CMAKE_CXX_VISIBILITY_PRESET hidden)\nset(CMAKE_C_VISIBILITY_PRESET hidden)\nset(CMAKE_VISIBILITY_INLINES_HIDDEN ON)\n# Build the core library as static TODO: Is this needed? Consider restoring\n# correctly\nset(BUILD_SHARED_LIBS OFF)\nadd_subdirectory(h3)\nif(WIN32)\n    set_target_properties(h3 PROPERTIES ARCHIVE_OUTPUT_NAME h3_static)\nendif()\n\n# Create Extension library\nset(EXTENSION_SOURCES\n            src/h3_extension.cpp\n            src/h3_common.cpp\n            src/h3_indexing.cpp\n            src/h3_inspection.cpp\n            src/h3_hierarchy.cpp\n            src/h3_traversal.cpp\n            src/h3_vertex.cpp\n            src/h3_directededge.cpp\n            src/h3_misc.cpp\n            src/h3_regions.cpp\n            src/well_known_decoder.cpp\n            src/well_known_encoder.cpp)\nset(LIB_HEADER_FILES src/include/h3_common.hpp src/include/h3_functions.hpp\n                     src/include/h3_extension.hpp\n                     src/include/well_known_decoder.hpp\n                     src/include/well_known_encoder.hpp)\nset(ALL_SOURCE_FILES ${EXTENSION_SOURCES} ${LIB_HEADER_FILES})\n\nset(EXTENSION_TARGET_NAME \"${EXTENSION_NAME}_ext\")\nif (DUCKDB_WASM_EXTENSION)\n\tadd_library(${EXTENSION_TARGET_NAME} STATIC ${EXTENSION_SOURCES})\nelse()\n\tadd_library(${EXTENSION_TARGET_NAME} SHARED ${EXTENSION_SOURCES})\nendif()\n\nset_target_properties(${EXTENSION_TARGET_NAME} PROPERTIES OUTPUT_NAME ${EXTENSION_NAME})\n\n# Include own headers\ntarget_include_directories(${EXTENSION_TARGET_NAME} PRIVATE src/include)\n\n# Include DuckDB C API headers\ntarget_include_directories(${EXTENSION_TARGET_NAME} PRIVATE duckdb_capi)\n\ntarget_include_directories(${EXTENSION_TARGET_NAME} PRIVATE \"${CMAKE_CURRENT_SOURCE_DIR}/h3/src/h3lib/include\")\n\ntarget_link_libraries(${EXTENSION_TARGET_NAME} h3)\n\nif(DUCKDB_WASM_EXTENSION)\n    # The H3 library won't be brought into the WASM bundle unless we take additional steps to bundle it in:\n    add_custom_command(TARGET ${EXTENSION_TARGET_NAME} POST_BUILD\n            COMMAND \"${CMAKE_CURRENT_SOURCE_DIR}/scripts/bundle_h3.sh\" \"${CMAKE_AR}\" \"${CMAKE_RANLIB}\" \"$<TARGET_FILE:${EXTENSION_TARGET_NAME}>\" \"$<TARGET_FILE:h3>\"\n        VERBATIM\n        COMMENT \"Bundle h3 into the WASM extension archive\")\nendif()\n\noption(ENABLE_UBSAN \"Build with UBSan\" OFF)\nif (ENABLE_UBSAN)\n    message(\"UBSan enabled\")\n    target_compile_options(${EXTENSION_TARGET_NAME} PRIVATE -fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)\n    target_link_options(${EXTENSION_TARGET_NAME} PRIVATE -fsanitize=undefined)\nendif()\n\noption(ENABLE_COVERAGE \"Build with coverage\" OFF)\nif (ENABLE_COVERAGE)\n    message(\"Coverage enabled\")\n    target_compile_options(${EXTENSION_TARGET_NAME} PRIVATE --coverage)\n    target_link_options(${EXTENSION_TARGET_NAME} PRIVATE --coverage)\n    file(\n            GENERATE\n            OUTPUT \"${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/scripts/coverage.sh\"\n            INPUT \"${CMAKE_CURRENT_SOURCE_DIR}/scripts/coverage.sh.in\")\n    set_property(\n            DIRECTORY\n            APPEND\n            PROPERTY ADDITIONAL_MAKE_CLEAN_FILES \"coverage.info\")\n    set_property(\n            DIRECTORY\n            APPEND\n            PROPERTY ADDITIONAL_MAKE_CLEAN_FILES \"coverage.cleaned.info\")\n    set_property(\n            DIRECTORY\n            APPEND\n            PROPERTY ADDITIONAL_MAKE_CLEAN_FILES \"coverage\")\n    add_custom_target(\n            coverage\n            COMMAND\n            bash \"${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/scripts/coverage.sh\"\n            \"${CMAKE_CURRENT_SOURCE_DIR}\" \"${CMAKE_CURRENT_BINARY_DIR}\")\n    add_custom_target(\n            clean-coverage\n            # Before running coverage, clear all counters\n            COMMAND lcov --directory\n            '${CMAKE_CURRENT_BINARY_DIR}' --zerocounters\n            COMMENT \"Zeroing counters\")\nendif()\n",
+      "byteSize": 5438
+    }
+  }
+}

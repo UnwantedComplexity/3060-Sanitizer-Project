@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "R_kgDOVEaGPA",
+    "nameWithOwner": "gasb07/ps4mount",
+    "url": "https://github.com/gasb07/ps4mount",
+    "stargazerCount": 206,
+    "pushedAt": "2026-11-05T17:11:40Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "807d9e2c37497dbe8e8d1332d9cd3cd8508725e1",
+        "tree": {
+          "oid": "edeb169b58fbf04ea5a60657a33ae58a338263c9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b345c1fc57085ab30566e4055c8f7712d30df25f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c2145e3531dcbc976418570086bfb0bde78616d3"
+        },
+        {
+          "name": ".gitleaks.toml",
+          "type": "blob",
+          "oid": "144b0890ccd1c36b58823523390f5446aacb1563"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "95733f34bfea4a425b5de9661bd0411abc5fec13"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "bcb174a0092ab727c5b74d9eddbedb33c60664c7"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "dd32a287865e8e4714e44394c7804d27b1932c01"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "c207a5f1aa32a63821ef04cfdb444f3b41cd44bf"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0151b1b1cc2e57d054cb201391560dd50ef095cd"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "8caa04a4922ca12aed733ac85be89735ef2da74c"
+        },
+        {
+          "name": "third_party",
+          "type": "tree",
+          "oid": "2d0d384ffd3f6756aab7d867a91d7e6df939b4a3"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "ac933303d1bb9d952299680f96080690464392ee"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "db2f07f8a0b8e549f182961f7f03836b67544e27"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "62009e4e381a129c1c859e4d712a1a894c2dfe9d",
+          "object": {
+            "text": "name: Build and release\n\non:\n  push:\n    branches: [main]\n    tags: ['v*']\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nenv:\n  # PS5 Payload SDK release used for the build (https://github.com/ps5-payload-dev/sdk/releases)\n  SDK_VERSION: v0.44\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install host tools\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y clang-18 lld-18 xxd unzip\n\n      - name: Cache PS5 Payload SDK\n        id: sdk-cache\n        uses: actions/cache@v4\n        with:\n          path: ~/ps5-payload-sdk\n          key: ps5-payload-sdk-${{ env.SDK_VERSION }}\n\n      - name: Install PS5 Payload SDK\n        if: steps.sdk-cache.outputs.cache-hit != 'true'\n        run: |\n          curl -fsSL -o sdk.zip \"https://github.com/ps5-payload-dev/sdk/releases/download/${SDK_VERSION}/ps5-payload-sdk.zip\"\n          unzip -q sdk.zip -d \"$HOME\"\n\n      - name: Check that the tag matches the version\n        if: startsWith(github.ref, 'refs/tags/v')\n        run: |\n          version=$(sed -n 's/^#define VERSION \"PS4Mount \\(.*\\)\"$/\\1/p' src/main.c)\n          if [ \"v${version}\" != \"${GITHUB_REF_NAME}\" ]; then\n            echo \"::error::Tag ${GITHUB_REF_NAME} does not match VERSION \\\"${version}\\\" in src/main.c\"\n            exit 1\n          fi\n\n      - name: Unit tests\n        run: bash test/run.sh\n\n      - name: Build\n        run: PS5_PAYLOAD_SDK=\"$HOME/ps5-payload-sdk\" bash build.sh\n\n      - name: Checksum\n        run: cd build && sha256sum ps4mount.elf > ps4mount.elf.sha256\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ps4mount\n          path: |\n            build/ps4mount.elf\n            build/ps4mount.elf.sha256\n          if-no-files-found: error\n\n  release:\n    needs: build\n    if: startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0 # all tags and commits, for the notes\n\n      - uses: actions/download-artifact@v4\n        with:\n          name: ps4mount\n\n      - name: Release notes from the commits since the previous release\n        run: |\n          prev=$(git describe --tags --abbrev=0 --match 'v*' \"${GITHUB_REF_NAME}^\" 2>/dev/null || true)\n          {\n            echo \"## Changes\"\n            echo\n            if [ -n \"$prev\" ]; then\n              git log --no-merges --reverse --format='- %s' \"${prev}..${GITHUB_REF_NAME}\" | grep -v '^- Version '\n              echo\n              echo \"**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${GITHUB_REF_NAME}\"\n            else\n              git log --no-merges --reverse --format='- %s' \"${GITHUB_REF_NAME}\" | grep -v '^- Version '\n            fi\n          } > notes.md\n          cat notes.md\n\n      - name: Publish release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh release create \"${GITHUB_REF_NAME}\" ps4mount.elf ps4mount.elf.sha256 \\\n            --repo \"${GITHUB_REPOSITORY}\" \\\n            --title \"PS4Mount ${GITHUB_REF_NAME#v}\" \\\n            --notes-file notes.md \\\n            $(case \"${GITHUB_REF_NAME}\" in *-*) echo --prerelease;; esac)\n",
+            "byteSize": 3256
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "f0a570ce55924dd5e57d6e292d6cd7d17334f0a3",
+          "object": {
+            "text": "name: CodeQL\n\non:\n  push:\n    branches: [main]\n  pull_request:\n  schedule:\n    - cron: '41 4 * * 1' # weekly, for new queries\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nenv:\n  # PS5 Payload SDK release used for the build (same as build.yml)\n  SDK_VERSION: v0.44\n\njobs:\n  analyze:\n    name: CodeQL (${{ matrix.language }})\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: read\n      security-events: write\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - language: c-cpp\n            build-mode: manual\n          - language: javascript-typescript\n            build-mode: none\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n      - name: Install host tools and the PS5 Payload SDK\n        if: matrix.language == 'c-cpp'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y clang-18 lld-18 xxd unzip\n          curl -fsSL -o sdk.zip \"https://github.com/ps5-payload-dev/sdk/releases/download/${SDK_VERSION}/ps5-payload-sdk.zip\"\n          unzip -q sdk.zip -d \"$HOME\"\n\n      - uses: github/codeql-action/init@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4.38.2\n        with:\n          languages: ${{ matrix.language }}\n          build-mode: ${{ matrix.build-mode }}\n          queries: security-extended\n          config: |\n            paths-ignore:\n              - third_party\n              - test/web/node_modules\n\n      - name: Build the payload and the host tests\n        if: matrix.language == 'c-cpp'\n        run: |\n          PS5_PAYLOAD_SDK=\"$HOME/ps5-payload-sdk\" bash build.sh\n          bash test/run.sh\n\n      - uses: github/codeql-action/analyze@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4.38.2\n        with:\n          category: /language:${{ matrix.language }}\n\n      - name: Check that the payload sources were analyzed\n        if: matrix.language == 'c-cpp'\n        run: |\n          zip=\"$RUNNER_TEMP/codeql_databases/cpp/src.zip\"\n          unzip -l \"$zip\" | grep -oE 'src/[a-z]+\\.c$' | sort -u | tee analyzed.txt\n          for f in main fw web pkg db origin build crypto; do\n            grep -qx \"src/$f.c\" analyzed.txt || { echo \"::error::src/$f.c was not analyzed by CodeQL\"; exit 1; }\n          done\n",
+            "byteSize": 2233
+          }
+        },
+        {
+          "name": "tests.yml",
+          "type": "blob",
+          "oid": "880c4e96afa4470313a28ce191e0cab03ce3fc1b",
+          "object": {
+            "text": "name: Tests\n\n# Everything that can run without a console: the host tests (with sanitizers, on two\n# compilers), the registration method on every firmware, the web panel in a simulated\n# browser (modern and older firmwares), fuzzing of everything read from drives or the\n# network, and static and security checks.\n\non:\n  push:\n    branches: [main]\n  pull_request:\n  schedule:\n    - cron: '17 3 * * *' # nightly: longer fuzzing\n  workflow_dispatch:\n    inputs:\n      fuzz_seconds:\n        description: Seconds per fuzz target\n        default: '300'\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: tests-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  host:\n    name: Host tests (${{ matrix.cc }}${{ matrix.sanitize == '1' && ', ASan+UBSan' || '' }})\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        cc: [gcc, clang]\n        sanitize: ['0', '1']\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - name: Install tools\n        run: sudo apt-get update && sudo apt-get install -y xxd\n      - name: Unit, firmware, database and web server tests\n        env:\n          CC: ${{ matrix.cc }}\n          SANITIZE: ${{ matrix.sanitize }}\n        run: bash test/run.sh\n\n  firmware:\n    name: Firmware simulation\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - name: Registration method on every firmware 0.00 to 99.99, with and without TitleDir\n        run: |\n          mkdir -p build/test\n          cc -O1 -g -Wall -Wextra -Werror -Isrc -o build/test/fw_sim test/fw_sim.c src/fw.c\n          build/test/fw_sim --report > build/test/fw.txt\n          cat build/test/fw.txt\n          sed -n '/^### /,$p' build/test/fw.txt >> \"$GITHUB_STEP_SUMMARY\"\n\n  web:\n    name: Web panel (simulated browsers)\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n        with:\n          node-version: '22'\n          cache: npm\n          cache-dependency-path: test/web/package-lock.json\n      - name: Main page and /legacy in jsdom, ES5 check for older firmwares\n        working-directory: test/web\n        run: |\n          npm ci --no-audit --no-fund\n          npm test\n      - name: Audit the test dependencies\n        working-directory: test/web\n        run: npm audit --audit-level=high\n\n  fuzz:\n    name: Fuzzing (${{ matrix.target }})\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        target: [sfo, pkg, origin, http]\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - name: Install tools\n        run: sudo apt-get update && sudo apt-get install -y clang xxd\n      - name: Fuzz\n        env:\n          SECONDS_EACH: ${{ github.event_name == 'schedule' && '1800' || inputs.fuzz_seconds || '60' }}\n        run: bash test/fuzz/run.sh \"$SECONDS_EACH\" ${{ matrix.target }}\n      - name: Keep the inputs that failed\n        if: failure()\n        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n        with:\n          name: fuzz-${{ matrix.target }}-findings\n          path: |\n            build/fuzz/${{ matrix.target }}/crash-*\n            build/fuzz/${{ matrix.target }}/oom-*\n            build/fuzz/${{ matrix.target }}/timeout-*\n            build/fuzz/${{ matrix.target }}/leak-*\n          if-no-files-found: ignore\n\n  static:\n    name: Static and security checks\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0 # whole history for the secret scan\n      - name: Install tools\n        run: sudo apt-get update && sudo apt-get install -y cppcheck shellcheck\n      - name: Project rules (read-only system databases, POST-only changes, no commands...)\n        run: bash test/policy.sh\n      - name: cppcheck\n        run: |\n          cppcheck --enable=warning,portability --inline-suppr --error-exitcode=1 --std=c11 \\\n            --suppress=missingIncludeSystem -I src -i third_party src\n      - name: shellcheck\n        run: shellcheck --severity=warning build.sh test/run.sh test/policy.sh test/fuzz/run.sh\n      - name: Secret scan (gitleaks)\n        env:\n          GITLEAKS_VERSION: 8.30.1\n          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb\n        run: |\n          curl -fsSL -o gitleaks.tgz \\\n            \"https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\"\n          echo \"${GITLEAKS_SHA256}  gitleaks.tgz\" | sha256sum -c -\n          tar -xzf gitleaks.tgz gitleaks\n          ./gitleaks git --redact --no-banner -v .\n",
+            "byteSize": 4851
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

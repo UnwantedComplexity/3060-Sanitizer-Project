@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNTI0NDIxNzU=",
+    "nameWithOwner": "Ognian/sdmon",
+    "url": "https://github.com/Ognian/sdmon",
+    "stargazerCount": 185,
+    "pushedAt": "2026-07-21T09:54:54Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8a70aed673f4b319972b3a2cfac043e3b171653a",
+        "tree": {
+          "oid": "367d14c5a94ac37aca93c3140e0a1fe556315640"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "230f44575daae3cb86835d548abf7551b7492d2d"
+        },
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "2bee1cc8f8f550ff5299c77f3d636bf91fa81057"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "038cab2dfda95b00b210df379887378c1554e5de"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a80fb3ed4aaa6c290425c622154d2ad800554f40"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "d078596285b2cc81878f5771c7a22a4d78d31c33"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "b30889411dda002972aebbc9a4caf0948e5ce9a2"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.freebsd.md",
+          "type": "blob",
+          "oid": "ce20450e93b8663323123f72f7757c20a5351e1c"
+        },
+        {
+          "name": "buildwithdocker-armv6.sh",
+          "type": "blob",
+          "oid": "5fe86eacdbcfcc95cacb408bbe072412dcc9f590"
+        },
+        {
+          "name": "buildwithdocker-armv7.sh",
+          "type": "blob",
+          "oid": "5ba52074e2b88befda024e8acab8a2f6b037b497"
+        },
+        {
+          "name": "buildwithdocker.sh",
+          "type": "blob",
+          "oid": "9edafbe7147c5cb7f85b93794b68c8b2340a9d84"
+        },
+        {
+          "name": "publish.md",
+          "type": "blob",
+          "oid": "de88feed269a43e2b2cc976de6544945748db25a"
+        },
+        {
+          "name": "publish.sh",
+          "type": "blob",
+          "oid": "539f667aa43c319e67b11b58b4c60fde5dede198"
+        },
+        {
+          "name": "readme.md",
+          "type": "blob",
+          "oid": "aeedbe79724f617a6ed0ac6986c212ae5e71ea6c"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "50a77bc12054cdb688a6f911baa192198916a353"
+        },
+        {
+          "name": "versiontag.sh",
+          "type": "blob",
+          "oid": "d535ee09073cac88adaa9e96e9e2f6916f485410"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "buildwithdocker.yaml",
+          "type": "blob",
+          "oid": "508379540c1e0a5d2e71a025510261560ec0803a",
+          "object": {
+            "text": "name: buildwithdocker-on-push\n# !!!! IMPORTANT\n# for this to function properly there should be NO latest tag on any commit\n# delete latest on remote: git push origin :latest\n# delete locally: git tag --delete latest\n\non:\n  push:\n\njobs:\n  build-and-release:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0 # Number of commits to fetch. 0 indicates all history for all branches and tags. Default: 1\n      # - run: git version\n      - run: git show-ref --tags -d --abbrev=7 || true\n      # the release action (\"marvinpinto/action-automatic-releases@latest\") uses the 'latest' lightweight tag releases work in github\n      # 'latest' is actually set by using automatic_release_tag:\n      # by using something fixed like 'latest' there is only one release that has this tag\n      # keep in mind that the tag 'latest' is only on github, since nobody fetches it back...\n      # since we have the hash, we can try to guess the version used\n      # looks like released versions are correct\n      # 'git describe --abbrev=0 --dirty' doesn't work BUT git describe does ????\n      # therefore we use 'export GIT_TAG=${GIT_TAG_LONG::-9}' instead of the above correct one ...\n      - run: git describe || true\n      - name: Set version string if prerelease\n        if: ${{startsWith(github.ref, 'refs/heads/master')}} # branch master and ignore any tag see https://docs.github.com/en/actions/learn-github-actions/contexts#github-context\n        run: |\n          export GIT_COMMIT=`git rev-parse --short HEAD`\n          export GIT_TAG_LONG=`git describe`\n          export GIT_TAG=${GIT_TAG_LONG::-9}\n          export VERSION_STRING=\"$GIT_TAG ($GIT_COMMIT)\"\n          echo \"version_string=$VERSION_STRING\" >> $GITHUB_ENV\n      # the problem with getting the tagged version the same way like above is that at this point in time the tag is ONLY a lightweight one,\n      # so we have to take the tag from the context and not via 'git describe' (where we would get the previous one...)\n      - name: Set version string if tagged\n        if: ${{startsWith(github.ref, 'refs/tags/v')}} # tags start with v see https://docs.github.com/en/actions/learn-github-actions/contexts#github-context\n        run: |\n          export GIT_COMMIT=`git rev-parse --short HEAD`\n          export GIT_TAG=${{github.ref_name}}\n          export VERSION_STRING=\"$GIT_TAG ($GIT_COMMIT)\"\n          echo \"version_string=$VERSION_STRING\" >> $GITHUB_ENV\n      - name: Verify GITHUB_ENV for version_string\n        run: cat $GITHUB_ENV\n\n      # **********\n      # ***** start CI *****\n      # **********\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@v3\n      - name: Set up Docker Buildx\n        id: buildx\n        uses: docker/setup-buildx-action@v3\n        with:\n          install: true # use buildx as default build\n      - name: Create build dir\n        run: mkdir -p build\n      # - name: Env\n      #   run: env\n      - name: Compile for linux/amd64\n        # see https://github.com/docker/buildx/blob/master/docs/reference/buildx_build.md#output this allows that all files created by docker are written somewhere\n        run: docker build . --platform linux/amd64 --build-arg VERSION_STRING=\"${{env.version_string}} amd64\" -o type=local,dest=build/amd64 && cd build/amd64/usr/src/app && tar -czf $GITHUB_WORKSPACE/build/sdmon-amd64.tar.gz sdmon\n      - name: Compile for linux/arm64\n        # see https://github.com/docker/buildx/blob/master/docs/reference/buildx_build.md#output this allows that all files created by docker are written somewhere\n        run: docker build . --platform linux/arm64 --build-arg VERSION_STRING=\"${{env.version_string}} arm64\" -o type=local,dest=build/arm64 && cd build/arm64/usr/src/app && tar -czf $GITHUB_WORKSPACE/build/sdmon-arm64.tar.gz sdmon\n      - name: Compile for linux/armv7\n        # see https://github.com/docker/buildx/blob/master/docs/reference/buildx_build.md#output this allows that all files created by docker are written somewhere\n        run: docker build . --platform linux/arm/v7 --build-arg VERSION_STRING=\"${{env.version_string}} armv7\" -o type=local,dest=build/armv7 && cd build/armv7/usr/src/app && tar -czf $GITHUB_WORKSPACE/build/sdmon-armv7.tar.gz sdmon\n      - name: Compile for linux/armv6\n        # see https://github.com/docker/buildx/blob/master/docs/reference/buildx_build.md#output this allows that all files created by docker are written somewhere\n        run: docker build . --platform linux/arm/v6 --build-arg VERSION_STRING=\"${{env.version_string}} armv6\" -o type=local,dest=build/armv6 && cd build/armv6/usr/src/app && tar -czf $GITHUB_WORKSPACE/build/sdmon-armv6.tar.gz sdmon\n      # **********\n      # ***** end of CI *****\n      # **********\n\n      - name: Release if tagged\n        if: ${{startsWith(github.ref, 'refs/tags/v')}}\n        uses: \"marvinpinto/action-automatic-releases@latest\"\n        with:\n          repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n          prerelease: false\n          files: |\n            build/sdmon-amd64.tar.gz\n            build/sdmon-arm64.tar.gz\n            build/sdmon-armv7.tar.gz\n            build/sdmon-armv6.tar.gz\n        id: \"automatic_releases_tagged\"\n      - name: Release if prerelease\n        if: ${{startsWith(github.ref, 'refs/heads/master')}}\n        uses: \"marvinpinto/action-automatic-releases@latest\"\n        with:\n          repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n          automatic_release_tag: \"latest\"\n          prerelease: true\n          title: \"Development Build\"\n          files: |\n            build/sdmon-amd64.tar.gz\n            build/sdmon-arm64.tar.gz\n            build/sdmon-armv7.tar.gz\n            build/sdmon-armv6.tar.gz\n        id: \"automatic_releases_not_tagged\"\n",
+            "byteSize": 5769
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "repository": {
+    "id": "R_kgDOT0umPA",
+    "nameWithOwner": "Starnished66/compas-player",
+    "url": "https://github.com/Starnished66/compas-player",
+    "stargazerCount": 113,
+    "pushedAt": "2026-11-08T08:26:37Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "8d7d43595a052bdfc331c7da5cf47c71122db6bb",
+        "tree": {
+          "oid": "f353eaefc5e7a1406b9433553716c88e4be20ed9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "d69ce729a3346398cfe0064f247e52bcedcfb78a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "663dc19b1035b866c7d74b2f42974770db720de3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bf36eae5ebc8e9d31b9f001d30f1f22af679ac5b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e62ec04cdeece724caeeeeaeb6ae1f6af1bb6b9a"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "6362db9d43e5ba82bb0d5c5d827f7c4303d62da1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d1c8034862525a86d512d69fa023174d12cfe0a8"
+        },
+        {
+          "name": "dbus_vendor_config",
+          "type": "tree",
+          "oid": "804e4c533ffa0d0e534698d29885dc8be257768e"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "3295b09cc6d33d436b25e425085ebd272d18ff89"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "9b9505133314d81cdae90f515a4c9983d57230ac"
+        },
+        {
+          "name": "jpeg_vendor_config",
+          "type": "tree",
+          "oid": "8f28a7e9bb380fd9557fd793e09286d641f00a23"
+        },
+        {
+          "name": "libogg_vendor_config",
+          "type": "tree",
+          "oid": "5249e254e77bb6e9ee63e3f370fe0b2f568653c2"
+        },
+        {
+          "name": "licenses",
+          "type": "tree",
+          "oid": "f48b45d275c8c55d8fa312abd58e2e01a20ebc6a"
+        },
+        {
+          "name": "lv_conf.h",
+          "type": "blob",
+          "oid": "4928bcaf35a509c9a7e9f007a67909f4bbadb1da"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "f4b0a37c87fc296a1fc176af5080eba3f2dd2039"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "6d08888fc5d585b79895fb2cf7d96cbd5135a4ea"
+        },
+        {
+          "name": "sonic",
+          "type": "tree",
+          "oid": "1cac4cf1520456fffa88c85b41a11bed552eeee1"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "bfc2bb1843a7676921685599429186df72f2bbff"
+        },
+        {
+          "name": "stb_vorbis",
+          "type": "tree",
+          "oid": "8dcac684f26fe9dc9d8897298fc7f22116fa93ba"
+        },
+        {
+          "name": "third_party",
+          "type": "tree",
+          "oid": "60e87f9fc02001cada56458a5038d2e56370bce2"
+        },
+        {
+          "name": "tinfl",
+          "type": "tree",
+          "oid": "24ab484a7ffb3bee30e2771f352199849f9436cb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "daily-build.yml",
+          "type": "blob",
+          "oid": "c0b2ec12396644ba4826373c02a2683c3caceada",
+          "object": {
+            "text": "name: Daily executable build\n\non:\n  schedule:\n    - cron: \"17 6 * * *\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: daily-build-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    name: Build ${{ matrix.board }} executables\n    runs-on: ubuntu-24.04\n    timeout-minutes: 90\n    strategy:\n      fail-fast: false\n      matrix:\n        board: [r1, r3proii, r3ii_2025]\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install build tools\n        run: |\n          sudo apt-get update\n          sudo apt-get install --yes --no-install-recommends build-essential cmake git patch python3 curl xz-utils pkg-config libsdl2-dev file\n      - name: Install verified MIPS musl toolchain\n        run: |\n          toolchain_dir=\"$(scripts/tools/toolchain/install_mips_toolchain.sh \"$RUNNER_TEMP\")\"\n          echo \"$toolchain_dir/bin\" >> \"$GITHUB_PATH\"\n      - name: Build player and bootloader\n        id: outputs\n        run: |\n          set -euo pipefail\n          board='${{ matrix.board }}'\n          suffix=\"_$board\"\n          if [ \"$board\" = r1 ]; then suffix=; fi\n          make -j2 target BOARD=\"$board\"\n          make bootloader BOARD=\"$board\"\n          player=\"compas_player_target$suffix\"\n          loader=\"compas_loader$suffix\"\n          test -s \"$player\"\n          test -s \"$loader\"\n          for binary in \"$player\" \"$loader\"; do\n            file \"$binary\"\n            mipsel-linux-musl-readelf -h \"$binary\" | grep 'Machine:.*MIPS' >/dev/null\n          done\n          echo \"player=$player\" >> \"$GITHUB_OUTPUT\"\n          echo \"loader=$loader\" >> \"$GITHUB_OUTPUT\"\n      - name: Upload executables\n        uses: actions/upload-artifact@v4\n        with:\n          name: compas-executables-${{ matrix.board }}\n          if-no-files-found: error\n          path: |\n            ${{ steps.outputs.outputs.player }}\n            ${{ steps.outputs.outputs.loader }}\n",
+            "byteSize": 1905
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

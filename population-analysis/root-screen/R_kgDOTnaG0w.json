@@ -1,0 +1,84 @@
+{
+  "repository": {
+    "id": "R_kgDOTnaG0w",
+    "nameWithOwner": "F-19-F/IonStackQuest3",
+    "url": "https://github.com/F-19-F/IonStackQuest3",
+    "stargazerCount": 118,
+    "pushedAt": "2026-08-06T13:16:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "81faf7942576fd826bb097fb2b4fae76e090a103",
+        "tree": {
+          "oid": "19714af945b7a8090db9aedc25108892b3632bfd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "73022a1f5f2bd566b3cd8df50f7f88d24be9e43b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "1aecb9f4112bfe0be54e8eb139d20866e5dd91f2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "9a2801158b7b46ee89811b153b53f3fc714e7a98"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ad403948e79aae660f29c4ac905c863459d38612"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "1855c115d1bd501176414e636c77301884ae109c"
+        },
+        {
+          "name": "gen_ionstack_config.py",
+          "type": "blob",
+          "oid": "b465234fa05ffda7ae4f00bf9beecf975a6121dc"
+        },
+        {
+          "name": "ionstack.conf.example",
+          "type": "blob",
+          "oid": "e01f02643fd4a8ed78fb489ec5ea6b684bb583b9"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "da26c9116e7d98ea1ff94b52ec9b40695d42a816"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "generate-ionstack-config.yml",
+          "type": "blob",
+          "oid": "50e6e40ea7ad383d84db82593c49ac11422d8ad3",
+          "object": {
+            "text": "name: Generate IonStack Config\n\non:\n  workflow_dispatch:\n    inputs:\n      rom_url:\n        description: 'Firmware/ROM download URL (.zip / .tar.gz / payload.bin / boot.img)'\n        required: true\n      base_address:\n        description: 'kimage_text_base (ARM64 kernel base address)'\n        required: false\n        default: '0xFFFFFFC008000000'\n      boot_partition:\n        description: 'Partition name in payload.bin (boot / init_boot)'\n        required: false\n        default: 'boot'\n      magisk_url:\n        description: 'Magisk APK URL (empty = latest debug)'\n        required: false\n        default: 'https://github.com/topjohnwu/Magisk/releases/latest/download/app-debug.apk'\n\njobs:\n  generate-config:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n\n    steps:\n      # ============================================================\n      # Checkout the repo (for gen_ionstack_config.py)\n      # ============================================================\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      # ============================================================\n      # Setup Python\n      # ============================================================\n      - name: Setup Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n\n      - name: Install Python dependencies\n        run: pip install vmlinux-to-elf pyelftools\n\n      - name: Install system tools\n        run: |\n          sudo apt-get update -qq\n          sudo apt-get install -y -qq p7zip-full xxd 2>/dev/null || true\n\n      # ============================================================\n      # Get magiskboot (statically linked x86_64, runs natively)\n      # ============================================================\n      - name: Download Magisk and extract magiskboot\n        run: |\n          MAGISK_URL=\"${{ inputs.magisk_url }}\"\n          if [ -z \"$MAGISK_URL\" ]; then\n            MAGISK_URL=\"https://github.com/topjohnwu/Magisk/releases/latest/download/app-debug.apk\"\n          fi\n          echo \"[*] Downloading Magisk from: $MAGISK_URL\"\n          wget -nv -O magisk.apk \"$MAGISK_URL\"\n\n          echo \"[*] Extracting libmagiskboot.so (x86_64)...\"\n          unzip -o -j magisk.apk 'lib/x86_64/libmagiskboot.so' -d .\n          chmod +x libmagiskboot.so\n\n          # Verify it runs\n          echo \"[*] magiskboot version:\"\n          ./libmagiskboot.so 2>&1 | head -3\n\n          # Free disk space\n          rm -f magisk.apk\n\n      # ============================================================\n      # Download the ROM / firmware\n      # ============================================================\n      - name: Download ROM\n        run: |\n          ROM_URL=\"${{ inputs.rom_url }}\"\n          echo \"[*] Downloading: $ROM_URL\"\n\n          wget -nv -O \"rom.ext\" \"$ROM_URL\"\n          ls -lh \"rom.ext\"\n          file=\"./rom.ext\"\n          if [ ! -f \"$file\" ]; then echo \"File not found\"; exit 1; fi\n\n          # 2a. \u7528\u9b54\u6570\u5224\u65ad zip/gzip\uff08file \u4f1a\u628a\u5e26 META-INF/ \u7684 OTA zip \u8bef\u5224\u6210 JAR\uff09\n          MAGIC=$(xxd -l 4 -p \"$file\")\n          case \"$MAGIC\" in\n            504b0304)\n              new_name=\"${file%.*}.zip\"\n              echo \"Detected ZIP, renaming to $new_name\"\n              mv -n \"$file\" \"$new_name\"\n              echo \"RENAMED_FILE=$new_name\" >> $GITHUB_ENV\n              exit 0\n              ;;\n            1f8b*)\n              new_name=\"${file%.*}.tar.gz\"\n              echo \"Detected GZIP, renaming to $new_name\"\n              mv -n \"$file\" \"$new_name\"\n              echo \"RENAMED_FILE=$new_name\" >> $GITHUB_ENV\n              exit 0\n              ;;\n          esac\n\n          # 2b. \u4e0d\u662f\u538b\u7f29\u5305\uff0c\u5c1d\u8bd5\u7528 magiskboot \u68c0\u6d4b payload\n          if ./libmagiskboot.so extract \"$file\" >/dev/null 2>&1; then\n            echo \"Valid payload.bin\"\n            mv \"$file\" payload.bin\n            echo \"RENAMED_FILE=payload.bin\" >> $GITHUB_ENV\n          else\n            # \u7528\u9b54\u6570\u5224\u65ad\u662f\u5426\u4e3a\u76f4\u63a5\u4e0b\u8f7d\u7684 boot.img\n            MAGIC=$(xxd -l 8 -p \"$file\")\n            if [ \"$MAGIC\" = \"414e44524f494421\" ]; then\n              echo \"Valid boot.img (ANDROID! magic)\"\n              mv \"$file\" boot.img\n              echo \"RENAMED_FILE=boot.img\" >> $GITHUB_ENV\n            else\n              echo \"[!] Invalid file: not zip/gzip, payload.bin, or boot.img\"\n              exit 1\n            fi\n          fi\n\n\n      # ============================================================\n      # Extract ROM\n      # ============================================================\n      - name: Extract ROM\n        run: |\n          mkdir -p rom_out\n\n          ROM_FILE=\"${RENAMED_FILE:-$(ls rom.* 2>/dev/null | head -1)}\"\n          if [ -z \"$ROM_FILE\" ]; then\n            echo \"[!] No ROM file found\"\n            exit 1\n          fi\n\n          echo \"[*] Extracting: $ROM_FILE ($(du -h \"$ROM_FILE\" | cut -f1))\"\n\n          case \"$ROM_FILE\" in\n            *.zip)\n              echo \"[*] Using unzip...\"\n              unzip -o -q \"$ROM_FILE\" -d rom_out || {\n                echo \"[*] unzip failed, trying 7z...\"\n                7z x \"$ROM_FILE\" -orom_out -y || 7zz x \"$ROM_FILE\" -orom_out -y\n              }\n              ;;\n            *.tar.gz|*.tgz)\n              tar xzf \"$ROM_FILE\" -C rom_out\n              ;;\n            *)\n              echo \"[*] Not an archive, copying directly...\"\n              cp \"$ROM_FILE\" rom_out/\n              ;;\n          esac\n\n          echo \"[*] ROM contents (first 40 files):\"\n          find rom_out -type f | head -40\n\n          # Free disk space: delete the original archive\n          rm -f \"$ROM_FILE\"\n          echo \"[*] Removed original archive to free space\"\n\n      # ============================================================\n      # Locate and extract boot.img\n      # ============================================================\n      - name: Extract boot.img\n        id: bootimg\n        run: |\n          BOOT_PART=\"${{ inputs.boot_partition }}\"\n\n          # --- Strategy 1: payload.bin (OTA package) ---\n          PAYLOAD=$(find rom_out -name 'payload.bin' -type f 2>/dev/null | head -1)\n          if [ -n \"$PAYLOAD\" ]; then\n            echo \"[*] Found payload.bin: $PAYLOAD ($(du -h \"$PAYLOAD\" | cut -f1))\"\n            echo \"[*] Extracting '$BOOT_PART' partition with magiskboot...\"\n            ./libmagiskboot.so extract \"$PAYLOAD\" \"$BOOT_PART\" boot.img\n            if [ -f boot.img ] && [ -s boot.img ]; then\n              echo \"[+] boot.img extracted ($(du -h boot.img | cut -f1))\"\n              echo \"source=payload.bin\" >> \"$GITHUB_OUTPUT\"\n              # Free disk: remove payload + rom dir\n              rm -rf rom_out\n              exit 0\n            fi\n            echo \"[!] magiskboot extract failed for '$BOOT_PART', trying other partitions...\"\n          fi\n\n          # --- Strategy 2: boot.img directly in ROM ---\n          BOOT_IMG=$(find rom_out -name 'boot.img' -type f 2>/dev/null | head -1)\n          if [ -n \"$BOOT_IMG\" ]; then\n            echo \"[*] Found boot.img: $BOOT_IMG ($(du -h \"$BOOT_IMG\" | cut -f1))\"\n            cp \"$BOOT_IMG\" boot.img\n            echo \"source=direct\" >> \"$GITHUB_OUTPUT\"\n            rm -rf rom_out\n            exit 0\n          fi\n\n          # --- Strategy 3: init_boot.img (Android 13+ GKI) ---\n          BOOT_IMG=$(find rom_out -name 'init_boot.img' -type f 2>/dev/null | head -1)\n          if [ -n \"$BOOT_IMG\" ]; then\n            echo \"[*] Found init_boot.img: $BOOT_IMG\"\n            cp \"$BOOT_IMG\" boot.img\n            echo \"source=init_boot\" >> \"$GITHUB_OUTPUT\"\n            rm -rf rom_out\n            exit 0\n          fi\n\n          # --- Strategy 4: Downloaded file IS a boot image ---\n          for f in $(find rom_out -type f 2>/dev/null); do\n            MAGIC=$(xxd -l 8 -p \"$f\")\n            if [ \"$MAGIC\" = \"414e44524f494421\" ]; then\n              echo \"[*] Downloaded file IS a boot image (ANDROID! magic)\"\n              cp \"$f\" boot.img\n              echo \"source=standalone\" >> \"$GITHUB_OUTPUT\"\n              exit 0\n            fi\n          done\n\n          echo \"[!] ERROR: Cannot find payload.bin, boot.img, or init_boot.img\"\n          echo \"[!] All files found:\"\n          find . -type f\n          exit 1\n\n      # ============================================================\n      # Unpack boot.img \u2192 extract kernel with magiskboot\n      # ============================================================\n      - name: Unpack boot.img and extract kernel\n        run: |\n          mkdir -p boot_unpack\n          cd boot_unpack\n\n          echo \"[*] Unpacking boot.img ($(du -h ../boot.img | cut -f1)) with magiskboot...\"\n\n          # magiskboot unpacks and auto-decompresses kernel\n          ../libmagiskboot.so unpack ../boot.img\n\n          echo \"[*] Unpacked contents:\"\n          ls -la\n\n          # magiskboot produces a decompressed 'kernel' file\n          if [ -f kernel ]; then\n            echo \"[+] Found decompressed kernel ($(du -h kernel | cut -f1))\"\n            file kernel\n            cp kernel ../kernel.Image\n          else\n            # If kernel is not decompressed for some reason\n            for k in kernel.gz kernel.lz4 kernel.lzma kernel.xz kernel.bz2 kernel.zst; do\n              if [ -f \"$k\" ]; then\n                echo \"[*] Decompressing $k...\"\n                ../libmagiskboot.so decompress \"$k\" ../kernel.Image\n                break\n              fi\n            done\n          fi\n\n          if [ ! -f ../kernel.Image ]; then\n            echo \"[!] ERROR: Could not extract kernel\"\n            ls -la\n            exit 1\n          fi\n\n          echo \"[*] kernel.Image ready:\"\n          ls -lh ../kernel.Image\n          file ../kernel.Image\n\n      # ============================================================\n      # Convert raw kernel Image \u2192 ELF with symbols\n      # ============================================================\n      - name: Convert kernel to ELF (vmlinux-to-elf)\n        run: |\n          echo \"[*] Running vmlinux-to-elf with base ${{ inputs.base_address }}...\"\n          vmlinux-to-elf \\\n            --base-address \"${{ inputs.base_address }}\" \\\n            kernel.Image kernel.elf\n\n          echo \"[*] kernel.elf generated:\"\n          ls -lh kernel.elf\n\n          # Sanity check\n          python3 -c \"\n          from elftools.elf.elffile import ELFFile\n          with open('kernel.elf', 'rb') as f:\n              elf = ELFFile(f)\n              symtab = elf.get_section_by_name('.symtab')\n              if symtab:\n                  n = symtab.num_symbols()\n                  print(f'[+] ELF OK: {n} symbols')\n                  if n < 1000:\n                      print('[!] WARNING: very few symbols \u2014 kernel may be stripped')\n              else:\n                  print('[!] WARNING: No .symtab in output ELF')\n          \"\n\n      # ============================================================\n      # Generate ionstack.conf\n      # ============================================================\n      - name: Generate IonStack config\n        id: generate\n        run: |\n          python3 gen_ionstack_config.py kernel.elf ionstack.conf\n          echo '==================== Generated Config ===================='\n          cat ionstack.conf\n          echo '=========================================================='\n\n      # ============================================================\n      # Upload artifacts\n      # ============================================================\n      - name: Upload ionstack.conf\n        uses: actions/upload-artifact@v4\n        with:\n          name: ionstack-config\n          path: ionstack.conf\n\n      - name: Upload kernel ELF (debug, 3-day retention)\n        uses: actions/upload-artifact@v4\n        with:\n          name: kernel-elf-debug\n          path: kernel.elf\n          retention-days: 3\n",
+            "byteSize": 11732
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

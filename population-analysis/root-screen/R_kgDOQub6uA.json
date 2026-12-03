@@ -1,0 +1,137 @@
+{
+  "repository": {
+    "id": "R_kgDOQub6uA",
+    "nameWithOwner": "Scottcjn/llama-cpp-power8",
+    "url": "https://github.com/Scottcjn/llama-cpp-power8",
+    "stargazerCount": 130,
+    "pushedAt": "2026-09-26T23:26:10Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "96341a01d6054ef54189df626c3d5d6cfa5be87a",
+        "tree": {
+          "oid": "cca27d816854cb23d28a400e27aeead1a28e1c75"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "eb56fc154d7d49a63698adadad5a8fc2aa54db8a"
+        },
+        {
+          "name": "BCOS.md",
+          "type": "blob",
+          "oid": "df34200619a49d9f99869d93a005a70d2234f2cc"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "b10a25c86a669cd7c980eae56d365e2f3f12d604"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "15fea38c20de612e680f569bfab139a250d6f0bf"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "d59fa5589b2714fe2173dbdd1c109877cae863d3"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "96006a5ff6848d36ebe77b6c7e0c71dacf3a497e"
+        },
+        {
+          "name": "POWER8_PSE.md",
+          "type": "blob",
+          "oid": "5ee8fc793ee31573363040cb924a21090802792b"
+        },
+        {
+          "name": "PSE_IMPLEMENTATION_LOG.md",
+          "type": "blob",
+          "oid": "fa9f3d533304201e8939153ad4788a00d09f5b3b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "759f8d73d54cdadeaf508cb549b38889ca45573b"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "0eec5a7e4c72bc15a6e9194e7fdfd8abe985d3ae"
+        },
+        {
+          "name": "altivec_benchmark.c",
+          "type": "blob",
+          "oid": "e65cb81163b2f846164fd7382e4fdff8b0d3a107"
+        },
+        {
+          "name": "ggml",
+          "type": "tree",
+          "oid": "92b0562770188d2c65d9aa0dc8194854a26c3957"
+        },
+        {
+          "name": "powerpc",
+          "type": "tree",
+          "oid": "0699484a6974e859ba4777c5b48c25b10137723f"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "d6f70ae370cd292f0c1933a76d8cf348f8e3ef4d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "fb22aac655f75b4bee748a88a6f5a6612d1da4fa",
+          "object": {
+            "text": "name: CMake Build\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    \n    steps:\n    - uses: actions/checkout@v7\n    \n    - name: Install CMake\n      run: |\n        cmake --version\n    \n    - name: Configure\n      run: |\n        mkdir -p build\n        cd build\n        cmake ..\n    \n    - name: Build\n      run: |\n        cd build\n        make -j$(nproc)\n\n    - name: Test\n      run: |\n        cd build\n        ctest --output-on-failure --no-tests=error\n",
+            "byteSize": 525
+          }
+        },
+        {
+          "name": "cmake-build.yml",
+          "type": "blob",
+          "oid": "947606218f28db3e694da084178a1a1a3800a1ca",
+          "object": {
+            "text": "name: CMake Build (PowerPC Cross-Compile)\n\non:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Install PowerPC cross-compiler\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y gcc-powerpc64le-linux-gnu g++-powerpc64le-linux-gnu qemu-user\n\n      - name: Configure CMake (cross-compile for POWER8)\n        run: |\n          cmake -B build \\\n            -DCMAKE_SYSTEM_NAME=Linux \\\n            -DCMAKE_SYSTEM_PROCESSOR=ppc64le \\\n            -DCMAKE_C_COMPILER=powerpc64le-linux-gnu-gcc \\\n            -DCMAKE_CXX_COMPILER=powerpc64le-linux-gnu-g++ \\\n            -DCMAKE_C_FLAGS=\"-mcpu=power8 -mvsx -maltivec -O2\" \\\n            -DCMAKE_CXX_FLAGS=\"-mcpu=power8 -mvsx -maltivec -O2\" \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            \"-DCMAKE_CROSSCOMPILING_EMULATOR=qemu-ppc64le;-L;/usr/powerpc64le-linux-gnu\"\n\n      - name: Build\n        run: cmake --build build --verbose\n\n      - name: Test (under qemu-ppc64le)\n        run: ctest --test-dir build --output-on-failure --no-tests=error\n\n      - name: Verify build artifacts\n        run: |\n          echo \"=== Build artifacts ===\"\n          ls -lh build/altivec_bench\n          file build/altivec_bench\n          echo \"=== PowerPC headers present ===\"\n          ls -1 ggml/src/ggml-cpu/arch/powerpc/\n          ls -1 powerpc/\n",
+            "byteSize": 1447
+          }
+        },
+        {
+          "name": "link-check.yml",
+          "type": "blob",
+          "oid": "9b607f3a09e09271b64a40303cfe0975a38d172f",
+          "object": {
+            "text": "name: Link Check\n\non:\n  pull_request:\n    paths:\n      - '**.md'\n      - 'docs/**'\n  schedule:\n    - cron: '0 4 * * 1'\n  workflow_dispatch:\n\njobs:\n  linkcheck:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Check relative and local links\n        uses: lycheeverse/lychee-action@v2\n        with:\n          args: >\n            --verbose\n            --no-progress\n            --include-fragments\n            --exclude-all-private\n            --exclude \"https?://.*\"\n            -- './**/*.md'\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 594
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.14)\nproject(llama-cpp-power8 C CXX)\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_CXX_STANDARD 17)\n\n# PowerPC include paths\nset(POWERPC_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/ggml/src/ggml-cpu/arch/powerpc)\nset(POWERPC_COMPAT_DIR ${CMAKE_SOURCE_DIR}/powerpc)\n\n# AltiVec benchmark (standalone, fully self-contained)\ninclude(CheckCSourceCompiles)\ncheck_c_source_compiles(\"#include <altivec.h>\\nint main(){return 0;}\" HAS_ALTIVEC)\nif(HAS_ALTIVEC)\n    add_executable(altivec_bench altivec_benchmark.c)\n    target_link_libraries(altivec_bench m)\nendif()\n\n# Header validation library (compile-checks the PowerPC headers)\nadd_library(powerpc_headers INTERFACE)\ntarget_include_directories(powerpc_headers INTERFACE\n    ${POWERPC_INCLUDE_DIR}\n    ${POWERPC_COMPAT_DIR}\n)\n\n# ---------------------------------------------------------------------------\n# Tests (run with `ctest --output-on-failure` from the build directory).\n# When cross-compiling for ppc64le, pass\n#   -DCMAKE_CROSSCOMPILING_EMULATOR=\"qemu-ppc64le;-L;/usr/powerpc64le-linux-gnu\"\n# so ctest can execute the target binaries under user-mode QEMU.\n# ---------------------------------------------------------------------------\nenable_testing()\n\n# GPU offload dispatch logic (portable: builds on any host). Run against both\n# copies of ggml-gpu-offload-integration.h so the two cannot drift apart\n# untested.\nforeach(variant IN ITEMS ggml powerpc)\n    if(variant STREQUAL \"ggml\")\n        set(_offload_dir ${POWERPC_INCLUDE_DIR})\n    else()\n        set(_offload_dir ${POWERPC_COMPAT_DIR})\n    endif()\n    add_executable(test_gpu_offload_integration_${variant} tests/test_gpu_offload_integration.c)\n    target_include_directories(test_gpu_offload_integration_${variant} PRIVATE\n        ${CMAKE_SOURCE_DIR}/tests/stubs\n        ${_offload_dir}\n    )\n    add_test(NAME gpu_offload_integration_${variant} COMMAND test_gpu_offload_integration_${variant})\nendforeach()\n\n# power8-compat.h shims (need a VSX-capable target, e.g. the ppc64le cross build).\nif(HAS_ALTIVEC)\n    foreach(variant IN ITEMS ggml powerpc)\n        if(variant STREQUAL \"ggml\")\n            set(_compat_dir ${POWERPC_INCLUDE_DIR})\n        else()\n            set(_compat_dir ${POWERPC_COMPAT_DIR})\n        endif()\n        add_executable(test_power8_compat_${variant} tests/test_power8_compat.c)\n        target_include_directories(test_power8_compat_${variant} PRIVATE ${_compat_dir})\n        target_compile_options(test_power8_compat_${variant} PRIVATE -Wall -Werror)\n        add_test(NAME power8_compat_${variant} COMMAND test_power8_compat_${variant})\n    endforeach()\nendif()\n\n# Header self-containment: every standalone header must compile as the first\n# include of a translation unit (catches missing <stdint.h>/<stddef.h> etc.).\n# ggml-pse-integration.h is excluded: it pulls in PSE headers that live only\n# in the full llama.cpp POWER8 tree, not in this repository.\nset(_standalone_headers\n    ggml-dcbt-resident.h\n    ggml-gpu-offload-integration.h\n    ggml-mass-integration.h\n    ggml-sparse-softmax.h\n    power8-compat.h\n    pse-entropy-burst.h\n)\nset(_selfcontained_srcs)\nforeach(dir_var IN ITEMS POWERPC_INCLUDE_DIR POWERPC_COMPAT_DIR)\n    foreach(hdr IN LISTS _standalone_headers)\n        string(MAKE_C_IDENTIFIER \"${dir_var}_${hdr}\" _id)\n        set(_tu ${CMAKE_BINARY_DIR}/selfcontained/${_id}.c)\n        file(WRITE ${_tu} \"#include \\\"${${dir_var}}/${hdr}\\\"\\nint ${_id}_ok;\\n\")\n        list(APPEND _selfcontained_srcs ${_tu})\n    endforeach()\nendforeach()\nadd_library(header_selfcontained OBJECT ${_selfcontained_srcs})\ntarget_include_directories(header_selfcontained PRIVATE ${CMAKE_SOURCE_DIR}/tests/stubs)\ntarget_compile_options(header_selfcontained PRIVATE -Wall -Werror)\n",
+      "byteSize": 3717
+    }
+  }
+}

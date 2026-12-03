@@ -1,0 +1,120 @@
+{
+  "repository": {
+    "id": "R_kgDOSciAHw",
+    "nameWithOwner": "espressif/esp-emulator",
+    "url": "https://github.com/espressif/esp-emulator",
+    "stargazerCount": 543,
+    "pushedAt": "2026-11-07T08:06:25Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "f77b06d76ec1c8323c21d3543ec86bf426567f22",
+        "tree": {
+          "oid": "03d8a075b3532bb90562b75461600bab8175d0b2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b9e29e983d2d6b37dca9a3129209d26f5392e3d1"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "446bfd2ff3260a6a5cb416ad725929d1476d1541"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "38167e4f54b6a2a137681d4ca1b0b88488df55d5"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "cab1959d0c87d2fb3a923bc653783be1d4d331ff"
+        },
+        {
+          "name": "esp-emu-relay",
+          "type": "tree",
+          "oid": "07ab1187cc6a9fbaef66e5669fc1bc738376c333"
+        },
+        {
+          "name": "esp-part",
+          "type": "tree",
+          "oid": "70d46479f1b8c99f1925ac5a6f0b25ca61c87306"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "d3bd5581587fcead1fce257c2f5fbbe942d9c3bb"
+        },
+        {
+          "name": "install-relay.ps1",
+          "type": "blob",
+          "oid": "2c7dc4e64c56dbae1b9f89856c1379b33a7b3170"
+        },
+        {
+          "name": "install.sh",
+          "type": "blob",
+          "oid": "384358270f03079efeb26375725ba8579c23c08b"
+        },
+        {
+          "name": "proto",
+          "type": "tree",
+          "oid": "44ae9f36b02ac26b103ddfe6318ff613c99d34cb"
+        },
+        {
+          "name": "test_apps",
+          "type": "tree",
+          "oid": "445b65ee4e49ce61e1a53cd9af66d8d6091df1da"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "f3251d6b73226019a27dc96c66f71e57a1366f76"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "publish-pages.yml",
+          "type": "blob",
+          "oid": "2972996e335e998b89016a0277e8df31aab4d619",
+          "object": {
+            "text": "# Publishes the browser build to GitHub Pages on every published release:\n# downloads that release's wasm tarball (the one the GitLab tag pipeline\n# built and checksummed), verifies it against SHA256SUMS and deploys its\n# www/ folder as the site. The page runs the emulator entirely in the\n# visitor's browser; Pages only serves the files.\n#\n# A pre-release is not deployed: the site stays on the last full release,\n# and a pre-release's pages run from its own wasm tarball, served locally.\n# Only an emulator release (tag vX.Y.Z) deploys; esp-emu-relay's own\n# releases (relay-vX.Y.Z) carry no page.\n#\n# Source of truth is the mirror itself (.github/ is not synced from the\n# esp-emulator source repo). Re-run by hand with a version to redeploy an\n# older release or to publish the first page before the next release.\nname: Publish browser build to Pages\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      version:\n        description: \"esp-emu version to deploy (X.Y.Z); empty = latest release\"\n        required: false\n        default: \"\"\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\n# One deploy at a time; a newer release wins over an in-flight older one.\nconcurrency:\n  group: pages\n  cancel-in-progress: true\n\njobs:\n  deploy:\n    if: ${{ github.event_name != 'release' || (startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease) }}\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - name: Resolve the release tag\n        id: tag\n        env:\n          GH_TOKEN: ${{ github.token }}\n          INPUT_VERSION: ${{ github.event.inputs.version }}\n          RELEASE_TAG: ${{ github.event.release.tag_name }}\n        run: |\n          set -euo pipefail\n          if [ \"${{ github.event_name }}\" = \"release\" ]; then\n            tag=\"$RELEASE_TAG\"\n          elif [ -n \"$INPUT_VERSION\" ]; then\n            tag=\"v${INPUT_VERSION#v}\"\n          else\n            tag=\"$(gh release view --repo \"$GITHUB_REPOSITORY\" --json tagName -q .tagName)\"\n          fi\n          echo \"tag=$tag\" >> \"$GITHUB_OUTPUT\"\n          echo \"version=${tag#v}\" >> \"$GITHUB_OUTPUT\"\n          echo \"Deploying $tag\"\n\n      - name: Download and verify the wasm bundle\n        env:\n          GH_TOKEN: ${{ github.token }}\n          TAG: ${{ steps.tag.outputs.tag }}\n          VERSION: ${{ steps.tag.outputs.version }}\n        run: |\n          set -euo pipefail\n          mkdir -p dl && cd dl\n          gh release download \"$TAG\" --repo \"$GITHUB_REPOSITORY\" \\\n            -p \"esp-emu-${VERSION}-wasm.tar.gz\" -p SHA256SUMS\n          sha256sum -c --ignore-missing SHA256SUMS\n          tar xzf \"esp-emu-${VERSION}-wasm.tar.gz\"\n          test -f \"esp-emu-${VERSION}-wasm/www/index.html\"\n          test -f \"esp-emu-${VERSION}-wasm/www/pkg/esp_emu_bg.wasm\"\n          mkdir -p ../_site\n          cp -r \"esp-emu-${VERSION}-wasm/www/.\" ../_site/\n          # The dev server and the pkg's npm metadata have no business on the site.\n          rm -f ../_site/serve.py ../_site/pkg/.gitignore ../_site/pkg/package.json \\\n                ../_site/pkg/README.md\n          echo \"$VERSION\" > ../_site/VERSION\n          du -sh ../_site\n\n      - name: Configure Pages\n        uses: actions/configure-pages@v5\n        with:\n          enablement: true\n\n      - name: Upload site\n        uses: actions/upload-pages-artifact@v3\n        with:\n          path: _site\n\n      - name: Deploy\n        id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 3547
+          }
+        },
+        {
+          "name": "release-smoke.yml",
+          "type": "blob",
+          "oid": "0071fb2f5739c64d532796e867b3ab0dba5bf9c7",
+          "object": {
+            "text": "# Runs on every published release: installs that release's esp-emu, builds\n# test_apps/smoke against the ESP-IDF master docker image and runs it per chip.\n# Source of truth is the esp-emulator source repo (mirror/.github/workflows);\n# scripts/publish-release.sh copies it here together with test_apps/.\nname: Release smoke test\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      version:\n        description: \"esp-emu version to test (X.Y.Z); empty = latest release\"\n        required: false\n        default: \"\"\n\njobs:\n  smoke:\n    # Only an emulator release (tag vX.Y.Z); esp-emu-relay's own releases\n    # (relay-vX.Y.Z) have no esp-emu to test.\n    if: ${{ github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v') }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        chip: [esp32c3, esp32c5, esp32c6, esp32h2, esp32p4, esp32s3, esp32s31]\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install esp-emu\n        env:\n          TAG: ${{ github.event.release.tag_name }}\n          REQUESTED: ${{ inputs.version }}\n        run: |\n          version=\"${TAG:-$REQUESTED}\"; version=\"${version#v}\"\n          ./install.sh --bin-dir \"$HOME/.local/bin\" ${version:+--version \"$version\"}\n          echo \"$HOME/.local/bin\" >> \"$GITHUB_PATH\"\n          \"$HOME/.local/bin/esp-emu\" --version\n\n      - name: Pull ESP-IDF master image\n        run: docker pull espressif/idf:latest\n\n      - name: Build and run the smoke app\n        run: test_apps/run_smoke.sh --chips ${{ matrix.chip }} --out out\n\n      - uses: actions/upload-artifact@v4\n        if: always()\n        with:\n          name: smoke-${{ matrix.chip }}\n          path: |\n            out/**/emu.log\n            out/**/build.log\n          if-no-files-found: ignore\n",
+            "byteSize": 1804
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

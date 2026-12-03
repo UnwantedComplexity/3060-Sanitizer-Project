@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMTg5NDYzNw==",
+    "nameWithOwner": "amol-/dukpy",
+    "url": "https://github.com/amol-/dukpy",
+    "stargazerCount": 535,
+    "pushedAt": "2026-07-23T19:28:27Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "bd5c63c3bdb805f980a961f6520a4413717955d4",
+        "tree": {
+          "oid": "dfc896a68d49a6ce749d35a3ab602b3e1d3d2762"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "438acc80e527668bad625dccde68e432555e8f75"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5291e206ba6d0745612138984dde5f946fd7515b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "db4561eaa1d4f3ed01af114a315a0053776ffed0"
+        },
+        {
+          "name": ".pre-commit-config.yaml",
+          "type": "blob",
+          "oid": "9ea86f2ead909a065f994f6beb4f149b9dfcd4a6"
+        },
+        {
+          "name": "CHANGES.md",
+          "type": "blob",
+          "oid": "31ade10d1a50605ab2d628964a152b1dd92aa375"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "625ea8933b09d03ad14f7c403ef47d052c8fc40c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "2bfa2220d5a99fe5e92d6a01919b8daf361da39b"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "d3d275f332a5f19ab165f092a3a9021f7131d564"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "1138d19370e78a78b626ea074a353e34840f721f"
+        },
+        {
+          "name": "dukpy",
+          "type": "tree",
+          "oid": "a4f0fbf3b4b8d0ce1da2e70950addcc2f5206382"
+        },
+        {
+          "name": "dukpy_logo.png",
+          "type": "blob",
+          "oid": "c3f0791544de200fccdf7ef2a3b71bcf0b3415b0"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "954b05c83742254966f6ea19f1ed0a0429a8a733"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "99278ab6394a778513e65c91b5eaeb8d0aa54fb3"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "ea70c82703f7c80fe6c15f541a73d591dc36eab7"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "16e92d7528b9f09bfb0fcae8cb9f4223198fc878"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "88dfde65df8a06c2406b3667811212ec07c07419"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-wheels.yml",
+          "type": "blob",
+          "oid": "8ac83782377559078912dd955b6c5b60ea1292be",
+          "object": {
+            "text": "name: Build Wheels\n\non:\n  workflow_dispatch:\n  push:\n    # Pattern matched against refs/tags\n    tags:        \n      - '*'\n\njobs:\n  build_wheels:\n    name: Build wheels on ${{ matrix.os }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest, macos-14]\n\n    steps:\n      - uses: actions/checkout@v4\n\n      # Used to host cibuildwheel\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.13'\n\n      - name: Install cibuildwheel\n        run: python -m pip install cibuildwheel==3.3.0\n\n      - name: Set up QEMU\n        if: runner.os == 'Linux'\n        uses: docker/setup-qemu-action@v3\n        with:\n          platforms: all\n\n      - name: Build wheels\n        run: python -m cibuildwheel --output-dir wheelhouse\n        env:\n          CIBW_ARCHS_MACOS: \"x86_64 arm64\"\n          CIBW_ARCHS_LINUX: \"auto aarch64\"\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: artifact-bdist-${{matrix.os}}\n          path: ./wheelhouse/*.whl\n\n  build_sdist:\n    name: Build source distribution\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.13'\n\n      - name: Install build\n        run: python -m pip install build\n\n      - name: Build sdist\n        run: python -m build --sdist --outdir dist\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: artifact-sdist\n          path: dist/*.tar.gz\n\n  store_tag_artifacts:\n    needs: [build_wheels, build_sdist]\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v4.1.7\n        with:\n          merge-multiple: true\n          path: dist\n      - uses: softprops/action-gh-release@v1\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          files: dist/*\n          \n",
+            "byteSize": 1855
+          }
+        },
+        {
+          "name": "lint.yml",
+          "type": "blob",
+          "oid": "a5ea05036eb34449463d0a97386b87616553993b",
+          "object": {
+            "text": "name: lint\non:\n  pull_request:\n  workflow_dispatch:\n  push:\n    branches:\n      - master\n\npermissions:\n  contents: read\n\njobs:\n  pre-commit:\n    name: pre-commit\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Set up Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n      - name: Install pre-commit\n        run: python -m pip install --upgrade pre-commit\n      - name: Run pre-commit\n        run: pre-commit run --all-files --show-diff-on-failure\n",
+            "byteSize": 528
+          }
+        },
+        {
+          "name": "run-tests.yml",
+          "type": "blob",
+          "oid": "591a2c6283418868f44041ff3c4213f81465a489",
+          "object": {
+            "text": "name: run-tests\non: \n  pull_request:\n  workflow_dispatch:\n  push:\n    branches:\n    - master\njobs:\n  build:\n    name: Run tests\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-latest]\n        python-version: [\"3.9\", \"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\"]\n        exclude:\n          - os: macos-latest\n            python-version: 3.9\n          - os: macos-latest\n            python-version: 3.10\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v2\n      - name: Set up Python ${{ matrix.python-version }}\n        uses: actions/setup-python@v2\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: Install dependencies\n        run: |\n          python -m pip install --upgrade pip\n          pip install -U --upgrade-strategy=eager --pre -e .[testing,webassets]\n          pip install 'pycparser==2.18'\n      - name: Test with pytest\n        run: |\n          pytest -v --cov=dukpy  --cov-report=term-missing\n      - name: Publish to coveralls.io\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          pip install 'coveralls'\n          coveralls --service=github\n",
+            "byteSize": 1175
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

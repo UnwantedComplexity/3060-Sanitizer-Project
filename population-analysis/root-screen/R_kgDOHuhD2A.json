@@ -1,0 +1,59 @@
+{
+  "repository": {
+    "id": "R_kgDOHuhD2A",
+    "nameWithOwner": "index-0/librewolf-void",
+    "url": "https://github.com/index-0/librewolf-void",
+    "stargazerCount": 156,
+    "pushedAt": "2026-11-07T17:47:24Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8b8c48785707c911ba3356a9272d5d588bb9d93a",
+        "tree": {
+          "oid": "3f353c31259d6b4d93553d2e19cd55c2b5da49ff"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "95b5650e7db30e78c0540bc53cf45e8beea8b770"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "e4efbe337ebd866d6d94b90427cc0f5cd02679c9"
+        },
+        {
+          "name": "srcpkgs",
+          "type": "tree",
+          "oid": "3c1d0fa476446571c8abefc87b7f0d7db23c47af"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "07812ec9faabf67a92be87619ffc78b5fb710542",
+          "object": {
+            "text": "name: build\n\non:\n  push:\n    tags:\n      - '*'\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    strategy:\n      max-parallel: 4\n      matrix:\n        include:\n          - { host: x86_64, target: x86_64 }\n          - { host: x86_64-musl, target: x86_64-musl }\n          - { host: x86_64, target: aarch64 }\n          - { host: x86_64-musl, target: aarch64-musl }\n    runs-on: ubuntu-22.04\n    steps:\n      - name: free space\n        run: |\n          sudo rm -rf /usr/share/dotnet\n          sudo rm -rf /usr/share/swift\n          sudo rm -rf /usr/local/lib/android\n          sudo rm -rf /opt/ghc\n          sudo rm -rf /usr/local/.ghcup\n          sudo rm -rf \"/usr/local/share/boost\"\n          sudo rm -rf \"$AGENT_TOOLSDIRECTORY\"\n          sudo rm -rf /opt/hostedtoolcache/\n          sudo rm -rf /usr/local/graalvm/\n          sudo rm -rf /usr/local/share/powershell\n          sudo rm -rf /usr/local/share/chromium\n          sudo rm -rf /usr/local/lib/node_modules\n          sudo docker image prune --all --force\n      - name: checkout librewolf-void\n        uses: actions/checkout@v4\n        with:\n          path: librewolf\n      - name: checkout void-packages\n        uses: actions/checkout@v4\n        with:\n          repository: void-linux/void-packages\n          ref: master\n          path: void-packages\n      - name: copy librewolf into srcpkgs\n        run: cp -rv librewolf/srcpkgs/librewolf void-packages/srcpkgs\n      - name: prepare xbps-static\n        run: |\n          mkdir -p /opt/xbps\n          curl -LO https://repo-default.voidlinux.org/static/xbps-static-latest.x86_64-musl.tar.xz\n          tar xvf xbps-static-latest.x86_64-musl.tar.xz -C /opt/xbps\n          rm xbps-static-latest.x86_64-musl.tar.xz\n      - name: build\n        env:\n          XBPS_TARGET_ARCH: ${{ matrix.target }}\n        run: |\n          export PATH=\"/opt/xbps/usr/bin/:$PATH\"\n          cd void-packages\n          if [[ \"${{ matrix.host }}\" == \"${{ matrix.target }}\" ]]; then\n            ./xbps-src -A ${{ matrix.host }} binary-bootstrap\n            ./xbps-src pkg -j4 -A ${{ matrix.host }} librewolf\n          else\n            ./xbps-src -a ${{ matrix.target }} -A ${{ matrix.host }} binary-bootstrap\n            ./xbps-src pkg -j4 -a ${{ matrix.target }} -A ${{ matrix.host }} librewolf\n          fi\n      - name: sign\n        env:\n          XBPS_PASSPHRASE: ${{ secrets.SIGN_PASS }}\n          XBPS_TARGET_ARCH: ${{ matrix.target }}\n        working-directory: void-packages/hostdir/binpkgs/\n        run: |\n          export PATH=\"/opt/xbps/usr/bin/:$PATH\"\n          xbps-rindex -r $PWD\n          xbps-rindex -s --signedby \"${{ vars.SIGNEDBY }}\" --privkey <(printf '%s' \"${{ secrets.PRIV_KEY }}\") $PWD\n          xbps-rindex -S --privkey <(printf '%s' \"${{ secrets.PRIV_KEY }}\") *.xbps\n          xbps-rindex -c $PWD\n      - name: upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ matrix.target }}\n          path: |\n            void-packages/hostdir/binpkgs/*.xbps\n            void-packages/hostdir/binpkgs/*.xbps.sig2\n            void-packages/hostdir/binpkgs/*-repodata\n  release:\n    needs: build\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n      id-token: write\n      attestations: write\n    steps:\n      - name: checkout librewolf-void\n        uses: actions/checkout@v4\n      - name: download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          path: dist\n          merge-multiple: true\n      - name: attest\n        uses: actions/attest@v4\n        with:\n          subject-path: dist/*.xbps\n      - name: create release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          TAG: ${{ github.ref_name }}\n        run: |\n          version=$(sed -n 's/^version=//p' srcpkgs/librewolf/template)\n          _rev=$(sed -n 's/^_rev=//p' srcpkgs/librewolf/template)\n          : \"${version:?}\" \"${_rev:?}\"\n          gh release create \"$TAG\" dist/* \\\n            --title \"librewolf $TAG\" \\\n            --notes \"https://librewolf.dev/librewolf/source/releases/tag/${version}-${_rev}\" \\\n            --latest\n",
+            "byteSize": 4076
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

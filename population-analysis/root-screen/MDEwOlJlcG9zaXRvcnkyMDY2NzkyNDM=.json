@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMDY2NzkyNDM=",
+    "nameWithOwner": "camshaft/bolero",
+    "url": "https://github.com/camshaft/bolero",
+    "stargazerCount": 268,
+    "pushedAt": "2026-11-10T03:58:09Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "968b6b3510acbc22123e035278b1665e671a4c21",
+        "tree": {
+          "oid": "ce56436c60d77525a6526e44c4c8004d05570810"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "79687868def4860770fc4d850fdec90203f69bed"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ceb1c4c7e9b762ac13cfc7d189e83b6f37ccf3d4"
+        },
+        {
+          "name": ".rustfmt.toml",
+          "type": "blob",
+          "oid": "b354ebb1b9c412f8cd71c0f31f5943b9dc46c8a0"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "9549911f975de77b0461f15e4bd2ecc675ac2287"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "597b0031f2017e10dba3414706c52d67161a54dc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "577a53af8572d2562427859399c8a40f786582bb"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b3de9a6a09fed3118171ed92a6b3201d2e5ed122"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "49b9488704d18121de44bcd820b6d3900e40cfcb"
+        },
+        {
+          "name": "book",
+          "type": "tree",
+          "oid": "6b221e43a0368d960bc8ca94ee71ca7273a2a86f"
+        },
+        {
+          "name": "clippy.toml",
+          "type": "blob",
+          "oid": "1877592e6dfcc981cef0859d42c2df706717f47d"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "80d984e805493b027730a9fd39436f20e18aeb12"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "2a2c8be5f16ba4e1c7d41af85b89b54b847e0bbb"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "c669b1c71d6a411f4b6e7d7726f186079e01355e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "book.yml",
+          "type": "blob",
+          "oid": "a42380992c68b7ad97ad5f3627a1dc2488171d35",
+          "object": {
+            "text": "name: book\n\non:\n  push:\n    branches:\n      - master\n\njobs:\n  build-deploy:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7.0.1\n\n      - name: Setup mdBook\n        uses: peaceiris/actions-mdbook@v2.0.0\n        with:\n          mdbook-version: '0.3.5'\n\n      - run: mdbook build book\n\n      - name: Build and Deploy\n        uses: JamesIves/github-pages-deploy-action@v4.9.0\n        with:\n          folder: target/book\n",
+            "byteSize": 502
+          }
+        },
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "afc1bff9290f3aaf22b5a320a5555176fdbcacc0",
+          "object": {
+            "text": "on:\n  push:\n    branches:\n      - master\n  pull_request:\n    branches:\n      - master\n\nname: ci\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n    - name: Ubuntu Dependencies\n      run: |\n        sudo apt-get update\n        sudo apt-get install binutils-dev libunwind-dev\n\n    - uses: actions-rs/toolchain@v1.0.7\n      id: toolchain\n      with:\n        toolchain: stable\n        profile: minimal\n        override: true\n        components: rustfmt, clippy\n\n    - uses: actions/checkout@v7.0.1\n\n    - name: Override bin\n      working-directory: bin\n      run: rustup override set stable\n\n    - name: Override lib\n      working-directory: lib\n      run: rustup override set stable\n\n    - name: Format xtask\n      run: cargo fmt --all -- --check\n\n    - name: Format bin\n      working-directory: bin\n      run: cargo fmt --all -- --check\n\n    - name: Format lib\n      working-directory: lib\n      run: cargo fmt --all -- --check\n\n    - name: Clippy xtask\n      run: cargo clippy -- -D warnings\n\n    - name: Clippy bin\n      working-directory: bin\n      run: cargo clippy -- -D warnings\n\n    - name: Clippy lib\n      working-directory: lib\n      run: cargo clippy -- -D warnings\n\n  test:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        rust: ['1.68.0', stable, nightly]\n        os: [ubuntu-latest, macOS-latest]\n\n    steps:\n    - name: Ubuntu setup\n      if: matrix.os == 'ubuntu-latest'\n      run: |\n        sudo apt-get update\n        sudo apt-get install binutils-dev libunwind-dev\n        echo 'core' | sudo tee /proc/sys/kernel/core_pattern\n\n    - name: macOS setup\n      if: matrix.os == 'macOS-latest'\n      run: |\n        export SL=/System/Library\n        export PL=com.apple.ReportCrash\n        launchctl unload -w ${SL}/LaunchAgents/${PL}.plist\n        sudo launchctl unload -w ${SL}/LaunchDaemons/${PL}.Root.plist\n\n    - uses: actions/checkout@v7.0.1\n\n    # install stable for kani, cargo-bolero and test runner\n    - uses: actions-rs/toolchain@v1.0.7\n      with:\n        toolchain: stable\n        profile: minimal\n\n    - name: Install kani\n      run: |\n        cargo install --locked kani-verifier\n        cargo kani setup\n\n    - uses: actions-rs/toolchain@v1.0.7\n      with:\n        toolchain: ${{ matrix.rust }}\n        profile: minimal\n\n    - uses: camshaft/rust-cache@v1\n      with:\n        # kani isn't compatible with sccache\n        wrapper: false\n\n    - name: Run tests\n      run: cargo +stable run\n      env:\n        BOLERO_RUSTUP_TOOLCHAIN: \"${{ matrix.rust }}\"\n\n  kani:\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v7.0.1\n\n    - uses: actions-rs/toolchain@v1.0.7\n      id: toolchain\n      with:\n        toolchain: stable\n        profile: minimal\n        override: true\n\n    - name: Kani run\n      uses: model-checking/kani-github-action@v1.1\n      with:\n        working-directory: examples/basic\n        args: --tests\n\n  # run integration tests with our main consumers\n  integration:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        repo: [\"aws/s2n-quic\"]\n\n    steps:\n    - uses: actions/checkout@v7.0.1\n\n    - uses: actions/checkout@v7.0.1\n      with:\n        repository: ${{ matrix.repo }}\n        path: \"target/integration/${{ matrix.repo }}\"\n\n    - uses: actions-rs/toolchain@v1.0.7\n      id: toolchain\n      with:\n        toolchain: stable\n        profile: minimal\n        override: true\n\n    - name: Add patch\n      working-directory: target/integration/${{ matrix.repo }}\n      # TODO move this into a script: https://github.com/camshaft/bolero/issues/132\n      run: |\n        cat <<EOF >> Cargo.toml\n        [patch.crates-io]\n        bolero = { path = \"../../../../lib/bolero\" }\n        bolero-engine = { path = \"../../../../lib/bolero-engine\" }\n        bolero-generator = { path = \"../../../../lib/bolero-generator\" }\n        bolero-generator-derive = { path = \"../../../../lib/bolero-generator-derive\" }\n        EOF\n\n    - uses: camshaft/rust-cache@v1\n      with:\n        key: ${{ matrix.repo }}\n\n    - name: Build\n      working-directory: target/integration/${{ matrix.repo }}\n      run: cargo build --tests\n\n    - name: Tests\n      working-directory: target/integration/${{ matrix.repo }}\n      run: cargo test\n",
+            "byteSize": 4225
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "e6b4b028323a8c3149752e3bf0975f7efc150d10",
+          "object": {
+            "text": "name: release\n\n# Fully-automatic, TOKENLESS release pipeline. This is the CANONICAL pattern shared across the\n# camshaft release repos (backbeat / bach / bolero / etude); mirror it. It is a SINGLE workflow \u2014\n# the crates.io OIDC publish runs in THIS file (not a reusable workflow_call), so the OIDC token's\n# workflow claim is unambiguously `release.yml`, which is the filename the crates.io Trusted\n# Publishers are registered under.\n#\n# bolero is split into TWO Cargo workspaces \u2014 `lib/` (the published libraries) and `bin/` (the\n# `cargo-bolero` CLI, which depends on the lib crates). release-plz operates per-manifest, so each\n# job runs it once per workspace via `manifest_path`, with `lib/` before `bin/` so the CLI's\n# dependencies are on crates.io before it publishes. Each workspace's release-plz config sets a\n# distinct `pr_branch_prefix` (release-plz-lib- / release-plz-bin-) so the two release-pr\n# invocations open SEPARATE release PRs instead of colliding on one branch. There is no `binaries`\n# job: `cargo-bolero` is installed from source (`cargo install cargo-bolero`), not a prebuilt binary.\n#\n# On every push to `master`, release-plz (https://release-plz.dev):\n#   - `release-pr`: keeps a version-bump + CHANGELOG \"release PR\" open, derived from the\n#     conventional-commit history. Versions are INDEPENDENT per crate (release-plz default): a change\n#     to one crate releases only it (plus any semver-required dependents), not the whole workspace.\n#   - `release`: once a release PR is merged, publishes each newly-versioned crate to crates.io in\n#     dependency order NATIVELY (`release-plz release` \u2014 no hand-rolled publish script), creates the\n#     per-package git tags, and creates the GitHub Releases.\n#\n# AUTH: crates.io Trusted Publishing via GitHub OIDC (rust-lang/crates-io-auth-action) \u2014 NO\n# CARGO_REGISTRY_TOKEN, NO PAT. Because the publish runs in the same workflow run as release-plz\n# (not triggered by the tag), GitHub's anti-recursion rule never applies, so no elevated token is\n# needed. One-time per-crate setup: crates.io \u2192 each crate \u2192 Settings \u2192 Trusted Publishing \u2192 repo\n# `camshaft/bolero`, workflow `release.yml`.\n\non:\n  push:\n    branches:\n      - master\n\npermissions:\n  contents: read\n\nenv:\n  CARGO_NET_RETRY: 10\n  RUSTUP_MAX_RETRIES: 10\n  RUST_BACKTRACE: 1\n  # release-plz runs cargo in each workspace dir, and lib/ and bin/ carry rust-toolchain files\n  # pinning old MSRV toolchains (1.68 / 1.76). Those predate `cargo info` (1.79) and cargo-semver-checks\n  # needs, and would make release-plz's internal cargo calls fail. Force the release pipeline onto\n  # stable, which overrides the pinned rust-toolchain files (RUSTUP_TOOLCHAIN has highest precedence).\n  RUSTUP_TOOLCHAIN: stable\n\njobs:\n  # Keep the version-bump + CHANGELOG \"release PR\" open/updated, once per workspace.\n  release-pr:\n    name: release-plz PR\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n      pull-requests: write\n    concurrency:\n      group: release-plz-pr-${{ github.ref }}\n      cancel-in-progress: false\n    steps:\n      - uses: actions/checkout@v7.0.1\n        with:\n          fetch-depth: 0\n      - name: Install rust toolchain\n        run: |\n          rustup toolchain install stable --profile minimal\n          rustup override set stable\n      - name: release-plz release-pr (lib)\n        uses: release-plz/action@v0.5\n        with:\n          command: release-pr\n          manifest_path: lib/Cargo.toml\n          config: lib/release-plz.toml\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      - name: release-plz release-pr (bin)\n        uses: release-plz/action@v0.5\n        with:\n          command: release-pr\n          manifest_path: bin/Cargo.toml\n          config: bin/release-plz.toml\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n  # After a release PR merges, publish the newly-versioned crates (native, dependency-ordered) via\n  # OIDC, create the per-package tags, and create the GitHub Releases. lib/ publishes before bin/ so\n  # cargo-bolero's library dependencies are live on the index before it publishes.\n  release:\n    name: release-plz release (publish + tag)\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write # create git tags + GitHub Releases\n      id-token: write # crates.io Trusted Publishing (OIDC)\n    steps:\n      - uses: actions/checkout@v7.0.1\n        with:\n          fetch-depth: 0\n      - name: Install rust toolchain\n        run: |\n          rustup toolchain install stable --profile minimal\n          rustup override set stable\n      # Exchange the GitHub OIDC id-token for a short-lived crates.io token (Trusted Publishing).\n      - name: crates.io auth (OIDC Trusted Publishing)\n        uses: rust-lang/crates-io-auth-action@v1\n        id: auth\n      - name: release-plz release (lib)\n        uses: release-plz/action@v0.5\n        with:\n          command: release\n          manifest_path: lib/Cargo.toml\n          config: lib/release-plz.toml\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}\n      - name: release-plz release (bin)\n        uses: release-plz/action@v0.5\n        with:\n          command: release\n          manifest_path: bin/Cargo.toml\n          config: bin/release-plz.toml\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}\n",
+            "byteSize": 5463
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1Njg5MjUwOQ==",
+    "nameWithOwner": "thethumbler/aquila",
+    "url": "https://github.com/thethumbler/aquila",
+    "stargazerCount": 495,
+    "pushedAt": "2026-10-31T21:36:21Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "CC0-1.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "51e238c7fa45eaed19391e5c85e6dde89313eea3",
+        "tree": {
+          "oid": "dadbd92ba14aea7bddb425407bc99fda6566b09b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3365dec74b6f7b6d7106cb3dc2a6191b952e5f7a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "98ceb729e355dfa6469ca80d743bc87addb9a330"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0e259d42c996742e9e3cba14c677129b2c1b6311"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "515fe6729c02ea580f4a9409b62b087d41851e6f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ff20ab29efaa910e78812f83019abfbfdf25d1de"
+        },
+        {
+          "name": "boot",
+          "type": "tree",
+          "oid": "1dc8942b58ccb25e534e9c18edef13c88ab2bc87"
+        },
+        {
+          "name": "configs",
+          "type": "tree",
+          "oid": "078a731eab4c2e76ffbf121a94c11ab8fa773893"
+        },
+        {
+          "name": "contrib",
+          "type": "tree",
+          "oid": "8f9ab59d775e0a6b88e4822c6fcd5f15fd6f260b"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "c6053411c5f459b9e4124bb2b43b56410ffdc7ae"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "84767ad97a21285155108dd4217afe4090ec7c59"
+        },
+        {
+          "name": "kernel",
+          "type": "tree",
+          "oid": "e0228acd095944be157426a3124edd53a0545354"
+        },
+        {
+          "name": "libc",
+          "type": "tree",
+          "oid": "e6c136b5efc624ac4ba31472c5a287aa5ed5a53e"
+        },
+        {
+          "name": "mk",
+          "type": "tree",
+          "oid": "60cf5c51248c4c955906aed2300a45b70e26b49d"
+        },
+        {
+          "name": "ports",
+          "type": "tree",
+          "oid": "103c81c615963908ed8e1da6f8bec2c2befc1a49"
+        },
+        {
+          "name": "rootfs",
+          "type": "tree",
+          "oid": "540991ee600e366ab70689aff04689b2e8d654f9"
+        },
+        {
+          "name": "start",
+          "type": "tree",
+          "oid": "d0b4afc26d4e5842b2a9c0167dfd6c25fbf2d075"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "5345766301eaf42b7a37b1c942557518cd11868c"
+        },
+        {
+          "name": "toolchain",
+          "type": "tree",
+          "oid": "cc41b4f6c94b14280a28db6df3dd42e95408d66c"
+        },
+        {
+          "name": "userland",
+          "type": "tree",
+          "oid": "ac0893602aab289180703b9b647ce67388a2003f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "4483904bafb42a303bf483557508eff75d67f481",
+          "object": {
+            "text": "name: build\n\non:\n  push:\n  pull_request:\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y build-essential gcc-multilib bison flex \\\n            texinfo libgmp-dev libmpfr-dev libmpc-dev wget nasm xorriso cpio \\\n            qemu-system-x86 e2fsprogs python3 fdisk dosfstools mtools fakeroot \\\n            gperf autoconf automake libtool doxygen\n\n      # QEMU runs the tests with KVM if /dev/kvm can be used\n      - name: Enable KVM\n        run: |\n          echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' |\n            sudo tee /etc/udev/rules.d/99-kvm4all.rules\n          sudo udevadm control --reload-rules\n          sudo udevadm trigger --name-match=kvm\n\n      # the toolchain takes a while to build, rebuild it only when its\n      # sources (or the ABI headers it installs) change\n      - name: Cache toolchain\n        id: toolchain\n        uses: actions/cache@v4\n        with:\n          path: |\n            build/toolchain\n            build/sysroot-x86_64\n          key: toolchain-${{ hashFiles('toolchain/**', 'libc/**', 'include/uapi/**') }}\n\n      - name: Build toolchain\n        if: steps.toolchain.outputs.cache-hit != 'true'\n        run: make toolchain\n\n      - name: Build the base system (kernel, userland, contrib) and ports\n        run: make all ports\n\n      - name: Build ISO and hard disk image\n        run: make initrd iso hdd\n\n      - name: Test\n        run: tests/run.sh -v\n\n      # the kernel's code reference, without a warning (an unclosed quote,\n      # a stray command in a comment)\n      - name: Code reference\n        run: |\n          make docs\n          if [ -s build/docs/kernel/warnings.log ]; then\n            cat build/docs/kernel/warnings.log\n            exit 1\n          fi\n\n      - name: Upload images\n        uses: actions/upload-artifact@v4\n        with:\n          name: aquila\n          path: |\n            build/x86_64/aquila.iso\n            build/x86_64/aquila.img\n            build/x86_64/initrd.img\n            build/x86_64/kernel/kernel-*.x86_64\n            build/docs/kernel/api\n",
+            "byteSize": 2203
+          }
+        },
+        {
+          "name": "docs.yml",
+          "type": "blob",
+          "oid": "d2de2654c6a99870ee10999da73070dba929bbd7",
+          "object": {
+            "text": "name: docs\n\n# The kernel's documents and code reference (make docs), published on\n# GitHub Pages from main. The repository's Pages source must be \"GitHub\n# Actions\" (Settings, Pages).\n\non:\n  push:\n    branches: [main]\n    paths:\n      - docs/**\n      - kernel/**\n      - include/**\n      - Makefile\n      - .github/workflows/docs.yml\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\n# one publish at a time; a newer push doesn't cancel one under way\nconcurrency:\n  group: pages\n  cancel-in-progress: false\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n\n    steps:\n      - uses: actions/checkout@v4\n\n      # the release the docs build without a warning with (Ubuntu 24.04's\n      # is 1.9.8)\n      - name: Install Doxygen\n        run: |\n          v=1.18.0\n          curl -sSfL -o doxygen.tar.gz \\\n            \"https://github.com/doxygen/doxygen/releases/download/Release_${v//./_}/doxygen-$v.linux.bin.tar.gz\"\n          echo \"14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  doxygen.tar.gz\" |\n            sha256sum -c -\n          tar xzf doxygen.tar.gz\n          echo \"$PWD/doxygen-$v/bin\" >> \"$GITHUB_PATH\"\n\n      # warnings don't stop the publish (the build workflow fails on them),\n      # they're shown on the run\n      - name: Build\n        run: |\n          make docs\n          sed 's/^/::warning::/' build/docs/kernel/warnings.log\n\n      - uses: actions/configure-pages@v5\n\n      - uses: actions/upload-pages-artifact@v3\n        with:\n          path: build/docs/kernel/api\n\n  deploy:\n    needs: build\n    runs-on: ubuntu-24.04\n\n    environment:\n      name: github-pages\n      url: ${{ steps.deploy.outputs.page_url }}\n\n    steps:\n      - id: deploy\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 1742
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

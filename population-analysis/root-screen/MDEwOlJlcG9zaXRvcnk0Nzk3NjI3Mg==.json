@@ -1,0 +1,123 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0Nzk3NjI3Mg==",
+    "nameWithOwner": "cnr-isti-vclab/nexus",
+    "url": "https://github.com/cnr-isti-vclab/nexus",
+    "stargazerCount": 252,
+    "pushedAt": "2026-10-28T21:57:40Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "f29e8fd1182b2a1c0c512add99c7edfc8e146680",
+        "tree": {
+          "oid": "8a06e82e2fff6cf824c2d2ac08243a3c36bd83e5"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "cdee536a3c41362d5e7418c33628894e27b2821b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a39c399befcc102f5309e38f393af04b03c24af5"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "df3ba0b82a5340a414ba1c0e52dc7f7d753310e7"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "2f4559067fb907ce8935da7e88d9827ee6b54beb"
+        },
+        {
+          "name": "Config.cmake.in",
+          "type": "blob",
+          "oid": "0457a3ae4fe3186e25582320e85fed77a09cf0c7"
+        },
+        {
+          "name": "INSTALL.md",
+          "type": "blob",
+          "oid": "3b7f7bcac800d6cedfb109e3365efe1cf275b91b"
+        },
+        {
+          "name": "NEXUS_VERSION",
+          "type": "blob",
+          "oid": "1568934821325c183386a645b3cb8c5151ed68f9"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9dd84a2ce920418fdd89024be60251854619b210"
+        },
+        {
+          "name": "README.txt",
+          "type": "blob",
+          "oid": "9dd84a2ce920418fdd89024be60251854619b210"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "19bfd15502647b7bf54f5c9666cdd99d9f2bc0f3"
+        },
+        {
+          "name": "html",
+          "type": "tree",
+          "oid": "06492cfa45c6b88bed48b5f00b793f0a164c927a"
+        },
+        {
+          "name": "nexus3d",
+          "type": "tree",
+          "oid": "0fab5b09160105e16ba2937691fc9414bf300e48"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2249fbf14afdddf2eeee294f6957717b02be651e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "BuildNexus.yml",
+          "type": "blob",
+          "oid": "188cec62207a4148207cd6482439d8f99007e639",
+          "object": {
+            "text": "name: BuildNexus\n\non:\n  [push, pull_request]\n\njobs:\n  build_nexus:\n    name: Build Nexus\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-22.04\n            qt_version: '6.10.*'\n          - os: ubuntu-22.04-arm\n            qt_version: system\n          - os: macos-15-intel\n            qt_version: '6.10.0'\n          - os: macos-latest\n            qt_version: '6.10.0'\n          - os: windows-latest\n            qt_version: '6.10.*'\n\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: recursive\n    - name: Build and Deploy\n      uses: ./.github/actions/build_and_deploy\n      with:\n        qt_version: ${{ matrix.qt_version }}\n    - name: Upload\n      uses: ./.github/actions/upload\n",
+            "byteSize": 778
+          }
+        },
+        {
+          "name": "CreateRelease.yml",
+          "type": "blob",
+          "oid": "1948d7ee06e3396d2ee1a894b3f293f49d25f4e6",
+          "object": {
+            "text": "name: CreateRelease\n\non:\n  workflow_dispatch:\n    inputs:\n      version:\n        description: 'New Nexus Version'\n        required: true\n        default: 'X.Y'\n\njobs:\n  update_version:\n    name: Update Version\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: Update NEXUS_VERSION\n      run: |\n        echo ${{ github.event.inputs.version }} | tr -d '\\n'> NEXUS_VERSION\n    - name: Commit change\n      uses: stefanzweifel/git-auto-commit-action@v5\n      with:\n        commit_message: Set Nexus version to ${{ github.event.inputs.version }}\n\n  build_nexus:\n    name: Build Nexus\n    needs: update_version\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        include:\n          - os: ubuntu-22.04\n            qt_version: '6.10.*'\n          - os: ubuntu-22.04-arm\n            qt_version: system\n          - os: macos-15-intel\n            qt_version: '6.10.0'\n          - os: macos-latest\n            qt_version: '6.10.0'\n          - os: windows-latest\n            qt_version: '6.10.*'\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: recursive\n    - name: Build and Deploy\n      uses: ./.github/actions/build_and_deploy\n      with:\n        qt_version: ${{ matrix.qt_version }}\n    - name: Sign and Notarize\n      uses: cnr-isti-vclab/sign-and-notarize@v1\n      with:\n        input-path: 'install/*.app'\n        macos-certificate: '${{ secrets.MACOS_CERTIFICATE }}'\n        macos-certificate-id: '${{ secrets.MACOS_CERT_ID }}'\n        macos-certificate-password: '${{ secrets.MACOS_CERTIFICATE_PSSW }}'\n        macos-notarization-team: '${{ secrets.MACOS_NOTARIZATION_TEAM_ID }}'\n        macos-notarization-user: '${{ secrets.MACOS_NOTARIZATION_USER }}'\n        macos-notarization-password: '${{ secrets.MACOS_NOTARIZATION_PSSW }}'\n    - name: Upload\n      uses: ./.github/actions/upload\n    \n  create_release:\n    name: Create Release\n    needs: build_nexus\n    runs-on: ubuntu-latest\n    steps:\n    #download all the artifacts\n    - name: Download Nexus Artifacts\n      uses: actions/download-artifact@v4\n      with:\n        path: artifacts/\n    \n    #Create release\n    - name: Create Release\n      uses: \"ncipollo/release-action@v1\"\n      with:\n        token: \"${{ secrets.GITHUB_TOKEN }}\"\n        tag: v${{ github.event.inputs.version }}\n        name: 'Nexus v${{ github.event.inputs.version }}'\n        artifacts: |\n          artifacts/n*/*\n",
+            "byteSize": 2414
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "#export CMAKE_PREFIX_PATH=path to Qt/5.5/gcc_64/ (where you would find bin/qmake)\ncmake_minimum_required(VERSION 3.10)\nproject(nexus)\n\noption(BUILD_NXS_BUILD \"\" ON)\noption(BUILD_NXS_EDIT \"\" ON)\noption(BUILD_NXS_VIEW \"\" ON)\n\nset (CMAKE_CXX_STANDARD 11)\n\n# enable setting options with SET cmake command\nset(CMAKE_POLICY_DEFAULT_CMP0077 NEW)\n\nset(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)\n\nfind_package(Qt6 COMPONENTS Widgets REQUIRED)\n\nif (BUILD_NXS_VIEW)\n\tinclude(${CMAKE_CURRENT_SOURCE_DIR}/src/cmake/tools.cmake)\nendif()\n\n# nexus version\nif (EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/NEXUS_VERSION\")\n\tfile (READ \"${CMAKE_CURRENT_SOURCE_DIR}/NEXUS_VERSION\" NEXUS_VERSION)\nelse()\n\tmessage(FATAL_ERROR \"NEXUS_VERSION file not found in the repository\")\nendif()\n\n# VCGLib -- required\nfind_package(vcglib CONFIG)\nif(TARGET vcglib::vcglib)\n\tmessage(STATUS \"nexus - VCGLib - using system provided library\")\n\tadd_library(vcglib ALIAS vcglib::vcglib)\n\tget_target_property(VCGDIR vcglib::vcglib INTERFACE_INCLUDE_DIRECTORIES)\nelseif (VCGDIR) # VCGDIR exists - using custom user vcglib path\n\tif(EXISTS ${VCGDIR})\n\t\tadd_subdirectory(${VCGDIR} ${CMAKE_CURRENT_BINARY_DIR}/vcglib)\n\t\tmessage(STATUS \"nexus - VCGLib - using custom VCGDIR path library\")\n\telse()\n\t\tset(VCGDIR NOTFOUND)\n\tendif()\nelse()\n\tget_filename_component(VCGDIR \"${CMAKE_CURRENT_LIST_DIR}/../vcglib\" ABSOLUTE)\n\tif(EXISTS ${VCGDIR})\n\t\tadd_subdirectory(${VCGDIR} ${CMAKE_CURRENT_BINARY_DIR}/vcglib)\n\t\tmessage(STATUS \"nexus - VCGLib - using bundled source\")\n\telse()\n\t\tset(VCGDIR NOTFOUND)\n\tendif()\nendif()\nset(VCGDIR \"${VCGDIR}\")\n\nif(NOT VCGDIR)\n\tmessage(FATAL_ERROR \"VCGLib not found.\")\nendif()\n\n#corto options\nset(BUILD_CORTO_CODEC_UNITY OFF)\nset(BUILD_CORTO_EXE OFF)\n\nfind_package(corto CONFIG)\nif(TARGET corto::corto)\n\tmessage(STATUS \"nexus - corto - using system provided library\")\n\tadd_library(corto ALIAS corto::corto)\nelse()\n\tadd_subdirectory(src/corto EXCLUDE_FROM_ALL)\nendif()\n\nadd_subdirectory(src)\n\nif (BUILD_NXS_BUILD)\n\tadd_subdirectory(src/nxsbuild)\nendif()\n\nif(BUILD_NXS_EDIT)\n\tadd_subdirectory(src/nxsedit)\nendif()\n\nif(BUILD_NXS_VIEW)\n\tadd_subdirectory(src/nxsview)\nendif()\n\nif(TARGET vcglib::vcglib AND TARGET corto::corto)\n\tinstall(EXPORT nexusTargets\n\t\tDESTINATION lib/cmake/nexus\n\t\tNAMESPACE nexus::\n\t\tFILE nexusTargets.cmake\n\t)\n\n\tinclude(CMakePackageConfigHelpers)\n\t# generate the config file that includes the exports\n\tconfigure_package_config_file(${CMAKE_CURRENT_SOURCE_DIR}/Config.cmake.in\n\t\t\"${CMAKE_CURRENT_BINARY_DIR}/nexusConfig.cmake\"\n\t\tINSTALL_DESTINATION lib/cmake/nexus\n\t\tNO_SET_AND_CHECK_MACRO\n\t\tNO_CHECK_REQUIRED_COMPONENTS_MACRO\n\t)\n\n\tinstall(FILES\n\t\t\"${CMAKE_CURRENT_BINARY_DIR}/nexusConfig.cmake\"\n\t\tDESTINATION lib/cmake/nexus\n\t)\nendif()\n",
+      "byteSize": 2714
+    }
+  }
+}

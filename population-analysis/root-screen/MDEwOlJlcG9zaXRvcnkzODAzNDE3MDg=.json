@@ -1,0 +1,102 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzODAzNDE3MDg=",
+    "nameWithOwner": "jjsch-dev/pico_i2c_sniffer",
+    "url": "https://github.com/jjsch-dev/pico_i2c_sniffer",
+    "stargazerCount": 104,
+    "pushedAt": "2026-08-11T01:48:34Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "f34e66205f5bca4bdfeeab92c71ac134e64cea66",
+        "tree": {
+          "oid": "ebef54ab04d024edd1966a86d97ec0004d139e08"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bd6e99b460b308b838d4cdca0e478ff82690d89c"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "0f7a4d3f9edea9183459b1db415ad3e3f4e5596f"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "b6a82dbaa4d36f9f0521a9540bf9becb9dd6014c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "a2fddf10b5a3173675f30e693c4953dbaa4eb13e"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "83d183b2ebbaee9a0fa7bdd6f23fafb60b203e47"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "62e80515b93d6fe9ea43486e2968007ee18168d3"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "96aeac83204054b4105d1e65650203f09a351fb3"
+        },
+        {
+          "name": "i2c_sniffer.pio.in",
+          "type": "blob",
+          "oid": "2bd78da7835a90eaf8a73d068c50fedba00a5114"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "ca18e995d1c360ed0e39b95bbceb8fbfaeecccc6"
+        },
+        {
+          "name": "main.c",
+          "type": "blob",
+          "oid": "d243b7238434044ec7d262a78f5c8e30422d7158"
+        },
+        {
+          "name": "ram_fifo.c",
+          "type": "blob",
+          "oid": "66301b87c4891721212c83dd9d707c5150147313"
+        },
+        {
+          "name": "ram_fifo.h",
+          "type": "blob",
+          "oid": "90bb3d890c32113b3f1132717d45d77d5abe749e"
+        },
+        {
+          "name": "test_i2c_sniffer",
+          "type": "tree",
+          "oid": "335ebd0a0fdbda8f8ffd65bdd6d7c047dbc2743d"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "# Set minimum required version of CMake\ncmake_minimum_required(VERSION 3.12)\n\n# Include build functions from Pico SDK\ninclude($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)\ninclude($ENV{PICO_SDK_PATH}/tools/CMakeLists.txt)\n\n# Set name of project (as PROJECT_NAME) and C/C++ standards\nproject(i2c_sniffer_pio C CXX ASM)\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_CXX_STANDARD 17)\n\n# Creates a pico-sdk subdirectory in our project for the libraries\npico_sdk_init()\n\n# ==============================================================================\n# Target hardware profile\n# ==============================================================================\noption(TARGET_BUS_PIRATE_5 \"Build for Bus Pirate 5 hardware\" OFF)\noption(INT_CAPTURE_EN \"Capture an interrupt (INT) line on a second PIO block\" ON)\n\nif (TARGET_BUS_PIRATE_5)\n    # Bus Pirate 5 (REV10): SDA on BUFIO7 (header IO7), SCL on BUFIO0\n    # (header IO0). EV0/EV1 are the sniffer's internal event pins and must\n    # land on GPIOs that are NOT driven by the IO buffers: SPI_CDI (the on\n    # board NAND flash stays deselected, see bp5_deselect_spi_slaves) and\n    # RGB_CDO (LED strip data input, high impedance).\n    set(I2C_SDA_PIN 15)  # BUFIO7 = header IO7\n    set(I2C_EV0_PIN 16)  # SPI_CDI (internal)\n    set(I2C_EV1_PIN 17)  # RGB_CDO (internal)\n    set(I2C_SCL_PIN 8)   # BUFIO0 = header IO0\nelse()\n    # Standard Pico / Pico 2 (legacy 2021 pinout).\n    set(I2C_SDA_PIN 0)\n    set(I2C_EV0_PIN 1)\n    set(I2C_EV1_PIN 2)\n    set(I2C_SCL_PIN 3)\nendif()\n\n# Generate i2c_sniffer.pio with the pin map of the selected target baked in.\nconfigure_file(\n    ${CMAKE_CURRENT_LIST_DIR}/i2c_sniffer.pio.in\n    ${CMAKE_CURRENT_BINARY_DIR}/i2c_sniffer.pio\n    @ONLY\n)\n\n# Tell CMake where to find the executable source file\nadd_executable(${PROJECT_NAME} \n    main.c\n    ram_fifo.c\n)\n\n# Create C header file with the name <pio program>.pio.h\npico_generate_pio_header(${PROJECT_NAME}  \n    ${CMAKE_CURRENT_BINARY_DIR}/i2c_sniffer.pio\n)\n\n# Create map/bin/hex/uf2 files\npico_add_extra_outputs(${PROJECT_NAME})\n\n# Link to pico_stdlib (gpio, time, etc. functions)\ntarget_link_libraries(${PROJECT_NAME} \n    pico_stdlib\n    hardware_pio\n    pico_multicore\n)\n\ntarget_compile_definitions(${PROJECT_NAME} PUBLIC \n    PICO_STDOUT_MUTEX=0 \n    PICO_STDIO_ENABLE_CRLF_SUPPORT=0\n    TARGET_BUS_PIRATE_5=$<BOOL:${TARGET_BUS_PIRATE_5}>\n    INT_CAPTURE_EN=$<BOOL:${INT_CAPTURE_EN}>\n)\n\n# Enable usb output, disable uart output\npico_enable_stdio_usb(${PROJECT_NAME} 1)\npico_enable_stdio_uart(${PROJECT_NAME} 0)\n",
+      "byteSize": 2542
+    }
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "repository": {
+    "id": "R_kgDOG_ueNw",
+    "nameWithOwner": "geoffreybennett/alsa-scarlett-gui",
+    "url": "https://github.com/geoffreybennett/alsa-scarlett-gui",
+    "stargazerCount": 1370,
+    "pushedAt": "2026-11-05T18:12:27Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "092a3a009c2f5b43c902457be5222d47a51cf5e4",
+        "tree": {
+          "oid": "4360ae159e7208947e6cc2968687a6893c109c84"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1d26a0c7c83f6d47430476f612a308d27b8ac2a2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d5735547e0237642f7577445e4641771b9f723b0"
+        },
+        {
+          "name": "FAQ.md",
+          "type": "blob",
+          "oid": "2aaf1b9e02cae4da4cd2a6c469211bb49d7875b1"
+        },
+        {
+          "name": "LICENSES",
+          "type": "tree",
+          "oid": "73135eaae31f3b41ed39b267139291d928d8e6aa"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "1f6c2bcbf5a3eaf81f01c082b1a0677137c1d2fc"
+        },
+        {
+          "name": "PKGBUILD.template",
+          "type": "blob",
+          "oid": "a770f3a23ec709e5544ab3b77bdb054193b732ec"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b2c3b12210398898536c0b9d2c6fc6f5e3790032"
+        },
+        {
+          "name": "RELEASE-NOTES.md",
+          "type": "blob",
+          "oid": "e44212a13188b9148fe70ea87f728e614147463b"
+        },
+        {
+          "name": "alsa-scarlett-gui.spec.template",
+          "type": "blob",
+          "oid": "3d3300ceab08aa199888dc27ca9ba5d3c240c866"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "cc76c031727930ca5f97f535a4cd9cd967e17e48"
+        },
+        {
+          "name": "demo",
+          "type": "tree",
+          "oid": "3ed2cb4e1beaf81ae13adfebaad980a576430bf5"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "53ed030928690e9e500899784ecb35f863134cf6"
+        },
+        {
+          "name": "img",
+          "type": "tree",
+          "oid": "6749ae9f7f3d6737d78c9c8bb423cd7ebb6536d6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "765c99bc9a099a3107bdf4fbd1bc21bb8eb541c6"
+        },
+        {
+          "name": "vu.b4.alsa-scarlett-gui.yml",
+          "type": "blob",
+          "oid": "4b9b5de7dc47354e172aae2a61bc32d9d299a731"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-debian-package.yml",
+          "type": "blob",
+          "oid": "1ffd655afac12f3536dc4bec184b4ed9336af20f",
+          "object": {
+            "text": "name: Build Debian Package\n\non:\n  workflow_dispatch:\n    inputs:\n      version:\n        description: 'Version to build (e.g., 1.0~rc1)'\n        required: true\n        default: 'test'\n\nenv:\n  APP_NAME: alsa-scarlett-gui\n  APP_VERSION: ${{ github.event.inputs.version }}\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n\n      - name: Install build dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y make gcc libgtk-4-dev libasound2-dev libssl-dev\n\n      - name: Build deb\n        run: make deb VERSION=${{ env.APP_VERSION }}\n\n      - name: Upload deb as artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: deb-package\n          path: ./${{ env.APP_NAME }}_${{ env.APP_VERSION }}.deb\n",
+            "byteSize": 790
+          }
+        },
+        {
+          "name": "build-flatpak-package.yml",
+          "type": "blob",
+          "oid": "f94818e009f8dd35ef087329a3cb52fbe4b1ecde",
+          "object": {
+            "text": "name: Build flatpak package\n\non:\n  release:\n    branches: '*'\n    types: [published]\n\nenv:\n  APP_NAME:    alsa-scarlett-gui\n  APP_VERSION: ${{ github.event.release.tag_name }}\n\njobs:\n  flatpak:\n    name: \"Flatpak\"\n    runs-on: ubuntu-latest\n    container:\n      image: bilelmoussaoui/flatpak-github-actions:gnome-47\n      options: --privileged\n    steps:\n    - uses: actions/checkout@v5\n\n    - name: Build flatpak package\n      uses: flatpak/flatpak-github-actions/flatpak-builder@v6\n      with:\n        bundle: ${{ env.APP_NAME }}.flatpak\n        manifest-path: vu.b4.alsa-scarlett-gui.yml\n        cache-key: flatpak-builder-${{ github.sha }}\n\n    - name: Rename for release\n      run: mv ${{ env.APP_NAME }}.flatpak ${{ env.APP_NAME }}_${{ env.APP_VERSION }}.flatpak\n\n    - name: Upload Release Asset\n      uses: softprops/action-gh-release@v2\n      with:\n        files: ${{ env.APP_NAME }}_${{ env.APP_VERSION }}.flatpak\n",
+            "byteSize": 924
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "97b2696172b80468d4047b0a32d832a5cf71a32e",
+          "object": {
+            "text": "name: Build Release Packages\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      version:\n        description: 'Version to build (e.g., 1.0-rc1)'\n        required: true\n        default: 'test'\n\nenv:\n  APP_NAME: alsa-scarlett-gui\n  APP_VERSION: ${{ github.event.release.tag_name || github.event.inputs.version }}\n\njobs:\n  build-rpm:\n    runs-on: ubuntu-latest\n    container: fedora:latest\n    steps:\n      - name: Install git for checkout\n        run: dnf install -y git\n\n      - uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n\n      - name: Trust workspace\n        run: git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      - name: Install build dependencies\n        run: >\n          dnf install -y rpm-build make gcc\n          gtk4-devel alsa-lib-devel openssl-devel\n\n      - name: Build RPM\n        run: |\n          VERSION=$(echo \"${{ env.APP_VERSION }}\" | sed 's/-rc/~rc/g')\n          make rpm VERSION=\"$VERSION\"\n\n      - name: Find and rename RPM\n        id: find-rpm\n        run: |\n          src=$(find ~/rpmbuild/RPMS -name '*.rpm' -not -name '*debug*' | head -1)\n          dst=${{ env.APP_NAME }}-${{ env.APP_VERSION }}.x86_64.rpm\n          cp \"$src\" \"$dst\"\n          echo \"rpm_path=$dst\" >> $GITHUB_OUTPUT\n\n      - name: Upload RPM as artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: rpm-package\n          path: ${{ steps.find-rpm.outputs.rpm_path }}\n\n      - name: Upload RPM to release\n        if: github.event_name == 'release'\n        uses: softprops/action-gh-release@v2\n        with:\n          files: ${{ steps.find-rpm.outputs.rpm_path }}\n\n  build-deb:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v5\n\n      - name: Install build dependencies\n        run: |\n          sudo apt -y update\n          sudo apt -y install make gcc libgtk-4-dev libasound2-dev libssl-dev\n\n      - name: Build from sources\n        run: make -C src -j$(nproc) VERSION=${{ env.APP_VERSION }} PREFIX=/usr\n\n      - name: Prepare package workspace\n        run: |\n          mkdir -p deb-workspace/usr/bin \\\n                   deb-workspace/usr/share/applications \\\n                   deb-workspace/usr/share/icons/hicolor/256x256/apps \\\n                   deb-workspace/usr/share/doc/${{ env.APP_NAME }}\n          cp src/alsa-scarlett-gui deb-workspace/usr/bin/\n          cp src/vu.b4.alsa-scarlett-gui.desktop \\\n            deb-workspace/usr/share/applications/\n          cp src/img/vu.b4.alsa-scarlett-gui.png \\\n            deb-workspace/usr/share/icons/hicolor/256x256/apps/\n          cp -r *.md demo docs img deb-workspace/usr/share/doc/${{ env.APP_NAME }}/\n\n      - name: Build debian package\n        uses: jiro4989/build-deb-action@v2\n        with:\n          package: ${{ env.APP_NAME }}\n          package_root: deb-workspace\n          maintainer: geoffreybennett\n          depends: 'libgtk-4-1, libasound2, alsa-utils'\n          version: ${{ env.APP_VERSION }}\n          desc: >\n            Gtk4 GUI for the ALSA controls presented by the Linux kernel\n            Focusrite USB drivers.\n\n      - name: Upload deb as artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: deb-package\n          path: ./${{ env.APP_NAME }}_${{ env.APP_VERSION }}_amd64.deb\n\n      - name: Upload deb to release\n        if: github.event_name == 'release'\n        uses: softprops/action-gh-release@v2\n        with:\n          files: ./${{ env.APP_NAME }}_${{ env.APP_VERSION }}_amd64.deb\n",
+            "byteSize": 3495
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

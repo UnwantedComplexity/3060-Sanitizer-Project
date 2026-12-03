@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDExMTEwNQ==",
+    "nameWithOwner": "liberfa/erfa",
+    "url": "https://github.com/liberfa/erfa",
+    "stargazerCount": 181,
+    "pushedAt": "2026-09-03T14:04:30Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "1a8044cde5b7763295d472a6443387239127c6c8",
+        "tree": {
+          "oid": "444de7a5401c4a1e4151c4078e7cd6f6f450858e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8bd1c3d5b007bb43c5c85d6af0ec11f3c809172a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bb46ec2fb766040f034995748fcf27361f6d09bc"
+        },
+        {
+          "name": "INFO",
+          "type": "blob",
+          "oid": "0719bcc967842063987dacfe132c90cf773a3f9b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "799e9c5a2b5d79d5a9f96d5e548de39132965b7f"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "738118749ccbea4e45e45be8113134a717dbbc08"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "1b6f12c13148f3e3c4dea41f802b170e4d5b0592"
+        },
+        {
+          "name": "RELEASE.rst",
+          "type": "blob",
+          "oid": "e7701b02e212a04c13a7e3448ebdc72dede7e6f0"
+        },
+        {
+          "name": "bootstrap.sh",
+          "type": "blob",
+          "oid": "b437c4bc15d543af84d5efc5a1b953410621571c"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "7301a0d142bbe936df9024e2f5ad92e82f073b92"
+        },
+        {
+          "name": "erfa.pc.in",
+          "type": "blob",
+          "oid": "f73b1591903e88b86e5ba5028597e75b1f178ed8"
+        },
+        {
+          "name": "m4",
+          "type": "tree",
+          "oid": "28c0a84be46d3737acad7f5ce1a6c2b60a951147"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "a788126513e5b62a34c8a7a7d2c0a636b4443f65"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "35941c393bc869c68a02d063410309e9cdbf440d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci_workflows.yml",
+          "type": "blob",
+          "oid": "732cd6aa617b448d4753dd83e16add845b712784",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches:\n    - master\n    tags:\n    - '*'\n  pull_request:\n\npermissions: {}\n\njobs:\n  security-scan:\n    runs-on: ubuntu-latest\n    permissions:\n      security-events: write\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0\n        with:\n          persist-credentials: false\n\n      - name: Run zizmor \ud83c\udf08\n        uses: zizmorcore/zizmor-action@e673c3917a1aef3c65c972347ed84ccd013ecda4 # v0.2.0\n\n  tests:\n    name: ${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: linux (with gcc)\n            os: ubuntu-latest\n\n          - name: MacOS (with clang)\n            os: macos-latest\n\n    steps:\n    - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0\n      with:\n        fetch-depth: 0\n        persist-credentials: false\n    - name: Install dependencies\n      if: contains(matrix.os, 'macos')\n      run: brew install autoconf automake libtool\n    - name: bootstrap\n      run: ./bootstrap.sh\n    - name: configure\n      run: ./configure --disable-shared\n    - name: make\n      run: make\n    - name: make check\n      run: make check\n    - name: make distcheck\n      run: make distcheck\n\n  tests-meson:\n    name: ${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: linux (with gcc and meson)\n            os: ubuntu-latest\n\n          - name: MacOS (with clang and meson)\n            os: macos-latest\n\n    steps:\n    - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0\n      with:\n        fetch-depth: 0\n        persist-credentials: false\n    - name: Install dependencies\n      run: |\n        if [ \"$RUNNER_OS\" = Linux ]; then\n            sudo apt-get -y install meson ninja-build\n        else\n            brew install meson autoconf automake libtool\n        fi\n\n    - name: configure\n      run: meson setup builddir --fatal-meson-warnings\n    - name: build\n      run: ninja -C builddir\n    - name: check\n      run: meson test -C builddir\n    - name: distcheck\n      run: meson dist -C builddir\n\n  Windows-meson:\n    runs-on: windows-latest\n\n    steps:\n    - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0\n      with:\n        fetch-depth: 0\n        persist-credentials: false\n    - name: install dependencies\n      run: pip install --pre meson ninja\n    - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0\n    - name: configure\n      run: meson setup builddir --fatal-meson-warnings -Ddefault_library=static\n    - name: build\n      run: ninja -C builddir\n    - name: check\n      run: meson test -C builddir\n",
+            "byteSize": 2766
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

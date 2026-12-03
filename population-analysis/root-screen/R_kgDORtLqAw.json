@@ -1,0 +1,94 @@
+{
+  "repository": {
+    "id": "R_kgDORtLqAw",
+    "nameWithOwner": "Dryxio/ariane",
+    "url": "https://github.com/Dryxio/ariane",
+    "stargazerCount": 149,
+    "pushedAt": "2026-10-09T20:29:13Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "ff702f096b6a1751cdb418bdfc71fc3441457407",
+        "tree": {
+          "oid": "e0b2403205d21092c7ffe430b951034c1c8494ea"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".DS_Store",
+          "type": "blob",
+          "oid": "6a4a5e2d15064c5a1d84e95b2bba6a5d0bf54023"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f527ee3d52d729ef3007e911cc63515dce85dc26"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d70ed1cbdd25a86c860a39751f27b5e84c849f44"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1ed6b2b8bd2f0aa7352d7dec5143d59ba660676f"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "503920286798ea52eac4c887837169e950b56810"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "e35731d726ac147228137d015c664e3fb5d2f517"
+        },
+        {
+          "name": "fonts",
+          "type": "tree",
+          "oid": "51981efd2ddbd29edd2d6718dbee85dfbcaa27a2"
+        },
+        {
+          "name": "premake5.lua",
+          "type": "blob",
+          "oid": "c53bd375958aebc918696e3932988cbe01290156"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0507fe362353250eb31e8ab21b4b47afb3f09b66"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "324873fe737c1c6093ab1be3947bc675ba971d19"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-euryopa.yml",
+          "type": "blob",
+          "oid": "8d4f1662b93a9e0904af12109d0d4b5360a4ccf5",
+          "object": {
+            "text": "name: Build Euryopa\n\non:\n  push:\n    branches: [master, PE]\n  pull_request:\n    branches: [master, PE]\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nenv:\n  LIBRW: ${{ github.workspace }}/librw\n  LIBRW_REF: 4456bb0d3c093c288388b9544253c78f3cbbe66d\n\njobs:\n  build-windows:\n    runs-on: windows-latest\n\n    steps:\n      - name: Checkout ariane\n        uses: actions/checkout@v4\n        with:\n          path: ariane\n\n      - name: Checkout librw\n        uses: actions/checkout@v4\n        with:\n          repository: Southland-FR/librw\n          ref: ${{ env.LIBRW_REF }}\n          path: librw\n          # If this repo is private, add a PAT secret:\n          # token: ${{ secrets.LIBRW_TOKEN }}\n\n      - name: Setup MSBuild\n        uses: microsoft/setup-msbuild@v2\n\n      - name: Install Premake5\n        shell: pwsh\n        run: |\n          Invoke-WebRequest -Uri \"https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-windows.zip\" -OutFile premake5.zip\n          Expand-Archive premake5.zip -DestinationPath premake5\n          echo \"${{ github.workspace }}\\premake5\" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append\n\n      - name: Read version from header\n        id: version\n        shell: pwsh\n        working-directory: ariane\n        run: |\n          $content = Get-Content \"tools/euryopa/version.h\" -Raw\n          if ($content -match '#define\\s+ARIANE_VERSION\\s+\"([^\"]+)\"') {\n            $ver = $Matches[1]\n          } else {\n            $ver = \"0.0.0\"\n          }\n          $ref = if (\"${{ github.event_name }}\" -eq \"pull_request\") { \"${{ github.base_ref }}\" } else { \"${{ github.ref_name }}\" }\n          $branch = if ($ref -eq \"PE\") { \"PE\" } else { \"master\" }\n          $shortsha = \"${{ github.sha }}\".Substring(0, 7)\n          echo \"version=$ver\" >> $env:GITHUB_OUTPUT\n          echo \"tag=v${ver}-${branch}-${shortsha}\" >> $env:GITHUB_OUTPUT\n          echo \"channel=$branch\" >> $env:GITHUB_OUTPUT\n\n      - name: Generate librw project files\n        shell: cmd\n        working-directory: librw\n        run: premake5 vs2019\n\n      - name: Build librw\n        shell: cmd\n        working-directory: librw/build\n        run: msbuild librw.sln /p:Configuration=Release /p:Platform=win-amd64-d3d9 /t:librw /m\n\n      - name: Generate ariane project files\n        shell: cmd\n        working-directory: ariane\n        run: premake5 vs2019 --channel=${{ steps.version.outputs.channel }}\n\n      - name: Build euryopa\n        shell: cmd\n        working-directory: ariane/build\n        run: msbuild librwgta.sln /p:Configuration=Release /p:Platform=win-amd64-d3d9 /t:librwgta;euryopa /m\n\n      - name: Prepare Windows test artifact\n        shell: pwsh\n        working-directory: ariane\n        run: |\n          $exe = \"bin/win-amd64-d3d9/Release/ariane.exe\"\n          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()\n          \"$hash  ariane.exe\" | Set-Content \"bin/win-amd64-d3d9/Release/ariane.exe.sha256\"\n          Copy-Item \"docs/testing/detached-panels.md\" \"bin/win-amd64-d3d9/Release/TESTING.md\"\n\n      - name: Upload euryopa.exe\n        uses: actions/upload-artifact@v4\n        with:\n          name: ariane-windows-d3d9\n          path: |\n            ariane/bin/win-amd64-d3d9/Release/ariane.exe\n            ariane/bin/win-amd64-d3d9/Release/ariane.exe.sha256\n            ariane/bin/win-amd64-d3d9/Release/TESTING.md\n          if-no-files-found: error\n          retention-days: 14\n\n      - name: Create GitHub Release\n        if: github.event_name == 'push'\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ steps.version.outputs.tag }}\n          target_commitish: ${{ github.sha }}\n          name: Ariane ${{ steps.version.outputs.version }} (${{ steps.version.outputs.channel }})\n          body: |\n            Ariane ${{ steps.version.outputs.version }} \u2014 channel: **${{ steps.version.outputs.channel }}**\n          files: ariane/bin/win-amd64-d3d9/Release/ariane.exe\n          draft: false\n          prerelease: ${{ steps.version.outputs.channel == 'PE' }}\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n  build-linux:\n    name: Build Linux x64 (OpenGL)\n    runs-on: ubuntu-22.04\n    permissions:\n      contents: read\n\n    steps:\n      - name: Checkout ariane\n        uses: actions/checkout@v4\n        with:\n          path: ariane\n\n      - name: Checkout librw\n        uses: actions/checkout@v4\n        with:\n          repository: Southland-FR/librw\n          ref: ${{ env.LIBRW_REF }}\n          path: librw\n\n      - name: Install system dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install --yes libgl1-mesa-dev libglfw3-dev xauth xvfb\n\n      - name: Install Premake5\n        run: |\n          curl --fail --location --silent --show-error \\\n            https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-5.0.0-beta4-linux.tar.gz \\\n            --output premake5.tar.gz\n          echo \"98c0dbf55f20d28ecc2b5fdd4a5c9bfe5ef461d26d3b023b4dfd7d75f4df3a3f  premake5.tar.gz\" | sha256sum --check\n          mkdir premake5\n          tar --extract --gzip --file premake5.tar.gz --directory premake5\n          chmod +x premake5/premake5\n          premake5/premake5 --version\n          echo \"${{ github.workspace }}/premake5\" >> \"$GITHUB_PATH\"\n\n      - name: Generate librw project files\n        working-directory: librw\n        run: premake5 gmake2\n\n      - name: Build librw\n        working-directory: librw\n        env:\n          CXXFLAGS: -std=c++14\n        run: make --directory build --jobs 2 config=release_linux-amd64-gl3 librw\n\n      - name: Generate ariane project files\n        working-directory: ariane\n        env:\n          ARIANE_CHANNEL: ${{ github.event_name == 'pull_request' && github.base_ref || github.ref_name }}\n        run: |\n          if [ \"$ARIANE_CHANNEL\" != PE ]; then ARIANE_CHANNEL=master; fi\n          premake5 gmake2 --channel=\"$ARIANE_CHANNEL\"\n\n      - name: Build Ariane\n        working-directory: ariane\n        run: make --directory build --jobs 2 config=release_linux-amd64-gl3 euryopa\n\n      - name: Smoke test OpenGL startup\n        working-directory: ariane/bin/linux-amd64-gl3/Release\n        run: |\n          set +e\n          xvfb-run --auto-servernum --server-args=\"-screen 0 1280x800x24\" \\\n            ./ariane > smoke-test.log 2>&1\n          status=$?\n          set -e\n          cat smoke-test.log\n          test \"$status\" -eq 1\n          grep --quiet \"error: unknown game\" smoke-test.log\n\n      - name: Package Linux artifact\n        working-directory: ariane\n        run: |\n          tar --create --gzip --file ariane-linux-x64.tar.gz \\\n            --directory bin/linux-amd64-gl3/Release ariane\n          sha256sum ariane-linux-x64.tar.gz > ariane-linux-x64.tar.gz.sha256\n\n      - name: Upload Linux artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: ariane-linux-x64\n          path: |\n            ariane/ariane-linux-x64.tar.gz\n            ariane/ariane-linux-x64.tar.gz.sha256\n          if-no-files-found: error\n          retention-days: 14\n",
+            "byteSize": 7093
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

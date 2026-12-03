@@ -1,0 +1,189 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNzk2MjY5MDc=",
+    "nameWithOwner": "dzurikmiroslav/esp32-evse",
+    "url": "https://github.com/dzurikmiroslav/esp32-evse",
+    "stargazerCount": 151,
+    "pushedAt": "2026-10-31T19:50:11Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e20a213a41b90ac169bcca5c06101a925a6a4f8f",
+        "tree": {
+          "oid": "fd715ee0743fb9e7c6a8fe152ff4ae2f6d6bb894"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "6db0d61365a6d848ce32757a54d2cecb6ae8fead"
+        },
+        {
+          "name": ".clang-format-ignore",
+          "type": "blob",
+          "oid": "124c006c7f5d60e7fb7424a2e616e5657e02dd43"
+        },
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "437f25545b79cc3e551869a3fdd4b9dcfbf57093"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "43ff0d88b7ea99ab239a20f438a01e191eccf4d0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d5198496562b509b758721243cb435cfe8a253b7"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "523986da1876ad035208028972852bb7283f233e"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b0f6cbd4e67074c8087ac84b6184fefa77784677"
+        },
+        {
+          "name": "board-config",
+          "type": "tree",
+          "oid": "98e56539888e5d28c0d2e34fa85b743fdbf59a0f"
+        },
+        {
+          "name": "components",
+          "type": "tree",
+          "oid": "1a22a7f1086599b5848c63e43dc658fd9c6482cc"
+        },
+        {
+          "name": "dependencies.lock",
+          "type": "blob",
+          "oid": "557c35e580e56271088718bedb08746b9d0c8673"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "3fbebb2c3db0d80c535c7c61ad3afaf915a0f82e"
+        },
+        {
+          "name": "main",
+          "type": "tree",
+          "oid": "3018ff5ab3a5d11eee9f5d7cfde909503b927317"
+        },
+        {
+          "name": "partitions.csv",
+          "type": "blob",
+          "oid": "b6d8e261dee037899defbbfa6b902a9cec353495"
+        },
+        {
+          "name": "sdkconfig.defaults",
+          "type": "blob",
+          "oid": "45c9cd0af3d5b2e23e24f7d3911d51bfdb3888cc"
+        },
+        {
+          "name": "sdkconfig.defaults.esp32s2",
+          "type": "blob",
+          "oid": "2160d32ef010eb0524714c3a9fb45750040f2024"
+        },
+        {
+          "name": "sdkconfig.defaults.esp32s3",
+          "type": "blob",
+          "oid": "f909860e351cb1e8f21e93eb32f9a8a8b0eaecca"
+        },
+        {
+          "name": "sonar-project.properties",
+          "type": "blob",
+          "oid": "13e87f3f03880fc68a262d85e0b367ec466713f0"
+        },
+        {
+          "name": "test_app",
+          "type": "tree",
+          "oid": "8b036cee66146456cb0a5ac0d0bafa1f3a5002b2"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "539cc586e956d5121f7618cdfcd8128c69eca659",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    tags-ignore:\n     - '**'\n    branches:\n      - '**'\n  pull_request:\n  workflow_call:\n    outputs:\n      app_version:\n        description: App version\n        value: ${{ jobs.build.outputs.app_version }}\n\njobs:\n  env:\n    uses: ./.github/workflows/env.yaml\n\n  build:\n    name: Build for all platforms\n    runs-on: ubuntu-latest\n    needs: env\n    outputs:\n      app_version: ${{ steps.app_version.outputs.app_version }}\n    strategy:\n      matrix:\n        platform: [esp32, esp32s2, esp32s3]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: App version\n        id: app_version\n        if: matrix.platform == 'esp32'\n        run: |\n          VERSION=$(git describe --always --tags --dirty)\n          echo \"app_version=$VERSION\" >> \"$GITHUB_OUTPUT\"\n      \n      - name: Build\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: ${{ needs.env.outputs.esp_idf_version }}\n          target: ${{ matrix.platform }}\n\n      - name: Merge factory\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: ${{ needs.env.outputs.esp_idf_version }}\n          target: ${{ matrix.platform }}\n          command: esptool.py --chip ${{ matrix.platform }} merge_bin -o build/${{ matrix.platform }}-evse.factory.bin --flash_mode dio --flash_freq 40m --flash_size 4MB \\\n            0x1000 build/bootloader/bootloader.bin \\\n            0x10000 build/esp32-evse.bin \\\n            0x8000 build/partition_table/partition-table.bin \\\n            0xd000 build/ota_data_initial.bin\n\n      - name: Rename file ota\n        shell: bash\n        run: |\n          cp build/esp32-evse.bin ${{ matrix.platform }}-evse.ota.bin\n          cp build/esp32-evse.elf ${{ matrix.platform }}-evse.elf\n\n      - name: Upload artifact elf\n        uses: actions/upload-artifact@v4\n        with:\n          name: elf-${{ matrix.platform }}\n          path: ${{ matrix.platform }}-evse.elf\n\n      - name: Upload artifact ota\n        uses: actions/upload-artifact@v4\n        with:\n          name: ota-${{ matrix.platform }}\n          path: ${{ matrix.platform }}-evse.ota.bin\n\n      - name: Upload artifact factory\n        uses: actions/upload-artifact@v4\n        with:\n          name: factory-${{ matrix.platform }}\n          path: build/${{ matrix.platform }}-evse.factory.bin",
+            "byteSize": 2348
+          }
+        },
+        {
+          "name": "check.yaml",
+          "type": "blob",
+          "oid": "906b6fae4910cf95a276790afe7b64be22204217",
+          "object": {
+            "text": "name: Check code\n\non:\n  push:\n    branches:\n      - '**'\n  pull_request:\n\njobs:\n  clang-format:\n    name: Check code format\n    runs-on: ubuntu-latest\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n    - name: Run clang-format style check\n      uses: jidicula/clang-format-action@v4.18.0\n      with:\n        clang-format-version: '20'",
+            "byteSize": 351
+          }
+        },
+        {
+          "name": "env.yaml",
+          "type": "blob",
+          "oid": "2c7c3b761da834120f1f98553ee241dffd1d5ca6",
+          "object": {
+            "text": "name: Set Environment Variables\n\non:\n  workflow_call:\n    outputs:\n      esp_idf_version:\n        description: \"ESP-IDF version\"\n        value: ${{ jobs.env.outputs.esp_idf_version }}\n\njobs:\n  env:\n    runs-on: ubuntu-latest\n    outputs:\n      esp_idf_version: ${{ steps.env.outputs.esp_idf_version }}\n    steps:\n      - name: Set environment variables\n        id: env\n        run: |\n          echo \"esp_idf_version=v6.0.1\" >> $GITHUB_OUTPUT\n",
+            "byteSize": 442
+          }
+        },
+        {
+          "name": "publish-ota.yaml",
+          "type": "blob",
+          "oid": "268cfdf5d181caee189f7b3da72442a335845bf8",
+          "object": {
+            "text": "name: Publish OTA\n\non:\n  workflow_dispatch:\n    inputs:\n      channel:\n        type: choice\n        description: 'Select channel'\n        required: true\n        default: bleeding-edge\n        options:\n          - bleeding-edge\n          - testing\n          - stable\n\njobs:\n  build:\n    uses: ./.github/workflows/build.yaml\n\n  publish:\n    runs-on: ubuntu-latest\n    needs: build\n    steps:\n      - name: Checkout gh-pages\n        uses: actions/checkout@v4\n        with:\n          ref: gh-pages\n    \n      - name: Download artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: tmp\n\n      - name: Write ota\n        run: |\n          for file in ota/${{ github.event.inputs.channel }}/*.json; do\n            cat $file | jq \".version = \\\"${{ needs.build.outputs.app_version }}\\\"\" | tee $file\n          done\n          mv tmp/ota-*/*-evse.ota.bin ota/${{ github.event.inputs.channel }}/\n          mv tmp/elf-*/*-evse.elf ota/${{ github.event.inputs.channel }}/\n\n      - name: Write web installer\n        if: ${{ github.event.inputs.channel == 'stable' }}\n        run: |\n          cat web-installer/manifest.json | jq \".version = \\\"${{ needs.build.outputs.app_version }}\\\"\" | tee web-installer/manifest.json\n          mv tmp/factory-*/*-evse.factory.bin web-installer/\n\n      - name: Clean artifacts\n        run: rm -rf tmp\n\n      - name: Push\n        run: |\n          git config --local user.email \"github-actions[bot]@users.noreply.github.com\"\n          git config --local user.name \"github-actions[bot]\"\n          git add .\n          git status\n          git commit -m \"Publish ${{ github.event.inputs.channel }} version ${{ needs.build.outputs.app_version }}\"\n          git push\n",
+            "byteSize": 1704
+          }
+        },
+        {
+          "name": "release.yaml",
+          "type": "blob",
+          "oid": "a11222d418f0f3f000d5ee4de01f5552d9f15239",
+          "object": {
+            "text": "name: Release\n\non:\n  release:\n    types:\n      - created\n\njobs:\n  build:\n    uses: ./.github/workflows/build.yaml\n\n  release:\n    runs-on: ubuntu-latest\n    needs: build\n    strategy:\n      matrix:\n        platform: [esp32, esp32s2, esp32s3]\n    steps:\n      - name: Download build artifacts\n        uses: actions/download-artifact@v4\n\n      - name: Upload release assets ota\n        uses: actions/upload-release-asset@v1.0.1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ github.event.release.upload_url }}\n          asset_path: ota-${{ matrix.platform }}/${{ matrix.platform }}-evse.ota.bin\n          asset_name: ${{ matrix.platform }}-evse.ota.bin\n          asset_content_type: application/octet-stream\n\n      - name: Upload release assets factory\n        uses: actions/upload-release-asset@v1.0.1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ github.event.release.upload_url }}\n          asset_path: factory-${{ matrix.platform }}/${{ matrix.platform }}-evse.factory.bin\n          asset_name: ${{ matrix.platform }}-evse.factory.bin\n          asset_content_type: application/octet-stream",
+            "byteSize": 1208
+          }
+        },
+        {
+          "name": "test.yaml",
+          "type": "blob",
+          "oid": "dfff488b38c29d8e66689b7e873d7460bac0afb3",
+          "object": {
+            "text": "name: Run Test Application (Wokwi)\n\non:\n  push:\n    branches:\n      - '**'\n  pull_request_target:\n\njobs:\n  env:\n    uses: ./.github/workflows/env.yaml\n\n  run-target:\n    name: Run Test App in simulation\n    runs-on: ubuntu-latest\n    needs: env\n    environment: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'external-pull-request' || '' }}\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n   \n      - name: Build\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: ${{ needs.env.outputs.esp_idf_version }}\n          target: esp32\n          path: test_app\n\n      - name: Install the Wokwi CLI\n        run: curl -L https://wokwi.com/ci/install.sh | sh\n        \n      - name: Install Python packages for PyTest\n        env:\n          PIP_PREFER_BINARY: true\n          PIP_INDEX_URL: \"https://dl.espressif.com/pypi/\"\n          PIP_EXTRA_INDEX_URL: \"https://pypi.org/simple\"\n        run: pip install -r test_app/requirements.txt\n        \n      - name: Run Test App in Wokwi Simulation\n        working-directory: test_app\n        env:\n          WOKWI_CLI_TOKEN: ${{ secrets.WOKWI_CLI_TOKEN }}\n        run: |\n          pytest \\\n            --junit-xml=./test_app_results_esp32.xml \\\n            --embedded-services idf,wokwi \\\n            --target=esp32\n            \n      - name: Upload test results for publish-results job\n        uses: actions/upload-artifact@v4\n        if: always()\n        with:\n          name: test_app_results_wokwi\n          path: test_app/*.xml\n          \n#   publish-results:\n#     name: Publish Test App results\n#     needs: run-target\n#     runs-on: ubuntu-20.04\n#     if: always()  # (run even if the previous steps have failed)\n#     steps:\n#       - name: Download Test results\n#         uses: actions/download-artifact@v4\n#         with:\n#           path: test_results\n#       - name: Publish Test Results\n#         uses: EnricoMi/publish-unit-test-result-action@v2\n#         with:\n#           files: test_results/**/*.xml\n",
+            "byteSize": 2071
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# The following lines of boilerplate have to be in your project's\n# CMakeLists in this exact order for cmake to work correctly\ncmake_minimum_required(VERSION 3.16)\n\nset(EXTRA_COMPONENT_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/libs)\n\ninclude($ENV{IDF_PATH}/tools/cmake/project.cmake)\nproject(esp32-evse)",
+      "byteSize": 294
+    }
+  }
+}

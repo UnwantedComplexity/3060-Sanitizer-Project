@@ -1,0 +1,110 @@
+{
+  "repository": {
+    "id": "R_kgDOLQXlGw",
+    "nameWithOwner": "FoxIO-LLC/ja4-nginx-module",
+    "url": "https://github.com/FoxIO-LLC/ja4-nginx-module",
+    "stargazerCount": 129,
+    "pushedAt": "2026-11-06T12:00:33Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "116d2b27a63c8b3251b1f03a0b81758ad6b754fe",
+        "tree": {
+          "oid": "632986be2ed4ebbaa73f2e7a1ceb3804dd90507a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "a22f5cb9e043aa6fac8ce933abaebb728cc25b0c"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1861080281b4719b46afb1f733b83c9bdf0554c2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "84d6306cfc140076172ae17e128ed440734d576b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "a6bf9d014990ce692dce50e158c53a49bf2d65b4"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "91a948dca22a95ddc3456381a4fc588ce50bbea5"
+        },
+        {
+          "name": "config",
+          "type": "blob",
+          "oid": "10ad34bdd508d777d8ae93206492d24366ee702b"
+        },
+        {
+          "name": "docker",
+          "type": "tree",
+          "oid": "5d3c74b15ceace1a72216257b82c927d62e9b138"
+        },
+        {
+          "name": "ebpf",
+          "type": "tree",
+          "oid": "3cbaae3f83964fd9561ad6b3781bb554a0e4b568"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "aaa5b2992a368d25cf72442d961ff08189227f65"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d918401d3fdafa1d511cb1678a875de398210499"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "01af84b5ed07a3113158759e322482fe488d3df4"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "integration-test.yaml",
+          "type": "blob",
+          "oid": "262de0889ed8c11c622b338b6a1ecb50cb380390",
+          "object": {
+            "text": "name: Integration Test\n\non:\n  pull_request:\n  # Runs on main fill the Docker layer cache that pull requests read.\n  push:\n    branches: [main]\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout Code\n        uses: actions/checkout@v4\n\n      - name: Generate self-signed cert\n        run: |\n          mkdir -p docker/logs\n          openssl req -x509 -nodes -newkey rsa:2048 \\\n            -keyout docker/server.key \\\n            -out docker/server.crt \\\n            -days 1 \\\n            -subj \"/CN=localhost\"\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v3\n\n      # mode=max also caches the openssl stage, so later runs only compile\n      # nginx and the module.\n      - name: Build nginx image\n        uses: docker/build-push-action@v6\n        with:\n          context: .\n          file: docker/Dockerfile\n          target: final\n          tags: ja4-nginx:latest\n          load: true\n          cache-from: type=gha\n          cache-to: type=gha,mode=max\n\n      - name: Start nginx with Docker Compose\n        working-directory: docker\n        run: docker compose up -d\n\n      - name: Smoke test the image\n        run: docker/smoke-test.sh\n",
+            "byteSize": 1194
+          }
+        },
+        {
+          "name": "test-nginx.yaml",
+          "type": "blob",
+          "oid": "f7e508288f47a6c5b9cf9b24b6fa1d25bd50654b",
+          "object": {
+            "text": "name: Test::Nginx\n\non: pull_request\n\njobs:\n  test:\n    name: Test::Nginx (${{ matrix.name }})\n    runs-on: ${{ matrix.runner }}\n    timeout-minutes: 30\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: x86_64-asan-bounds\n            runner: ubuntu-24.04\n            cc: gcc\n            cc_sanitize: \"-fsanitize=address,bounds -fno-sanitize-recover=bounds\"\n            ld_sanitize: \"-fsanitize=address,bounds\"\n          - name: arm64-hwasan\n            runner: ubuntu-24.04-arm\n            cc: clang\n            cc_sanitize: \"-fsanitize=hwaddress -fPIE\"\n            ld_sanitize: \"-fsanitize=hwaddress -pie -fuse-ld=lld\"\n\n    env:\n      NGINX_VERSION: \"1.31.4\"\n      CURLU_VERSION: \"1.6.0\"\n      BUILD_DIR: /tmp/build\n      CC: ${{ matrix.cc }}\n      ASAN_OPTIONS: detect_leaks=0\n      HWASAN_OPTIONS: detect_leaks=0\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      # First, so the tests never run a stale BPF object.\n      - name: Check the committed BPF skeleton\n        run: sh ebpf/gen-skel.sh --check\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update -qq\n          sudo apt-get install -y --no-install-recommends \\\n            build-essential \\\n            libpcre2-dev \\\n            libssl-dev \\\n            zlib1g-dev \\\n            perl \\\n            cpanminus \\\n            wget \\\n            git \\\n            patch \\\n            iproute2 \\\n            nftables \\\n            libbpf-dev \\\n            libelf-dev \\\n            pkg-config\n          sudo cpanm --notest Test::Nginx\n\n      - name: Set up Go\n        uses: actions/setup-go@v5\n        with:\n          go-version: '1.24.0'\n          cache: false\n\n      - name: Build curlu\n        run: |\n          set -euo pipefail\n          mkdir -p \"${BUILD_DIR}\"\n          cd \"${BUILD_DIR}\"\n          wget -q \"https://github.com/lynch1981/curlu/archive/refs/tags/v${CURLU_VERSION}.tar.gz\"\n          tar -zxf \"v${CURLU_VERSION}.tar.gz\"\n          cd \"curlu-${CURLU_VERSION}\"\n          bash build.sh\n\n      - name: Download nginx\n        run: |\n          set -euo pipefail\n          mkdir -p \"${BUILD_DIR}\"\n          cd \"${BUILD_DIR}\"\n          wget -q \"https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz\"\n          tar -zxf \"nginx-${NGINX_VERSION}.tar.gz\"\n\n      - name: Clone no-pool-nginx\n        run: |\n          set -euo pipefail\n          git clone --depth=1 https://github.com/openresty/no-pool-nginx.git \\\n            \"${BUILD_DIR}/no-pool-nginx\"\n\n      - name: Apply patches\n        run: |\n          set -euo pipefail\n          nginx_src=\"${BUILD_DIR}/nginx-${NGINX_VERSION}\"\n          no_pool=\"${BUILD_DIR}/no-pool-nginx/nginx-${NGINX_VERSION}-no_pool.patch\"\n          if [ ! -f \"${no_pool}\" ]; then\n            echo \"::error::no-pool patch not found: ${no_pool}\"\n            exit 1\n          fi\n          patch -p1 -d \"${nginx_src}\" < \"${no_pool}\"\n          patch -p1 -d \"${nginx_src}\" \\\n            < \"${GITHUB_WORKSPACE}/patches/nginx-ssl-save-client-hello.patch\"\n          patch -p1 -d \"${nginx_src}\" \\\n            < \"${GITHUB_WORKSPACE}/patches/nginx-tcp-save-syn.patch\"\n          patch -p1 -d \"${nginx_src}\" \\\n            < \"${GITHUB_WORKSPACE}/patches/nginx-tcp-save-synack.patch\"\n\n      - name: Build nginx with JA4 module (${{ matrix.name }})\n        run: |\n          set -euo pipefail\n          cd \"${BUILD_DIR}/nginx-${NGINX_VERSION}\"\n          # Sanitizer flags go on make, not configure: nginx sizeof probes\n          # execute autotest binaries and SIGILL under HWASan.\n          ./configure \\\n            --with-cc=\"${CC}\" \\\n            --with-debug \\\n            --with-cc-opt=\"-O1 -g -fno-omit-frame-pointer\" \\\n            --add-module=\"${GITHUB_WORKSPACE}\" \\\n            --add-module=\"${GITHUB_WORKSPACE}/ebpf\" \\\n            --with-http_ssl_module \\\n            --with-http_v2_module \\\n            --with-http_v3_module \\\n            || { echo \"::error::nginx configure failed\"; cat objs/autoconf.err; exit 1; }\n          sed -i \\\n            -e \"s|^CFLAGS *=|CFLAGS = ${{ matrix.cc_sanitize }} |\" \\\n            -e \"s|^LINK *=.*|LINK = ${CC} ${{ matrix.ld_sanitize }}|\" \\\n            objs/Makefile\n          grep -E '^(CFLAGS|LINK)[[:space:]]*=' objs/Makefile\n          grep -q -- '-fsanitize=' <<<\"$(grep '^CFLAGS[[:space:]]*=' objs/Makefile)\" \\\n            || { echo \"::error::CFLAGS missing sanitizer flags\"; exit 1; }\n          make -j\"$(nproc)\"\n          ./objs/nginx -V\n\n      - name: Run Test::Nginx (unprivileged)\n        run: |\n          set -euo pipefail\n          export TEST_NGINX_BINARY=\"${BUILD_DIR}/nginx-${NGINX_VERSION}/objs/nginx\"\n          prove -v $(ls test/*.t | grep -Ev '/(ja4t|ja4ts|tls-ja4|http3-ja4)-variables\\.t$|/ja4ts-network\\.t$')\n\n      - name: Run HTTP/3 JA4 tests (curlu)\n        run: |\n          set -euo pipefail\n          export PATH=\"${BUILD_DIR}/curlu-${CURLU_VERSION}:${PATH}\"\n          export TEST_NGINX_BINARY=\"${BUILD_DIR}/nginx-${NGINX_VERSION}/objs/nginx\"\n          prove -v test/http3-ja4-variables.t\n\n      - name: Run TLS JA4 tests (curlu)\n        run: |\n          set -euo pipefail\n          export PATH=\"${BUILD_DIR}/curlu-${CURLU_VERSION}:${PATH}\"\n          export TEST_NGINX_BINARY=\"${BUILD_DIR}/nginx-${NGINX_VERSION}/objs/nginx\"\n          prove -v test/tls-ja4-variables.t\n\n      # Root for the private network namespace, nft and BPF capture.\n      - name: Run JA4TS tests (root)\n        run: |\n          set -euo pipefail\n          sudo -E env \\\n            PATH=\"${PATH}\" \\\n            TEST_NGINX_BINARY=\"${BUILD_DIR}/nginx-${NGINX_VERSION}/objs/nginx\" \\\n            ASAN_OPTIONS=\"${ASAN_OPTIONS}\" \\\n            HWASAN_OPTIONS=\"${HWASAN_OPTIONS}\" \\\n            prove -v test/ja4ts-variables.t test/ja4ts-network.t\n\n      # Run last: curlu crafts SYN packets using root-only network operations.\n      - name: Run JA4T tests (root)\n        run: |\n          set -euo pipefail\n          export PATH=\"${BUILD_DIR}/curlu-${CURLU_VERSION}:${PATH}\"\n          sudo -E env \\\n            PATH=\"${PATH}\" \\\n            TEST_NGINX_BINARY=\"${BUILD_DIR}/nginx-${NGINX_VERSION}/objs/nginx\" \\\n            ASAN_OPTIONS=\"${ASAN_OPTIONS}\" \\\n            HWASAN_OPTIONS=\"${HWASAN_OPTIONS}\" \\\n            prove -v test/ja4t-variables.t\n\n",
+            "byteSize": 6247
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

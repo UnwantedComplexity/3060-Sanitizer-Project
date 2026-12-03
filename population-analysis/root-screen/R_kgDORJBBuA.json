@@ -1,0 +1,133 @@
+{
+  "repository": {
+    "id": "R_kgDORJBBuA",
+    "nameWithOwner": "Kitjesen/Vectorfoc",
+    "url": "https://github.com/Kitjesen/Vectorfoc",
+    "stargazerCount": 104,
+    "pushedAt": "2026-10-07T15:51:14Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "6b9c11de6079f1be3cb10809f28e68ff825ad51c",
+        "tree": {
+          "oid": "9ddf1ec85b6121f51543f17f08842eea5549ac53"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "740f49ff45ca33a45352d2e3f67b696fe7d10974"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0e601104efc6cf6f24621a2a660ad84a91c60dc1"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bd4729c89881e38a63ca00262f1c9e227978215e"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "d8494c026294162aa5c51ab855bb3a3e928b943b"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "aecfee408abaa4e0f2d75757a544b7803ddb6cf6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "2e8d11971d793dee64f0027f7acf3ca2ecb9fac5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c3253be797bb0eca2ba68df2df801a9f81d7621c"
+        },
+        {
+          "name": "algorithm",
+          "type": "tree",
+          "oid": "8de04eaefcc290f91049e7ff8e7f11c6ba4b49af"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "94117de67294efb6e48376d4d8001396ce2bab81"
+        },
+        {
+          "name": "compile_flags.txt",
+          "type": "blob",
+          "oid": "512d35841e1a216d399bfc689af7db92604990da"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "f56cd44eb8dcd3047078223b77fed07f5487611d"
+        },
+        {
+          "name": "platform",
+          "type": "tree",
+          "oid": "f4025f5b315dd406c68a6899fdfcbaa6f66d2885"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "783a8cc814f451573548e584b04fb8f2e68da75a"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2ed0ce91a1de16aba681eaf6af3352440663196a"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "1ecf07715fca2dd0489ca41b61a6982fcc8a0249"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "eb6e66e1d95dfb8e10d701867d0d08beec0399fe",
+          "object": {
+            "text": "name: Release Build\n\non:\n  push:\n    tags:\n      - \"v*\"  # \u89e6\u53d1\u6761\u4ef6\uff1a\u63a8\u9001\u4ee5 v \u5f00\u5934\u7684 tag\uff0c\u5982 v1.0.0\n\npermissions:\n  contents: write  # \u5141\u8bb8\u521b\u5efa Release \u548c\u4e0a\u4f20\u6587\u4ef6\n\njobs:\n  build-release:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: .\n    \n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0  # \u9700\u8981\u5b8c\u6574\u5386\u53f2\u6765\u751f\u6210 changelog\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y gcc-arm-none-eabi cmake make\n\n      - name: Build firmware\n        run: |\n          mkdir -p build/arm\n          cmake -S . -B build/arm -DCMAKE_TOOLCHAIN_FILE=cmake/gcc-arm-none-eabi.cmake\n          cmake --build build/arm -j2\n\n      - name: Extract firmware_version from tag\n        id: get_version\n        run: |\n          VERSION=${GITHUB_REF#refs/tags/v}\n          echo \"firmware_version=$VERSION\" >> $GITHUB_OUTPUT\n          echo \"Version: $VERSION\"\n\n      - name: Generate release notes\n        id: release_notes\n        run: |\n          # \u7b80\u5355\u7684 changelog \u751f\u6210\uff08\u53ef\u4ee5\u540e\u7eed\u6539\u8fdb\uff09\n          echo \"## VectorFOC ${{ steps.get_version.outputs.firmware_version }}\" > release_notes.md\n          echo \"\" >> release_notes.md\n          echo \"### Changes\" >> release_notes.md\n          git log --pretty=format:\"- %s\" $(git describe --tags --abbrev=0 HEAD^)..HEAD >> release_notes.md || echo \"- Initial release\" >> release_notes.md\n\n      - name: Create Release\n        uses: softprops/action-gh-release@v1\n        with:\n          files: |\n            build/arm/VectorFoc.elf\n            build/arm/VectorFoc.bin\n            build/arm/VectorFoc.hex\n          body_path: release_notes.md\n          draft: false\n          prerelease: ${{ contains(github.ref, '-alpha') || contains(github.ref, '-beta') || contains(github.ref, '-rc') }}\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 1963
+          }
+        },
+        {
+          "name": "vectorfoc-ci.yml",
+          "type": "blob",
+          "oid": "66cfd1583e2f1f99324f7ea730d6527eb868db8c",
+          "object": {
+            "text": "name: VectorFOC CI\n\non: [push, pull_request]\n\njobs:\n  host:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: .\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Build tests (host)\n        run: |\n          cmake -S tests -B build/host -DCMAKE_BUILD_TYPE=Release\n          cmake --build build/host --parallel 2\n\n      - name: Run tests (host)\n        run: |\n          ctest --test-dir build/host --output-on-failure\n\n  firmware:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        sensor: [MT6816, TMR3109]\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install ARM compiler\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y gcc-arm-none-eabi\n      - name: Build and verify firmware image\n        run: |\n          cmake -S . -B build/arm --toolchain cmake/gcc-arm-none-eabi.cmake -DCMAKE_BUILD_TYPE=Release -DPOSITION_SENSOR=${{ matrix.sensor }}\n          cmake --build build/arm --parallel 2\n      - name: Upload build artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: firmware-${{ matrix.sensor }}\n          path: |\n            build/arm/VectorFoc.elf\n            build/arm/VectorFoc.bin\n            build/arm/VectorFoc.hex\n          retention-days: 30\n\n  bootloader:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install ARM compiler\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y gcc-arm-none-eabi\n      - name: Build bootloader\n        run: |\n          cmake -S cmake/bootloader -B build/boot --toolchain \"$GITHUB_WORKSPACE/cmake/gcc-arm-none-eabi.cmake\"\n          cmake --build build/boot --parallel 2\n      - uses: actions/upload-artifact@v4\n        with:\n          name: bootloader\n          path: |\n            build/boot/VectorFoc_Bootloader.elf\n            build/boot/VectorFoc_Bootloader.bin\n            build/boot/VectorFoc_Bootloader.hex\n          retention-days: 30\n",
+            "byteSize": 2020
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\n\n# Project setup\nproject(VectorFoc C CXX ASM)\n\n# Toolchain setup is expected to be passed via -DCMAKE_TOOLCHAIN_FILE=cmake/gcc-arm-none-eabi.cmake\n\nset(POSITION_SENSOR \"MT6816\" CACHE STRING \"Position sensor: MT6816 or TMR3109\")\nset_property(CACHE POSITION_SENSOR PROPERTY STRINGS MT6816 TMR3109)\nif(NOT POSITION_SENSOR MATCHES \"^(MT6816|TMR3109)$\")\n    message(FATAL_ERROR \"POSITION_SENSOR must be MT6816 or TMR3109\")\nendif()\n\nset(FW_VERSION_FALLBACK \"1.0.0\" CACHE STRING\n    \"Fallback firmware version when git tags are unavailable\")\n\n# =============================================================================\n# Version extraction from Git\n# =============================================================================\n# Try to get version from git tag (e.g., v1.2.3 -> 1.2.3)\nexecute_process(\n    COMMAND git describe --tags --abbrev=0\n    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n    OUTPUT_VARIABLE GIT_TAG\n    OUTPUT_STRIP_TRAILING_WHITESPACE\n    ERROR_QUIET\n)\n\n# Get short git hash\nexecute_process(\n    COMMAND git rev-parse --short HEAD\n    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n    OUTPUT_VARIABLE GIT_HASH\n    OUTPUT_STRIP_TRAILING_WHITESPACE\n    ERROR_QUIET\n)\n\nif(NOT GIT_HASH)\n    set(GIT_HASH \"unknown\")\nendif()\n\n# Check if working directory is dirty\nexecute_process(\n    COMMAND git status --porcelain\n    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n    OUTPUT_VARIABLE GIT_DIRTY_OUTPUT\n    OUTPUT_STRIP_TRAILING_WHITESPACE\n    ERROR_QUIET\n)\n\nif(GIT_DIRTY_OUTPUT)\n    set(GIT_DIRTY 1)\nelse()\n    set(GIT_DIRTY 0)\nendif()\n\n# Parse version from tag (v1.2.3 -> MAJOR=1, MINOR=2, PATCH=3)\nif(GIT_TAG MATCHES \"^v?([0-9]+)\\\\.([0-9]+)\\\\.([0-9]+)\")\n    set(FW_VERSION_MAJOR ${CMAKE_MATCH_1})\n    set(FW_VERSION_MINOR ${CMAKE_MATCH_2})\n    set(FW_VERSION_PATCH ${CMAKE_MATCH_3})\nelseif(FW_VERSION_FALLBACK MATCHES \"^([0-9]+)\\\\.([0-9]+)\\\\.([0-9]+)$\")\n    set(FW_VERSION_MAJOR ${CMAKE_MATCH_1})\n    set(FW_VERSION_MINOR ${CMAKE_MATCH_2})\n    set(FW_VERSION_PATCH ${CMAKE_MATCH_3})\n    message(WARNING\n        \"No semver git tag found; using fallback firmware version ${FW_VERSION_FALLBACK}\")\nelse()\n    message(FATAL_ERROR\n        \"FW_VERSION_FALLBACK must use MAJOR.MINOR.PATCH format, got: ${FW_VERSION_FALLBACK}\")\nendif()\n\nmessage(STATUS \"Firmware Version: ${FW_VERSION_MAJOR}.${FW_VERSION_MINOR}.${FW_VERSION_PATCH}\")\nmessage(STATUS \"Git Hash: ${GIT_HASH} (dirty: ${GIT_DIRTY})\")\n\n# Firmware-only compiler definitions.  The algorithm library below deliberately\n# receives none of these MCU or board definitions.\nset(FW_VERSION_DEFINITIONS\n    \"FW_VERSION_MAJOR=${FW_VERSION_MAJOR}\"\n    \"FW_VERSION_MINOR=${FW_VERSION_MINOR}\"\n    \"FW_VERSION_PATCH=${FW_VERSION_PATCH}\"\n    \"FW_GIT_HASH=\\\"${GIT_HASH}\\\"\"\n    \"FW_GIT_DIRTY=${GIT_DIRTY}\"\n)\n\nset(MCU_FLAGS \"-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb\")\nseparate_arguments(MCU_FLAG_LIST NATIVE_COMMAND \"${MCU_FLAGS}\")\n\n# Build types\nif(NOT CMAKE_BUILD_TYPE)\n    set(CMAKE_BUILD_TYPE Debug)\nendif()\n\nset(CMAKE_ASM_FLAGS \"${CMAKE_ASM_FLAGS} ${MCU_FLAGS}\")\n\nset(FW_COMPILE_OPTIONS\n    ${MCU_FLAG_LIST}\n    -Wall\n    -fdata-sections\n    -ffunction-sections\n)\nif(CMAKE_BUILD_TYPE STREQUAL \"Debug\")\n    list(APPEND FW_COMPILE_OPTIONS -Os -g)\nelse()\n    list(APPEND FW_COMPILE_OPTIONS -Os)\nendif()\n\n# Include directories\ninclude_directories(\n    # platform - \u7b2c\u4e09\u65b9/CubeMX \u751f\u6210\u4ee3\u7801\n    platform/Core/Inc\n    platform/Drivers/STM32G4xx_HAL_Driver/Inc\n    platform/Drivers/STM32G4xx_HAL_Driver/Inc/Legacy\n    platform/Drivers/CMSIS/Device/ST/STM32G4xx/Include\n    platform/Drivers/CMSIS/Include\n    platform/Middlewares/Third_Party/FreeRTOS/Source/include\n    platform/Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F\n    platform/Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS\n    platform/Middlewares/ST/STM32_USB_Device_Library/Core/Inc\n    platform/Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc\n    platform/USB_Device\n    platform/USB_Device/App\n    platform/USB_Device/Target\n    # src - \u81ea\u5b9a\u4e49\u4ee3\u7801\n    src/config\n    src/app\n    src/boot\n    src/hal\n    src/hal/bsp\n    src/hal/encoder\n    src\n    src/motor\n    src/foc\n    src/safety\n    src/comm\n    ${CMAKE_SOURCE_DIR}\n)\n\n# This target is the chip-independent algorithm boundary.  It can be compiled\n# by a host compiler or linked into any firmware adapter without STM32/HAL\n# headers or board macros.\nset(ALGORITHM_SOURCES\n    \"algorithm/foc_current_loop.c\"\n    \"algorithm/foc_transforms.c\"\n    \"algorithm/field_weakening.c\"\n    \"algorithm/torque_feedforward.c\"\n    \"algorithm/ladrc_controller.c\"\n    \"algorithm/pid_controller.c\"\n    \"algorithm/command_limiter.c\"\n    \"algorithm/sliding_mode_observer.c\"\n    \"algorithm/trapezoid_trajectory.c\"\n)\nadd_library(vector_algorithm STATIC ${ALGORITHM_SOURCES})\ntarget_include_directories(vector_algorithm PUBLIC\n    ${CMAKE_SOURCE_DIR}/algorithm\n)\ntarget_compile_options(vector_algorithm PRIVATE\n    -Wall\n    -fdata-sections\n    -ffunction-sections\n)\nif(CMAKE_CROSSCOMPILING)\n    target_compile_options(vector_algorithm PRIVATE ${MCU_FLAG_LIST} -Os)\nendif()\n\n# Source files\nfile(GLOB_RECURSE SOURCES\n    \"platform/Core/Src/*.c\"\n    \"platform/Drivers/STM32G4xx_HAL_Driver/Src/*.c\"\n    \"platform/Middlewares/Third_Party/FreeRTOS/Source/*.c\"\n    \"platform/USB_Device/*.c\"\n    \"platform/Middlewares/ST/STM32_USB_Device_Library/Core/Src/*.c\"\n    \"platform/Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Src/*.c\"\n)\n\n# Keep the vendor glob readable while excluding modules that have no caller in\n# this application. Their sources are intentionally absent from the checkout.\nlist(FILTER SOURCES EXCLUDE REGEX \".*stm32g4xx_hal_(crc|crc_ex|rng|exti|dma_ex|spi_ex|flash_ramfunc)\\\\.c$\")\nlist(FILTER SOURCES EXCLUDE REGEX \".*stm32g4xx_ll_adc\\\\.c$\")\nlist(FILTER SOURCES EXCLUDE REGEX \".*/(croutine|event_groups|stream_buffer|timers)\\\\.c$\")\n\n# First-party sources: keep this list aligned with module ownership.\nlist(APPEND SOURCES\n    # app\n    \"src/app/application_header.c\"\n    \"src/app/application_init.c\"\n    \"src/app/foc_isr.c\"\n    \"src/app/status_led.c\"\n    \"src/app/communication_task.c\"\n    \"src/app/diagnostics_task.c\"\n    \"src/app/safety_task.c\"\n    # foc\n    \"src/foc/cogging_compensation.c\"\n    \"src/foc/control_dispatcher.c\"\n    \"src/foc/runtime_compensation.c\"\n    \"src/foc/outer_control.c\"\n    \"src/foc/observer_adapter.c\"\n    # motor\n    \"src/motor/encoder_calibration.c\"\n    \"src/motor/calibration_state.c\"\n    \"src/motor/current_calibration.c\"\n    \"src/motor/flux_calibration.c\"\n    \"src/motor/drive_state_machine.c\"\n    \"src/motor/motor_runtime.c\"\n    \"src/motor/motor_defaults.c\"\n    \"src/motor/resistance_inductance_calibration.c\"\n    # safety\n    \"src/safety/error_manager.c\"\n    \"src/safety/fault_definition.c\"\n    \"src/safety/fault_monitor.c\"\n    \"src/safety/safety_manager.c\"\n    \"src/safety/adc_sample_guard.c\"\n    \"src/safety/encoder_failure_guard.c\"\n    \"src/safety/watchdog_supervisor.c\"\n    # comm\n    \"src/comm/protocol_canopen.c\"\n    \"src/comm/command_executor.c\"\n    \"src/comm/protocol_mit.c\"\n    \"src/comm/protocol_dispatcher.c\"\n    \"src/comm/protocol_vector.c\"\n    \"src/comm/telemetry_vofa.c\"\n    # config\n    \"src/config/parameter_access.c\"\n    \"src/config/parameter_storage.c\"\n    \"src/config/parameter_registry.c\"\n    \"src/config/encoder_calibration_storage.c\"\n    \"src/config/encoder_calibration_settings.c\"\n    \"src/config/parameter_bindings.c\"\n    \"src/config/runtime_settings.c\"\n    # hal\n    \"src/hal/bsp/board_adc.c\"\n    \"src/hal/bsp/board_can.c\"\n    \"src/hal/bsp/board_cycle_counter.c\"\n    \"src/hal/bsp/board_flash.c\"\n    \"src/hal/bsp/board_log.c\"\n    \"src/hal/encoder/mt6816_encoder.c\"\n    \"src/hal/encoder/tmr3109_encoder.c\"\n    \"src/hal/encoder/position_sensor.c\"\n    \"src/hal/encoder/position_sensor_selection.c\"\n    \"src/hal/encoder/position_sensor_mt6816.c\"\n    \"src/hal/encoder/position_sensor_tmr3109.c\"\n    \"src/hal/hardware_interface.c\"\n    \"src/hal/encoder_interface.c\"\n    \"src/hal/pwm_interface.c\"\n    \"src/hal/motor_sampling.c\"\n    \"src/hal/system_calls.c\"\n    # Application-side boot handoff; boot_main has a separate build.\n    \"src/boot/bootloader.c\"\n)\n\n# Exclude template/example files if necessary, or specific files that shouldn't be compiled\n# Remove all portable files first\nlist(FILTER SOURCES EXCLUDE REGEX \"platform/Middlewares/Third_Party/FreeRTOS/Source/portable/.*\")\n\n# Manually adding FreeRTOS portable files\nlist(APPEND SOURCES\n    \"platform/Middlewares/Third_Party/FreeRTOS/Source/portable/MemMang/heap_4.c\"\n    \"platform/Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F/port.c\"\n)\n\n# Startup file\nlist(APPEND SOURCES \"platform/startup_stm32g431xx.s\")\n\n# Linker script: application starts after the bootloader at 0x08004000.\nset(LINKER_SCRIPT \"${CMAKE_SOURCE_DIR}/platform/stm32g431xx_app.ld\")\nmessage(STATUS \"Linker script: stm32g431xx_app.ld (app with bootloader, 0x08004000)\")\n\nset(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} ${MCU_FLAGS} -T${LINKER_SCRIPT} -Wl,--gc-sections -Wl,--print-memory-usage -Wl,-Map=${CMAKE_PROJECT_NAME}.map\")\nset(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} --specs=nano.specs --specs=nosys.specs\")\n\n# Executable\nadd_executable(${CMAKE_PROJECT_NAME}.elf ${SOURCES})\ntarget_compile_options(${CMAKE_PROJECT_NAME}.elf PRIVATE ${FW_COMPILE_OPTIONS})\ntarget_compile_definitions(${CMAKE_PROJECT_NAME}.elf PRIVATE\n    ${FW_VERSION_DEFINITIONS}\n    STM32G431xx\n    USE_HAL_DRIVER\n    STM32G4xx\n    HSE_VALUE=8000000U\n    \"HW_POSITION_SENSOR_MODE=HW_POSITION_SENSOR_${POSITION_SENSOR}\"\n)\ntarget_link_libraries(${CMAKE_PROJECT_NAME}.elf PRIVATE vector_algorithm)\n\n# Package a real payload length and CRC at the fixed application-header slot.\nfind_package(Python3 REQUIRED COMPONENTS Interpreter)\nset(APP_RAW_BIN \"${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_PROJECT_NAME}.raw.bin\")\nset(APP_HEADER_BIN \"${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_PROJECT_NAME}.app_header.bin\")\nset(APP_PATCHED_ELF \"${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_PROJECT_NAME}.patched.elf\")\nset(APP_VERSION \"${FW_VERSION_MAJOR}.${FW_VERSION_MINOR}.${FW_VERSION_PATCH}\")\nadd_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf POST_BUILD\n    COMMAND ${CMAKE_OBJCOPY} -O binary \"$<TARGET_FILE:${CMAKE_PROJECT_NAME}.elf>\" \"${APP_RAW_BIN}\"\n    COMMAND ${Python3_EXECUTABLE} \"${CMAKE_SOURCE_DIR}/scripts/patch_app_header.py\"\n            generate --image \"${APP_RAW_BIN}\" --header-out \"${APP_HEADER_BIN}\"\n            --version \"${APP_VERSION}\"\n    COMMAND ${CMAKE_OBJCOPY} --update-section \".app_header=${APP_HEADER_BIN}\"\n            \"$<TARGET_FILE:${CMAKE_PROJECT_NAME}.elf>\" \"${APP_PATCHED_ELF}\"\n    COMMAND ${CMAKE_COMMAND} -E copy_if_different\n            \"${APP_PATCHED_ELF}\" \"$<TARGET_FILE:${CMAKE_PROJECT_NAME}.elf>\"\n    COMMAND ${CMAKE_OBJCOPY} -O ihex \"$<TARGET_FILE:${CMAKE_PROJECT_NAME}.elf>\" \"${CMAKE_PROJECT_NAME}.hex\"\n    COMMAND ${CMAKE_OBJCOPY} -O binary \"$<TARGET_FILE:${CMAKE_PROJECT_NAME}.elf>\" \"${CMAKE_PROJECT_NAME}.bin\"\n    COMMAND ${Python3_EXECUTABLE} \"${CMAKE_SOURCE_DIR}/scripts/patch_app_header.py\"\n            verify --image \"${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_PROJECT_NAME}.bin\"\n    COMMENT \"Packaging bootloader-compatible ${CMAKE_PROJECT_NAME} image\"\n    VERBATIM\n)\n",
+      "byteSize": 11182
+    }
+  }
+}

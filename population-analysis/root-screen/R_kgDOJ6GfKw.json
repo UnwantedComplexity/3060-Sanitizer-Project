@@ -1,0 +1,110 @@
+{
+  "repository": {
+    "id": "R_kgDOJ6GfKw",
+    "nameWithOwner": "andrielfn/pg-ulid",
+    "url": "https://github.com/andrielfn/pg-ulid",
+    "stargazerCount": 119,
+    "pushedAt": "2026-08-07T18:00:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "1eba4eb5b3f921973e7655b6aa5c4b478312dc25",
+        "tree": {
+          "oid": "d61654cec46837a1c48fe85741341cbac6e7a13c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "a28d3869e18d76836f1de48e2d623daae82a1099"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4dcf414cc740746558ab610e7f7fdd7e85f57c4e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ce54902c763d65e9f25e3aceb8422ad249a716f6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "b1fe248a375d50dc98c521d6b1f2b5dcb3136bfb"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "56b8534499c7ae986a783be613916512d25f6f03"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "59c232abd874698baa0d37fa03646ab8e1f9a1f9"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "eabfc4133a811bf5ec5ee1278625ea5138f292aa"
+        },
+        {
+          "name": "ulid--0.0.1--0.0.2.sql",
+          "type": "blob",
+          "oid": "3a2eb544217a71e2ed65193a7f99d5c3c0582aa2"
+        },
+        {
+          "name": "ulid--0.0.2.sql",
+          "type": "blob",
+          "oid": "427d85ddcc066528db5ceb0758922f16805f86fa"
+        },
+        {
+          "name": "ulid.c",
+          "type": "blob",
+          "oid": "c2cdafb6f4ad594b34cbdd770dd4b687cd86ea25"
+        },
+        {
+          "name": "ulid.control",
+          "type": "blob",
+          "oid": "2be030c0e44cc25a708dadb3c82ba2e9bd3bcf8a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-deb.yml",
+          "type": "blob",
+          "oid": "5cad50b30fdd5d3d6a918da38290e535d1024154",
+          "object": {
+            "text": "name: Build and Release Package\n\non:\n  push:\n    tags: ['v*']\n\nenv:\n  MAINTAINER_NAME: \"Andriel Nuernberg\"\n  MAINTAINER_EMAIL: \"andrielfn@gmail.com\"\n  GITHUB_USERNAME: \"andrielfn\"\n\njobs:\n  build:\n    name: Build PG ${{ matrix.pg-version }} (${{ matrix.arch.name }})\n    runs-on: ${{ matrix.arch.runner }}\n    strategy:\n      matrix:\n        pg-version: [15, 16, 17, 18]\n        arch:\n          - { runner: ubuntu-22.04, name: amd64 }\n          - { runner: ubuntu-22.04-arm, name: arm64 }\n    steps:\n      - uses: actions/checkout@v4\n      - name: Get version\n        id: version\n        run: |\n          if [[ \"${{ github.ref }}\" == refs/tags/v* ]]; then\n            VERSION=\"${{ github.ref_name }}\"\n            VERSION=\"${VERSION#v}\"\n          else\n            VERSION=\"0.0.0-dev\"\n          fi\n          echo \"VERSION=$VERSION\" >> $GITHUB_OUTPUT\n      - name: Build package\n        uses: ./.github/actions/build-deb\n        env:\n          MAINTAINER_NAME: ${{ env.MAINTAINER_NAME }}\n          MAINTAINER_EMAIL: ${{ env.MAINTAINER_EMAIL }}\n          GITHUB_USERNAME: ${{ env.GITHUB_USERNAME }}\n          VERSION: ${{ steps.version.outputs.VERSION }}\n          PG_VERSION: ${{ matrix.pg-version }}\n      - name: Upload package\n        uses: actions/upload-artifact@v4\n        with:\n          name: postgresql-${{ matrix.pg-version }}-ulid-${{ matrix.arch.name }}-deb\n          path: ./*.deb\n\n  test:\n    name: Test PG ${{ matrix.pg-version }} (${{ matrix.arch.name }})\n    needs: build\n    runs-on: ${{ matrix.arch.runner }}\n    strategy:\n      matrix:\n        pg-version: [15, 16, 17, 18]\n        arch:\n          - { runner: ubuntu-22.04, name: amd64 }\n          - { runner: ubuntu-22.04-arm, name: arm64 }\n    steps:\n      - name: Download package\n        uses: actions/download-artifact@v4\n        with:\n          name: postgresql-${{ matrix.pg-version }}-ulid-${{ matrix.arch.name }}-deb\n      - name: Remove pre-existing PostgreSQL installations\n        run: |\n          sudo apt-get remove -y postgresql postgresql-contrib\n          sudo apt-get autoremove -y\n          sudo rm -rf /var/lib/postgresql/\n          sudo rm -rf /etc/postgresql/\n          sudo rm -rf /etc/postgresql-common/\n      - name: Install PostgreSQL\n        run: |\n          sudo sh -c 'echo \"deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main\" > /etc/apt/sources.list.d/pgdg.list'\n          wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo apt-key add -\n          sudo apt-get update\n          sudo apt-get install -y postgresql-${{ matrix.pg-version }} postgresql-contrib-${{ matrix.pg-version }}\n      - name: Install package\n        run: |\n          sudo dpkg -i *.deb\n          sudo apt-get install -f\n      - name: Verify PostgreSQL and extension installation\n        run: |\n          psql --version\n          sudo dpkg -L postgresql-${{ matrix.pg-version }}-ulid\n          ls -l /usr/share/postgresql/${{ matrix.pg-version }}/extension/ | grep ulid\n      - name: Start PostgreSQL service\n        run: |\n          sudo systemctl start postgresql\n          sudo systemctl status postgresql\n      - name: Test PostgreSQL extension\n        run: |\n          sudo -u postgres psql -c \"SHOW server_version;\"\n          sudo -u postgres psql -c \"SHOW data_directory;\"\n          sudo -u postgres psql -c \"CREATE EXTENSION ulid;\"\n          sudo -u postgres psql -c \"SELECT gen_ulid();\"\n          sudo -u postgres psql -c \"SELECT '01H55TNAQ96WPSWE6WZRCH9G0C'::ulid::timestamp;\"\n\n  release:\n    name: Create Release\n    needs: [build, test]\n    runs-on: ubuntu-22.04\n    if: startsWith(github.ref, 'refs/tags/v')\n    steps:\n      - uses: actions/checkout@v4\n      - name: Download all packages\n        uses: actions/download-artifact@v4\n        with:\n          path: packages\n          pattern: postgresql-*-ulid-*-deb\n          merge-multiple: true\n      - name: List packages\n        run: ls -la packages/\n      - name: Create Release\n        uses: ncipollo/release-action@v1\n        with:\n          artifacts: \"packages/*.deb\"\n          name: ${{ github.ref_name }}\n          tag: ${{ github.ref_name }}\n          draft: false\n          prerelease: false\n",
+            "byteSize": 4177
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "2a51165d986096c84d791bc172268f69e678ff9b",
+          "object": {
+            "text": "name: Test\n\non:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n\njobs:\n  test:\n    name: PG ${{ matrix.pg-version }}\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        pg-version: [15, 16, 17, 18]\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Remove pre-existing PostgreSQL\n        run: |\n          sudo systemctl stop postgresql || true\n          sudo apt-get remove -y 'postgresql-*' || true\n          sudo rm -rf /var/lib/postgresql /etc/postgresql /var/run/postgresql\n\n      - name: Install PostgreSQL ${{ matrix.pg-version }}\n        run: |\n          sudo sh -c 'echo \"deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main\" > /etc/apt/sources.list.d/pgdg.list'\n          wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo apt-key add -\n          sudo apt-get update\n          sudo apt-get install -y postgresql-${{ matrix.pg-version }} postgresql-server-dev-${{ matrix.pg-version }}\n\n      - name: Start PostgreSQL and configure access\n        run: |\n          sudo pg_createcluster ${{ matrix.pg-version }} main --start || sudo pg_ctlcluster ${{ matrix.pg-version }} main start\n          sudo -u postgres psql -p 5432 -c \"CREATE USER runner SUPERUSER;\"\n\n      - name: Build and install extension\n        run: |\n          PG_CONFIG=/usr/lib/postgresql/${{ matrix.pg-version }}/bin/pg_config\n          make PG_CONFIG=$PG_CONFIG\n          sudo make PG_CONFIG=$PG_CONFIG install\n\n      - name: Run tests\n        env:\n          PGPORT: 5432\n        run: |\n          PG_CONFIG=/usr/lib/postgresql/${{ matrix.pg-version }}/bin/pg_config\n          make PG_CONFIG=$PG_CONFIG installcheck || (cat test/regression.diffs 2>/dev/null; exit 1)\n",
+            "byteSize": 1728
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

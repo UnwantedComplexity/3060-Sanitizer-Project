@@ -1,0 +1,158 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMzczOTIwMDI=",
+    "nameWithOwner": "riscv-non-isa/riscv-rvv-intrinsic-doc",
+    "url": "https://github.com/riscv-non-isa/riscv-rvv-intrinsic-doc",
+    "stargazerCount": 382,
+    "pushedAt": "2026-11-11T04:18:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "32f510f655cf23307500d2f239a3fe79175e0429",
+        "tree": {
+          "oid": "a74a462fd3d344b73fc8e6a30f5ffd57c652defe"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a33c7e2745d5c330350a7731736f623d8591f912"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b75cdaac68ede771e20c81072140fa28f3c3b000"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "b8f477878df1e8ddfb3b4b95a55b29073cd7a2dc"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "1d98c72b6405afab68bcfd3fb90fb2c59f6d27fd"
+        },
+        {
+          "name": "COPYING.BSD",
+          "type": "blob",
+          "oid": "1d9da10ca0ca9084460c13d68de334ba1006f2d7"
+        },
+        {
+          "name": "COPYING.CC",
+          "type": "blob",
+          "oid": "0fb847eb09afc05734c2f1aa34bc3ebd995a072a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c0e80dbbe624c7fd79228bb7a96f4075e0c2f15c"
+        },
+        {
+          "name": "archive",
+          "type": "tree",
+          "oid": "f0150454d3f51ca732ab461f0e18518501f70695"
+        },
+        {
+          "name": "auto-generated",
+          "type": "tree",
+          "oid": "52952b461fb944941058fec8c160fa9c2f5188bc"
+        },
+        {
+          "name": "dependencies",
+          "type": "tree",
+          "oid": "e7cc40bdd9b971735df0d2ec055347a20ff51b67"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "4ba6fe32635c164c4012efd7ad9cc12c335c8e8a"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "cb78e80f8e738e61e88624ac1c0fb902bf7ffb2d"
+        },
+        {
+          "name": "g++-auto-generated.exp",
+          "type": "blob",
+          "oid": "281c09a5821ed402ce5d4e1228765f53f9183d22"
+        },
+        {
+          "name": "gcc-auto-generated.exp",
+          "type": "blob",
+          "oid": "d1c9b7b9955ae8fe4bc545e8add3e312e395a2cf"
+        },
+        {
+          "name": "legacy-api-unit-tests",
+          "type": "tree",
+          "oid": "e878b8ed68f34add08f6a9f45e1b86870d7db285"
+        },
+        {
+          "name": "rvv-intrinsic-generator",
+          "type": "tree",
+          "oid": "d23f1065a2be0a8d15aa6c77b9dae51315fc1831"
+        },
+        {
+          "name": "vector_crypto_notes.adoc",
+          "type": "blob",
+          "oid": "e9c60396ea754f0dcb7fe2117029497843cbc8f9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-pdf.yml",
+          "type": "blob",
+          "oid": "27f81d7db87449c412718ac2d46b53234f212740",
+          "object": {
+            "text": "name: Build the RVV C intrinsics specification\n\non:\n  push:\n    branches:\n      - main\n  release:\n    types:\n      - created\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          submodules: recursive\n      - name: Install packages\n        run: sudo apt-get update && sudo apt-get install -y make ruby ruby-dev gcc\n\n      - name: Install gems\n        run: sudo gem install asciidoctor asciidoctor-pdf asciidoctor-bibtex\n\n      - name: Build\n        run: make -C doc build\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v6\n        with:\n          name: v-intrinsic-spec.pdf\n          path: doc/v-intrinsic-spec.pdf\n\n  draft-release:\n    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: v-intrinsic-spec.pdf\n          path: ./doc/\n\n      - name: Get current date\n        id: date\n        run: echo \"::set-output name=date::$(date -u +'%Y%m%d')\"\n\n      - name: Create release\n        id: create_release\n        uses: actions/create-release@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          tag_name: draft-${{ steps.date.outputs.date }}-${{ github.sha }}\n          release_name: Draft release ${{ steps.date.outputs.date }}\n          body: Latest snapshot (${{ github.sha }})\n          prerelease: true\n\n      - name: Upload release asset\n        id: upload-release-asset\n        uses: actions/upload-release-asset@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ steps.create_release.outputs.upload_url }}\n          asset_path: doc/v-intrinsic-spec.pdf\n          asset_name: v-intrinsic-spec.pdf\n          asset_content_type: application/pdf\n\n  release:\n    if: github.event_name == 'release' && github.event.action == 'created'\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: v-intrinsic-spec.pdf\n          path: ./doc\n\n      - name: Upload release asset\n        id: upload-release-asset\n        uses: actions/upload-release-asset@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ github.event.release.upload_url }}\n          asset_path: doc/v-intrinsic-spec.pdf\n          asset_name: v-intrinsic-spec.pdf\n          asset_content_type: application/pdf\n",
+            "byteSize": 2580
+          }
+        },
+        {
+          "name": "clang-compilation.yml",
+          "type": "blob",
+          "oid": "6dc94df8e722063e9fd32c40d103d8d05aa1e3ae",
+          "object": {
+            "text": "name: Clang (LLVM) intrinsic test case compilation\non: [push]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        llvm-version: [\"main\", \"latest-rel\"]\n    steps:\n      - uses: actions/checkout@v6\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n      - name: Prerequisites\n        run: |\n          sudo apt-get install autoconf automake autotools-dev curl libmpc-dev libmpfr-dev libgmp-dev gawk build-essential bison flex texinfo gperf libtool patchutils bc zlib1g-dev libexpat-dev ninja-build git cmake libglib2.0-dev dejagnu\n      - name: Install dependencies\n        run: |\n          pip install --user junitparser\n      - name: Download LLVM\n        run: |\n          cd ..\n          rm -rf llvm-project\n          git clone https://github.com/llvm/llvm-project -j `nproc`\n      - name: Checkout LLVM version\n        run: |\n          cd ../llvm-project\n          if [ \"${{ matrix.llvm-version }}\" = \"latest-rel\" ]; then\n            latestTag=$(git describe --tags `git rev-list --tags --max-count=1`)\n            git checkout $latestTag\n          fi\n      - name: Build LLVM with Ninja\n        run: |\n          cd ../llvm-project\n          mkdir build && cd build\n          cmake -G Ninja \\\n            -DCMAKE_C_COMPILER=gcc \\\n            -DCMAKE_CXX_COMPILER=g++ \\\n            -DLLVM_TARGETS_TO_BUILD=\"RISCV\" \\\n            -DLLVM_PARALLEL_LINK_JOBS=12 \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DBUILD_SHARED_LIBS=OFF \\\n            -DLLVM_DEFAULT_TARGET_TRIPLE=\"riscv64-unknown-linux-gnu\" \\\n            -DLLVM_ENABLE_PROJECTS=\"clang;lld\" \\\n            ../llvm\n          ninja -j `nproc`\n          echo $(pwd)\n          ls bin\n      - name: Run compilation test, non-overloaded intrinsics (default (TAMA) policy)\n        run: |\n          make -C rvv-intrinsic-generator run-api-testing run-bfloat16-api-testing run-vector-crypto-api-testing COMPILER=$(pwd)/../llvm-project/build/bin/clang EXTRA_CFLAGS=\"-target riscv64\"\n      - name: Run compilation test, overloaded intrinsics (default (TAMA) policy)\n        run: |\n          make -C rvv-intrinsic-generator run-overloaded-api-testing run-bfloat16-overloaded-api-testing run-vector-crypto-overloaded-api-testing COMPILER=$(pwd)/../llvm-project/build/bin/clang EXTRA_CFLAGS=\"-target riscv64\"\n      - name: Run compilation test, non-overloaded intrinsics (non-default policy)\n        run: |\n          make -C rvv-intrinsic-generator run-policy-api-testing run-bfloat16-policy-api-testing run-vector-crypto-policy-api-testing COMPILER=$(pwd)/../llvm-project/build/bin/clang EXTRA_CFLAGS=\"-target riscv64\"\n      - name: Run compilation test, overloaded intrinsics (non-default policy)\n        run: |\n          make -C rvv-intrinsic-generator run-policy-overloaded-api-testing run-bfloat16-policy-overloaded-api-testing run-vector-crypto-policy-overloaded-api-testing COMPILER=$(pwd)/../llvm-project/build/bin/clang EXTRA_CFLAGS=\"-target riscv64\"\n",
+            "byteSize": 2972
+          }
+        },
+        {
+          "name": "gcc-compilation.yml",
+          "type": "blob",
+          "oid": "bbe8af822bc5a9063d48e0c193e81d80c67a95ca",
+          "object": {
+            "text": "name: GNU GCC intrinsic test cases compilation\non:\n  push:\n    branches:\n      - main\n  schedule:\n    - cron: \"0 18 * * 0-6\"\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - name: Prerequisites\n        run:\n          sudo apt-get install autoconf automake autotools-dev curl python3 python3-pip\n          libmpc-dev libmpfr-dev libgmp-dev gawk build-essential bison flex texinfo gperf\n          libtool patchutils bc zlib1g-dev libexpat-dev ninja-build git cmake libglib2.0-dev\n          dejagnu expect tcl\n      - name: Download GCC\n        run: |\n          cd .. && rm -rf riscv-gnu-toolchain\n          git clone --recursive https://github.com/riscv-collab/riscv-gnu-toolchain.git\n          echo $(pwd)\n          cd $(pwd)/riscv-gnu-toolchain/gcc\n          git remote update\n          git reset --hard origin/master\n          cd ../binutils\n          git remote update\n          git reset --hard origin/master\n      - name: Run auto generated test cases\n        run: |\n          sudo rm -rf /usr/share/dotnet\n          sudo rm -rf /opt/ghc\n          sudo rm -rf \"/usr/local/share/boost\"\n          sudo rm -rf \"$AGENT_TOOLSDIRECTORY\"\n          make -C rvv-intrinsic-generator report-gnu GNU_TOOLCHAIN_DIR=$(pwd)/../riscv-gnu-toolchain\n\n      - name: Check gcc result\n        run: |\n          tail -n 17 $(pwd)/../riscv-gnu-toolchain/build-gcc-newlib-stage2/gcc/testsuite/gcc/gcc.log\n      - name: Check g++ result\n        run: |\n          tail -n 27 $(pwd)/../riscv-gnu-toolchain/build-gcc-newlib-stage2/gcc/testsuite/g++/g++.log\n",
+            "byteSize": 1578
+          }
+        },
+        {
+          "name": "generator.yml",
+          "type": "blob",
+          "oid": "b3f9e0a8f7573bcf9c460a33539b8839f39dee6b",
+          "object": {
+            "text": "name: rvv-intrinsic-generator\n\non:\n  push:\n    branches:\n      - main\n  pull_request:\n    branches:\n      - main\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        python-version: [\"3.9\", \"3.10\", \"3.11\"]\n    steps:\n      - uses: actions/checkout@v6\n      - name: Set up Python ${{ matrix.python-version }}\n        uses: actions/setup-python@v5\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: Prerequisites\n        run: |\n          sudo apt-get install clang-format\n      - name: Install dependencies\n        run: |\n          python -m pip install --upgrade pip\n          pip install -r rvv-intrinsic-generator/requirements.txt\n          pylint --version\n      - name: Run yapf\n        run: |\n          make -C rvv-intrinsic-generator yapf-check\n      - name: Lint\n        run: |\n          make -C rvv-intrinsic-generator lint\n      - name: Type check\n        run: |\n          make -C rvv-intrinsic-generator type-check\n      - name: Check golden\n        run: |\n          make -C rvv-intrinsic-generator diff-autogen\n",
+            "byteSize": 1079
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

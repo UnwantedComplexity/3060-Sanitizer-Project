@@ -1,0 +1,101 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMDk0NDY5Nzg=",
+    "nameWithOwner": "mrabarnett/mrab-regex",
+    "url": "https://github.com/mrabarnett/mrab-regex",
+    "stargazerCount": 608,
+    "pushedAt": "2026-11-08T23:47:19Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "hg",
+      "target": {
+        "oid": "d9289dba1297f7464c4a8a624281f75c7f2e8ba2",
+        "tree": {
+          "oid": "cd41b250c27176eba648811e89c9fef0ebe09f74"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "52ffc74114cf265786eed57bf1f44571cf965177"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "99c19cf844141395a87c34325da3a537f1e95815"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "39c493d6c8e235f37fb03bc131ff78053f63ba06"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "1ee79b212747b37afa85c9962af4ea2c6836b2e0"
+        },
+        {
+          "name": "changelog.txt",
+          "type": "blob",
+          "oid": "e78a0e633cdd358c5258a37efc36ba38c0270da5"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "51d2cc9943f4fa2990b690fcc89f0c3e0e7a1d54"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "a3ef63a3cba96df423322822c13f5be2e918ee0c"
+        },
+        {
+          "name": "regex",
+          "type": "tree",
+          "oid": "00cbbf7f4d23a2fd4469ce65b3c7ec9554f119be"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "98b4b199918a2e97b9676e225f7a5cc718d17492"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2fa78d62c17e0a1ce64f27a392653deda6f67d97"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "7b4dcb6411cdd75c28ece140f01ec974dee8736a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "11b65de3f6e3d38c703bd292cc8a0da1752cdd42",
+          "object": {
+            "text": "# Automatically build binary wheels and source packages.\nname: cibuildwheel\n\n# Build on every branch push with tag.\non:\n  push:\n    tags:\n      - '*'\n\nenv:\n  PYTHON_VER: '3.11'  # Python to run test/cibuildwheel\n  CIBW_BUILD: cp311-* cp312-* cp313-* cp314-* cp314t-* cp315-* cp315t-*\n  CIBW_TEST_COMMAND: python -m unittest regex.tests.test_regex\n\njobs:\n  # Build source distribution\n  build_source:\n    name: Build Source\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v3\n      - uses: actions/setup-python@v4\n        with:\n          python-version: ${{ env.PYTHON_VER }}\n\n      - name: Build source distribution\n        run: |\n          python -m pip install -U setuptools\n          python setup.py sdist --formats=gztar\n\n      - name: Upload source distribution\n        uses: actions/upload-artifact@v4\n        with:\n          name: regex-files-source\n          path: dist/*.tar.gz\n\n  # Run test on Ubuntu/macOS/Windows for every commit.\n  run_test:\n    name: Run test on ${{ matrix.platform }}\n    runs-on: ${{ matrix.platform }}\n    needs: [build_source]\n\n    strategy:\n      fail-fast: false\n      matrix:\n        platform: [ubuntu-latest, macos-latest, windows-latest]\n\n    steps:\n      - name: Download source distribution\n        uses: actions/download-artifact@v4\n        with:\n          name: regex-files-source\n          path: dist\n\n      - uses: actions/setup-python@v4\n        with:\n          python-version: ${{ env.PYTHON_VER }}\n\n      - name: Run test\n        shell: bash\n        run: |\n          python -m pip install -vv dist/*.tar.gz\n          python -m unittest -v regex.tests.test_regex\n\n  # Build Linux/macOS/Windows wheels.\n  build_wheels:\n    name: Build ${{ matrix.platform }} wheels\n    if: github.event_name == 'push'\n    runs-on: ${{ matrix.platform }}\n\n    strategy:\n      matrix:\n        platform: [ubuntu-latest, macos-latest, windows-latest]\n\n    env:\n      # macOS archs\n      CIBW_ARCHS_MACOS: \"x86_64 arm64 universal2\"\n      # Windows archs\n      CIBW_ARCHS_WINDOWS: \"AMD64 x86 ARM64\"\n\n    steps:\n      - uses: actions/checkout@v3\n      - uses: actions/setup-python@v4\n        with:\n          python-version: ${{ env.PYTHON_VER }}\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.2.0\n\n      - name: Upload wheels\n        uses: actions/upload-artifact@v4\n        with:\n          name: regex-files-wheels-${{ matrix.platform }}\n          path: wheelhouse/*.whl\n\n     # I cannot get this to work!\n     # - name: Create GitHub release\n     #   uses: actions/create-release@v1\n     #   env:\n     #     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n     #   with:\n     #     tag_name: ${{ github.ref }}\n     #     release_name: regex ${{ github.ref }}\n\n  # Build source distribution & manylinux1_x86_64 wheels\n  # These two jobs build:\n  #   1, build_wheels (above): manylinux1_i686 / manylinux2014_x86_64\n  #   2, build_in_manylinux2010 (this): manylinux1_x86_64\n  # manylinux2014_x86_64 wheels use a new memcpy() function\n  # (memcpy@GLIBC_2.14), so the wheels are not compatible with\n  # manylinux1_x86_64 environment. In order to be compatible as\n  # much as possible, this job builds manylinux1_x86_64 wheels.\n  build_in_manylinux2014:\n    name: Build in manylinux2014 environment\n    if: github.event_name == 'push'\n    runs-on: ubuntu-latest\n\n    env:\n      # Generate manylinux1_x86_64 wheels.\n      #     tag         pip      CPython with the pip      glibc\n      # manylinux1     >=8.1.0  3.5.2+, 3.6.0+            2.5  (2006-09-29)\n      # manylinux2010  >=19.0   3.7.3+, 3.8.0+            2.12 (2010-05-03)\n      # manylinux2014  >=19.3   3.7.8+, 3.8.4+, 3.9.0+    2.17 (2012-12-25)\n      # manylinux_x_y  >=20.3   3.8.10+, 3.9.5+, 3.10.0+  x.y\n      # manylinux2010 images EOL on 2022-08-01, it doesn't support cp311.\n      CIBW_BUILD: cp311-*\n      CIBW_MANYLINUX_X86_64_IMAGE: manylinux2014\n      CIBW_ARCHS_LINUX: x86_64\n\n    steps:\n      - uses: actions/checkout@v3\n      - uses: actions/setup-python@v4\n        with:\n          python-version: ${{ env.PYTHON_VER }}\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.2.0\n\n      - name: Upload manylinux1_x86_64 wheels\n        uses: actions/upload-artifact@v4\n        with:\n          name: regex-files-manylinux2014\n          path: wheelhouse/*.whl\n\n  # Build and upload aarch64/ppc64le/riscv64/s390x wheels.\n  build_arch_wheels:\n    name: Build ${{ matrix.arch }} Linux wheels\n    if: github.event_name == 'push'\n    runs-on: ubuntu-latest\n\n    strategy:\n      matrix:\n        arch: [aarch64, ppc64le, riscv64, s390x]\n\n    env:\n      CIBW_ARCHS_LINUX: ${{ matrix.arch }}\n\n    steps:\n      - uses: actions/checkout@v3\n      - uses: actions/setup-python@v4\n        with:\n          python-version: ${{ env.PYTHON_VER }}\n\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@v3\n        with:\n          platforms: ${{ matrix.arch }}\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.2.0\n\n      - name: Upload ${{ matrix.arch }} wheels\n        uses: actions/upload-artifact@v4\n        with:\n          name: regex-files-arch-${{ matrix.arch }}\n          path: wheelhouse/*.whl\n\n  # Upload to PyPI\n  upload_pypi:\n    name: Publish to PyPI\n    needs: [run_test, build_source, build_wheels, build_in_manylinux2014, build_arch_wheels]\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          pattern: regex-files-*\n          path: dist\n          merge-multiple: true\n\n      - name: Upload to PyPI\n        uses: pypa/gh-action-pypi-publish@release/v1\n        with:\n          user: __token__\n          password: ${{ secrets.PYPI_TOKEN }}\n          skip-existing: true\n          verbose: true\n          print-hash: true\n",
+            "byteSize": 5722
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

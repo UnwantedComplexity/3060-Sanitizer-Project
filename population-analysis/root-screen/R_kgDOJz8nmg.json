@@ -1,0 +1,89 @@
+{
+  "repository": {
+    "id": "R_kgDOJz8nmg",
+    "nameWithOwner": "AppImage/appimagetool",
+    "url": "https://github.com/AppImage/appimagetool",
+    "stargazerCount": 451,
+    "pushedAt": "2026-11-06T00:48:32Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "11d54c9acc7f246df1398050a4b880314ac76862",
+        "tree": {
+          "oid": "45da83ae239e734e2bd8a24d5e2ce53d478e9af1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "78e68992199efcc6601a552fead5154fd146e61d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "15fb151d2817a4917e84f7ce7b5a1204525bf475"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "bef35b0ae74039b467bbe47f7e2d350078024fbb"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "a77dec8c9250df77925683e708060878335dac6d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f92f401447ad2a4fef9295aeb73e5e3834457606"
+        },
+        {
+          "name": "ci",
+          "type": "tree",
+          "oid": "1027eb0c2eb02f944a34cef7474e8a0947140a68"
+        },
+        {
+          "name": "resources",
+          "type": "tree",
+          "oid": "071d21a4f6f64659213f2aafd802d56431cb17e6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "c46717b0ad6c49aa4dde8f8aba135c71723ed2f9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "bdb7b942e9b4464fc25067d991f6314eec7ac1c0",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - ARCH: x86_64\n            RUNS_ON: ubuntu-24.04\n          - ARCH: i686\n            RUNS_ON: ubuntu-24.04\n          - ARCH: aarch64\n            RUNS_ON: ubuntu-24.04-arm\n          - ARCH: armhf\n            RUNS_ON: ubuntu-24.04-arm\n\n    name: Build ${{ matrix.ARCH }}\n\n    runs-on: ${{ matrix.RUNS_ON }}\n\n    env:\n      ARCH: ${{ matrix.ARCH }}\n\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          submodules: 'recursive'\n\n      - name: Build in Docker container\n        run: |\n          bash -ex ci/build-in-docker.sh\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          # Artifact name\n          name: appimagetool-${{ matrix.ARCH }}.build\n          path: |\n            **/appimagetool*.AppImage*\n\n  upload:\n    name: Create release and upload artifacts\n    needs:\n      - build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n      - name: Inspect directory after downloading artifacts\n        run: ls -alFR\n      - name: Create release and upload artifacts\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          wget -q https://github.com/TheAssassin/pyuploadtool/releases/download/continuous/pyuploadtool-x86_64.AppImage\n          chmod +x pyuploadtool-x86_64.AppImage\n          GITHUB_CONTINUOUS_RELEASE_TYPE=stable ./pyuploadtool-x86_64.AppImage **/appimagetool*.AppImage*\n",
+            "byteSize": 1597
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.21)\nproject(appimagetool)\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_CXX_STANDARD 20)\n\n# determine Git version based on distance to tag\n# FIXME: right now we have no tags, so we just use the current Git commit's hash\nexecute_process(\n    #COMMAND git describe --tags HEAD\n    COMMAND git rev-parse --short HEAD\n    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}\n    OUTPUT_VARIABLE GIT_VERSION\n    OUTPUT_STRIP_TRAILING_WHITESPACE\n)\n\n# set version and build number\nset(VERSION 1-alpha)\nmark_as_advanced(VERSION)\nif(\"$ENV{GITHUB_RUN_NUMBER}\" STREQUAL \"\")\n    set(BUILD_NUMBER \"<local dev build>\")\nelse()\n    set(BUILD_NUMBER \"$ENV{GITHUB_RUN_NUMBER}\")\nendif()\nmark_as_advanced(BUILD_NUMBER)\n\n# get current date\nexecute_process(\n    COMMAND env LC_ALL=C date -u \"+%Y-%m-%d %H:%M:%S %Z\"\n    OUTPUT_VARIABLE DATE\n    OUTPUT_STRIP_TRAILING_WHITESPACE\n)\n\n# for distribution purposes, we need fully static builds\n# all of our dependencies are available as static packages on Alpine Linux, which is great!\n# you can use ci/build-in-docker.sh to build release-able AppImages of this tool\n# by default, static builds are off allow for working on this tool on any distribution\noption(BUILD_STATIC OFF)\n\nif(BUILD_STATIC)\n    # since this project does not expose any libraries, we can safely set the linker flag globally\n    set(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} -static -static-libgcc -no-pie\")\n\n    # test if compiling a simple binary works with these flags\n    unset(STATIC_BUILDS_WORKING CACHE)\n    include(CheckCSourceCompiles)\n    check_c_source_compiles(\"\n        int main() { return 0; }\n    \" STATIC_BUILDS_WORKING)\n\n    if(NOT STATIC_BUILDS_WORKING)\n        message(FATAL_ERROR \"static builds do not work on this system\")\n    endif()\nendif()\n\n# required for appimagetool's signing\n# we're using CMake's pkg-config integration directly, since we want to link those statically\nfind_package(PkgConfig REQUIRED)\n\n# note: the following code is a workaround (well, hack) around CMake's limited pkg-config IMPORTED_TARGET support\n# out of the box, CMake does not provide PkgConfig::<target> targets for static build variants of the libraries we use\n# we can either use this workaround, which will\n# see https://gitlab.kitware.com/cmake/cmake/-/issues/21714 for the corresponding feature request and\n# https://gitlab.kitware.com/cmake/cmake/-/issues/21714#note_1074454 for more information on the workaround\nif(BUILD_STATIC)\n    # again, since this project does not expose any libraries, we can safely set this option globally\n    set(CMAKE_FIND_LIBRARY_SUFFIXES .a)\n    list(APPEND PKG_CONFIG_EXECUTABLE \"--static\")\nendif()\n\n# note: the names of the targets we create with pkg_check_modules should differ from what you pass to `-l`\n# this allows us to catch problems in our own CMake setup\n# otherwise, CMake may just pass `-l<name>` if a corresponding CMake target is not found\n# this is especially an issue with libcairo, where the library is called libcairo\n# therefore, all libs imported this way have been prefixed with lib\npkg_check_modules(libgpgme REQUIRED gpgme IMPORTED_TARGET)\npkg_check_modules(libgcrypt REQUIRED libgcrypt IMPORTED_TARGET)\n# TODO: in the long term, we plan to get rid of GLib/GIO by moving to C++\npkg_check_modules(libglib REQUIRED glib-2.0 IMPORTED_TARGET)\npkg_check_modules(libgio REQUIRED gio-2.0 IMPORTED_TARGET)\npkg_check_modules(libcurl REQUIRED libcurl IMPORTED_TARGET)\n\n# Alpine Linux does not ship an argp.h as part of the standard compiler toolchain\n# Non-Linux OSes like FreeBSD do not have this header too\nfind_file(ARGP_H argp.h HINTS /usr/include /usr/local/include)\n\nif(NOT ARGP_H)\n    message(FATAL_ERROR \"argp.h not installed, if on Alpine Linux please apk add argp-standalone\")\nendif()\n\nget_filename_component(ARGP_INCLUDE_DIR \"${ARGP_H}\" DIRECTORY)\n\nadd_subdirectory(src)\n",
+      "byteSize": 3845
+    }
+  }
+}

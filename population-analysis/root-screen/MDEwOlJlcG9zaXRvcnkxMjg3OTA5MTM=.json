@@ -1,0 +1,128 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMjg3OTA5MTM=",
+    "nameWithOwner": "leomccormack/Spatial_Audio_Framework",
+    "url": "https://github.com/leomccormack/Spatial_Audio_Framework",
+    "stargazerCount": 766,
+    "pushedAt": "2026-05-30T16:45:56Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "18fd5aba46e20787b51f28f7197a68506c965c07",
+        "tree": {
+          "oid": "ed5d6888d3b95a8ad9ca25c9726e761e456b9946"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8ac76996038167a5b18665a2b4e9088ab30459ac"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b1cd68d50adab982ceb68992ad393cb49f70d3e5"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "145a9021f897acde82802d55384697d1ed317860"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "a0ee6fbc43bcd717978570aebd1dd9034b4aaf94"
+        },
+        {
+          "name": "ChangeLog.txt",
+          "type": "blob",
+          "oid": "46e4ec63c734e3e69b4d875fab0f3b7039f853f8"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "a19aa87fe94984bdbf7909ec344c05b7cca5465f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "757847303888cad94685945598ff5733607271c0"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "ed996c54f4c98ee1afd120fd939ccda15a2878ef"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "93508762ea570f909d21f96427329b9be187bb82"
+        },
+        {
+          "name": "extras",
+          "type": "tree",
+          "oid": "0b587d8661f48432168c3c86f1c6cdf17bdf2551"
+        },
+        {
+          "name": "framework",
+          "type": "tree",
+          "oid": "e343054dd79011a721d61b53d93f6a99f5e32357"
+        },
+        {
+          "name": "saf.svg",
+          "type": "blob",
+          "oid": "ef34646f51e797eff502b2c32c50a0fdc0092d32"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "f9211f81016de39881206c672288dc8c8a8b7669"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "1668d1664cf874af33535a4c1b064c1a678c345b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cmake.yml",
+          "type": "blob",
+          "oid": "66882a0178599d3404c164b891ebde95c8819409",
+          "object": {
+            "text": "name: CMake Build\n\non:\n  push:\n    branches: [ master, develop ]\n\nenv:\n  # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)\n  BUILD_TYPE: Release\n\njobs:\n  build:\n    # The CMake configure and build commands are platform agnostic and should work equally\n    # well on Windows or Mac.  You can convert this to a matrix build if you need\n    # cross-platform coverage.\n    # See: https://docs.github.com/en/free-pro-team@latest/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix\n    # runs-on: ubuntu-latest\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:     # Disabling since latest-windows on GitHub CI is having issues?\n        os: [ubuntu-latest, macOS-latest, windows-latest]\n\n    steps:\n    - uses: actions/checkout@v2\n\n    - name: Fetch SAF dependencies\n      if: ${{ contains( runner.os, 'Linux' ) }}\n      run: |\n        sudo apt-get update && sudo apt-get install libhdf5-dev libnetcdf-dev libnetcdff-dev liblapack3 liblapack-dev libopenblas-dev liblapacke-dev\n    - name: Fetch OpenBLAS (Windows)\n      if: ${{ contains( runner.os, 'Windows' ) }}\n      run: |\n        curl https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.26/OpenBLAS-0.3.26-x64.zip -L -o tmp.zip\n        7z x ./tmp.zip -oOpenBLAS\n        cp ./OpenBLAS/lib/libopenblas.lib $GITHUB_WORKSPACE\n        cp ./OpenBLAS/bin/libopenblas.dll $GITHUB_WORKSPACE\n        echo \"$GITHUB_WORKSPACE\" >> $GITHUB_PATH\n    - name: Create Build Environment\n      # Some projects don't allow in-source building, so create a separate build directory\n      # We'll use this as our working directory for all subsequent commands\n      run: cmake -E make_directory ${{runner.workspace}}/build\n\n    - name: Configure CMake (Linux)\n      # Use a bash shell so we can use the same syntax for environment variable\n      # access regardless of the host operating system\n      shell: bash\n      working-directory: ${{runner.workspace}}/build\n      if: ${{ contains( runner.os, 'Linux' ) }}\n      run: |\n        cmake $GITHUB_WORKSPACE -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DSAF_PERFORMANCE_LIB=SAF_USE_OPEN_BLAS_AND_LAPACKE -DSAF_ENABLE_TRACKER_MODULE=1 -DSAF_ENABLE_SOFA_READER_MODULE=1 -DSAF_ENABLE_HADES_MODULE=1\n\n    - name: Configure CMake (macOS)\n      shell: bash\n      working-directory: ${{runner.workspace}}/build\n      if: ${{ contains( runner.os, 'macOS' ) }}\n      run: |\n        cmake $GITHUB_WORKSPACE -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DSAF_PERFORMANCE_LIB=SAF_USE_APPLE_ACCELERATE_LP64 -DSAF_ENABLE_TRACKER_MODULE=1 -DSAF_ENABLE_SOFA_READER_MODULE=1 -DSAF_ENABLE_HADES_MODULE=1\n    \n    - name: Configure CMake (Windows)\n      shell: bash\n      working-directory: ${{runner.workspace}}/build\n      if: ${{ contains( runner.os, 'Windows' ) }}\n      run: |\n        cmake $GITHUB_WORKSPACE -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DSAF_PERFORMANCE_LIB=SAF_USE_OPEN_BLAS_AND_LAPACKE -DOPENBLAS_LIBRARY=$GITHUB_WORKSPACE/OpenBLAS/lib/libopenblas.lib -DLAPACKE_LIBRARY=$GITHUB_WORKSPACE/OpenBLAS/lib/libopenblas.lib -DOPENBLAS_HEADER_PATH=$GITHUB_WORKSPACE/OpenBLAS/include/ -DSAF_ENABLE_TRACKER_MODULE=1 -DSAF_ENABLE_SOFA_READER_MODULE=1 -DSAF_ENABLE_HADES_MODULE=1\n\n    - name: Build\n      working-directory: ${{runner.workspace}}/build\n      shell: bash\n      # Execute the build.  You can specify a specific target with \"--target <NAME>\"\n      run: cmake --build . --config $BUILD_TYPE\n\n    - name: Test (Unix)\n      if: ${{ contains( runner.os, 'Linux' ) || contains( runner.os, 'macOS' )}}\n      working-directory: ${{runner.workspace}}/build\n      shell: bash\n      # Execute tests\n      run: ./test/saf_test\n      \n    - name: Test (Windows)\n      if: ${{ contains( runner.os, 'Windows' ) }}\n      working-directory: ${{runner.workspace}}/build\n      shell: bash\n      run: |\n        cp $GITHUB_WORKSPACE/libopenblas.dll ./test/$BUILD_TYPE/\n        ls -lh ./test/$BUILD_TYPE/\n        ./test/$BUILD_TYPE/saf_test.exe\n",
+            "byteSize": 3936
+          }
+        },
+        {
+          "name": "doxygen.yml",
+          "type": "blob",
+          "oid": "f9ea65963bd1f45b87c78a1f9242b1f258d4258f",
+          "object": {
+            "text": "name: Doxygen Generate\n\n# Controls when the action will run. Triggers the workflow on push or pull request\n# events but only for the master branch\non:\n  push:\n    branches: [ master ]\n  \n# A workflow run is made up of one or more jobs that can run sequentially or in parallel\njobs:\n  # This workflow contains a single job called \"build\"\n  build:\n    # The type of runner that the job will run on\n    runs-on: ubuntu-latest\n\n    # Steps represent a sequence of tasks that will be executed as part of the job\n    steps:\n    # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it\n    - uses: actions/checkout@v2\n        \n    - name: Doxygen Action\n      uses: mattnotmitt/doxygen-action@v1.1.0\n      with:\n        # Path to Doxyfile\n        doxyfile-path: \"./doxygen_config\"\n        # Working directory\n        working-directory: \"./docs/doxygen/\"\n\n    - name: Post Script\n      # Run post-script\n      shell: bash\n      working-directory: \"./docs/doxygen/\"\n      run: ./doxygen_postscript.sh\n    \n    - name: Deploy\n      uses: peaceiris/actions-gh-pages@v3\n      with:\n        github_token: ${{ secrets.GITHUB_TOKEN }}\n        # Doxyfile build documentation to html directory.\n        publish_dir: ./docs/doxygen/html\n\n\n",
+            "byteSize": 1244
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "\ncmake_minimum_required(VERSION 3.15)\n\nproject(saf_head)\n\n# Project options/defaults\noption(BUILD_SHARED_LIBS             \"Build shared instead of static libraries.\"  OFF)\noption(SAF_BUILD_TESTS               \"Build SAF unit tests.\"                      ON)\noption(SAF_BUILD_EXAMPLES            \"Build SAF examples.\"                        ON)\noption(SAF_BUILD_EXTRAS              \"Build SAF extras.\"                          OFF)\noption(SAF_ENABLE_SOFA_READER_MODULE \"Enable the SAF SOFA READER module\"          OFF)\noption(SAF_ENABLE_TRACKER_MODULE     \"Enable the SAF TRACKER module\"              OFF)\noption(SAF_ENABLE_HADES_MODULE       \"Enable the SAF HADES module\"                OFF)\noption(SAF_USE_INTEL_IPP             \"Use Intel IPP for the FFT, resampler, etc.\" OFF)\noption(SAF_USE_FFTW                  \"Use FFTW3 for the FFT.\"                     OFF)\noption(SAF_ENABLE_SIMD               \"Enable the use of SSE3, AVX2, AVX512\"       OFF)\noption(SAF_ENABLE_NETCDF             \"Enable netcdf for the sofa reader module\"   OFF)\noption(SAF_USE_FAST_MATH_FLAG        \"Enable -ffast-math compiler flag\"           ON)\nif(NOT DEFINED SAF_PERFORMANCE_LIB AND NOT APPLE)\n    message(FATAL_ERROR \"You must define the SAF_PERFORMANCE_LIB environment variable\")\nendif()\nif(NOT DEFINED SAF_PERFORMANCE_LIB AND APPLE)\n    set(SAF_PERFORMANCE_LIB \"SAF_USE_APPLE_ACCELERATE_LP64\")\nendif()\n#message(STATUS \"PERFORMANCE LIB is ${SAF_PERFORMANCE_LIB}\")\nif (NOT CMAKE_BUILD_TYPE OR CMAKE_BUILD_TYPE STREQUAL \"\")\n    set(CMAKE_BUILD_TYPE \"Release\" CACHE STRING \"\" FORCE)\nendif()\n\n# Configure CMake\nlist(APPEND CMAKE_MODULE_PATH \"${CMAKE_CURRENT_SOURCE_DIR}/cmake\")\nif(MSVC)\n    set(CMAKE_C_STANDARD 99)\nelse()\n    set(CMAKE_C_STANDARD 11)\nendif()\nset(CMAKE_C_STANDARD_REQUIRED ON)\nset(CMAKE_CXX_STANDARD 14)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nset(CMAKE_CXX_EXTENSIONS OFF)\nset(CMAKE_EXPORT_COMPILE_COMMANDS true)\nset(CMAKE_POSITION_INDEPENDENT_CODE ON)\n\n# Platform specific flags and definitions\nif(MSVC)\n    set(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} /MP\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} /MP\")\nelseif(APPLE)\n    set(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -std=c++11 -stdlib=libc++\") \n    message(STATUS \"Targeting both arm64 and x86_64.\")\n    set(CMAKE_OSX_ARCHITECTURES \"arm64;x86_64\")\n    message(STATUS \"Targeting MacOS 12.0.\")\n    set(CMAKE_OSX_DEPLOYMENT_TARGET \"12.0\")\nelseif(UNIX AND NOT APPLE AND NOT ANDROID)\n    add_definitions(\n        #-std=c++11\n        -DLINUX=1   \n    )\nendif()\n\n# add subdirectory for SAF\nadd_subdirectory(framework)\n\n# Optionally, also add the SAF examples and/or unit testing program \nset(example_prefix \"saf_example_\")\nif(SAF_BUILD_EXAMPLES)\n    add_subdirectory(examples)\nendif()\nif(SAF_BUILD_EXTRAS)\n    add_subdirectory(extras)\nendif()\nif(SAF_BUILD_TESTS)\n    add_subdirectory(test)\nendif()\n",
+      "byteSize": 2828
+    }
+  }
+}

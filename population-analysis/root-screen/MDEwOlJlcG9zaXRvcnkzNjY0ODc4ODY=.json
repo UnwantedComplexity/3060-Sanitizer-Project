@@ -1,0 +1,87 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNjY0ODc4ODY=",
+    "nameWithOwner": "ObaraEmmanuel/NES",
+    "url": "https://github.com/ObaraEmmanuel/NES",
+    "stargazerCount": 107,
+    "pushedAt": "2026-11-09T22:57:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "0e12ac3d6f94deb35230c5ab32f7e8c6ce99bcb7",
+        "tree": {
+          "oid": "6a1edc813d5683c1a55879a2134616a0063d80cc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "27ffdc29fbf31c1248f65c5e90a2df7110af3775"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "72ad87fa6df332f710ff4bcef3fb4c56e808429f"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "0e0123331bdf86be7d43cc7cc4672d015a9a13d1"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "418a22dc987a47827c02a4e753cb0a5a115cf7c3"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7efb57621c44a0a5a3bb544898bb16be5ad73018"
+        },
+        {
+          "name": "android",
+          "type": "tree",
+          "oid": "a4ea75ebc9f6184c113306fa74f6d2870f5a4c91"
+        },
+        {
+          "name": "app.rc",
+          "type": "blob",
+          "oid": "4c1afc77768cb62b0f34e14b4a71ef663e878a01"
+        },
+        {
+          "name": "external",
+          "type": "tree",
+          "oid": "180e04e40dbc2eea03a17e93480833c81f5258ba"
+        },
+        {
+          "name": "resources",
+          "type": "tree",
+          "oid": "0f666c7987c46912532f0567a66066543014c5fa"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "c7ac459e30fe5007fe746bf4c59e01cc8891db95"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\nproject(nes)\n\nset(CMAKE_C_STANDARD 11)\nset(BUILD_DIR build)\n\nif(CMAKE_BUILD_TYPE STREQUAL \"Debug\")\n  add_compile_definitions(DEBUGGING_ENABLED)\nendif()\n\n# General configuration\noption(DISABLE_AUDIO \"Disable audio output\" OFF)\noption(UNLOCK_FPS \"Removes FPS caps to tv standard e.g. 60Hz for NTSC\" OFF)\n\nif (DISABLE_AUDIO)\n  add_compile_definitions(nes PRIVATE DISABLE_AUDIO)\nendif ()\n\nif (UNLOCK_FPS)\n  add_compile_definitions(nes PRIVATE DISABLE_AUDIO)\n  add_compile_definitions(nes PRIVATE UNLOCK_FPS)\nendif ()\n\nmessage(STATUS \"NES was configured as follows:\")\nmessage(STATUS \"  Disable audio:  ${DISABLE_AUDIO}\")\nmessage(STATUS \"  Unlock FPS:     ${UNLOCK_FPS}\")\n\nif(MSVC)\n  add_definitions(-D_CRT_SECURE_NO_WARNINGS)\nendif()\n\nset(SDL_DIR ${CMAKE_SOURCE_DIR}/external/SDL)\nset(SDL_ttf_DIR ${CMAKE_SOURCE_DIR}/external/SDL_ttf)\noption(TTF_WITH_HARFBUZZ \"use harfbuzz to improve text shaping\" ON)\n\nIF(ANDROID)\n  # This is the built in NDK logging library\n  find_library(log-lib log)\n  option(BUILD_STATIC_LIBS \"Build static libraries\" OFF)\n  option(BUILD_SHARED_LIBS \"Build shared libraries\" ON)\nELSE()\n  option(BUILD_STATIC_LIBS \"Build static libraries\" ON)\n  option(BUILD_SHARED_LIBS \"Build shared libraries\" OFF)\nENDIF()\n\nadd_subdirectory(${SDL_DIR})\nadd_subdirectory(${SDL_ttf_DIR})\n\nset (SRC\n        src/apu.c\n        src/controller.c\n        src/cpu6502.c\n        src/emulator.c\n        src/gamepad.c\n        src/genie.c\n        src/gfx.c\n        src/mmu.c\n        src/ppu.c\n        src/timers.c\n        src/trace.c\n        src/touchpad.c\n        src/trace.c\n        src/utils.c\n        src/main.c\n        src/nsf.c\n        src/nsf_gfx.c\n        src/biquad.c\n        src/mixer.c\n\n        src/mappers/axrom.c\n        src/mappers/cnrom.c\n        src/mappers/gnrom.c\n        src/mappers/mapper.c\n        src/mappers/mapper.tmpl.c\n        src/mappers/mmc1.c\n        src/mappers/uxrom.c\n        src/mappers/mmc3.c\n        src/mappers/colordreams.c\n        src/mappers/vrc1.c\n        src/mappers/mapper185.c\n        src/mappers/cprom.c\n)\ninclude_directories(\n        src\n        src/mappers\n        ${SDL_DIR}/include/SDL3\n        ${SDL_DIR}/include\n        ${SDL_ttf_DIR}/include/SDL3_ttf\n)\n\n\nIF(ANDROID)\n  add_library(\n          nes\n          SHARED\n          ${SRC}\n  )\n  target_link_libraries(\n          nes\n          SDL3::SDL3-shared\n          SDL3_ttf::SDL3_ttf-shared\n          ${log-lib}\n  )\n  # O3 for release on all ABIs\n  target_compile_options(nes PRIVATE $<$<CONFIG:Release>:-O3>)\n\n  if(ANDROID_ABI STREQUAL \"armeabi-v7a\")\n    # NEON is not on by default at minSdk 21\n    target_compile_options(nes PRIVATE -mfpu=neon)\n    # use thin LTO to work around regression in NDK >= 27\n    target_compile_options(nes PRIVATE $<$<CONFIG:Release>:-flto=thin;-marm>)\n    target_link_options(nes PRIVATE $<$<CONFIG:Release>:-flto=thin>)\n  else()\n    # LTO for release, everything except armeabi-v7a\n    target_compile_options(nes PRIVATE $<$<CONFIG:Release>:-flto>)\n    target_link_options(nes PRIVATE $<$<CONFIG:Release>:-flto>)\n  endif()\n\nELSE()\n  IF(WIN32 AND CMAKE_BUILD_TYPE STREQUAL \"Release\")\n    enable_language(\"RC\")\n    set (WIN32_RESOURCES ${CMAKE_CURRENT_SOURCE_DIR}/app.rc)\n    add_executable(nes WIN32 ${SRC} ${WIN32_RESOURCES})\n  ELSE()\n    add_executable(nes ${SRC})\n  ENDIF ()\n  target_link_libraries(nes SDL3::SDL3-static SDL3_ttf::SDL3_ttf-static)\nENDIF()\n\nIF (NOT WIN32)\n  target_link_libraries(nes m)\nELSE()\n  target_link_libraries(nes winmm.lib)\nENDIF()\n\ninclude(CheckIPOSupported)\ncheck_ipo_supported(RESULT ipo_supported)\n\nif(ipo_supported)\n  set_target_properties(nes PROPERTIES INTERPROCEDURAL_OPTIMIZATION TRUE)\nendif()\n",
+      "byteSize": 3686
+    }
+  }
+}

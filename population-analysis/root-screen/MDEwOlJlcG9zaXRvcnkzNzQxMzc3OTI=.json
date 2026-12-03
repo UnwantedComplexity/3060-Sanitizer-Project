@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNzQxMzc3OTI=",
+    "nameWithOwner": "libimobiledevice/libimobiledevice-glue",
+    "url": "https://github.com/libimobiledevice/libimobiledevice-glue",
+    "stargazerCount": 117,
+    "pushedAt": "2026-10-04T22:29:51Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-2.1"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "10ddafa16458a012bcbd3e83a6ab36a032dc84d8",
+        "tree": {
+          "oid": "a99da8583618e4d2e16cbf9b2b651d08da896f69"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0abeb61d13e2bf7d447dd38525aef3c6eb6ed745"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "921ce4524088849456abb70f49e0231fae2d0b50"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "732811e4f1faf71870b7350f211b26e00d7bfbe9"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "96d3c7be8a27079bfdbd1e92fc6931dbcf58d110"
+        },
+        {
+          "name": "NEWS",
+          "type": "blob",
+          "oid": "0c6a768d27fe0ceeff8513c07857e842adb264b8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0a74fc0979be19b8b53d6b1bcd5a38005902120b"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "5a0ec43ae56118ef5e47a27c35d001515917d75b"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "3cad62f6f21e1f328fe6d326cb52e1cba371d8ac"
+        },
+        {
+          "name": "git-version-gen",
+          "type": "blob",
+          "oid": "d8689526543d7000a1873e68a7d098f34d3d96ae"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "c85177bc274d849bcf8d9ed2cf6f6f2f63a4116b"
+        },
+        {
+          "name": "m4",
+          "type": "tree",
+          "oid": "882e654d5dfd9083fce5c0028a7ea4c0c5ef2b31"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "fe07276164da2e63edc902585831b77459bd27a5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "6426804333bcdcfd694366e6468347b50f570ac6",
+          "object": {
+            "text": "name: build\n\non:\n  push:\n  pull_request:\n  schedule:\n    - cron: '0 0 1 * *'\n\njobs:\n  build-linux-ubuntu:\n    runs-on: ubuntu-latest\n    steps:\n    - name: install dependencies\n      run: |\n          #sudo apt-get install cython\n    - name: prepare environment\n      run: |\n          echo \"target_triplet=`gcc -dumpmachine`\" >> $GITHUB_ENV\n    - name: fetch libplist\n      uses: dawidd6/action-download-artifact@v24\n      with:\n        github_token: ${{secrets.GITHUB_TOKEN}}\n        workflow: build.yml\n        name: libplist-latest_${{env.target_triplet}}\n        repo: libimobiledevice/libplist\n    - name: install external dependencies\n      run: |\n          mkdir extract\n          for I in *.tar; do\n            tar -C extract -xvf $I\n          done\n          sudo cp -r extract/* /\n          sudo ldconfig\n    - uses: actions/checkout@v6\n    - name: autogen\n      run: ./autogen.sh PKG_CONFIG_PATH=/usr/local/lib/pkgconfig LDFLAGS=\"-Wl,-rpath=/usr/local/lib\"\n    - name: make\n      run: make\n    - name: make install\n      run: sudo make install\n    - name: prepare artifact\n      run: |\n          mkdir -p dest\n          DESTDIR=`pwd`/dest make install\n          tar -C dest -cf libimobiledevice-glue.tar usr\n    - name: publish artifact\n      uses: actions/upload-artifact@v6\n      with:\n        name: libimobiledevice-glue-latest_${{env.target_triplet}}\n        path: libimobiledevice-glue.tar\n  build-macOS:\n    runs-on: macOS-latest\n    steps:\n    - name: install dependencies\n      run: |\n          if test -x \"`which port`\"; then\n            sudo port install libtool autoconf automake pkgconfig\n          else\n            brew install libtool autoconf automake pkgconfig\n          fi\n      shell: bash\n    - name: fetch libplist\n      uses: dawidd6/action-download-artifact@v24\n      with:\n        github_token: ${{secrets.GITHUB_TOKEN}}\n        workflow: build.yml\n        name: libplist-latest_macOS\n        repo: libimobiledevice/libplist\n    - name: install external dependencies\n      run: |\n          mkdir extract\n          for I in *.tar; do\n            tar -C extract -xvf $I\n          done\n          sudo cp -r extract/* /\n    - uses: actions/checkout@v6\n    - name: autogen\n      run: |\n          SDKDIR=`xcrun --sdk macosx --show-sdk-path`\n          TESTARCHS=\"arm64 x86_64\"\n          USEARCHS=\n          for ARCH in $TESTARCHS; do\n            if echo \"int main(int argc, char **argv) { return 0; }\" |clang -arch $ARCH -o /dev/null -isysroot $SDKDIR -x c - 2>/dev/null; then\n              USEARCHS=\"$USEARCHS -arch $ARCH\"\n            fi\n          done\n          export CFLAGS=\"$USEARCHS -isysroot $SDKDIR\"\n          echo \"Using CFLAGS: $CFLAGS\"\n          ./autogen.sh PKG_CONFIG_PATH=/usr/local/lib/pkgconfig\n    - name: make\n      run: make\n    - name: make install\n      run: sudo make install\n    - name: prepare artifact\n      run: |\n          mkdir -p dest\n          DESTDIR=`pwd`/dest make install\n          tar -C dest -cf libimobiledevice-glue.tar usr\n    - name: publish artifact\n      uses: actions/upload-artifact@v6\n      with:\n        name: libimobiledevice-glue-latest_macOS\n        path: libimobiledevice-glue.tar\n  build-windows:\n    runs-on: windows-latest\n    defaults:\n      run:\n        shell: msys2 {0}\n    strategy:\n      fail-fast: false\n      matrix:\n        include: [\n          { msystem: MINGW64, arch: x86_64 },\n          { msystem: MINGW32, arch: i686   }\n        ]\n    steps:\n    - uses: msys2/setup-msys2@v2\n      with:\n        msystem: ${{ matrix.msystem }}\n        release: false\n        update: false\n        install: >-\n          base-devel\n          git\n          mingw-w64-${{ matrix.arch }}-gcc\n          mingw-w64-${{ matrix.arch }}-pkg-config\n          make\n          libtool\n          autoconf\n          automake-wrapper\n    - name: prepare environment\n      run: |\n          dest=`echo ${{ matrix.msystem }} |tr [:upper:] [:lower:]`\n          echo \"dest=$dest\" >> $GITHUB_ENV\n          echo \"target_triplet=`gcc -dumpmachine`\" >> $GITHUB_ENV\n    - name: fetch libplist\n      uses: dawidd6/action-download-artifact@v24\n      with:\n        github_token: ${{secrets.GITHUB_TOKEN}}\n        workflow: build.yml\n        name: libplist-latest_${{ matrix.arch }}-${{ env.dest }}\n        repo: libimobiledevice/libplist\n    - name: install external dependencies\n      run: |\n          mkdir extract\n          for I in *.tar; do\n            tar -C extract -xvf $I\n          done\n          cp -r extract/* /\n    - uses: actions/checkout@v6\n    - name: autogen\n      run: ./autogen.sh CC=gcc CXX=g++\n    - name: make\n      run: make\n    - name: make install\n      run: make install\n    - name: prepare artifact\n      run: |\n          mkdir -p dest\n          DESTDIR=`pwd`/dest make install\n          tar -C dest -cf libimobiledevice-glue.tar ${{ env.dest }}\n    - name: publish artifact\n      uses: actions/upload-artifact@v6\n      with:\n        name: libimobiledevice-glue-latest_${{ matrix.arch }}-${{ env.dest }}\n        path: libimobiledevice-glue.tar\n",
+            "byteSize": 5013
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

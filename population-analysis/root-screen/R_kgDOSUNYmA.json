@@ -1,0 +1,107 @@
+{
+  "repository": {
+    "id": "R_kgDOSUNYmA",
+    "nameWithOwner": "lindbergh-loader/linuxloader",
+    "url": "https://github.com/lindbergh-loader/linuxloader",
+    "stargazerCount": 108,
+    "pushedAt": "2026-11-11T19:33:47Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "96334eb3c5bc028d8941ea4e180166f53d06cda7",
+        "tree": {
+          "oid": "2ee70a6511658306e91addf293966c30238e6f2e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "64cceb6daa2d2ed9a0305cc2b28595cd1a671054"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "93ff9950b207e996c1d333e0bbb62225be3745a5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "47aeb3fb67a43de0f79bde4ac6034414b4a82d33"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "4077a688ce93a0e4c0c02d570efc63095da835af"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "5ca7f33305b6a8d2d32a1bf7408ea98d3e33de11"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "fc599ee0493800bd8172f0afb36ac57d30218315"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b77f0fa1a957aa724cd4ae19dbd2d19e26a89c34"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "1e7aed0b08901d12a4611d0255415d81fb133d91"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "35cf7db6a2e680346678d0536da1f4c8bfd25d6b"
+        },
+        {
+          "name": "mingw32.cmake",
+          "type": "blob",
+          "oid": "48996dd0d7fcf77529e5d7eb2a6d137ef7130418"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "6e211405c048e2f52c62821a3d2b449b9fe50a5e"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2cf988b068ae67ecd647e126bb1efed32698baeb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "23662fcaad37d102abc8e513ba236516f7cf8658",
+          "object": {
+            "text": "name: Automated Builds\n\non:\n  workflow_dispatch:\n  push:\n    branches:\n      - main\n    paths-ignore:\n      - '**.md'\n      - '.github/ISSUE_TEMPLATE/*'\n      - 'docs/changelog'\n\njobs:\n  build-and-release:\n    name: \ud83d\udee0\ufe0f Build and Release\n    runs-on: ubuntu-22.04\n    timeout-minutes: 90\n    permissions:\n      contents: write   # gh release create\n    steps:\n      # Linux and Windows are built in a single job on purpose. Both are\n      # produced on an Ubuntu runner, and keeping them together means one\n      # checkout and one apt install instead of two - the AppImage package\n      # list is a superset of the Windows one. It also means the binaries\n      # never leave the workspace, so no Actions artifact storage is used.\n      - name: Checkout code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Extract Version\n        id: get_version\n        run: |\n          CHANGELOG_FILE=\"./docs/changelog\"\n          if [[ ! -f \"$CHANGELOG_FILE\" ]]; then\n            echo \"Error: Changelog file '$CHANGELOG_FILE' not found.\"\n            exit 1\n          fi\n          VERSION=$(awk '/^## \\[/ { match($0, /\\[([^]]+)\\]/, arr); print arr[1]; exit }' \"$CHANGELOG_FILE\")\n          if [[ -z \"$VERSION\" ]]; then\n            echo \"Error: Could not find version in '$CHANGELOG_FILE'. Expected format like '## [X.Y.Z]' near the top.\"\n            exit 1\n          fi\n          echo \"Found version: $VERSION\"\n          echo \"RELEASE_VERSION=$VERSION\" >> $GITHUB_OUTPUT\n          echo \"RELEASE_TAG=v$VERSION\" >> $GITHUB_OUTPUT\n\n      - name: Stamp version.h\n        run: scripts/set-version.sh \"${{ steps.get_version.outputs.RELEASE_VERSION }}\"\n\n      - name: Cache APT packages\n        uses: actions/cache@v4\n        with:\n          path: /var/cache/apt/archives\n          key: ${{ runner.os }}-apt-${{ hashFiles('**/install-packages.sh') }}\n          restore-keys: |\n            ${{ runner.os }}-apt-\n\n      - name: Install Packages\n        run: scripts/appimage/install-packages.sh\n\n      # Runs before install-mesa.sh so it captures the STOCK Ubuntu mesa, which\n      # is what the lib32ID set is meant to contain - deliberately older than\n      # the pinned stack installed in the next step.\n      - name: Pack ID Libs\n        run: scripts/appimage/id-libs.sh\n\n      - name: Install Pinned Mesa\n        run: scripts/appimage/install-mesa.sh\n\n      - name: Build Deps\n        run: scripts/appimage/build-deps.sh\n\n      - name: Compile Build for Linux\n        shell: bash\n        run: |\n          scripts/linux/make-linux.sh\n          scripts/appimage/make-appimage.sh\n\n      # The AppImage must be built on 22.04: it fixes the glibc baseline at\n      # 2.35 for end users, and the pinned kisak packages are jammy builds.\n      # But jammy's mingw-w64 is GCC 10, while windows-build.sh needs GCC 13\n      # (it copies libgcc_s_dw2-1.dll out of .../i686-w64-mingw32/13-win32/).\n      # So the cross-compile runs in a 24.04 container over the same\n      # workspace - which also keeps this a single job, with no build output\n      # passing through Actions artifact storage.\n      - name: Compile Build for Windows\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          # A bind mount cannot be used here. Under `act` this job is itself a\n          # container, so $PWD names a path that only exists inside it - the\n          # host Docker daemon would mount an empty directory and the build\n          # would quietly produce nothing. Streaming the workspace in and the\n          # artifact out through the daemon makes no assumption about paths\n          # being shared, so it behaves the same on a runner and under act.\n          CID=$(docker run -d ubuntu:24.04 sleep infinity)\n          trap 'docker rm -f \"$CID\" >/dev/null 2>&1 || true' EXIT\n\n          # Create the workdir explicitly: `docker run -w` does not reliably\n          # create a missing path (podman refuses outright).\n          docker exec \"$CID\" mkdir -p /src\n\n          tar -cf - \\\n            --exclude=./.git \\\n            --exclude=./build-linux \\\n            --exclude=./build-win32 \\\n            --exclude=./build-inputmaps-linux \\\n            --exclude=./build-inputmaps-win32 \\\n            . | docker exec -i \"$CID\" tar -xf - -C /src\n\n          docker exec -w /src \"$CID\" bash -c '\n            set -e\n            scripts/windows/install-packages.sh\n            scripts/windows/windows-build.sh\n          '\n\n          docker cp \"$CID:/src/linuxloader-win32.zip\" ./linuxloader-win32.zip\n          test -s linuxloader-win32.zip\n\n      - name: Parse Changelog and Save to File\n        id: changelog\n        run: |\n            VERSION='${{ steps.get_version.outputs.RELEASE_VERSION }}'\n            awk -v version=\"$VERSION\" '\n              $0 ~ \"^## \\\\[\" version \"\\\\]\" { in_section=1; next }\n              /^## / && in_section { exit }\n              in_section { print }\n            ' ./docs/changelog > RELEASENOTES.md\n            echo \"notes_file=RELEASENOTES.md\" >> $GITHUB_OUTPUT\n\n      - name: Install GitHub CLI\n        if: env.ACT == 'true'\n        run: |\n          type -p curl >/dev/null || (sudo apt-get update && sudo apt-get install curl -y)\n          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg \\\n          && sudo chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg \\\n          && echo \"deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null \\\n          && sudo apt-get update \\\n          && sudo apt-get install gh -y\n\n      # Assets are uploaded straight from the workspace. Release assets are not\n      # metered against the Actions artifact storage quota.\n      - name: Create Release with GitHub CLI\n        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !env.ACT\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          gh release create ${{ steps.get_version.outputs.RELEASE_TAG }} \\\n            --title \"Build ${{ steps.get_version.outputs.RELEASE_TAG }}\" \\\n            --notes-file ${{ steps.changelog.outputs.notes_file }} \\\n            ./linuxloader-linux.tar.gz \\\n            ./linuxloader.AppImage \\\n            ./linuxloader-win32.zip\n\n      - name: Notify Discord of New Release\n        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !env.ACT\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          # Fetch the asset details\n          ASSETS_JSON=$(gh release view ${{ steps.get_version.outputs.RELEASE_TAG }} --json assets)\n\n          # Extract each URL\n          ZIP_URL=$(echo \"$ASSETS_JSON\" | jq -r '.assets[] | select(.name==\"linuxloader-win32.zip\") | .url')\n          APPIMAGE_URL=$(echo \"$ASSETS_JSON\" | jq -r '.assets[] | select(.name==\"linuxloader.AppImage\") | .url')\n          TAR_URL=$(echo \"$ASSETS_JSON\" | jq -r '.assets[] | select(.name==\"linuxloader-linux.tar.gz\") | .url')\n\n          # Get the changelog body (no need to escape it for jq)\n          CHANGELOG_BODY=$(cat ${{ steps.changelog.outputs.notes_file }} | head -c 2000)\n\n          # Use jq to build the JSON payload and pipe it to curl\n          jq -n \\\n            --arg content \"A new LinuxLoader build **v${{ steps.get_version.outputs.RELEASE_VERSION }}** has been released!\" \\\n            --arg changelog \"$CHANGELOG_BODY\" \\\n            --arg zip_url \"$ZIP_URL\" \\\n            --arg appimage_url \"$APPIMAGE_URL\" \\\n            --arg tar_url \"$TAR_URL\" \\\n            '{\n              \"username\": \"Build Bot\",\n              \"content\": $content,\n              \"embeds\": [{\n                \"description\": $changelog,\n                \"color\": 5814783,\n                \"fields\": [\n                  {\n                    \"name\": \"Downloads\",\n                    \"value\": \"[Windows Build Download](\\($zip_url))\\n[AppImage Download](\\($appimage_url))\\n[Linux Build Download](\\($tar_url))\"\n                  }\n                ]\n              }]\n            }' | curl -X POST -H \"Content-Type: application/json\" -d @- \"${{ secrets.DISCORD_WEBHOOK_URL }}\"\n",
+            "byteSize": 8238
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(linuxloader LANGUAGES C CXX)\n\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n# Include directories\ninclude_directories(${PROJECT_SOURCE_DIR}/src)\ninclude_directories(${PROJECT_SOURCE_DIR}/src/log)\ninclude_directories(${PROJECT_SOURCE_DIR}/src/elfio)\ninclude_directories(${PROJECT_SOURCE_DIR}/src/glad/include)\ninclude_directories(${PROJECT_SOURCE_DIR}/src/minhook/include)\ninclude_directories(${PROJECT_SOURCE_DIR}/src/SDL3)\n\n# ------------------------------------------------------------------------------\n# Common Static Libraries (Built for whichever platform CMake is targeting)\n# ------------------------------------------------------------------------------\n\n# 1. MinHook (Static)\nfile(GLOB_RECURSE MINHOOK_SRC src/minhook/src/*.c)\nset(MINHOOK_C_FLAGS -fPIC -m32)\nadd_library(minhook STATIC ${MINHOOK_SRC})\ntarget_include_directories(minhook PUBLIC src/minhook/include)\ntarget_compile_options(minhook PRIVATE ${MINHOOK_C_FLAGS})\n\n# 2. LibXdiff (Static)\nset(LIBXDIFF_C_FLAGS -DHAVE_CONFIG_H -fPIC -m32)\nfile(GLOB_RECURSE XDIFF_SRC src/libxdiff/xdiff/*.c)\nadd_library(xdiff STATIC ${XDIFF_SRC})\ntarget_include_directories(xdiff PUBLIC src/libxdiff/xdiff)\ntarget_compile_options(xdiff PRIVATE ${LIBXDIFF_C_FLAGS})\n\n# ------------------------------------------------------------------------------\n# Platform-Specific Projects\n# ------------------------------------------------------------------------------\n\nif(CMAKE_SYSTEM_NAME MATCHES \"Linux\" AND NOT MINGW AND NOT CMAKE_C_COMPILER MATCHES \"mingw\")\n    message(STATUS \"Configuring Project 1: Linux Build\")\n\n    # The linuxloader executable\n    set(LINUXLOADER_EXE_C_FLAGS -m32 -DCOMPILING_LINUXLOADER_ELF)\n    add_executable(linuxloader_exe\n        src/loader/linuxExe.c\n        src/loader/mainShared.c\n        src/loader/config/iniParser.c\n        src/loader/input/sdlInput.c\n        src/loader/input/controlIniGen.c\n        src/loader/log/log.c\n        src/loader/hardware/lindbergh/output.c\n        src/loader/hardware/lindbergh/jvs.c\n        src/loader/config/config.c\n        src/loader/input/evdevInput.c\n        src/loader/config/gameData.c\n        src/loader/config/configIni.c)\n\n    set_target_properties(linuxloader_exe PROPERTIES LINK_FLAGS \"-m32\")\n    target_link_libraries(linuxloader_exe PRIVATE m SDL3)\n    set_target_properties(linuxloader_exe PROPERTIES OUTPUT_NAME \"linuxloader\")\n    target_compile_options(linuxloader_exe PRIVATE ${LINUXLOADER_EXE_C_FLAGS})\n\n    # Common options for shared libraries\n    set(LIBS_C_FLAGS -m32 -mincoming-stack-boundary=2 -fPIC -shared)\n    set(SHARED_LINKER_FLAGS -m32 -Wl,-z,defs -rdynamic)\n\n    # libkswapapi.so\n    add_library(kswapapi SHARED src/loader/extraLibs/lindbergh/libkswapapi/libkswapapi.c)\n    target_link_libraries(kswapapi ${SHARED_LINKER_FLAGS})\n    target_compile_options(kswapapi PRIVATE ${LIBS_C_FLAGS})\n\n    # libposixtime.so\n    add_library(posixtime SHARED src/loader/extraLibs/lindbergh/libposixtime/libposixtime.c)\n    target_link_libraries(posixtime ${SHARED_LINKER_FLAGS})\n    target_compile_options(posixtime PRIVATE ${LIBS_C_FLAGS})\n    add_custom_command(TARGET posixtime POST_BUILD COMMAND ln -s -f libposixtime.so ${CMAKE_BINARY_DIR}/libposixtime.so.1 COMMAND ln -s -f libposixtime.so ${CMAKE_BINARY_DIR}/libposixtime.so.2.4)\n\n    # libsegaapi.so\n    add_library(segaapi SHARED src/loader/audio/lindbergh/libsegaapi/libsegaapi.c)\n    set(LIBSEGAAPI_C_FLAGS -m32 -mincoming-stack-boundary=2 -fPIC -shared)\n    set(LIBSEGAAPI_LINKER_FLAGS -O0 -g -m32 -Wl,-Bstatic -lFAudio -Wl,-Bdynamic -fPIC -shared)\n    target_link_libraries(segaapi ${LIBSEGAAPI_LINKER_FLAGS})\n    target_compile_options(segaapi PRIVATE ${LIBSEGAAPI_C_FLAGS})\n\n    # linuxloader.so\n    set(LINUX_LOADER_SO_LINKER_FLAGS -m32 -Wl,-z,defs -rdynamic -static-libstdc++ -static-libgcc -lc -ldl -lGL -lglut -lX11 -lXcursor -lSDL3 -lSDL3_ttf -lSDL3_image -ludev -lm -lpthread -shared -lstdc++ -nostdlib)\n    set(LINUX_LOADER_SO_C_FLAGS -g -fPIC -m32 -mincoming-stack-boundary=2 -Wall -Wno-unused-variable -Wno-unused-function -D_GNU_SOURCE -Wno-format-truncation -Wno-strict-aliasing -Wno-discarded-qualifiers -Wno-stringop-truncation -Wno-format-overflow)\n    file(GLOB LINUX_LOADER_OBJS\n        src/loader/init.c\n        src/loader/mainL.c\n        src/loader/mainShared.c\n        src/loader/config/*.c\n        src/loader/graphics/*.c\n        src/loader/hardware/lindbergh/*.c\n        src/loader/input/*.c\n        src/loader/log/*.c\n        src/loader/patching/*.c\n        src/loader/redirections/*.c\n        src/loader/graphics/shaderWork/*.c\n        src/glad/src/gl.c)\n\n    add_library(linuxloader SHARED ${LINUX_LOADER_OBJS})\n    set_target_properties(linuxloader PROPERTIES PREFIX \"\")\n    target_link_libraries(linuxloader ${LINUX_LOADER_SO_LINKER_FLAGS} xdiff minhook dl)\n    target_compile_options(linuxloader PRIVATE ${LINUX_LOADER_SO_C_FLAGS})\n\nelseif(WIN32 OR MINGW OR CMAKE_C_COMPILER MATCHES \"mingw\")\n\n    enable_language(RC)\n\n    include_directories(${PROJECT_SOURCE_DIR}/src/elfio)\n    include_directories(${PROJECT_SOURCE_DIR}/src/SDL3)\n    include_directories(${PROJECT_SOURCE_DIR}/src/FAudio)\n\n    # Gather all source files\n    file(GLOB SRC_FILES\n        src/loader/init.c\n        src/loader/mainW.cpp\n        src/loader/mainShared.c\n        src/loader/audio/lindbergh/libsegaapi/libsegaapi.c\n        src/loader/audio/lindbergh/alsa2sdl/alsa2sdl.c\n        src/loader/config/*.c\n        src/loader/graphics/*.c\n        src/loader/hardware/lindbergh/*.c\n        src/loader/input/*.c\n        src/loader/log/*.c\n        src/loader/patching/*.c\n        src/loader/redirections/*.c\n        src/loader/graphics/shaderWork/*.c\n        src/loader/elfLoader/*.cpp\n        src/loader/elfLoader/pthread/*.cpp\n        src/glad/src/gl.c\n        src/loader/resources/icon.rc\n    )\n\n\n    # Executable target\n    add_executable(linuxloader ${SRC_FILES})\n\n    target_compile_definitions(${PROJECT_NAME} PRIVATE\n        _WIN32_WINNT=0x0600\n        WINVER=0x0600\n    )\n\n    # Guest code is i386 SysV and needs a 16-byte aligned ESP at every call;\n    # MinGW defaults to 4, so both flags are required to realign native->guest calls.\n    target_compile_options(${PROJECT_NAME} PRIVATE\n        -mincoming-stack-boundary=2\n        -mpreferred-stack-boundary=4\n        -Wall\n        -Wextra\n        -fpermissive\n        -Wno-unused-parameter\n        -Wunused-variable\n        -Wno-unused-but-set-variable\n        -Wimplicit-fallthrough=0\n        -Wstrict-aliasing=0\n    )\n\n    # 4 MB reserved AND committed: the guest emits no stack probes, so a large\n    # frame skips the guard page. -Wl, splits on commas and drops the commit value.\n    target_link_options(${PROJECT_NAME} PRIVATE\n        -s\n        \"-Xlinker\" \"--stack\" \"-Xlinker\" \"4194304,4194304\"\n        -Wl,--large-address-aware\n    )\n\n    target_link_directories(${PROJECT_NAME} PRIVATE \"libs/win32\")\n\n    # Link dependencies\n    target_link_directories(${PROJECT_NAME} PRIVATE \"libs/win32\")\n    target_link_libraries(${PROJECT_NAME}\n        minhook xdiff -Wl,-Bstatic SDL3 SDL3_ttf SDL3_image FAudio freetype harfbuzz winpthread stdc++ gcc gcc_eh -Wl,-Bdynamic gdi32 winmm ole32 ws2_32 psapi usp10 rpcrt4 setupapi version imm32 hid delayimp iphlpapi\n    )\n\nelse()\n    message(WARNING \"Unknown platform, doing nothing. Please use Linux or MinGW.\")\nendif()\n",
+      "byteSize": 7370
+    }
+  }
+}

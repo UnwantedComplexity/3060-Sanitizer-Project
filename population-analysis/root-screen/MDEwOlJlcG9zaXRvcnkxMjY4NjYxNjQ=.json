@@ -1,0 +1,161 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMjY4NjYxNjQ=",
+    "nameWithOwner": "bamless/jstar",
+    "url": "https://github.com/bamless/jstar",
+    "stargazerCount": 130,
+    "pushedAt": "2026-10-26T10:06:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "455f03b460efce78c9ef73146abf2aaf599e379b",
+        "tree": {
+          "oid": "98ba86dcab78c00b775bc9a3be40744f4af24b0d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "0c52f3d854c8e51e5f563626f8a09a3cc7ccc2f2"
+        },
+        {
+          "name": ".clang-tidy",
+          "type": "blob",
+          "oid": "49b8492a01aefc9529959a8bfbd7beec69af4927"
+        },
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "210bbb1315d5b6eb0d874f8b904e2ef1e3cbc8e9"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ec803d0d83ddff8d1dabf4b9ce5627c7bccb377a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "20dc433c960487ebcf958b85d27d4d630e3953cf"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "bd734f1fd7e39802a88f6da9eef867e61cd866c3"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "a67c41c4f704cb2e10f71252eabf2cc7ce9c4736"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d3cf8bd414bf21e6b7cc0269ac18c661ddb5749c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "032d213b0f8e69feed341247e080b2f438f09aca"
+        },
+        {
+          "name": "apps",
+          "type": "tree",
+          "oid": "194f92688c144ff546987879b41200718d01ed51"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "1bee25d686929556be18c68568a3338e2efd8b81"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "4356e29646a9f7a865feaf5e27644c3fe56a1515"
+        },
+        {
+          "name": "editors",
+          "type": "tree",
+          "oid": "228e8f40ce32c58efa0011a24b54c7552629dc7c"
+        },
+        {
+          "name": "extern",
+          "type": "tree",
+          "oid": "a86ccd8402f75a9aa8078a021467c59109445f87"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "2af4c5e29d1a30dc885051b72a211e331ecf2d37"
+        },
+        {
+          "name": "profile",
+          "type": "tree",
+          "oid": "69891c7f0d2e5c0e2074e415d2b56964aa20d651"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "54d8d49a4bf0dfbfba59623ff4bf9dc89c60b41b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "deploy-docs.yml",
+          "type": "blob",
+          "oid": "9310ef0002ee6216085c725016c63de7d0151ed5",
+          "object": {
+            "text": "name: Deploy GitHub Pages\n\non:\n  push:\n    branches: [\"master\"]\n    paths:\n      - \"docs/**\"\n  release:\n    types: [published]\n  workflow_dispatch:\n\npermissions:\n  pages: write\n  id-token: write\n\njobs:\n  build-docs:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v6\n        with:\n          submodules: recursive\n\n      # bin2incl is a host tool that generates C headers from the pre-compiled\n      # J* standard library files. It must be built natively so it can run on\n      # the CI runner; the Emscripten build cannot use its own cross-compiled\n      # copy.\n      - name: Build bin2incl (native host tool)\n        run: |\n          cmake -S . -B build-native -DJSTAR_INSTALL=OFF\n          cmake --build build-native --target bin2incl --parallel $(nproc)\n\n      - name: Setup Emscripten\n        uses: mymindstorm/setup-emsdk@v14\n\n      - name: Build WASM module\n        run: |\n          emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release -DJSTAR_INSTALL=OFF \\\n            -DJSTAR_BIN2INCL=${{ github.workspace }}/build-native/apps/bin2incl/bin2incl\n          cmake --build build-wasm --target docs --parallel $(nproc)\n\n      - name: Setup Ruby\n        uses: ruby/setup-ruby@v1\n        with:\n          ruby-version: 3.2\n\n      - name: Install Ruby dependencies\n        run: |\n          cd docs\n          gem install bundler\n          bundle install\n\n      - name: Install Node.js dependencies\n        run: |\n          cd docs\n          npm install\n\n      - name: Build Jekyll site\n        run: |\n          cd docs\n          bundle exec jekyll build\n\n      - name: Upload static files\n        uses: actions/upload-pages-artifact@v4\n        with:\n          path: docs/_site\n\n  deploy-docs:\n    needs: build-docs\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n\n    steps:\n      - name: Deploy to GitHub Pages\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 1933
+          }
+        },
+        {
+          "name": "linux-build.yml",
+          "type": "blob",
+          "oid": "0d919a5783facf79e5c54bc5cb278a9332f8edde",
+          "object": {
+            "text": "name: linux-build\n\non: [push]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: recursive\n    - name: configure\n      run: >\n        cmake -S . -B build\n        -DCMAKE_BUILD_TYPE=Release\n        -DCMAKE_C_COMPILER=gcc\n        -DCMAKE_CXX_COMPILER=g++\n        -DCMAKE_INSTALL_PREFIX=\"${{ github.workspace }}/build/release/jstar\"\n    - name: build\n      run: cmake --build build --config Release --parallel\n    - name: install\n      run: cmake --install build --config Release --strip\n    - name: upload binaries\n      uses: actions/upload-artifact@v4\n      with:\n        name: jstar-x64-linux\n        path: build/release/jstar\n",
+            "byteSize": 695
+          }
+        },
+        {
+          "name": "macos-build.yml",
+          "type": "blob",
+          "oid": "d45ffb6177b7c182437eb9de21dd6e20889694a4",
+          "object": {
+            "text": "name: macos-build\n\non: [push]\n\njobs:\n  build:\n    runs-on: macos-latest\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: recursive\n    - name: configure\n      run: >\n        cmake -S . -B build\n        -DCMAKE_BUILD_TYPE=Release\n        -DCMAKE_INSTALL_PREFIX=\"${{ github.workspace }}/build/release/jstar\"\n    - name: build\n      run: cmake --build build --config Release --parallel\n    - name: install\n      run: cmake --install build --config Release --strip\n    - name: upload binaries\n      uses: actions/upload-artifact@v4\n      with:\n        name: jstar-x64-macos\n        path: build/release/jstar\n",
+            "byteSize": 630
+          }
+        },
+        {
+          "name": "windows-build.yml",
+          "type": "blob",
+          "oid": "63a2ae7902508b2e46890cf455105770644aa704",
+          "object": {
+            "text": "name: windows-build\n\non: [push]\n\njobs:\n  build:\n    runs-on: windows-latest\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: recursive\n    - name: configure\n      run: >\n        cmake -S . -B build\n        -DCMAKE_BUILD_TYPE=Release\n        -DJSTAR_COMPUTED_GOTOS=OFF\n        -DCMAKE_INSTALL_PREFIX=\"${{ github.workspace }}/build/release/jstar\"\n    - name: build\n      run: cmake --build build --config Release --parallel\n    - name: install\n      run: cmake --install build --config Release\n    - name: upload binaries\n      uses: actions/upload-artifact@v4\n      with:\n        name: jstar-x64-windows\n        path: build/release/jstar\n",
+            "byteSize": 663
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.21)\n\nproject(jstar)\nset(CMAKE_PROJECT_DESCRIPTION \"A lightweight embeddable scripting language\")\nset(CMAKE_PROJECT_HOMEPAGE_URL \"https://bamless.github.io/jstar/\")\n\nset(JSTAR_VERSION_MAJOR 2)\nset(JSTAR_VERSION_MINOR 2)\nset(JSTAR_VERSION_PATCH 1)\nset(JSTAR_VERSION ${JSTAR_VERSION_MAJOR}.${JSTAR_VERSION_MINOR}.${JSTAR_VERSION_PATCH})\n\nset(CMAKE_C_STANDARD 99)\nset(CMAKE_C_STANDARD_REQUIRED ON)\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n\n# General options\noption(JSTAR_INSTALL         \"Generate install targets\" ON)\noption(JSTAR_COMPUTED_GOTOS  \"Use computed gotos for VM eval loop\" ON)\noption(JSTAR_NAN_TAGGING     \"Use NaN tagging technique to store the VM internal type\" ON)\noption(JSTAR_DBG_PRINT_EXEC  \"Trace the execution of the VM\" OFF)\noption(JSTAR_DBG_PRINT_GC    \"Trace the execution of the garbage collector\" OFF)\noption(JSTAR_DBG_STRESS_GC   \"Stress the garbage collector by calling it on every allocation\" OFF)\noption(JSTAR_DBG_CACHE_STATS \"Enable inline cache statistics\" OFF)\noption(JSTAR_INSTRUMENT      \"Enable function instrumentation\" OFF)\noption(JSTAR_LTO             \"Enable link-time optimization for JStar targets\" OFF)\n\n# Optional language libraries\noption(JSTAR_SYS   \"Include the 'sys' module in the language\" ON)\noption(JSTAR_IO    \"Include the 'io' module in the language\" ON)\noption(JSTAR_MATH  \"Include the 'math' module in the language\" ON)\noption(JSTAR_DEBUG \"Include the 'debug' module in the language\" ON)\noption(JSTAR_RE    \"Include the 're' module in the language\" ON)\n\n# Setup config file\nconfigure_file (\n    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/conf.h.in\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/jstar/conf.h\n)\n\n# Set default build type if not specified\nget_property(IS_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)\nif (PROJECT_IS_TOP_LEVEL AND NOT IS_MULTI_CONFIG AND NOT CMAKE_BUILD_TYPE)\n    message(STATUS \"Setting build type to 'Release' as none was specified.\")\n    set(CMAKE_BUILD_TYPE \"Release\" CACHE STRING \"Choose the type of build.\" FORCE)\nendif()\n\n# Check for link time optimization support\nif(PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE STREQUAL \"Debug\")\n    include(CheckIPOSupported)\n    check_ipo_supported(RESULT JSTAR_LTO)\n    if(JSTAR_LTO)\n        message(STATUS \"J* link-time optimization enabled\")\n    endif()\nendif()\n\nif(PROJECT_IS_TOP_LEVEL)\n    add_compile_options(\n        \"$<$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>>:-Wall;-Wextra;-Werror=switch>\"\n        \"$<$<AND:$<CONFIG:Release>,$<C_COMPILER_ID:GNU>>:-fno-plt>\"\n        \"$<$<C_COMPILER_ID:MSVC>:/wd4244;/wd4267;/wd5105;/wd4116>\"\n    )\n    add_link_options(\n        $<$<AND:$<CONFIG:Release>,$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>>>:-s>\n    )\n\n    set(MSVC_LIKE\n        \"$<OR:$<C_COMPILER_ID:MSVC>,$<AND:$<C_COMPILER_ID:Clang>,$<STREQUAL:${CMAKE_C_SIMULATE_ID},MSVC>>>\"\n    )\n    add_compile_definitions(\n        $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN>\n        $<$<PLATFORM_ID:Windows>:NOMINMAX>\n        $<${MSVC_LIKE}:_CRT_SECURE_NO_WARNINGS>\n    )\nendif()\n\n# Profiler instrumentation\nadd_subdirectory(profile)\n\n# J*, cli, compiler and external dependencies\nadd_subdirectory(src)\nadd_subdirectory(apps)\nadd_subdirectory(extern)\n\n# Documentation WASM module. Only available when compiling with Emscripten\nif(EMSCRIPTEN)\n    add_subdirectory(docs)\nendif()\n\n# -----------------------------------------------------------------------------\n# Install target\n# -----------------------------------------------------------------------------\n\nif(JSTAR_INSTALL)\n    include(GNUInstallDirs)\n\n    # Install export files\n    install(EXPORT jstar-export\n        FILE        JStarTargets.cmake\n        NAMESPACE   jstar::\n        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/jstar\n    )\n\n    include(CMakePackageConfigHelpers)\n    write_basic_package_version_file(\n        ${CMAKE_CURRENT_BINARY_DIR}/JStarConfigVersion.cmake\n        VERSION ${JSTAR_VERSION}\n        COMPATIBILITY AnyNewerVersion\n    )\n\n    install(FILES\n        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/JStarConfig.cmake\n        ${CMAKE_CURRENT_BINARY_DIR}/JStarConfigVersion.cmake\n        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/jstar\n    )\n\n    # Install license files\n    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE DESTINATION share/licenses/jstar)\n    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/extern/argparse/LICENSE DESTINATION share/licenses/jstar/argparse)\n    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/extern/cwalk/LICENSE.md DESTINATION share/licenses/jstar/cwalk)\n    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/extern/replxx/LICENSE.md DESTINATION share/licenses/jstar/replxx)\n\n    # On Windows install required runtime dlls alongside exe\n    include(cmake/MinGWRuntime.cmake)\n    include(InstallRequiredSystemLibraries)\n\n    # Packaging support\n    set(CPACK_PACKAGE_VENDOR \"bamless\")\n    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY \"J* - A Lightweight Scripting Language\")\n    set(CPACK_PACKAGE_EXECUTABLES jstar;jstar)\n    set(CPACK_PACKAGE_VERSION ${JSTAR_VERSION})\n    set(CPACK_PACKAGE_VERSION_MAJOR ${JSTAR_VERSION_MAJOR})\n    set(CPACK_PACKAGE_VERSION_MINOR ${JSTAR_VERSION_MINOR})\n    set(CPACK_PACKAGE_VERSION_PATCH ${JSTAR_VERSION_PATCH})\n    set(CPACK_RESOURCE_FILE_LICENSE ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE)\n    set(CPACK_RESOURCE_FILE_README ${CMAKE_CURRENT_SOURCE_DIR}/README.md)\n    set(CPACK_PACKAGE_INSTALL_DIRECTORY \"jstar\")\n    include(CPack)\nendif()\n",
+      "byteSize": 5407
+    }
+  }
+}

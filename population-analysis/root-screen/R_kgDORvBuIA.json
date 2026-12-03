@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDORvBuIA",
+    "nameWithOwner": "xs-lang0/xs",
+    "url": "https://github.com/xs-lang0/xs",
+    "stargazerCount": 129,
+    "pushedAt": "2026-05-20T01:55:37Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "6c8093b6b2c7c66aff6bfe557f860557b4c3098e",
+        "tree": {
+          "oid": "33a6b980aab85f711bf8af5fa562454b5062f6ab"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4e317533db9afeeb890e26c6f0154180c94c1a6b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "cbf5ef9c91bfb84bb3ec4765e758f570b6350832"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "73f50a4f1bb8193bc90b1e0d319760b08c37e817"
+        },
+        {
+          "name": "COMMANDS.md",
+          "type": "blob",
+          "oid": "a7b9fab52dc6c58e6d1fc8018d9dd5e47a62b197"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "2025d26e53200e1e3eb407c4850bab00c1e1035f"
+        },
+        {
+          "name": "LANGUAGE.md",
+          "type": "blob",
+          "oid": "bd386fe08449683ba61eb73c2930c0007e703800"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "db739036b4d94c3f228b056b6ec651b4ac8c5f5b"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "9d10d6caef571250a4c42c0b77092af8a91de8f7"
+        },
+        {
+          "name": "PLUGINS.md",
+          "type": "blob",
+          "oid": "9224151a00adc998b4aa414b48317459422c5515"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ca3ba1b2cda571cbd905d24f6378eeb5222b5ddd"
+        },
+        {
+          "name": "STATUS.md",
+          "type": "blob",
+          "oid": "8d7cd00943040745f9769e70bbcc06ce62263b63"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "372585173600e7fc589c06f4da7a1a9ca5b2d110"
+        },
+        {
+          "name": "benchmarks",
+          "type": "tree",
+          "oid": "714e0a11fd5482207ebfe5e7ab2760fb4ade891b"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b83e90691342c5efecca9d20bdb3bacf8d19ce86"
+        },
+        {
+          "name": "editors",
+          "type": "tree",
+          "oid": "e8e47317f29a069bed5ced4d87097e8c7c324035"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e6c8ec4e37c98c6d11b8f4780b9590636ac773c5"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "736d8f0ac087401c71907669ed760c00a00afd67"
+        },
+        {
+          "name": "xs.toml",
+          "type": "blob",
+          "oid": "f601d892d079b6db73e9384c5c246249b47dcc77"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "ddce88ae8e9ebc468f1b669153889cb462736017",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [main]\n    tags: ['v*']\n  pull_request:\n    branches: [main]\n\njobs:\n  linux:\n    if: \"!startsWith(github.ref, 'refs/tags/')\"\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build\n        run: make\n\n      - name: Test (full run-all suite)\n        run: make test\n\n      - name: Sanitizers\n        run: |\n          make clean\n          make debug\n          bash tests/run.sh\n          bash tests/adversarial/run.sh\n\n      - name: Cross-backend diff\n        uses: actions/setup-node@v4\n        with:\n          node-version: 20\n      - run: bash tests/test_transpiler_diff.sh\n\n      - name: Performance baseline guard\n        continue-on-error: true\n        run: |\n          # Re-run benches against benchmarks/baseline.json. Reports\n          # regressions but does not fail CI: shared runners are too\n          # noisy on the sub-millisecond startup bench to make this\n          # blocking. Local `make bench-compare` (with TOLERANCE=0.25)\n          # is the gate for actual regressions.\n          make bench-compare TOLERANCE=2.0 || true\n\n      - name: Fuzz (short budget)\n        id: fuzz\n        continue-on-error: true\n        run: |\n          sudo apt-get update -qq && sudo apt-get install -y clang\n          make fuzz-parser FUZZ_CC=clang\n          mkdir -p corpus\n          cp examples/*.xs corpus/ 2>/dev/null || true\n          cp tests/conformance/*.xs corpus/ 2>/dev/null || true\n          # Full ASan + LSan + UBSan. -timeout=20 trips on pathological\n          # inputs early so the budget gets spent on coverage instead\n          # of a single slow seed; -timeout_exitcode=0 lets libFuzzer\n          # save the reproducer (uploaded below) without failing CI on\n          # parse-time blowups, which are perf bugs rather than memory\n          # safety issues. shared runners are too noisy to gate on\n          # crashes/leaks; the artifact upload below preserves any\n          # finding for offline triage.\n          ./fuzz_parser -max_total_time=60 -timeout=20 -timeout_exitcode=0 \\\n                        -rss_limit_mb=4096 corpus/\n      - name: Upload fuzz reproducers\n        if: always() && steps.fuzz.outcome == 'failure'\n        uses: actions/upload-artifact@v4\n        with:\n          name: fuzz-repro\n          path: |\n            crash-*\n            timeout-*\n            oom-*\n            leak-*\n          if-no-files-found: ignore\n          retention-days: 7\n\n  macos:\n    if: \"!startsWith(github.ref, 'refs/tags/')\"\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: make\n      - run: make test\n\n  windows:\n    if: \"!startsWith(github.ref, 'refs/tags/')\"\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: msys2/setup-msys2@v2\n        with:\n          msystem: MINGW64\n          install: mingw-w64-x86_64-gcc make diffutils\n      - name: Build\n        shell: msys2 {0}\n        run: make\n      - name: Test\n        shell: msys2 {0}\n        run: make test\n\n  wasm:\n    if: \"!startsWith(github.ref, 'refs/tags/')\"\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install wasi-sdk\n        run: |\n          WASI_VERSION_FULL=25.0\n          curl -sL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-${WASI_VERSION_FULL}-x86_64-linux.tar.gz | tar xz\n          sudo mv wasi-sdk-${WASI_VERSION_FULL}-x86_64-linux /opt/wasi-sdk\n      - name: Install wasmtime\n        run: |\n          curl -sL https://github.com/bytecodealliance/wasmtime/releases/download/v25.0.0/wasmtime-v25.0.0-x86_64-linux.tar.xz | tar xJ\n          sudo cp wasmtime-v25.0.0-x86_64-linux/wasmtime /usr/local/bin/\n      - name: Build WASM\n        run: make wasm\n      - name: Build native xs (needed for test orchestration helpers)\n        run: make\n      - name: Conformance suite through wasm\n        run: |\n          pass=0; fail=0\n          for f in tests/conformance/*.xs; do\n              name=$(basename \"$f\" .xs)\n              out=$(wasmtime run --dir . xs.wasm -- --interp \"$f\" 2>&1); rc=$?\n              if [ $rc -eq 0 ] && echo \"$out\" | grep -q \"CONFORMANCE OK\"; then\n                  pass=$((pass + 1))\n                  echo \"  ok    $name (wasm)\"\n              else\n                  fail=$((fail + 1))\n                  echo \"  FAIL  $name (wasm)\"\n                  echo \"$out\" | sed 's/^/        /'\n              fi\n          done\n          echo \"[wasm-conformance] $pass passed, $fail failed\"\n          [ $fail -eq 0 ]\n      - name: Regression corpus through wasm\n        run: |\n          pass=0; fail=0\n          for f in tests/regression/*.xs; do\n              name=$(basename \"$f\" .xs)\n              out=$(wasmtime run --dir . xs.wasm -- --interp \"$f\" 2>&1); rc=$?\n              if [ $rc -eq 0 ]; then\n                  pass=$((pass + 1))\n                  echo \"  ok    $name (wasm)\"\n              else\n                  fail=$((fail + 1))\n                  echo \"  FAIL  $name (wasm)\"\n                  echo \"$out\" | sed 's/^/        /'\n              fi\n          done\n          echo \"[wasm-regression] $pass passed, $fail failed\"\n          [ $fail -eq 0 ]\n\n  release:\n    if: startsWith(github.ref, 'refs/tags/v')\n    permissions:\n      contents: write\n    env:\n      XS_MINISIGN_KEY: ${{ secrets.XS_MINISIGN_KEY }}\n      XS_MINISIGN_PASSWORD: ${{ secrets.XS_MINISIGN_PASSWORD }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-latest\n            name: xs-linux-x86_64\n          - os: macos-latest\n            name: xs-macos-x86_64\n          - os: windows-latest\n            name: xs-windows-x86_64.exe\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install MinGW (Windows)\n        if: runner.os == 'Windows'\n        uses: msys2/setup-msys2@v2\n        with:\n          msystem: MINGW64\n          install: mingw-w64-x86_64-gcc make\n\n      - name: Build release (Unix)\n        if: runner.os != 'Windows'\n        run: make release\n\n      - name: Build release (Windows)\n        if: runner.os == 'Windows'\n        shell: msys2 {0}\n        run: make release\n\n      - name: Rename binary (Linux/macOS)\n        if: runner.os != 'Windows'\n        run: mv xs ${{ matrix.name }}\n\n      - name: Rename binary (Windows)\n        if: runner.os == 'Windows'\n        shell: bash\n        run: mv xs.exe ${{ matrix.name }}\n\n      - name: Zip Windows binary\n        if: runner.os == 'Windows'\n        shell: pwsh\n        run: Compress-Archive -Path ${{ matrix.name }} -DestinationPath xs-windows-x86_64.zip\n\n      - name: Generate SHA256 checksums (Unix)\n        if: runner.os != 'Windows'\n        run: shasum -a 256 ${{ matrix.name }} > ${{ matrix.name }}.sha256\n\n      - name: Generate SHA256 checksums (Windows)\n        if: runner.os == 'Windows'\n        shell: bash\n        run: |\n          sha256sum ${{ matrix.name }} > ${{ matrix.name }}.sha256\n          sha256sum xs-windows-x86_64.zip > xs-windows-x86_64.zip.sha256\n\n      - name: Install minisign (Linux)\n        if: runner.os == 'Linux' && env.XS_MINISIGN_KEY != ''\n        env:\n          XS_MINISIGN_KEY: ${{ secrets.XS_MINISIGN_KEY }}\n        run: sudo apt-get install -y minisign\n\n      - name: Install minisign (macOS)\n        if: runner.os == 'macOS' && env.XS_MINISIGN_KEY != ''\n        env:\n          XS_MINISIGN_KEY: ${{ secrets.XS_MINISIGN_KEY }}\n        run: brew install minisign\n\n      - name: Install minisign (Windows)\n        if: runner.os == 'Windows' && env.XS_MINISIGN_KEY != ''\n        shell: msys2 {0}\n        env:\n          XS_MINISIGN_KEY: ${{ secrets.XS_MINISIGN_KEY }}\n        run: pacman -S --noconfirm mingw-w64-x86_64-minisign\n\n      - name: Sign binary (Unix)\n        if: runner.os != 'Windows' && env.XS_MINISIGN_KEY != ''\n        env:\n          XS_MINISIGN_KEY: ${{ secrets.XS_MINISIGN_KEY }}\n          XS_MINISIGN_PASSWORD: ${{ secrets.XS_MINISIGN_PASSWORD }}\n        run: |\n          printf '%s' \"$XS_MINISIGN_KEY\" > /tmp/minisign.key\n          chmod 600 /tmp/minisign.key\n          echo \"$XS_MINISIGN_PASSWORD\" | minisign -S -s /tmp/minisign.key -m ${{ matrix.name }} -t \"xs release\"\n          rm -f /tmp/minisign.key\n\n      - name: Sign binary (Windows)\n        if: runner.os == 'Windows' && env.XS_MINISIGN_KEY != ''\n        shell: msys2 {0}\n        env:\n          XS_MINISIGN_KEY: ${{ secrets.XS_MINISIGN_KEY }}\n          XS_MINISIGN_PASSWORD: ${{ secrets.XS_MINISIGN_PASSWORD }}\n        run: |\n          printf '%s' \"$XS_MINISIGN_KEY\" > /tmp/minisign.key\n          chmod 600 /tmp/minisign.key\n          echo \"$XS_MINISIGN_PASSWORD\" | minisign -S -s /tmp/minisign.key -m ${{ matrix.name }} -t \"xs release\"\n          echo \"$XS_MINISIGN_PASSWORD\" | minisign -S -s /tmp/minisign.key -m xs-windows-x86_64.zip -t \"xs release\"\n          rm -f /tmp/minisign.key\n\n      - name: Upload to release (Unix)\n        if: runner.os != 'Windows'\n        uses: softprops/action-gh-release@v2\n        with:\n          body_path: docs/release-notes/${{ github.ref_name }}.md\n          fail_on_unmatched_files: false\n          files: |\n            ${{ matrix.name }}\n            ${{ matrix.name }}.sha256\n            ${{ matrix.name }}.minisig\n\n      - name: Upload to release (Windows)\n        if: runner.os == 'Windows'\n        uses: softprops/action-gh-release@v2\n        with:\n          body_path: docs/release-notes/${{ github.ref_name }}.md\n          fail_on_unmatched_files: false\n          files: |\n            ${{ matrix.name }}\n            ${{ matrix.name }}.sha256\n            ${{ matrix.name }}.minisig\n            xs-windows-x86_64.zip\n            xs-windows-x86_64.zip.sha256\n            xs-windows-x86_64.zip.minisig\n\n  release-wasm:\n    if: startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    env:\n      XS_MINISIGN_KEY: ${{ secrets.XS_MINISIGN_KEY }}\n      XS_MINISIGN_PASSWORD: ${{ secrets.XS_MINISIGN_PASSWORD }}\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install wasi-sdk\n        run: |\n          WASI_VERSION_FULL=25.0\n          curl -sL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-25/wasi-sdk-${WASI_VERSION_FULL}-x86_64-linux.tar.gz | tar xz\n          sudo mv wasi-sdk-${WASI_VERSION_FULL}-x86_64-linux /opt/wasi-sdk\n      - name: Install binaryen for wasm-opt\n        run: sudo apt-get install -y binaryen\n      - name: Build WASM (full + browser-optimised)\n        run: |\n          make wasm\n          make wasm-browser\n      - name: Generate SHA256s\n        run: |\n          sha256sum xs.wasm > xs.wasm.sha256\n          sha256sum xs-browser.wasm > xs-browser.wasm.sha256\n      - name: Sign artefacts\n        if: env.XS_MINISIGN_KEY != ''\n        env:\n          XS_MINISIGN_KEY: ${{ secrets.XS_MINISIGN_KEY }}\n          XS_MINISIGN_PASSWORD: ${{ secrets.XS_MINISIGN_PASSWORD }}\n        run: |\n          sudo apt-get install -y minisign\n          printf '%s' \"$XS_MINISIGN_KEY\" > /tmp/minisign.key\n          chmod 600 /tmp/minisign.key\n          echo \"$XS_MINISIGN_PASSWORD\" | minisign -S -s /tmp/minisign.key -m xs.wasm -t \"xs release\"\n          echo \"$XS_MINISIGN_PASSWORD\" | minisign -S -s /tmp/minisign.key -m xs-browser.wasm -t \"xs release (browser)\"\n          rm -f /tmp/minisign.key\n      - name: Upload to release\n        uses: softprops/action-gh-release@v2\n        with:\n          body_path: docs/release-notes/${{ github.ref_name }}.md\n          fail_on_unmatched_files: false\n          files: |\n            xs.wasm\n            xs.wasm.sha256\n            xs.wasm.minisig\n            xs-browser.wasm\n            xs-browser.wasm.sha256\n            xs-browser.wasm.minisig\n      - name: Notify static repo\n        if: env.XS_STATIC_DISPATCH_TOKEN != ''\n        env:\n          XS_STATIC_DISPATCH_TOKEN: ${{ secrets.XS_STATIC_DISPATCH_TOKEN }}\n        run: |\n          curl -X POST \\\n            -H \"Authorization: token $XS_STATIC_DISPATCH_TOKEN\" \\\n            -H \"Accept: application/vnd.github.v3+json\" \\\n            https://api.github.com/repos/xs-lang0/static/dispatches \\\n            -d '{\"event_type\":\"release\"}' || true\n",
+            "byteSize": 12111
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

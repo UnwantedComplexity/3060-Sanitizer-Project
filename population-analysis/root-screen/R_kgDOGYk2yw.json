@@ -1,0 +1,130 @@
+{
+  "repository": {
+    "id": "R_kgDOGYk2yw",
+    "nameWithOwner": "elFarto/nvidia-vaapi-driver",
+    "url": "https://github.com/elFarto/nvidia-vaapi-driver",
+    "stargazerCount": 1730,
+    "pushedAt": "2026-10-11T17:50:43Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "443050726fdb30888a2ced1cea1c5d036ea3b15c",
+        "tree": {
+          "oid": "b27e5f6400051ccb54afc64e620b850bc8eae6f9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "44c1b7536db29ecfb73499503034452c9f32430e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "80ad06ffa70499e1fce771e96de1646108c1f74a"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "55e6127e6cb519ae24b97eba3508d7a640851442"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "602d614b690fa6f22e01b9a214cfa203f3ad068b"
+        },
+        {
+          "name": "extract_headers.sh",
+          "type": "blob",
+          "oid": "b72033bdc6d46daa1390e909210693e0f68af70f"
+        },
+        {
+          "name": "headers.in",
+          "type": "blob",
+          "oid": "70ed666cacca79aca42346a2d80a191faf5cfafd"
+        },
+        {
+          "name": "install.sh",
+          "type": "blob",
+          "oid": "ae21cfca71fb4153058992374f3c0d8321539c81"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "bd8d8e4a8fb0f4e13d66246249ee5bb867f7ddbe"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "nvidia-include",
+          "type": "tree",
+          "oid": "846eaf6aa4d152b019490ac95e0449d6e264af86"
+        },
+        {
+          "name": "samples",
+          "type": "tree",
+          "oid": "41307b936195e8b513c793c6608a7d70a3f3627a"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "18001d68467d87aa0dd9a575ad90e9e5f038f516"
+        },
+        {
+          "name": "subprojects",
+          "type": "tree",
+          "oid": "be3b18c214be74487c303f1eb6a14ff8bce312ae"
+        },
+        {
+          "name": "test.sh",
+          "type": "blob",
+          "oid": "00ccf9d56cb2cc5e76c2adfb01af5d45ad5b4423"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "68d6abe28c675e3be30947195dfbc62442ffb12b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "install-clang.sh",
+          "type": "blob",
+          "oid": "e172694fd3b576c7bf79c2a34616b38b77b5793a",
+          "object": {
+            "text": "#!/bin/bash\n\nset -euo pipefail\n\nif (( $# != 1 )); then\n\techo Script requires one argument - the clang version to be installed\n\texit 1\nfi\n\nif ! which $CC >/dev/null 2>&1; then\n\tcase $DISTRO in\n\t\t\"ubuntu-22.04\") distro_name=jammy;;\n\t\t\"ubuntu-20.04\") distro_name=focal;;\n\t\t*)\n\t\techo \"Unknown distribution $DISTRO\"\n\t\texit 1\n\tesac\n\tcase $1 in\n\t\t\"14\" | \"15\") llvm_version=$1;;\n\t\t*)\n\t\techo \"Unknown llvm version $1\"\n\t\texit 1\n\tesac\n\n\tsources=\"deb [trusted=yes] http://apt.llvm.org/$distro_name/ llvm-toolchain-$distro_name-$llvm_version main\"\n\n\techo \"clang-$llvm_version missed in the image, installing from llvm\"\n\techo \"$sources\" | sudo tee -a /etc/apt/sources.list\n\tsudo apt-get update\n\tsudo apt-get install -y --no-install-recommends clang-$llvm_version\nfi\n\n",
+            "byteSize": 753
+          }
+        },
+        {
+          "name": "ubuntu.yml",
+          "type": "blob",
+          "oid": "a683c3ff38def1a58f5bc9ea879e9b03977684c1",
+          "object": {
+            "text": "name: ubuntu\n\non: [push, pull_request]\n\njobs:\n  ci:\n    strategy:\n      matrix:\n        compiler: [clang-15, gcc]\n        os: [ubuntu-22.04]\n    runs-on: ${{ matrix.os }}\n    env:\n      CC: ${{ matrix.compiler }}\n      DISTRO: ${{ matrix.os }}\n    steps:\n    - name: 'Checkout'\n      uses: actions/checkout@v7\n    - name: 'Install toolchain'\n      if: ${{ (matrix.compiler == 'clang-15') }}\n      run: .github/workflows/install-clang.sh 15\n    - name: 'Install prerequisites'\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y \\\n          libdrm-dev \\\n          libva-dev \\\n          libegl-dev \\\n          meson\n    - name: 'Configure'\n      run: meson setup ./builddir --prefix=/usr -D werror=true\n    - name: 'Build'\n      run: meson compile -C ./builddir\n    - name: 'Install'\n      run: sudo meson install -C ./builddir\n",
+            "byteSize": 847
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

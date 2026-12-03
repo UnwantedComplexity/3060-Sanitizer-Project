@@ -1,0 +1,110 @@
+{
+  "repository": {
+    "id": "R_kgDOGJ-3-g",
+    "nameWithOwner": "robiot/xclicker",
+    "url": "https://github.com/robiot/xclicker",
+    "stargazerCount": 648,
+    "pushedAt": "2026-08-23T03:09:37Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "56ded5b2b77c3306b0402fe56d0bcb0aff39e9e0",
+        "tree": {
+          "oid": "fd212616daa428f66a205d015df9bd4192cb6f2a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "002975bd2cfb246fdeb821d6b2c1559448b84560"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0122b97510d1d6a3b3e7e342fd8a1c246d1a09e0"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "087833842325596218c345af9743cb0658fa6543"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "a53ddb78248e8006102e54273277ecc5bf6c4b0e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "302468a26e4266794d0b07bd1631ac45b1d79b21"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "68dcb4836e428b544a01c7b817de42adfb1f2706"
+        },
+        {
+          "name": "img",
+          "type": "tree",
+          "oid": "47ca813599017d8cc28ead4a184b40a965d31a78"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "1721554b4bf17512f3bafc6e7835c9d5686efe81"
+        },
+        {
+          "name": "pkg",
+          "type": "tree",
+          "oid": "f430a44236800bb797dd7ae254ddcce0f7858db2"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "6b73923dbd51873b49064cf5335bfc25669dbf1c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "docker.yml",
+          "type": "blob",
+          "oid": "e993548c5e77aaacdbf32721b6f9b554a0370524",
+          "object": {
+            "text": "name: Publish Docker image\n\non:\n  push:\n    paths:\n      - Dockerfile\n    branches:\n       - master\n\njobs:\n  push_to_registry:\n    name: Push Docker image to Docker Hub\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out the repo\n        uses: actions/checkout@v2\n\n      - name: Log in to Docker Hub\n        uses: docker/login-action@v1\n        with:\n          username: ${{ secrets.DOCKER_USERNAME }}\n          password: ${{ secrets.DOCKER_PASSWORD }}\n\n      - name: Build and push Docker image\n        uses: docker/build-push-action@v2\n        with:\n          context: .\n          push: true\n          tags: robiot/xclicker:latest\n",
+            "byteSize": 643
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "ec6a4ca7eb554a736c9d2a5b54e37adc6dec0a41",
+          "object": {
+            "text": "on:\n  push:\n    tags:\n      - \"v*\"\n\nname: Create Release\n\njobs:\n  amd64_build:\n    name: Setup and Build for amd64\n    runs-on: ubuntu-latest\n    container: robiot/xclicker\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v2\n\n      - name: Build x64\n        run: |\n          mkdir -p outputs\n\n          make deb TARGET_ARCH=amd64\n          cp pkg/deb/*.deb outputs/\n\n          make appimg TARGET_ARCH=amd64\n          cp pkg/AppImage/*.AppImage outputs/\n\n      - uses: actions/upload-artifact@v3\n        with:\n          name: output-artifact\n          path: outputs\n\n  build:\n    name: Build for ARM and Create Release\n    runs-on: ubuntu-latest\n    needs: amd64_build\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v2\n\n      - uses: actions/download-artifact@v3\n        with:\n          name: output-artifact\n          path: outputs\n\n      - name: Build ARM\n        uses: uraimo/run-on-arch-action@v2.1.1\n        with:\n          arch: armv7\n          distro: ubuntu18.04\n\n          githubToken: ${{ github.token }}\n\n          dockerRunArgs: |\n            --volume \"${PWD}/outputs:${PWD}/outputs\"\n\n          install: |\n            apt-get update -y\n            apt-get install -y meson pkg-config gtk+-3.0 libx11-dev libxi-dev libxtst-dev \\\n              python3-pip python3-setuptools patchelf desktop-file-utils libgdk-pixbuf2.0-dev fakeroot strace wget \\\n              build-essential manpages-dev software-properties-common\n\n            add-apt-repository ppa:ubuntu-toolchain-r/test -y\n            apt-get install -y gcc-11\n            update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-11 30\n\n            wget https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-armhf.AppImage -O /opt/appimagetool\n            cd /opt/; chmod +x appimagetool; sed -i 's|AI\\x02|\\x00\\x00\\x00|' appimagetool; ./appimagetool --appimage-extract\n            mv /opt/squashfs-root /opt/appimagetool.AppDir\n            ln -s /opt/appimagetool.AppDir/AppRun /usr/local/bin/appimagetool\n\n          run: |\n            make deb TARGET_ARCH=armhf\n            cp pkg/deb/*.deb outputs/\n\n            make appimg TARGET_ARCH=armhf\n            cp pkg/AppImage/*.AppImage outputs/\n\n      # Lots of repeated stuff, but well :\\\n      - name: Build aarch64\n        uses: uraimo/run-on-arch-action@v2.1.1\n        with:\n          arch: aarch64\n          distro: ubuntu18.04\n\n          githubToken: ${{ github.token }}\n\n          dockerRunArgs: |\n            --volume \"${PWD}/outputs:${PWD}/outputs\"\n\n          install: |\n            apt-get update -y\n            apt-get install -y meson pkg-config gtk+-3.0 libx11-dev libxi-dev libxtst-dev \\\n              python3-pip python3-setuptools patchelf desktop-file-utils libgdk-pixbuf2.0-dev fakeroot strace wget \\\n              build-essential manpages-dev software-properties-common\n\n            add-apt-repository ppa:ubuntu-toolchain-r/test -y\n            apt-get install -y gcc-11\n            update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-11 30\n\n            wget https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-aarch64.AppImage -O /opt/appimagetool\n            cd /opt/; chmod +x appimagetool; sed -i 's|AI\\x02|\\x00\\x00\\x00|' appimagetool; ./appimagetool --appimage-extract\n            mv /opt/squashfs-root /opt/appimagetool.AppDir\n            ln -s /opt/appimagetool.AppDir/AppRun /usr/local/bin/appimagetool\n\n          run: |\n            rm -rf build/\n            make deb TARGET_ARCH=arm64\n            cp pkg/deb/*.deb outputs/\n\n            make appimg TARGET_ARCH=arm64\n            cp pkg/AppImage/*.AppImage outputs/\n\n      - name: Create Release\n        uses: softprops/action-gh-release@v0.1.14\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          generate_release_notes: true\n          draft: false\n          prerelease: false\n          files: |\n            outputs/*\n",
+            "byteSize": 3958
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

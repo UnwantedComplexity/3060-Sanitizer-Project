@@ -1,0 +1,77 @@
+{
+  "repository": {
+    "id": "R_kgDONitDXQ",
+    "nameWithOwner": "AncientJames/multivox",
+    "url": "https://github.com/AncientJames/multivox",
+    "stargazerCount": 724,
+    "pushedAt": "2026-10-04T03:59:03Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a2971aaad43c0ccb506e81f0aee4f9c00278d8e7",
+        "tree": {
+          "oid": "5aeda5dbaa7019c8132d8ea1fd2b121fdf26a9fd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "80de6b8e169d9ad90e3b3a68ac580664685f9802"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "c034bae2e9b2059cbbe341f6337663deba282d33"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "22d3afce5eb6dc9a8921c45c6720c78e9a8a7416"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7819f8fcc1bc88ab456a3fe960b682ee1793f7ea"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "92b6bd859400c48e59c46360ae6730cbf53b241b"
+        },
+        {
+          "name": "models",
+          "type": "tree",
+          "oid": "49fed68fddef36d13d2cbc18690c52091620a7c0"
+        },
+        {
+          "name": "python",
+          "type": "tree",
+          "oid": "8d1f8725bff055f9e7981f8a9d972e4c24b98889"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "103abf2d12734085b9c30009303afc097fb56b13"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.5.0)\nproject(multivox VERSION 0.1.0 LANGUAGES C)\n\nset(CMAKE_C_STANDARD 11)\n\nSET(MULTIVOX_INSTALL_DIR $ENV{HOME}/Multivox)\nSET(CMAKE_INSTALL_PREFIX ${MULTIVOX_INSTALL_DIR})\n\nset(SRC_DIR ${CMAKE_SOURCE_DIR}/src)\nset(DRIVER_SRC_DIR ${SRC_DIR}/driver)\nset(PLATFORM_SRC_DIR ${SRC_DIR}/platform)\nset(MULTIVOX_SRC_DIR ${SRC_DIR}/multivox)\n\nset(BUILD_DIR ${CMAKE_BINARY_DIR})\n\n\nfunction(set_gadget GADGET_NAME)\n    set(HEADER_PATH \"${DRIVER_SRC_DIR}/gadgets/gadget_${GADGET_NAME}.h\")\n    set(OUTPUT_HEADER \"${BUILD_DIR}/generated/gadget.h\")\n    if(EXISTS ${HEADER_PATH})\n        message(STATUS \"Using gadget header: ${HEADER_PATH}\")\n        configure_file(${HEADER_PATH} ${OUTPUT_HEADER} COPYONLY)\n    else()\n        message(FATAL_ERROR \"Gadget header ${HEADER_PATH} does not exist.\")\n    endif()\nendfunction()\n\nset(MULTIVOX_GADGET \"vortex\" CACHE STRING \"Gadget-specific header file\")\nset_gadget(${MULTIVOX_GADGET})\n\n\ninclude_directories(\n    ${DRIVER_SRC_DIR}\n    ${PLATFORM_SRC_DIR}\n    ${BUILD_DIR}/generated\n)\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -DMATHC_USE_UNIONS -O3 -Wall\")\nset(CMAKE_C_FLAGS_DEBUG \"${CMAKE_C_FLAGS_DEBUG} -DMATHC_USE_UNIONS -Og -Wall\")\nset(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE} -DMATHC_USE_UNIONS -O3 -Wall\")\n\nfunction(add_cart cart_name cart_args)\n    install(CODE \"\n        if(NOT EXISTS \\\"${MULTIVOX_INSTALL_DIR}/carts/${cart_name}.mct\\\")\n            file(WRITE \\\"${MULTIVOX_INSTALL_DIR}/carts/${cart_name}.mct\\\" \\\"colour=#00EFFF\\n\\\")\n            file(APPEND \\\"${MULTIVOX_INSTALL_DIR}/carts/${cart_name}.mct\\\" \\\"command=${CMAKE_INSTALL_PREFIX}/bin/${cart_name}\\n\\\")\n            file(APPEND \\\"${MULTIVOX_INSTALL_DIR}/carts/${cart_name}.mct\\\" \\\"arguments=${cart_args}\\n\\\")\n        endif()\n    \")\nendfunction()\n\nfile(GLOB DRIVER_SRC ${DRIVER_SRC_DIR}/*.c)\nadd_executable(vortex\n    ${DRIVER_SRC}\n    ${PLATFORM_SRC_DIR}/mathc.c\n    ${PLATFORM_SRC_DIR}/input.c\n)\ntarget_link_libraries(vortex PRIVATE m rt pthread)\ninstall(TARGETS vortex)\n\nfile(GLOB PLATFORM_SRC ${PLATFORM_SRC_DIR}/*.c)\nadd_library(platform STATIC ${PLATFORM_SRC})\n\nfile(GLOB MULTIVOX_SRC ${MULTIVOX_SRC_DIR}/*.c)\nadd_executable(multivox\n    ${MULTIVOX_SRC}\n)\ntarget_link_libraries(multivox PRIVATE platform m)\ninstall(TARGETS multivox)\n\nfunction(add_toy toy)\n    if(EXISTS ${SRC_DIR}/toys/${toy}.c)\n        add_executable(${toy} ${SRC_DIR}/toys/${toy}.c)\n    else()\n        file(GLOB TOY_SRC \"${SRC_DIR}/toys/${toy}/*.c\")\n        add_executable(${toy} ${TOY_SRC})\n    endif()\n    target_link_libraries(${toy} PRIVATE platform m)\n    install(TARGETS ${toy})\n    add_cart(${toy} \"\")\nendfunction()\n\nadd_cart(viewer \"${MULTIVOX_INSTALL_DIR}/models/*.obj ${MULTIVOX_INSTALL_DIR}/images/*.png\")\n\nadd_toy(viewer)\nadd_toy(zander)\nadd_toy(eighty)\nadd_toy(tesseract)\nadd_toy(flight)\nadd_toy(fireworks)\n\n\ninstall(DIRECTORY ${CMAKE_SOURCE_DIR}/models/ DESTINATION ${MULTIVOX_INSTALL_DIR}/models)\ninstall(DIRECTORY ${CMAKE_SOURCE_DIR}/images/ DESTINATION ${MULTIVOX_INSTALL_DIR}/images FILES_MATCHING PATTERN \"*.png\")\n\n\nset(SIMULATOR_SRC_DIR ${SRC_DIR}/simulator)\nfile(GLOB VIRTEX_SRC ${SIMULATOR_SRC_DIR}/*.c)\n\nset(GLSL_DIRECTORY \"${SIMULATOR_SRC_DIR}\")\nfile(GLOB GLSL_FILES \"${GLSL_DIRECTORY}/*.glsl\")\n\nset(GLSL_HEADERS)\nforeach(GLSL_FILE ${GLSL_FILES})\n    get_filename_component(BASENAME \"${GLSL_FILE}\" NAME_WE)\n    set(GLSL_HEADER \"${BUILD_DIR}/generated/${BASENAME}_glsl.h\")\n\n    add_custom_command(\n        OUTPUT \"${GLSL_HEADER}\"\n        COMMAND ${CMAKE_COMMAND} -DINPUT_FILE=\"${GLSL_FILE}\" -DOUTPUT_FILE=\"${GLSL_HEADER}\" -P ${SIMULATOR_SRC_DIR}/glsl.cmake\n        DEPENDS \"${GLSL_FILE}\"\n        COMMENT \"Wrapping ${GLSL_FILE} to ${GLSL_HEADER}\"\n    )\n    \n    list(APPEND GLSL_HEADERS ${GLSL_HEADER})\nendforeach()\n\nadd_library(glsl_headers INTERFACE)\ntarget_sources(glsl_headers INTERFACE ${GLSL_HEADERS})\n\nadd_executable(virtex\n    ${VIRTEX_SRC}\n    ${DRIVER_SRC_DIR}/slicemap.c\n)\ntarget_link_libraries(virtex PRIVATE platform glsl_headers X11 EGL GLESv2 m)\n",
+      "byteSize": 3982
+    }
+  }
+}

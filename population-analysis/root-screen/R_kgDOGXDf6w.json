@@ -1,0 +1,102 @@
+{
+  "repository": {
+    "id": "R_kgDOGXDf6w",
+    "nameWithOwner": "Ferdi265/wl-mirror",
+    "url": "https://github.com/Ferdi265/wl-mirror",
+    "stargazerCount": 543,
+    "pushedAt": "2026-10-26T20:11:53Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "01e2fe2c570c32044c480f818fd8cbd00fadddbe",
+        "tree": {
+          "oid": "a392bd35e26bfd8891624da8ec6db85bdd79d76b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "edd9d60a7a9adb4c2900e43655805c0283cd7a66"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "ccbb23bfe588230aa0d5d21052e267270dd60512"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "9b6ed8fbc381e834ee0c454f92fee71fc9a3628b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e6bdfcbfcabbe3fe1e9d5427dc799339f17e0821"
+        },
+        {
+          "name": "deps",
+          "type": "tree",
+          "oid": "70bd87da3ba3aa0d53446847309277f35a35ed4a"
+        },
+        {
+          "name": "glsl",
+          "type": "tree",
+          "oid": "df7bb16447045b0f27459e52df3faa84b64d2b0c"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "42d1719e25ef5d1b782022f8754c5c803b215356"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "b0cf4e9ee1d3b0eeefe40382da627e887603a537"
+        },
+        {
+          "name": "proto",
+          "type": "tree",
+          "oid": "6b21e88b3741c027a01813963365cd056e0491d3"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "1ce0813c667112bb1b9f01a4d7aea4d35e179a62"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "082c09d5458508501249df7a2b43511667f30302"
+        },
+        {
+          "name": "version",
+          "type": "tree",
+          "oid": "677de65a3fb1c2070d34815226ce422520822c4f"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.18)\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n\nproject(wl-mirror C)\n\n# options\noption(INSTALL_EXAMPLE_SCRIPTS \"install wl-mirror example scripts\" OFF)\noption(INSTALL_DOCUMENTATION \"install wl-mirror manual pages\" OFF)\noption(WITH_LIBDECOR \"use libdecor for window decoration\" OFF)\noption(WITH_GBM \"use GBM and libdrm for dmabuf allocation\" OFF)\nset(FORCE_WAYLAND_SCANNER_PATH \"\" CACHE STRING \"provide a custom path for wayland-scanner\")\n\n# wayland protocols needed by wl-mirror\noption(FORCE_SYSTEM_WL_PROTOCOLS \"force use of system wayland-protocols\" OFF)\noption(FORCE_SYSTEM_WLR_PROTOCOLS \"force use of system wlr-protocols\" OFF)\nset(WL_PROTOCOL_DIR \"/usr/share/wayland-protocols\" CACHE STRING \"wayland-protocols directory\")\nset(WLR_PROTOCOL_DIR \"/usr/share/wlr-protocols\" CACHE STRING \"wlr-protocols directory\")\nset(PROTOCOLS\n    \"stable/xdg-shell/xdg-shell.xml\"\n    \"stable/viewporter/viewporter.xml\"\n    \"staging/fractional-scale/fractional-scale-v1.xml\"\n    \"staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml\"\n    \"staging/ext-image-capture-source/ext-image-capture-source-v1.xml\"\n    \"staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml\"\n    \"unstable/xdg-output/xdg-output-unstable-v1.xml\"\n    \"unstable/linux-dmabuf/linux-dmabuf-unstable-v1.xml\"\n    \"unstable/wlr-export-dmabuf-unstable-v1.xml\"\n    \"unstable/wlr-screencopy-unstable-v1.xml\"\n)\n\n# required dependencies\nadd_subdirectory(deps)\n\n# wayland protocol wrapper generation with wayland-scanner\nadd_subdirectory(proto)\n\n# shader file embedding\nadd_subdirectory(glsl)\n\n# version embedding\nadd_subdirectory(version)\n\n# manual pages\nadd_subdirectory(man)\nif (${BUILD_DOCUMENTATION})\n    build_scdoc_man_page(wl-mirror 1)\n    build_scdoc_man_page(wl-present 1)\nendif()\n\n# main target\nfile(GLOB_RECURSE sources CONFIGURE_DEPENDS src/*.c)\nadd_executable(wl-mirror ${sources})\ntarget_compile_options(wl-mirror PRIVATE -Wall -Wextra)\ntarget_include_directories(wl-mirror PRIVATE include/)\ntarget_link_libraries(wl-mirror PRIVATE deps protocols shaders version)\n\n# installation rules\ninclude(GNUInstallDirs)\n\ninstall(TARGETS wl-mirror DESTINATION \"${CMAKE_INSTALL_BINDIR}\")\nif (${INSTALL_EXAMPLE_SCRIPTS})\n    install(PROGRAMS scripts/wl-present DESTINATION \"${CMAKE_INSTALL_BINDIR}\")\nendif()\n\nif (${INSTALL_DOCUMENTATION})\n    install_scdoc_man_page(wl-mirror 1)\n    if (${INSTALL_EXAMPLE_SCRIPTS})\n        install_scdoc_man_page(wl-present 1)\n    endif()\nendif()\n",
+      "byteSize": 2475
+    }
+  }
+}

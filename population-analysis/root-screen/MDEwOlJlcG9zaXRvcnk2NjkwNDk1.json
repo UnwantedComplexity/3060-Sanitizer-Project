@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2NjkwNDk1",
+    "nameWithOwner": "cascremers/scyther",
+    "url": "https://github.com/cascremers/scyther",
+    "stargazerCount": 115,
+    "pushedAt": "2026-08-29T11:03:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "c7af6b64a0133b2380852a2f573164128bdd4e87",
+        "tree": {
+          "oid": "b9574e53ef4bdc81c3033a282001bbbdcb9c7af8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c69ff712aea8a3c93f785f30c6905e3efa258a66"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "17db9adbbe439666fdf02b6069192abb81338db3"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "4d2030672c81877b178046369b7b0d72f3cabefd"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "277badc061a2a3341021364fea9341d4972a92e8"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "cee2c118c62a1845fc70bd8446c2cd4ed2bf9b13"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "db182d9963018dc8c7dc8307f08ab86a7882f0fa"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b8d445333ed18e82934f654044c7b746326e1f51"
+        },
+        {
+          "name": "REPORTING.md",
+          "type": "blob",
+          "oid": "0856c863227f72ea57268b0b679dd06ce2646b2f"
+        },
+        {
+          "name": "commit-template",
+          "type": "blob",
+          "oid": "35cb02551bd78c99df9943945b5b5cad25d11fb1"
+        },
+        {
+          "name": "dist",
+          "type": "tree",
+          "oid": "32d84c1647c1d3ffde2452a84dbb518288225205"
+        },
+        {
+          "name": "gui",
+          "type": "tree",
+          "oid": "3425da4cf3f52ea95919bd95949f9b0849e911e3"
+        },
+        {
+          "name": "manual",
+          "type": "tree",
+          "oid": "25c00f6f5482fe57bef4d01fa1162e78eb073c60"
+        },
+        {
+          "name": "protocols",
+          "type": "blob",
+          "oid": "1f9ae57803abfbae3751b6cda5d3fbb72cb1228a"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "1c2d5f40cc50ba43dba1c753f8d96146f7441f00"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e0fc442d5d11c65ef3293e8aff27ac9c9b11d0c2"
+        },
+        {
+          "name": "testing",
+          "type": "tree",
+          "oid": "e9ff3fc6b55faae862763d2487d9b25fb1bf08b9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "0fc97949db28ec46e5ffc6aa01e089308decb9bc",
+          "object": {
+            "text": "name: Build Scyther Binaries\n\non:\n  push:\n    tags:\n      - 'v*'\n      - 'test-*'\n  pull_request:\n    branches:\n      - master\n      - main\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: 'Git tag to build (leave empty for current commit)'\n        required: false\n        type: string\n\npermissions:\n  contents: write\n\njobs:\n  build-linux:\n    name: Build Linux & Windows\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0  # Full history for git describe\n      \n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y cmake build-essential flex bison gcc-multilib mingw-w64 python3-minimal\n      \n      - name: Generate version info\n        run: cd src && python3 describe-version.py\n      \n      - name: Build Linux binary\n        run: |\n          cd src\n          ./build.sh --platform=linux\n          ls -lh scyther-linux\n      \n      - name: Build Windows binary (cross-compile)\n        run: |\n          cd src\n          ./build.sh --platform=windows\n          ls -lh scyther-w32.exe\n      \n      - name: Verify binaries exist in gui/Scyther\n        run: |\n          ls -lh gui/Scyther/scyther-linux\n          ls -lh gui/Scyther/scyther-w32.exe\n      \n      - name: Upload Linux binary\n        uses: actions/upload-artifact@v4\n        with:\n          name: scyther-linux\n          path: gui/Scyther/scyther-linux\n          retention-days: 7\n      \n      - name: Upload Windows binary\n        uses: actions/upload-artifact@v4\n        with:\n          name: scyther-windows\n          path: gui/Scyther/scyther-w32.exe\n          retention-days: 7\n\n  build-macos-intel:\n    name: Build macOS Intel\n    runs-on: macos-14  # ARM runner, cross-compile for Intel\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      \n      - name: Install dependencies\n        run: |\n          brew install cmake flex bison\n          python3 --version\n      \n      - name: Generate version info\n        run: cd src && python3 describe-version.py\n      \n      - name: Build macOS Intel binary\n        run: |\n          cd src\n          ./build.sh --platform=macos-intel\n          ls -lh scyther-mac\n      \n      - name: Verify binary exists in gui/Scyther\n        run: ls -lh gui/Scyther/scyther-mac\n      \n      - name: Upload macOS Intel binary\n        uses: actions/upload-artifact@v4\n        with:\n          name: scyther-macos-intel\n          path: gui/Scyther/scyther-mac\n          retention-days: 7\n\n  build-macos-arm:\n    name: Build macOS ARM\n    runs-on: macos-latest  # ARM (M1/M2) runner\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      \n      - name: Install dependencies\n        run: |\n          brew install cmake flex bison\n          python3 --version\n      \n      - name: Generate version info\n        run: cd src && python3 describe-version.py\n      \n      - name: Build macOS ARM binary\n        run: |\n          cd src\n          ./build.sh --platform=macos-arm\n      \n      - name: Verify binary exists in gui/Scyther\n        run: ls -lh gui/Scyther/scyther-mac\n      \n      - name: Upload macOS ARM binary\n        uses: actions/upload-artifact@v4\n        with:\n          name: scyther-macos-arm\n          path: gui/Scyther/scyther-mac\n          retention-days: 7\n\n  create-release:\n    name: Create Release Packages\n    needs: [build-linux, build-macos-intel, build-macos-arm]\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      \n      - name: Get version tag\n        id: version\n        run: |\n          if [ -n \"${{ github.event.inputs.tag }}\" ]; then\n            echo \"tag=${{ github.event.inputs.tag }}\" >> $GITHUB_OUTPUT\n          elif [[ $GITHUB_REF == refs/tags/* ]]; then\n            echo \"tag=${GITHUB_REF#refs/tags/}\" >> $GITHUB_OUTPUT\n          else\n            echo \"tag=$(git describe --tags --always)\" >> $GITHUB_OUTPUT\n          fi\n      \n      - name: Download all artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: artifacts\n      \n      - name: Verify artifacts\n        run: |\n          find artifacts -type f\n          ls -lh artifacts/*/scyther-*\n      \n      - name: Install packaging dependencies\n        run: sudo apt-get install -y zip python3-minimal\n      \n      - name: Create release packages\n        run: |\n          chmod +x .github/scripts/package-release.sh\n          .github/scripts/package-release.sh \"${{ steps.version.outputs.tag }}\"\n      \n      - name: List release packages\n        run: ls -lh scyther-*.{tgz,zip} || true\n      \n      - name: Create GitHub Release\n        if: startsWith(github.ref, 'refs/tags/')\n        uses: softprops/action-gh-release@v2\n        with:\n          files: |\n            scyther-linux-${{ steps.version.outputs.tag }}.tgz\n            scyther-macos-intel-${{ steps.version.outputs.tag }}.tgz\n            scyther-macos-arm-${{ steps.version.outputs.tag }}.tgz\n            scyther-w32-${{ steps.version.outputs.tag }}.zip\n          draft: true\n          generate_release_notes: true\n          body: |\n            Scyther ${{ steps.version.outputs.tag }} - Automated multi-platform build\n            \n            ## Downloads\n            \n            - **Linux**: `scyther-linux-${{ steps.version.outputs.tag }}.tgz`\n            - **macOS Intel**: `scyther-macos-intel-${{ steps.version.outputs.tag }}.tgz`\n            - **macOS ARM (M1/M2)**: `scyther-macos-arm-${{ steps.version.outputs.tag }}.tgz`\n            - **Windows**: `scyther-w32-${{ steps.version.outputs.tag }}.zip`\n            \n            Extract the archive for your platform and run `scyther-gui.py` to start the GUI.\n      \n      - name: Upload release packages as artifacts (for manual dispatch)\n        if: github.event_name == 'workflow_dispatch'\n        uses: actions/upload-artifact@v4\n        with:\n          name: release-packages\n          path: scyther-*.*\n          retention-days: 30\n",
+            "byteSize": 6149
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

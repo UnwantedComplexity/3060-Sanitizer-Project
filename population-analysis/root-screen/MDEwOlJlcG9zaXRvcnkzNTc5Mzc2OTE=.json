@@ -1,0 +1,161 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNTc5Mzc2OTE=",
+    "nameWithOwner": "laamaa/m8c",
+    "url": "https://github.com/laamaa/m8c",
+    "stargazerCount": 620,
+    "pushedAt": "2026-09-10T06:26:54Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "2f47f10fde57f01b85fee160faf7f82bdf4bf6ee",
+        "tree": {
+          "oid": "67d7c20954211fbf678e6192f095def48909ef73"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "8e38b147a73b16a4e26bbbb24a3d4e2d1e365419"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "34a893aae6f4a17510796ab7e2ecdea8b669e83f"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bf6e0fe4bae737b2bdddf80bc73558ba8e75d55e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8c083afba6009774b4c1cdb32bd78d20ffa87a5f"
+        },
+        {
+          "name": "AUDIOGUIDE.md",
+          "type": "blob",
+          "oid": "10267c7d548aea9c4cd5910298ca03154ccb86a9"
+        },
+        {
+          "name": "Android.mk",
+          "type": "blob",
+          "oid": "2621665ec636020f2e1c0da935cd7f2872983c20"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "43d3f2e49690c1338a91f54fe25232b7c2c1d515"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "2308eea62fceebf2367812135f37c9e6522231b4"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "8c8073d17aab33070673c0ce20bdfcba3774005f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c6114652c478d76675cdd70606c39499f05513da"
+        },
+        {
+          "name": "default.nix",
+          "type": "blob",
+          "oid": "f867d1d194f68670bfbc7e1dbae429cca3ab1db4"
+        },
+        {
+          "name": "flake.lock",
+          "type": "blob",
+          "oid": "d85324f9e6b78537c4e47761b69c634f85e16dd0"
+        },
+        {
+          "name": "flake.nix",
+          "type": "blob",
+          "oid": "ca4b41ccdea96f2c5571c77c8269de5152784067"
+        },
+        {
+          "name": "gamecontrollerdb.txt",
+          "type": "blob",
+          "oid": "680d90c3aa0b6c8c62763fcf4894fd79c84d3288"
+        },
+        {
+          "name": "package",
+          "type": "tree",
+          "oid": "17c331f538283f768b5bdf652d2c49fff22432dc"
+        },
+        {
+          "name": "shell.nix",
+          "type": "blob",
+          "oid": "9eb132a589d4c98b0227604c5d548f77acc954d4"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "fe9361ccad7a6deaa3012320a99809f7826431dd"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-macos.yml",
+          "type": "blob",
+          "oid": "e33616d89c19015d1e253f786f002bf6ff33cca9",
+          "object": {
+            "text": "name: m8c macOS builds\n\non:\n  push:\n  pull_request:\n  release:\n    types: [published]\n  workflow_dispatch:\n\njobs:\n  build-macos:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: m8c MacOS build (Intel)\n            runner: macos-15-intel\n            build_dir: build-intel\n            artifact_suffix: intel\n            cmake_arch: x86_64\n          - name: m8c MacOS build (Apple Silicon)\n            runner: macos-latest\n            build_dir: build-arm64\n            artifact_suffix: applesilicon\n            cmake_arch: arm64\n\n    name: ${{ matrix.name }}\n    runs-on: ${{ matrix.runner }}\n    env:\n      BUILD_DIR: ${{ matrix.build_dir }}\n\n    steps:\n      - name: Environment info\n        run: |\n          uname -m\n\n      - name: Install dependencies\n        run: brew install sdl3 libserialport\n\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Set current date as env variable\n        run: echo \"NOW=$(date +'%Y-%m-%d')\" >> $GITHUB_ENV\n\n      - name: Create Custom Keychain\n        id: createCustomKeychain\n        if: github.event_name == 'release'\n        env:\n          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}\n        run: |\n          security create-keychain -p \"$KEYCHAIN_PASSWORD\" build.keychain\n          security list-keychains -s build.keychain\n          security default-keychain -s build.keychain\n          security unlock-keychain -p \"$KEYCHAIN_PASSWORD\" build.keychain\n          security set-keychain-settings build.keychain\n\n      - name: Import Apple Developer Certificate\n        id: importAppleCertificate\n        if: github.event_name == 'release'\n        env:\n          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}\n          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}\n        run: |\n          echo \"${{ secrets.MACOS_CERTIFICATE }}\" | base64 --decode > developer_cert.p12\n          security import developer_cert.p12 -P \"$CERTIFICATE_PASSWORD\" -T /usr/bin/codesign\n          security set-key-partition-list -S apple-tool:,apple: -s -k \"$KEYCHAIN_PASSWORD\" build.keychain\n\n      - name: Configure m8c\n        id: configureApplication\n        env:\n          CODESIGN_CERT_NAME: ${{ secrets.MACOS_CODE_SIGN_IDENTITY }}\n        run: |\n          mkdir -p \"${{ env.BUILD_DIR }}\"\n          pushd \"${{ env.BUILD_DIR }}\"\n          cmake .. -DCMAKE_BUILD_TYPE=Release -DCODESIGN_CERT_NAME=\"$CODESIGN_CERT_NAME\"\n          popd\n\n      - name: Build and package m8c\n        id: buildApplication\n        continue-on-error: true\n        env:\n          CMAKE_INSTALL_PREFIX: build_output\n        run: |\n          pushd \"${{ env.BUILD_DIR }}\"\n          cpack -V .\n          popd\n\n      - name: View debug log if compilation fails\n        if: failure() && steps.buildApplication.outcome == 'failure'\n        run: |\n          cat \"${{ github.workspace }}/${{ env.BUILD_DIR }}/_CPack_Packages/Darwin/DragNDrop/PreinstallOutput.log\" || true\n\n      - name: Notarize the App\n        id: notarizeApp\n        if: github.event_name == 'release'\n        env:\n          APPLE_ID: ${{ secrets.APPLE_ID }}\n          APPLE_PASSWORD: ${{ secrets.APP_SPECIFIC_PASSWORD }}\n          TEAM_ID: ${{ secrets.TEAM_ID }}\n        run: |\n          pushd \"${{ env.BUILD_DIR }}\"\n          APP_PATH=$(find package-output -maxdepth 1 -name \"m8c*.dmg\" | head -n 1)\n          xcrun notarytool submit \\\n            --apple-id \"$APPLE_ID\" \\\n            --team-id \"$TEAM_ID\" \\\n            --password \"$APPLE_PASSWORD\" \\\n            --wait \\\n            \"$APP_PATH\"\n          xcrun stapler staple \"$APP_PATH\"\n          popd\n\n      - name: Verify Stapling\n        id: verifyStapling\n        if: github.event_name == 'release'\n        run: |\n          APP_PATH=$(find \"${{ env.BUILD_DIR }}/package-output\" -maxdepth 1 -name \"m8c*.dmg\" | head -n 1)\n          echo \"Verifying stapling on $APP_PATH\"\n          xcrun stapler validate \"$APP_PATH\"\n\n      - name: Delete Custom Keychain\n        id: deleteCustomKeychain\n        if: github.event_name == 'release' && steps.createCustomKeychain.outcome == 'success'\n        run: |\n          security delete-keychain build.keychain\n\n      - name: Copy package\n        run: |\n          APP_PATH=$(find \"${{ env.BUILD_DIR }}/package-output\" -maxdepth 1 -name \"m8c*.dmg\" | head -n 1)\n          mv \"$APP_PATH\" \"m8c-${{ env.NOW }}-macos-${{ matrix.artifact_suffix }}.dmg\"\n\n      - name: Upload DMG package\n        uses: actions/upload-artifact@v4\n        with:\n          name: m8c-${{ env.NOW }}-macos-${{ matrix.artifact_suffix }}\n          path: m8c-${{ env.NOW }}-macos-${{ matrix.artifact_suffix }}.dmg",
+            "byteSize": 4606
+          }
+        },
+        {
+          "name": "build-ubuntu.yml",
+          "type": "blob",
+          "oid": "e9911142319ae8964ed8b9ae75865bf5a0a1c998",
+          "object": {
+            "text": "name: m8c linux x64 build\n\nenv:\n  SDL_VERSION: 3.2.20\n  SDL_SHA256: \"467600ae090dd28616fa37369faf4e3143198ff1da37729b552137e47f751a67  SDL3-3.2.20.tar.gz\"\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\njobs:\n \n  build-linux:\n    runs-on: ubuntu-latest\n    name: linux-x86_64\n    steps:\n      - name: 'Install dependencies'\n        run: |\n          sudo apt-get update -y\n          sudo apt-get install -y --fix-missing build-essential libserialport-dev zip git make pkg-config cmake ninja-build gnome-desktop-testing libasound2-dev libpulse-dev libaudio-dev libjack-dev libsndio-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev libdbus-1-dev libibus-1.0-dev libudev-dev libpipewire-0.3-dev libwayland-dev libdecor-0-dev\n\n      - name: 'Checkout'\n        uses: actions/checkout@v4\n\n      - name: Set current date as env variable\n        run: echo \"NOW=$(date +'%Y-%m-%d')\" >> $GITHUB_ENV\n\n      - name: 'Cache SDL3 files'\n        id: cache-x86_64-sdl3-files\n        uses: actions/cache@v4\n        with:\n          path: 'SDL3-3.2.20'\n          key: linux-x86_64-sdl3-files\n\n      - name: 'Download SDL3 sources'\n        if: steps.cache-x86_64-sdl3-files.outputs.cache-hit != 'true'\n        run: |\n          (curl -O https://www.libsdl.org/release/SDL3-$SDL_VERSION.tar.gz || curl -O -L https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz)\n          if ! echo $SDL_SHA256 | sha256sum -c --status -; then echo \"SDL archive checksum failed\"; exit 1; fi\n          tar zxvf SDL3-$SDL_VERSION.tar.gz\n\n      - name: 'Build SDL3'\n        if: steps.cache-x86_64-sdl3-files.outputs.cache-hit != 'true'\n        run: |\n          pushd SDL3-$SDL_VERSION\n          mkdir build_x86_64\n          cmake -S . -B build_x86_64 -DCMAKE_BUILD_TYPE=Release\n          cmake --build build_x86_64\n          popd\n\n      - name: 'Install SDL3'\n        run: |\n          pushd SDL3-$SDL_VERSION\n          sudo cmake --install build_x86_64\n          popd\n\n      - name: 'Build binary'\n        run: |\n          make\n\n      - name: 'Upload artifact'\n        uses: actions/upload-artifact@v4\n        with:\n          name: m8c-${{ env.NOW }}-linux-x86_64\n          path: |\n            LICENSE\n            README.md\n            AUDIOGUIDE.md\n            m8c\n            gamecontrollerdb.txt\n          \n      - name: 'Build AppImage'\n        run: |\n          bash package/appimage/package.sh\n\n      - name: 'Upload artifact'\n        uses: actions/upload-artifact@v4\n        with:\n          name: m8c-${{ env.NOW }}-linux-x86_64.AppImage\n          path: |\n            m8c*.AppImage\n\n  build-linux-with-nix:\n    runs-on: ubuntu-latest\n    name: with-nix-linux-x86_64\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Set current date as env variable\n        run: echo \"NOW=$(date +'%Y-%m-%d')\" >> $GITHUB_ENV\n\n      - name: Set up Nix\n        uses: cachix/install-nix-action@v31\n        with:\n          nix_path: nixpkgs=channel:nixos-unstable\n\n      - name: 'Build binary'\n        run: nix-build\n\n      - name: 'Upload artifact'\n        uses: actions/upload-artifact@v4\n        with:\n          name: m8c-${{ env.NOW }}-with-nix-linux-x86_64\n          path: result\n",
+            "byteSize": 3339
+          }
+        },
+        {
+          "name": "build-windows.yml",
+          "type": "blob",
+          "oid": "c9b3b6ebffd1b8fb69fc948c88b70a70c8a8f1be",
+          "object": {
+            "text": "name: m8c win32/win64 build\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  build-win:\n    runs-on: windows-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { sys: mingw32, env: i686, win: win32 }\n          - { sys: mingw64, env: x86_64, win: win64 }\n    name: ${{ matrix.win }}\n    defaults:\n      run:\n        shell: msys2 {0}\n    env:\n      MINGW_ARCH: ${{ matrix.sys }}\n      SDL_VERSION: 3.2.20\n    steps:\n\n    - name: 'git config'\n      run: git config --global core.autocrlf input\n      shell: bash\n\n    - name: 'Checkout'\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 0\n\n    - name: 'Setup MSYS2'\n      uses: msys2/setup-msys2@v2\n      with:\n        msystem: ${{ matrix.sys }}\n        update: true\n        install: mingw-w64-${{ matrix.env }}-toolchain make mingw-w64-${{ matrix.env }}-cmake zip dos2unix autoconf automake-wrapper libtool make unzip\n\n    - name: 'Cache SDL3 files'\n      id: cache-sdl3-files\n      uses: actions/cache@v4\n      with:\n        path: 'SDL3-3.2.20'\n        key: win-sdl3-files-${{ matrix.sys }}\n\n    - name: 'Download SDL3 sources'\n      if: steps.cache-sdl3-files.outputs.cache-hit != 'true'\n      run: |\n        (curl https://www.libsdl.org/release/SDL3-$SDL_VERSION.tar.gz || curl -L https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz) | tar zxvf -\n\n    - name: 'Build and install SDL3'\n      if: steps.cache-sdl3-files.outputs.cache-hit != 'true'\n      run: |\n        pushd SDL3-$SDL_VERSION\n        mkdir build_${{ matrix.env }}\n        cmake -S . -B build_${{ matrix.env }} -DCMAKE_TOOLCHAIN_FILE=build-scripts/cmake-toolchain-mingw64-${{ matrix.env }}.cmake\n        cmake --build build_${{ matrix.env }} --parallel\n        popd\n\n    - name: 'Install SDL3'\n      run: |\n        pushd SDL3-$SDL_VERSION\n        cmake --install build_${{ matrix.env }} --prefix C:/Libraries\n        popd\n\n    - name: 'Cache libserialport files'\n      id: cache-libserialport-files\n      uses: actions/cache@v4\n      with:\n        path: 'libserialport-master'\n        key: win-libserialport-files-${{ matrix.sys }}\n\n    - name: 'Build libserialport manually'\n      if: steps.cache-libserialport-files.outputs.cache-hit != 'true'\n      run: |\n        wget https://github.com/sigrokproject/libserialport/archive/refs/heads/master.zip\n        unzip master.zip\n        pushd libserialport-master\n        ./autogen.sh\n        ./configure\n        make\n        popd\n\n    - name: 'Install libserialport'\n      run: |\n        pushd libserialport-master\n        make install\n        popd\n\n    - name: Set current date as env variable\n      run: echo \"NOW=$(date +'%Y-%m-%d')\" >> $GITHUB_ENV\n\n    - name: 'Build package'\n      run: |\n        cmake . -G Ninja -DCMAKE_PREFIX_PATH=C:/Libraries -DCMAKE_BUILD_TYPE=Release\n        cmake --build .\n        strip -g m8c.exe\n        if [ ${{ matrix.win }} == \"win32\" ]\n        then        \n          cp C:/Libraries/bin/SDL3.dll .\n          cp /mingw32/bin/libgcc_s_dw2-1.dll .\n          cp /mingw32/bin/libserialport-0.dll .\n          cp /mingw32/bin/libwinpthread-1.dll .\n        else\n          cp C:/Libraries/bin/SDL3.dll .\n          cp /mingw64/bin/libserialport-0.dll .\n        fi\n        unix2dos README.md LICENSE AUDIOGUIDE.md\n    - name: 'Upload artifact (win32)'\n      if: matrix.win == 'win32'\n      uses: actions/upload-artifact@v4\n      with:\n        name: m8c-${{ env.NOW }}-${{ matrix.win }}\n        path: |\n          m8c.exe\n          SDL3.dll\n          libserialport-0.dll\n          libgcc_s_dw2-1.dll\n          libwinpthread-1.dll\n          gamecontrollerdb.txt\n          LICENSE\n          README.md\n          AUDIOGUIDE.md\n    - name: 'Upload artifact (win64)'\n      if: matrix.win == 'win64'\n      uses: actions/upload-artifact@v4\n      with:\n        name: m8c-${{ env.NOW }}-${{ matrix.win }}\n        path: |\n          m8c.exe\n          SDL3.dll\n          libserialport-0.dll\n          gamecontrollerdb.txt\n          LICENSE\n          README.md\n          AUDIOGUIDE.md\n",
+            "byteSize": 4061
+          }
+        },
+        {
+          "name": "update-package-versions.yml",
+          "type": "blob",
+          "oid": "96c4f6c24dcf2c8c8696216047b73f696e759578",
+          "object": {
+            "text": "name: Update Version and Hash in flake.nix\n\non:\n  push:\n    tags:\n      - v2.*\n  workflow_dispatch:\n\njobs:\n  update-version:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          ref: ${{ github.event.push.head.ref }}\n\n      - name: Set up Nix\n        uses: cachix/install-nix-action@v22\n        with:\n          nix_path: nixpkgs=channel:nixos-unstable\n\n      - name: Find newest annotated tag\n        id: newest-tag\n        run: |\n          latest_annotated_tag=$(git describe --tags $(git rev-list --tags --max-count=1))\n          echo \"Newest annotated tag: $latest_annotated_tag\"\n          echo \"latest_annotated_tag=$latest_annotated_tag\" >> $GITHUB_OUTPUT\n\n      - name: Check if tag is valid version\n        id: valid-tag\n        run: |\n          latest_annotated_tag=\"${{ steps.newest-tag.outputs.latest_annotated_tag }}\"\n          echo \"Passed value: $latest_annotated_tag\"\n          if [[ $latest_annotated_tag =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then\n            echo \"Valid tag format\"\n            echo \"valid=true\" >> $GITHUB_OUTPUT\n          else\n            echo \"Invalid tag format\"\n            echo \"valid=false\" >> $GITHUB_OUTPUT\n          fi\n\n      - name: Update version in flake.nix and rpm spec\n        if: steps.valid-tag.outputs.valid\n        run: |\n          latest_annotated_tag=\"${{ steps.newest-tag.outputs.latest_annotated_tag }}\"\n          latest_annotated_tag_without_v=\"${latest_annotated_tag#v}\"  # Remove 'v' prefix\n          sed -i \"s/version = \\\".*\\\";/version = \\\"$latest_annotated_tag_without_v\\\";/\" flake.nix\n          new_hash=$(nix-prefetch-url --unpack --type sha256 \"https://github.com/laamaa/m8c/archive/v$latest_annotated_tag_without_v.tar.gz\")  # Use updated variable name\n          sed -i \"s/hash = \\\".*\\\";/hash = \\\"sha256:$new_hash\\\";/\" flake.nix\n          sed -i \"s/^Version:.*$/Version:        $latest_annotated_tag_without_v/\" package/rpm/m8c.spec\n          git config user.email \"github-actions@github.com\"\n          git config user.name \"GitHub Actions\"\n          git commit -am \"Update package versions to $latest_annotated_tag_without_v\"\n          git push origin HEAD:main\n",
+            "byteSize": 2221
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\n\nproject(m8c LANGUAGES C VERSION 2.2.4)\n\nset(APP_NAME m8c)\n\noption(USE_LIBSERIALPORT \"Use libserialport as a backend\" OFF)\noption(USE_LIBUSB \"Use libusb as a backend\" OFF)\noption(USE_RTMIDI \"Use RtMidi as a backend\" OFF)\n\n# Enable USE_LIBSERIALPORT by default if neither USE_LIBUSB nor USE_RTMIDI are defined\nif (NOT USE_LIBUSB AND NOT USE_RTMIDI)\n    message(STATUS \"Neither USE_LIBUSB nor USE_RTMIDI are enabled. Enabling USE_LIBSERIALPORT by default.\")\n    set(USE_LIBSERIALPORT ON)\nendif ()\n\n\nfile(GLOB m8c_SRC \"src/*.h\" \"src/*.c\" \"src/backends/*.h\" \"src/backends/*.c\" \"src/fonts/*.h\" \"src/fonts/*.c\")\n\nset(MACOS_CONTENTS \"${CMAKE_CURRENT_SOURCE_DIR}/package/macos/m8c.app/Contents\")\nset(MACOS_ENTITLEMENTS_FILE \"${CMAKE_CURRENT_SOURCE_DIR}/package/macos/Entitlements.plist\")\n\nset(APP_ICON ${MACOS_CONTENTS}/Resources/m8c.icns)\nset_source_files_properties(${APP_ICON} PROPERTIES\n        MACOSX_PACKAGE_LOCATION \"Resources\")\n\nif (APPLE)\n    add_executable(${APP_NAME} MACOSX_BUNDLE ${APP_ICON} ${m8c_SRC})\nelseif (WIN32)\n    add_executable(${APP_NAME} WIN32 ${m8c_SRC})\nelse ()\n    add_executable(${APP_NAME} ${m8c_SRC})\nendif ()\n\nfind_package(PkgConfig REQUIRED)\nfind_package(SDL3 REQUIRED CONFIG REQUIRED COMPONENTS SDL3)\n\npkg_check_modules(SDL3 REQUIRED sdl3)\n\ntarget_link_options(${APP_NAME} PRIVATE ${SDL3_LDFLAGS})\ntarget_include_directories(${APP_NAME} PRIVATE ${SDL3_INCLUDE_DIRS})\ntarget_compile_options(${APP_NAME} PRIVATE ${SDL3_CFLAGS_OTHER})\n\nif (USE_LIBSERIALPORT)\n    pkg_check_modules(LIBSERIALPORT REQUIRED libserialport)\n    target_link_options(${APP_NAME} PRIVATE ${LIBSERIALPORT_LDFLAGS})\n    target_include_directories(${APP_NAME} PRIVATE ${LIBSERIALPORT_INCLUDE_DIRS})\n    target_compile_options(${APP_NAME} PRIVATE ${LIBSERIALPORT_CFLAGS_OTHER})\n    target_compile_definitions(${APP_NAME} PRIVATE USE_LIBSERIALPORT)\nendif ()\n\nif (USE_LIBUSB)\n    pkg_check_modules(LIBUSB REQUIRED libusb-1.0)\n    target_link_options(${APP_NAME} PRIVATE ${LIBUSB_LDFLAGS})\n    target_include_directories(${APP_NAME} PRIVATE ${LIBUSB_INCLUDE_DIRS})\n    target_compile_options(${APP_NAME} PRIVATE ${LIBUSB_CFLAGS_OTHER})\n    target_compile_definitions(${APP_NAME} PRIVATE USE_LIBUSB)\nendif ()\n\nif (USE_RTMIDI)\n    pkg_check_modules(RTMIDI REQUIRED rtmidi)\n    target_link_options(${APP_NAME} PRIVATE ${RTMIDI_LDFLAGS})\n    target_include_directories(${APP_NAME} PRIVATE ${RTMIDI_INCLUDE_DIRS})\n    target_compile_options(${APP_NAME} PRIVATE ${RTMIDI_CFLAGS_OTHER})\n    target_compile_definitions(${APP_NAME} PRIVATE USE_RTMIDI)\nendif ()\n\nif (WIN32)\n    target_link_libraries(${APP_NAME} ${SDL3_LIBRARIES} ${LIBSERIALPORT_LIBRARIES})\nendif ()\n\nif (APPLE)\n    # Destination paths below are relative to ${CMAKE_INSTALL_PREFIX}\n    install(TARGETS ${APP_NAME}\n            BUNDLE DESTINATION . COMPONENT Runtime\n            RUNTIME DESTINATION bin COMPONENT Runtime\n    )\n\n    set(CODESIGN_CERT_NAME \"\" CACHE STRING \"The developer ID cert name for codesign\")\n\n    set_target_properties(${APP_NAME} PROPERTIES\n            MACOSX_BUNDLE TRUE\n            MACOSX_BUNDLE_INFO_PLIST \"${CMAKE_CURRENT_SOURCE_DIR}/package/macos/m8c.app/Contents/Info.plist\"\n            MACOSX_BUNDLE_BUNDLE_NAME \"m8c\"\n            MACOSX_BUNDLE_COPYRIGHT \"Copyright \u00a9 2025 laamaa. All rights reserved.\"\n            MACOSX_BUNDLE_GUI_IDENTIFIER \"fi.laamaa.m8c\"\n            MACOSX_BUNDLE_BUNDLE_VERSION \"${PROJECT_VERSION}\"\n            MACOSX_BUNDLE_SHORT_VERSION_STRING \"${PROJECT_VERSION}\"\n            MACOSX_BUNDLE_ICON_FILE \"m8c.icns\"\n    )\n\n    set(APPS \"\\${CMAKE_INSTALL_PREFIX}/${APP_NAME}.app\")\n\n    if(CODESIGN_CERT_NAME)\n        # Use the specified certificate\n        install(CODE \"include(BundleUtilities)\n        fixup_bundle(\\\"${APPS}\\\" \\\"\\\" \\\"\\\")\n        execute_process(COMMAND codesign --force --options runtime --deep --entitlements ../package/macos/Entitlements.plist --sign \\\"${CODESIGN_CERT_NAME}\\\" --timestamp  \\${CMAKE_INSTALL_PREFIX}/${APP_NAME}.app)\")\n    else()\n        # Use ad-hoc signing (self-signed) when no certificate is specified\n        install(CODE \"include(BundleUtilities)\n        fixup_bundle(\\\"${APPS}\\\" \\\"\\\" \\\"\\\")\n        execute_process(COMMAND codesign --force --options runtime --deep --entitlements ../package/macos/Entitlements.plist --sign - --timestamp  \\${CMAKE_INSTALL_PREFIX}/${APP_NAME}.app)\")\n    endif()\n\n    set(CPACK_PACKAGE_NAME \"m8c\")\n    set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})\n    set(CPACK_PACKAGE_DIRECTORY \"package-output\")\n    set(CPACK_GENERATOR \"DragNDrop\")\n    include(CPack)\nelseif (UNIX)\n    install(TARGETS ${APP_NAME})\n    install(DIRECTORY package/share/applications DESTINATION share/)\n    install(DIRECTORY package/share/icons DESTINATION share/)\n    install(FILES AUDIOGUIDE.md README.md LICENSE DESTINATION share/doc/${APP_NAME})\n    install(FILES gamecontrollerdb.txt DESTINATION bin/)\nendif ()\n",
+      "byteSize": 4889
+    }
+  }
+}

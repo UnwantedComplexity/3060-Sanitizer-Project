@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "R_kgDOVF57UA",
+    "nameWithOwner": "d2r-mobile/d2r-mobile",
+    "url": "https://github.com/d2r-mobile/d2r-mobile",
+    "stargazerCount": 398,
+    "pushedAt": "2026-11-06T09:36:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "209dcd667fe937d23a153c88fd8fff97bdadc242",
+        "tree": {
+          "oid": "3d48ac32bd5209282e527cebccdc61c8f6b5f804"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".agents",
+          "type": "tree",
+          "oid": "5ef766a39d14b13b28ac4c34ea7a4b97f6f7ab31"
+        },
+        {
+          "name": ".claude",
+          "type": "tree",
+          "oid": "5ef766a39d14b13b28ac4c34ea7a4b97f6f7ab31"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "fbd67fcd69a3b68624bd9d489f086bc21c8ff4c7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4a4162111802571d93742ddc6b466daaf878ad86"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "a3e694545db39da03ad3ec42d76d342f46ab4d46"
+        },
+        {
+          "name": "CONTRIBUTING.zh-CN.md",
+          "type": "blob",
+          "oid": "41e1fac15c2318dbc5f29ad2a1c34c43904829d4"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e98c7620fff706c032c62d120eef265c4d9ee408"
+        },
+        {
+          "name": "README.es.md",
+          "type": "blob",
+          "oid": "32db3b8a0e2a4c17fcd8e7f527549eaaea77098d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "31e07d7f0dfb603cc2d3fe2fe97982758264dae9"
+        },
+        {
+          "name": "README.zh-CN.md",
+          "type": "blob",
+          "oid": "c5081d0eaed7b51bd2ab9e24ecba67277dd249e1"
+        },
+        {
+          "name": "ci",
+          "type": "tree",
+          "oid": "d3b9de24d1bf6423d09b7b10fd33202a7311677c"
+        },
+        {
+          "name": "dm",
+          "type": "tree",
+          "oid": "3855528b53882f33e02a7c0d9575a9ac31db71e0"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "3079f2d055be0e6fcee8ef6b6ccd3cb927ab313b"
+        },
+        {
+          "name": "setup.sh",
+          "type": "blob",
+          "oid": "1bd28ffd0613590708b4397552bb21cc67251c1b"
+        },
+        {
+          "name": "skills",
+          "type": "tree",
+          "oid": "e4cc62341c8bffc6b78316c647615741b321a056"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "6675bee9326e14cf6c3d043a6c74af53e51310bc",
+          "object": {
+            "text": "name: game-free-ci\n\non:\n  pull_request:\n  push:\n    branches: [main, dev]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  ci-metadata:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2\n      - name: Owned metadata and failure checks\n        run: |\n          bash ci/tests/test-ndk-stub.sh\n          bash ci/tests/test-ci-failures.sh\n          bash ci/tests/test-elf-pages.sh\n          bash ci/tests/test-java-ci-sdk-branch.sh\n          python3 dm/android/tests/build_reuse_test.py\n\n  java-boundary:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2\n      - name: Require JDK and Android API 35 platform jar\n        env:\n          DM_CI_WORK: ${{ runner.temp }}/dm-ci\n        run: |\n          set -euo pipefail\n          command -v javac >/dev/null 2>&1 || { echo \"javac missing on the runner\" >&2; exit 1; }\n          bash ci/scripts/android-platform.sh\n          sdk=\"${DM_ANDROID_SDK_ROOT:-${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}}\"\n          test -f \"$sdk/platforms/android-35/android.jar\"\n          echo \"ANDROID_SDK_ROOT=$sdk\" >> \"$GITHUB_ENV\"\n      - name: Required Java compile against real android.jar and focus host controls\n        env:\n          DM_CI_WORK: ${{ runner.temp }}/dm-ci\n          DM_JAVA_REQUIRE_ANDROID: \"1\"\n        run: bash ci/scripts/java-boundary.sh\n      - name: Upload sanitized Java evidence\n        if: always()\n        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3\n        with:\n          name: ci-java-boundary\n          path: ${{ runner.temp }}/dm-ci/artifacts/java-boundary.log\n          if-no-files-found: warn\n\n  host-x86_64:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 45\n    steps:\n      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2\n      - name: Cache pinned host dependencies\n        uses: actions/cache@0c907a75c2c80ebcb7f088228285e798b750cf8f # v4.2.1\n        with:\n          path: ${{ runner.temp }}/dm-ci/fetchcontent-x86_64\n          key: host-x86_64-${{ github.sha }}-${{ hashFiles('dm/android/dependencies.cmake','dm/android/CMakeLists.txt','dm/android/vulkan/CMakeLists.txt') }}\n      - name: Host build and CTest (x86_64)\n        env:\n          DM_CI_WORK: ${{ runner.temp }}/dm-ci\n        run: bash ci/scripts/ci.sh host\n      - name: Upload sanitized evidence\n        if: always()\n        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3\n        with:\n          name: ci-host-x86_64\n          path: |\n            ${{ runner.temp }}/dm-ci/artifacts/manifest.json\n            ${{ runner.temp }}/dm-ci/artifacts/host-ctest.log\n          if-no-files-found: warn\n\n  host-arm64:\n    runs-on: ubuntu-24.04-arm\n    timeout-minutes: 45\n    steps:\n      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2\n      - name: Cache pinned host dependencies\n        uses: actions/cache@0c907a75c2c80ebcb7f088228285e798b750cf8f # v4.2.1\n        with:\n          path: ${{ runner.temp }}/dm-ci/fetchcontent-aarch64\n          key: host-arm64-${{ github.sha }}-${{ hashFiles('dm/android/dependencies.cmake','dm/android/CMakeLists.txt','dm/android/vulkan/CMakeLists.txt') }}\n      - name: Host build and CTest (native arm64)\n        env:\n          DM_CI_WORK: ${{ runner.temp }}/dm-ci\n        run: bash ci/scripts/ci.sh host\n      - name: Upload sanitized evidence\n        if: always()\n        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3\n        with:\n          name: ci-host-arm64\n          path: |\n            ${{ runner.temp }}/dm-ci/artifacts/manifest.json\n            ${{ runner.temp }}/dm-ci/artifacts/host-ctest.log\n          if-no-files-found: warn\n\n  android-arm64-cross:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 45\n    steps:\n      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2\n      - name: Cache pinned Android NDK r29\n        uses: actions/cache@0c907a75c2c80ebcb7f088228285e798b750cf8f # v4.2.1\n        with:\n          path: ${{ runner.temp }}/dm-ci/android-ndk-r29\n          key: ndk-r29-linux-87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b\n      - name: Cross-build Android ARM64/API29\n        env:\n          DM_CI_WORK: ${{ runner.temp }}/dm-ci\n        run: |\n          ndk=$(bash ci/scripts/ndk-r29.sh)\n          export ANDROID_NDK_HOME=\"$ndk\"\n          bash ci/scripts/ci.sh android\n      - name: Upload sanitized evidence\n        if: always()\n        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3\n        with:\n          name: ci-android-arm64-cross\n          path: |\n            ${{ runner.temp }}/dm-ci/artifacts/manifest.json\n            ${{ runner.temp }}/dm-ci/artifacts/android-build.log\n            ${{ runner.temp }}/dm-ci/artifacts/elf-pages.json\n          if-no-files-found: warn\n",
+            "byteSize": 5032
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

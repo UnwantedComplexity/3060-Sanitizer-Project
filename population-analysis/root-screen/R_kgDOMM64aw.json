@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "R_kgDOMM64aw",
+    "nameWithOwner": "gkoh/pico-cec",
+    "url": "https://github.com/gkoh/pico-cec",
+    "stargazerCount": 120,
+    "pushedAt": "2026-07-26T02:19:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "8a5d4690461ae4f676f69511c51063b860789ff7",
+        "tree": {
+          "oid": "0ef78af0ce6f435c88c63786b355c28f500e4eab"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "e747460c1fbc4537da0b61db1ea18e3f632b3fd4"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "73b15e43302688438f3aaf1495036e8ed6f02c9c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "08819a1e9306fc81e28a27967d03d57e976841c0"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "6deea6e992ffdaa23e4b8a1f6e0a14b6fb6fc5af"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "7dc04a32235f71c6c8d64d6a50ecdbcca20bf413"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "e7086174261785402a3d241d0fe57041da3f279a"
+        },
+        {
+          "name": "FreeRTOS-Kernel",
+          "type": "commit",
+          "oid": "4f7299d6ea746b27a9dd19e87af568e34bd65b15"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "1295b1c720e6f12a04ea0281135a2ef391327744"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "36a6edcc501396a2a9159b6de9564952f08ac6ea"
+        },
+        {
+          "name": "crc",
+          "type": "tree",
+          "oid": "61c8c453c788c6efd6e1a4931e268149c3d3aa72"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "5f73ff06289b299ec288366cd5b9aafec87d0a95"
+        },
+        {
+          "name": "openscad",
+          "type": "tree",
+          "oid": "cdfbab166df3ed4cb6d1052f65b2beb9cf4d922d"
+        },
+        {
+          "name": "pico-sdk",
+          "type": "commit",
+          "oid": "a1438dff1d38bd9c65dbd693f0e5db4b9ae91779"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e1e6d294af7bb8af798172b1d192fb9d37e79506"
+        },
+        {
+          "name": "tcli",
+          "type": "commit",
+          "oid": "1d0fdc07e61257bb6f697efbcad4261a9d096aae"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "53178b524c6f772b442cbf86efae830a31ad207e",
+          "object": {
+            "text": "name: Pico-CEC Build\n\non:\n  push:\n    branches: [ \"main\" ]\n    tags:\n      - 'v*'\n  pull_request:\n    branches: [ \"main\" ]\n\nenv:\n  BUILD_TYPE: Release\n  RELEASE_ZIP: pico-cec-${{github.ref_name}}.zip\n\njobs:\n  format:\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v4\n\n    - name: Run clang-format style check\n      uses: jidicula/clang-format-action@v4.11.0\n      with:\n        clang-format-version: '17'\n        check-path: .\n        exclude-regex: '(crc\\/.+|FreeRTOS-Kernel\\/.+|pico-sdk\\/.+|tcli\\/.+)'\n\n  build:\n    needs: format\n    runs-on: ubuntu-latest\n\n    strategy:\n      fail-fast: false\n      matrix:\n        pico_board:\n          - seeed_xiao_rp2040\n          - seeed_xiao_rp2350\n          - waveshare_rp2040_zero\n          - vcc_gnd_yd_2040\n\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: 'true'\n\n    - name: Clone tinyusb\n      shell: bash\n      run: |\n        cd pico-sdk && git submodule update --init lib/tinyusb\n\n    - name: Install required packages\n      shell: bash\n      run: |\n        sudo apt update\n        sudo apt install --no-install-recommends -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib\n\n    - name: Configure CMake\n      run: cmake -B ${{github.workspace}}/${{matrix.pico_board}} -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DPICO_CEC_VERSION=${{github.ref_name}} -DPICO_BOARD=${{matrix.pico_board}}\n\n    - name: Build Pico-CEC\n      run: cmake --build ${{github.workspace}}/${{matrix.pico_board}} --config ${{env.BUILD_TYPE}} --parallel\n\n    - name: Upload release artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: pico-cec-${{matrix.pico_board}}-${{ github.run_id }}\n        path: |\n          ${{github.workspace}}/${{matrix.pico_board}}/pico-cec.uf2\n        if-no-files-found: error\n\n  build-stl:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: 'true'\n\n    - name: Install OpenSCAD\n      shell: bash\n      run: |\n        sudo apt update\n        sudo apt install --no-install-recommends -y openscad\n\n    - name: Export to STL\n      run: |\n        cd ${{github.workspace}}/openscad && make\n\n    - name: Upload STL release artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: pico-cec-stl-${{ github.run_id }}\n        path: |\n          ${{github.workspace}}/openscad/*.stl\n        if-no-files-found: error\n\n  success:\n    runs-on: ubuntu-latest\n    needs:\n      - build\n      - build-stl\n    steps:\n      - run: echo \"Success!\"\n\n  release:\n    needs: success\n    runs-on: ubuntu-latest\n    if: ${{ startsWith(github.ref, 'refs/tags/') }}\n\n    permissions:\n      contents: write\n\n    steps:\n    - name: Download release artifacts\n      uses: actions/download-artifact@v4\n      with:\n        merge-multiple: false\n\n    - name: Generate release hashes\n      run: |\n        ls -lR\n        mv pico-cec-seeed_xiao_rp2040-${{github.run_id}}/pico-cec.uf2 pico-cec-seeed_xiao_rp2040-${{github.ref_name}}.uf2\n        mv pico-cec-seeed_xiao_rp2350-${{github.run_id}}/pico-cec.uf2 pico-cec-seeed_xiao_rp2350-${{github.ref_name}}.uf2\n        mv pico-cec-stl-${{github.run_id}}/*.stl .\n        sha256sum pico-cec*.uf2 *.stl > sha256sum.txt\n\n    - name: Compress release assets\n      run: |\n        zip ${{env.RELEASE_ZIP}} pico-cec*.uf2 *.stl sha256sum.txt\n\n    - name: Release\n      uses: softprops/action-gh-release@v2\n      with:\n        files: |\n          ${{env.RELEASE_ZIP}}\n",
+            "byteSize": 3474
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.13)\n\nset(PROJECT pico-cec)\nset(BOARD \"pico_sdk\") # Configure TinyUSB use pico-sdk board configuration\nset(PICO_BOARD \"seeed_xiao_rp2040\" CACHE STRING \"Raspberry Pi Pico board type.\")\n\n#set(PICO_BOARD \"seeed_xiao_rp2350\" CACHE STRING \"Raspberry Pi Pico board type.\")\n#set(PICO_BOARD \"waveshare_rp2040_zero\" CACHE STRING \"Raspberry Pi Pico board type.\")\n#set(PICO_BOARD \"vcc_gnd_yd_2040\" CACHE STRING \"Raspberry Pi Pico board type.\")\n#set(PICO_BOARD \"pico\" CACHE STRING \"Raspberry Pi Pico board type.\")\n\nset(PICO_BOARD_HEADER_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include/boards)\n\n# Include pico-sdk and tinyusb (must be before project)\ninclude(pico-sdk/pico_sdk_init.cmake)\ninclude(pico-sdk/lib/tinyusb/hw/bsp/family_support.cmake)\nfamily_get_project_name(PROJECT ${PROJECT})\n\nproject(${PROJECT}\n  DESCRIPTION \"HDMI CEC to USB HID keyboard adapter.\"\n  LANGUAGES C CXX ASM)\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_CXX_STANDARD 17)\n\n# Include FreeRTOS kernel\nif(${PICO_PLATFORM} STREQUAL \"rp2040\")\nadd_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/FreeRTOS-Kernel/portable/ThirdParty/GCC/RP2040)\nelseif(${PICO_PLATFORM} STREQUAL \"rp2350-arm-s\")\nadd_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/FreeRTOS-Kernel/portable/ThirdParty/GCC/RP2350_ARM_NTZ)\nelse()\nmessage(FATAL_ERROR \"Unsupport Pico platform: ${PICO_PLATFORM}\")\nendif()\n\n# Include CRC library\nadd_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/crc)\n\n# Initialize the SDK\npico_sdk_init()\n\nadd_compile_options(-Wall -Werror)\n\nset(TCLI_SOURCE_DIR ${PROJECT_SOURCE_DIR}/tcli)\n\nadd_library(tcli STATIC\n  ${TCLI_SOURCE_DIR}/source/tcli.c\n  ${TCLI_SOURCE_DIR}/source/tclie.c)\n\ntarget_include_directories(tcli PUBLIC\n  ${TCLI_SOURCE_DIR}/include)\n\ntarget_compile_definitions(tcli PUBLIC\n  TCLI_COMPLETE=1\n  TCLIE_ENABLE_USERS=0\n  TCLIE_PATTERN_MATCH=1)\n\ntarget_compile_options(tcli PRIVATE\n  -Wno-stringop-truncation)\n\nadd_executable(${PROJECT}\n  src/blink.c\n  src/cec-config.c\n  src/cec-frame.c\n  src/cec-log.c\n  src/cec-task.c\n  src/cec-user.c\n  src/ddc.c\n  src/freertos_hook.c\n  src/main.c\n  src/nvs.c\n  src/usb-cdc.c\n  src/usb_descriptors.c\n  src/usb_hid.c\n  src/util.c\n  src/ws2812.c\n  src/ws2812.pio)\n\nfile(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/generated)\n\npico_generate_pio_header(${PROJECT} ${PROJECT_SOURCE_DIR}/src/ws2812.pio OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated)\n\ntarget_include_directories(${PROJECT} PRIVATE\n  ${PROJECT_SOURCE_DIR}/include\n  ${PROJECT_SOURCE_DIR}/include/tusb\n  ${CMAKE_CURRENT_BINARY_DIR}/generated)\n\nset(CEC_PIN \"3\" CACHE STRING \"GPIO pin for HDMI CEC.\")\nset(PICO_CEC_VERSION \"unknown\" CACHE STRING \"Pico-CEC version string.\")\nset(KEYMAP_DEFAULT \"KODI\" CACHE STRING \"Default keymap, specify KODI or MISTER.\")\nset(CEC_OSD_NAME \"Pico-CEC\" CACHE STRING \"OSD name for the CEC device (max 14 characters).\")\n\nset_source_files_properties(src/cec-frame.c PROPERTIES COMPILE_DEFINITIONS\n  \"CEC_PIN=${CEC_PIN}\")\n\nset_source_files_properties(src/usb-cdc.c PROPERTIES COMPILE_DEFINITIONS\n  \"PICO_CEC_VERSION=\\\"${PICO_CEC_VERSION}\\\"\")\n\nset_source_files_properties(src/nvs.c PROPERTIES COMPILE_DEFINITIONS\n  \"CEC_OSD_NAME=\\\"${CEC_OSD_NAME}\\\"\")\n\n# Undefine TinyUSB built-in OS, redefined in our tusb_config.h\ntarget_compile_options(${PROJECT} PRIVATE\n  -UCFG_TUSB_OS\n  -DKEYMAP_DEFAULT_${KEYMAP_DEFAULT}=1)\n\ntarget_link_libraries(${PROJECT}\n  crc\n  pico_stdlib\n  pico_unique_id\n  hardware_i2c\n  hardware_pio\n  tinyusb_device\n  tinyusb_board\n  FreeRTOS-Kernel\n  tcli)\n\npico_add_extra_outputs(${PROJECT})\npico_set_binary_type(${PROJECT} copy_to_ram)\npico_set_linker_script(${PROJECT} ${PROJECT_SOURCE_DIR}/src/memmap_ram_nvs_${PICO_PLATFORM}.ld)\n\n# disable stdio and uart\npico_enable_stdio_usb(${PROJECT} 0)\npico_enable_stdio_uart(${PROJECT} 0)\n",
+      "byteSize": 3734
+    }
+  }
+}

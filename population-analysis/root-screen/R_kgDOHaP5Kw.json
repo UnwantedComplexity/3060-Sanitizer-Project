@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "R_kgDOHaP5Kw",
+    "nameWithOwner": "mattiasgustavsson/yarnspin",
+    "url": "https://github.com/mattiasgustavsson/yarnspin",
+    "stargazerCount": 172,
+    "pushedAt": "2026-07-28T12:31:20Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "c3b10dcac8f1f5eb1a4b543b7fea26fdf7e7e1ee",
+        "tree": {
+          "oid": "0121c7ec560735fcee2b04bb6e14882a6c608b97"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e8e05f384f674a6dc85a47effb5e835c48a0227e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2eb4c7a5cbcad5c9780e4ce04d7f6d035b32520a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d324d9977098db02b0475d70a5d43175861f3a10"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "09a1e920a300aeba772850c190b01e36ccdb5c1c"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "af036dc579a6c6d7cdeff97211d04634fd33e414"
+        },
+        {
+          "name": "display",
+          "type": "tree",
+          "oid": "95bbdc28ff89bb12c93a56fa35bf3be0a92808b4"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "e0d4d8314022ae09121acb4f1c101d440561d4f6"
+        },
+        {
+          "name": "faces",
+          "type": "tree",
+          "oid": "f9f1c49e2f9c4de1fb32b0a484c3641b1d00a8fb"
+        },
+        {
+          "name": "fonts",
+          "type": "tree",
+          "oid": "3df8a9b23179328cee102efc214c0e7501fe6070"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "a3dcf644f673e5bbcbc2bfedd632df692e4063d6"
+        },
+        {
+          "name": "palettes",
+          "type": "tree",
+          "oid": "281ff4d695dd0669151c21591b69aed567dbeccb"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "59c6d32e4b513c53180a9600c214ef77170865c5"
+        },
+        {
+          "name": "sound",
+          "type": "tree",
+          "oid": "bd2eb31217522fbb3fc5e6a1f6308b74a4e8b9ea"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "5ea1db86821b222e7c86545949c3544347643569"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "2790d856f09c99e0201405aebf7994e9ef594f52",
+          "object": {
+            "text": "name: build\n\non: [push, pull_request, workflow_dispatch]\n\njobs:\n  build-windows-msvc:\n    runs-on: windows-latest \n    steps: \n      - uses: actions/checkout@v1 \n        # this runs vcvarsall for us, so we get the MSVC toolchain in PATH. \n      - uses: seanmiddleditch/gha-setup-vsdevenv@master \n      - name: build yarnspin \n        run: | \n          pushd build\n          rc /nologo yarnspin.rc\n          popd\n          cl source\\yarnspin.c build\\yarnspin.res /nologo /O2 /Ob2 /Oi /Ot /Oy /MT /GL /GF /D \"NDEBUG\" /Fe:yarnspin.exe /link /INCREMENTAL:NO /OPT:REF /OPT:ICF /LTCG /SUBSYSTEM:CONSOLE \n          cl source\\yarnspin.c build\\yarnspin.res /nologo /O2 /Ob2 /Oi /Ot /Oy /MT /GL /GF /D \"NDEBUG\" /D \"YARNSPIN_RUNTIME_ONLY\" /Fe:runtime.exe /link /INCREMENTAL:NO /OPT:REF /OPT:ICF /LTCG /SUBSYSTEM:WINDOWS\n  build-windows-msvc-cpp:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v1\n        # this runs vcvarsall for us, so we get the MSVC toolchain in PATH.\n      - uses: seanmiddleditch/gha-setup-vsdevenv@master\n      - name: build yarnspin\n        run: |\n          cl /Tp source/yarnspin.c\n  build-windows-tcc:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v1\n      - uses: robinraju/release-downloader@v1\n        with:\n          repository: \"mattiasgustavsson/tcc-build\"\n          tag: \"tcc64\"\n          fileName: \"tcc-0.9.27-win64-bin.zip\"\n      - name: extract tcc\n        run: 7z x tcc-0.9.27-win64-bin.zip\n      - name: build yarnspin\n        run: |\n          tcc/tcc source/yarnspin.c\n  build-macos:\n    runs-on: macOS-latest\n    steps:\n      - uses: actions/checkout@v1\n      - name: install dependencies\n        run: brew install sdl2 glew\n      - name: build yarnspin\n        run: |\n          clang -o yarnspin -O2 source/yarnspin.c `sdl2-config --libs --cflags` -lGLEW -framework OpenGL -lpthread -I$(brew --prefix glew)/include\n          clang -o runtime  -O2 -DYARNSPIN_RUNTIME_ONLY source/yarnspin.c `sdl2-config --libs --cflags` -lGLEW -framework OpenGL -lpthread -I$(brew --prefix glew)/include\n  build-macos-cpp:\n    runs-on: macOS-latest\n    steps:\n      - uses: actions/checkout@v1\n      - name: install dependencies\n        run: brew install sdl2 glew\n      - name: build yarnspin\n        run: |\n          clang++ source/yarnspin.c `sdl2-config --libs --cflags` -lGLEW -framework OpenGL -lpthread -I$(brew --prefix glew)/include\n  build-linux-gcc:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v1\n      - uses: robinraju/release-downloader@v1 \n        with: \n          repository: \"libsdl-org/SDL\" \n          tag: \"release-2.28.1\" \n          fileName: \"SDL2-2.28.1.tar.gz\" \n      - name: install dependencies\n        run: |\n          sudo apt-get update \n          sudo apt-get install -qq libglew-dev \n          sudo apt-get install -qq llvm \n          sudo apt-get install -qq lld \n          sudo apt-get install -qq binaryen\n          sudo apt-get install -qq libxext-dev \n          tar -xzvf SDL2-2.28.1.tar.gz\n      - name: build yarnspin\n        run: |\n          cd SDL2-2.28.1\n          ./configure --disable-shared --enable-static --prefix=$PWD/sdl2\n          make\n          make install\n          cd ..\n          gcc -o yarnspin -O2 source/yarnspin.c /usr/lib/x86_64-linux-gnu/libGLEW.a `$PWD/SDL2-2.28.1/sdl2/bin/sdl2-config --cflags` $PWD/SDL2-2.28.1/sdl2/lib/libSDL2.a -lGL -lm -lpthread \n          gcc -o runtime -O2 -DYARNSPIN_RUNTIME_ONLY source/yarnspin.c  /usr/lib/x86_64-linux-gnu/libGLEW.a `$PWD/SDL2-2.28.1/sdl2/bin/sdl2-config --cflags` $PWD/SDL2-2.28.1/sdl2/lib/libSDL2.a -lGL -lm -lpthread \n  build-wasm:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v1\n      - uses: robinraju/release-downloader@v1\n        with:\n          repository: \"mattiasgustavsson/dos-like\"\n          tag: \"wasm-env\"\n          fileName: \"dos-like-wasm-build-env-win.zip\"\n      - name: install dependencies\n        run: 7z x dos-like-wasm-build-env-win.zip\n      - name: build yarnspin\n        run: |          \n            wasm\\node wasm\\wajicup.js source/yarnspin.c yarnspin.html\n  build-wasm-macos:\n    runs-on: macOS-latest\n    steps:\n      - uses: actions/checkout@v1 \n      - uses: robinraju/release-downloader@v1 \n        with: \n          repository: \"mattiasgustavsson/dos-like\" \n          tag: \"wasm-env\" \n          fileName: \"dos-like-wasm-build-env-win.zip\" \n      - name: install dependencies \n        run: | \n          brew install llvm@15 binaryen\n          7z -y x dos-like-wasm-build-env-win.zip \n      - name: build yarnspin \n        run: | \n          export PATH=\"/opt/homebrew/opt/llvm@15/bin:$PATH\"\n          clang -cc1 -triple wasm32 -emit-obj -fcolor-diagnostics -Iwasm/ -D__WAJIC__ -isystem./wasm/system/include/libcxx -isystem./wasm/system/lib/libcxx/include -isystem./wasm/system/include/compat -isystem./wasm/system/include -isystem./wasm/system/include/libc -isystem./wasm/system/lib/libc/musl/include -isystem./wasm/system/lib/libc/musl/arch/emscripten -isystem./wasm/system/lib/libc/musl/arch/generic -mconstructor-aliases -fvisibility hidden -fno-threadsafe-statics -fno-common -fgnuc-version=4.2.1 -D__EMSCRIPTEN__ -D_LIBCPP_ABI_VERSION=2 -D_POSIX_C_SOURCE -DNDEBUG -Os -x c -std=c99 -o runtime.o source/yarnspin.c\n          wasm-ld -strip-all -gc-sections --no-entry -allow-undefined -export=__wasm_call_ctors -export=main -export=__original_main -export=__main_argc_argv -export=__main_void -export=malloc ./wasm/system/system.bc runtime.o -o runtime.wasm  \n          wasm-opt --asyncify runtime.wasm -o runtime.wasm\n          wasm-opt --legalize-js-interface --low-memory-unused --converge -Os runtime.wasm -o runtime.wasm\n  build-wasm-linux:\n    runs-on: ubuntu-latest\n    steps: \n      - uses: actions/checkout@v1 \n      - uses: robinraju/release-downloader@v1 \n        with: \n          repository: \"mattiasgustavsson/dos-like\" \n          tag: \"wasm-env\" \n          fileName: \"dos-like-wasm-build-env-win.zip\" \n      - name: install dependencies \n        run: | \n          sudo apt-get update \n          sudo apt-get install -qq clang-15\n          sudo apt-get install -qq llvm-15\n          sudo apt-get install -qq lld-15\n          sudo apt-get install -qq binaryen\n          7z -y x dos-like-wasm-build-env-win.zip \n      - name: build yarnspin \n        run: | \n          clang-15 -cc1 -triple wasm32 -emit-obj -fcolor-diagnostics -Iwasm/ -D__WAJIC__ -isystem./wasm/system/include/libcxx -isystem./wasm/system/lib/libcxx/include -isystem./wasm/system/include/compat -isystem./wasm/system/include -isystem./wasm/system/include/libc -isystem./wasm/system/lib/libc/musl/include -isystem./wasm/system/lib/libc/musl/arch/emscripten -isystem./wasm/system/lib/libc/musl/arch/generic -mconstructor-aliases -fvisibility hidden -fno-threadsafe-statics -fno-common -fgnuc-version=4.2.1 -D__EMSCRIPTEN__ -D_LIBCPP_ABI_VERSION=2 -D_POSIX_C_SOURCE -DNDEBUG -Os -x c -std=c99 -o runtime.o source/yarnspin.c\n          wasm-ld-15 -strip-all -gc-sections --no-entry -allow-undefined -export=__wasm_call_ctors -export=main -export=__original_main -export=__main_argc_argv -export=__main_void -export=malloc ./wasm/system/system.bc runtime.o -o runtime.wasm\n          wasm-opt --asyncify runtime.wasm -o runtime.wasm\n          wasm-opt --legalize-js-interface --low-memory-unused --converge -Os runtime.wasm -o runtime.wasm\n",
+            "byteSize": 7356
+          }
+        },
+        {
+          "name": "publish.yaml",
+          "type": "blob",
+          "oid": "85484d051df44296c89ea3ec42c905f670116109",
+          "object": {
+            "text": "name: publish\n \non:\n  release:\n    types: [published]\n    \npermissions:\n  contents: write\n  actions: write\n \njobs: \n  build-docs: \n    runs-on: ubuntu-latest\n    steps: \n      - uses: actions/checkout@v1 \n      - uses: robinraju/release-downloader@v1.7 \n        with: \n          repository: \"mattiasgustavsson/docgen\" \n          latest: true\n          fileName: \"docgen-linux.tar.gz\" \n      - name: build docs \n        run: | \n          tar -xzvf docgen-linux.tar.gz\n          ./docgen docs/yarnspin.md docs/yarnspin.html\n      - name: html to pdf\n        uses: LukaszLapaj/html-to-pdf-action@master\n        with:\n          htmlFile: ./docs/yarnspin.html\n          outputFile: ./yarnspin.pdf\n          pdfOptions: '{\"format\": \"A4\", \"margin\": {\"top\": \"10mm\", \"left\": \"10mm\", \"right\": \"10mm\", \"bottom\": \"10mm\"}}'\n      - name: upload artifact\n        uses: actions/upload-artifact@master\n        with:\n          name: yarnspin.pdf\n          path: ./yarnspin.pdf\n  publish-windows: \n    needs: build-docs\n    runs-on: windows-latest \n    steps: \n      - uses: actions/checkout@v1 \n        # this runs vcvarsall for us, so we get the MSVC toolchain in PATH. \n      - uses: seanmiddleditch/gha-setup-vsdevenv@master \n      - uses: robinraju/release-downloader@v1.7 \n        with: \n          repository: \"mattiasgustavsson/dos-like\" \n          tag: \"wasm-env\" \n          fileName: \"dos-like-wasm-build-env-win.zip\" \n      - uses: actions/download-artifact@master\n        with:\n          name: yarnspin.pdf\n          path: .\n      - name: install dependencies \n        run: 7z -y x dos-like-wasm-build-env-win.zip \n      - name: build yarnspin \n        run: | \n          pushd build\n          rc /nologo yarnspin.rc\n          popd\n          cl source\\yarnspin.c build\\yarnspin.res /nologo /O2 /Ob2 /Oi /Ot /Oy /MT /GL /GF /D \"NDEBUG\" /Fe:yarnspin.exe /link /INCREMENTAL:NO /OPT:REF /OPT:ICF /LTCG /SUBSYSTEM:CONSOLE \n          cl source\\yarnspin.c build\\yarnspin.res /nologo /O2 /Ob2 /Oi /Ot /Oy /MT /GL /GF /D \"NDEBUG\" /D \"YARNSPIN_RUNTIME_ONLY\" /Fe:runtime.exe /link /INCREMENTAL:NO /OPT:REF /OPT:ICF /LTCG /SUBSYSTEM:WINDOWS\n          wasm\\node wasm\\wajicup.js source/yarnspin.c runtime.wasm\n          wasm\\node wasm\\wajicup.js -template build/template.html runtime.wasm runtime.html -no_minify\n          move runtime.exe build\n          move runtime.wasm build\n          move runtime.html build\n          7z a yarnspin-win.zip yarnspin.exe yarnspin.pdf display faces fonts images palettes scripts sound build\\runtime.exe build\\runtime.wasm build\\runtime.html build\\template.html build\\yarnspin_icon.png\n      - name: upload artifacts\n        uses: softprops/action-gh-release@v1\n        with:\n          files: yarnspin-win.zip\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      - name: upload runtime.html artifact\n        uses: actions/upload-artifact@master\n        with:\n          name: runtime.html\n          path: ./build/runtime.html\n      - name: upload runtime.wasm artifact\n        uses: actions/upload-artifact@master\n        with:\n          name: runtime.wasm\n          path: ./build/runtime.wasm\n  publish-macos: \n    needs: publish-windows\n    runs-on: macOS-latest \n    steps: \n      - uses: actions/checkout@v1 \n      - uses: robinraju/release-downloader@v1.7 \n        with: \n          repository: \"mattiasgustavsson/dos-like\" \n          tag: \"wasm-env\" \n          fileName: \"dos-like-wasm-build-env-win.zip\" \n      - uses: actions/download-artifact@master\n        with:\n          name: yarnspin.pdf\n          path: .\n      - uses: actions/download-artifact@master\n        with:\n          name: runtime.html\n          path: .\n      - uses: actions/download-artifact@master\n        with:\n          name: runtime.wasm\n          path: .\n      - name: install dependencies \n        run: | \n          brew install sdl2 glew llvm binaryen\n          brew link --force llvm\n          7z -y x dos-like-wasm-build-env-win.zip \n      - name: build yarnspin \n        run: | \n          clang -o yarnspin -O2 source/yarnspin.c `sdl2-config --libs --cflags` -lGLEW -framework OpenGL -lpthread -I$(brew --prefix glew)/include\n          chmod a+x yarnspin\n          clang -o runtime  -O2 -DYARNSPIN_RUNTIME_ONLY source/yarnspin.c `sdl2-config --libs --cflags` -lGLEW -framework OpenGL -lpthread -I$(brew --prefix glew)/include\n          chmod a+x runtime\n          mv runtime build\n          mv runtime.wasm build\n          mv runtime.html build\n          tar -czvf yarnspin-mac.tar.gz yarnspin yarnspin.pdf display faces fonts images palettes scripts sound build/runtime build/runtime.wasm build/runtime.html build/template.html build/yarnspin_icon.png\n      - name: upload artifacts\n        uses: softprops/action-gh-release@v1\n        with:\n          files: yarnspin-mac.tar.gz\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n  publish-linux: \n    needs: publish-windows\n    runs-on: ubuntu-latest\n    steps: \n      - uses: actions/checkout@v1 \n      - uses: robinraju/release-downloader@v1.7 \n        with: \n          repository: \"libsdl-org/SDL\" \n          tag: \"release-2.28.1\" \n          fileName: \"SDL2-2.28.1.tar.gz\" \n      - uses: robinraju/release-downloader@v1.7 \n        with: \n          repository: \"mattiasgustavsson/dos-like\" \n          tag: \"wasm-env\" \n          fileName: \"dos-like-wasm-build-env-win.zip\" \n      - uses: actions/download-artifact@master\n        with:\n          name: yarnspin.pdf\n          path: .\n      - uses: actions/download-artifact@master\n        with:\n          name: runtime.html\n          path: .\n      - uses: actions/download-artifact@master\n        with:\n          name: runtime.wasm\n          path: .\n      - name: install dependencies \n        run: | \n          sudo apt-get update \n          sudo apt-get install -qq libglew-dev \n          sudo apt-get install -qq llvm \n          sudo apt-get install -qq lld \n          sudo apt-get install -qq binaryen\n          sudo apt-get install -qq libxext-dev\n          7z -y x dos-like-wasm-build-env-win.zip \n          tar -xzvf SDL2-2.28.1.tar.gz\n      - name: build yarnspin \n        run: | \n          cd SDL2-2.28.1\n          ./configure --disable-shared --enable-static --prefix=$PWD/sdl2\n          make\n          make install\n          cd ..\n          gcc -o yarnspin -O2 source/yarnspin.c /usr/lib/x86_64-linux-gnu/libGLEW.a `$PWD/SDL2-2.28.1/sdl2/bin/sdl2-config --cflags` $PWD/SDL2-2.28.1/sdl2/lib/libSDL2.a -lGL -lm -lpthread \n          chmod a+x yarnspin\n          gcc -o runtime -O2 -DYARNSPIN_RUNTIME_ONLY source/yarnspin.c  /usr/lib/x86_64-linux-gnu/libGLEW.a `$PWD/SDL2-2.28.1/sdl2/bin/sdl2-config --cflags` $PWD/SDL2-2.28.1/sdl2/lib/libSDL2.a -lGL -lm -lpthread \n          chmod a+x runtime\n          mv runtime build\n          mv runtime.wasm build\n          mv runtime.html build\n          tar -czvf yarnspin-linux.tar.gz yarnspin yarnspin.pdf display faces fonts images palettes scripts sound build/runtime build/runtime.wasm build/runtime.html build/template.html build/yarnspin_icon.png\n      - name: upload artifacts\n        uses: softprops/action-gh-release@v1\n        with:\n          files: yarnspin-linux.tar.gz\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n  cleanup: \n    needs: [publish-windows,publish-macos,publish-linux]\n    runs-on: ubuntu-latest\n    steps: \n      - uses: geekyeggo/delete-artifact@v5\n        with:\n          name: |\n            yarnspin.pdf\n            runtime.html\n            runtime.wasm\n",
+            "byteSize": 7485
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

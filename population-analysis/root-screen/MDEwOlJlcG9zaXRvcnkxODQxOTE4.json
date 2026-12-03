@@ -1,0 +1,109 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxODQxOTE4",
+    "nameWithOwner": "linux-thinkpad/tp_smapi",
+    "url": "https://github.com/linux-thinkpad/tp_smapi",
+    "stargazerCount": 183,
+    "pushedAt": "2026-08-29T17:30:56Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "4df92967bdc465530bebcf8593fb8b0008e449f4",
+        "tree": {
+          "oid": "6bfd5d03776eaca1e7e9d836836bff567f726c91"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3e2c8bcdb653d821986651d4213f16ef65ad21cb"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8467d6b618a7fb2d354ebedd2c52c9268293d5f6"
+        },
+        {
+          "name": ".packit.yaml",
+          "type": "blob",
+          "oid": "4ea44ac03107fb909153070db06044fa7d7f64ce"
+        },
+        {
+          "name": "CHANGES",
+          "type": "blob",
+          "oid": "6784cf5fa497bbb933169814b2bc67e5e9dc9a49"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "2399157ec01dec2f86782f81ecc97cacafde2b9b"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "84851b71d2b96e50d0e862b755706a808093993b"
+        },
+        {
+          "name": "TODO",
+          "type": "blob",
+          "oid": "0044fb5c70aa0700dbc9ab99f10920b68354beba"
+        },
+        {
+          "name": "dkms.conf",
+          "type": "blob",
+          "oid": "0d05782aec0fd6ef6dc13cfc2719c71063c4b2fb"
+        },
+        {
+          "name": "hdaps.c",
+          "type": "blob",
+          "oid": "eb2baf84176ddd133c4b5faaae378af4c377d199"
+        },
+        {
+          "name": "thinkpad_ec.c",
+          "type": "blob",
+          "oid": "202b9b49faca4807c2bfa8fa7d952180abb272be"
+        },
+        {
+          "name": "thinkpad_ec.h",
+          "type": "blob",
+          "oid": "1b80d7ee549359ab722b1ef4d498a68a4acd4bd6"
+        },
+        {
+          "name": "tp_smapi.c",
+          "type": "blob",
+          "oid": "39ac60173cf872cc0e8ac6e9cf77637a56c861a3"
+        },
+        {
+          "name": "tp_smapi.spec",
+          "type": "blob",
+          "oid": "46cceb17f6dd93c62c904db4f0f8123a733a3819"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "e4fdfc58065a67139773b7b62f6d1fbf55e3d98b",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches:\n      - master\n    tags:\n      - '**'\n  pull_request:\n  workflow_dispatch:\n\nconcurrency:\n  group: ${{ github.ref_name }}-${{ github.workflow }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: ${{ matrix.host }}\n    strategy:\n      fail-fast: false\n      matrix:\n        linux:\n          - v6.1\n          - master\n        host:\n          - ubuntu-24.04\n        cc:\n          - gcc\n        include:\n          - linux: master\n            host: ubuntu-24.04\n            cc: clang\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          path: tp_smapi\n      - uses: actions/checkout@v7\n        with:\n          repository: torvalds/linux\n          ref: ${{ matrix.linux }}\n          path: linux\n      - run: sudo apt-get install -y libelf-dev ccache\n      - uses: hendrikmuhs/ccache-action@v1.2\n        with:\n          key: ${{ matrix.linux }}-${{ matrix.cc }}\n      - name: Configure kernel\n        run: |\n          make -C linux tinyconfig CC=${{ matrix.cc }}\n          echo -e \"CONFIG_64BIT=y\\nCONFIG_X86_64=y\\nCONFIG_MODULES=y\\nCONFIG_INPUT=y\" > linux/kernel/configs/ci.config\n          make -C linux ci.config CC=${{ matrix.cc }}\n      - name: Run make -C linux CC=${{ matrix.cc }}\n        run: |\n          export PATH=\"/usr/lib/ccache:$PATH\"\n          make -C linux -j $(nproc) CC=${{ matrix.cc }}\n      - run: make -C tp_smapi modules KBUILD=../linux HDAPS=1 CC=${{ matrix.cc }}\n",
+            "byteSize": 1437
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

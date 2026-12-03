@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMzc3ODM5",
+    "nameWithOwner": "DanielAdolfsson/ndppd",
+    "url": "https://github.com/DanielAdolfsson/ndppd",
+    "stargazerCount": 389,
+    "pushedAt": "2026-10-17T01:18:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a8d5bc06b672d5ad7d53ccacc793851e1328d599",
+        "tree": {
+          "oid": "bbe5f3083fffb34ada4f3e12fb500e3d1703c1ae"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "0885482b52fff3d8383032bcee8a36ed2999a333"
+        },
+        {
+          "name": ".clang-tidy",
+          "type": "blob",
+          "oid": "6bce2a167454ceaa64f17460b9d56130ffa37d65"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9c829f6d3edf28e04e9589ceeb4356610f20fdeb"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "96b22ccb3273a7cb1ac65dcab090e4a506f3c784"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "8f16cd2ca6c006184575e86639e9fd55b7713df3"
+        },
+        {
+          "name": "ChangeLog",
+          "type": "blob",
+          "oid": "5e6f039eceba823b677ba270be5d26aff133c369"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "1f254e6645dc886818bb713f8c3efb4ba14ec702"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "805fc5683a0c732d1baaac1a75dce77766f35722"
+        },
+        {
+          "name": "ndppd.8.adoc",
+          "type": "blob",
+          "oid": "cd2461536f382ef93659578d1aba9e9869a07805"
+        },
+        {
+          "name": "ndppd.conf-dist",
+          "type": "blob",
+          "oid": "00a5535d3dc83042a9efdaa81d6c1e53c35cf352"
+        },
+        {
+          "name": "ndppd.conf.5.adoc",
+          "type": "blob",
+          "oid": "4a9cd66ead2851de51766eee1d8bb954e9f51059"
+        },
+        {
+          "name": "ndppd.service",
+          "type": "blob",
+          "oid": "aacb6f25daec95beff4b70aaa25d8b7693251b79"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "ea417b2ca113fc200f89adcb432ba212081430c6"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "15d35d23a430e9451d2a25f1751c5567ea866d63"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "8202ca8109c708e57710a9ced1102e0fc14d1a20",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    # 1.0-devel became main and master was retired to 0.2.x, which carries no\n    # workflow of its own -- so this listed two branches that no longer exist\n    # and nothing ran on a merge to the default branch.  Pull requests were\n    # still covered, but the branch the releases are cut from was not.\n    branches: [ \"main\" ]\n  pull_request:\n\njobs:\n  build:\n    name: build (${{ matrix.cc }}, ${{ matrix.mode }})\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        cc: [ gcc, clang ]\n        mode: [ release, debug ]\n    steps:\n      - uses: actions/checkout@v4\n      - name: Build\n        run: |\n          if [ \"${{ matrix.mode }}\" = \"debug\" ]; then\n            make ndppd CC=${{ matrix.cc }} DEBUG=1\n          else\n            make ndppd CC=${{ matrix.cc }}\n          fi\n\n  unit:\n    name: unit tests (${{ matrix.cc }})\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        cc: [ gcc, clang ]\n    steps:\n      - uses: actions/checkout@v4\n      - run: make check-unit CC=${{ matrix.cc }}\n\n  sanitizers:\n    name: unit tests (ASan + UBSan)\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Run under AddressSanitizer and UndefinedBehaviorSanitizer\n        env:\n          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1\n          ASAN_OPTIONS: detect_leaks=0\n        run: |\n          make check-unit \\\n            CFLAGS=\"-g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \\\n                    -Werror -Wall -Wextra -fno-strict-aliasing -Wno-strict-aliasing \\\n                    -Wno-missing-braces -Wno-missing-field-initializers \\\n                    -Wno-address-of-packed-member\" \\\n            TEST_LDFLAGS=\"-fsanitize=address,undefined\"\n\n  integration:\n    name: integration tests\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Allow unprivileged user namespaces\n        run: |\n          # Ubuntu 24.04 gates unprivileged user namespaces behind an\n          # AppArmor knob, and the runners have it on. Lift it rather than\n          # running the suite as root: needing no root is a property of the\n          # harness worth continuing to exercise.\n          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then\n            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\n          fi\n      - name: Check that unprivileged user namespaces are available\n        run: |\n          # The suite skips cleanly where they are not, which is right for a\n          # developer's machine and wrong for CI -- a skip must not be able\n          # to masquerade as a pass here.\n          unshare -Urn true\n      - run: make check-integration\n\n  freebsd:\n    name: build and test (FreeBSD)\n    runs-on: ubuntu-latest\n    # A FreeBSD VM on a runner with no nested virtualisation runs under\n    # QEMU's interpreter, so this job is minutes rather than seconds and\n    # occasionally stalls on boot. It is still the only free way to put\n    # ndppd's BSD backend in front of a real kernel on every change.\n    timeout-minutes: 45\n    steps:\n      - uses: actions/checkout@v4\n      - name: Build and test in a FreeBSD VM\n        uses: vmactions/freebsd-vm@v1\n        with:\n          release: '14.5'\n          # FreeBSD's root shell is csh; the suite is bash and sh.\n          usesh: true\n          # Nothing produced in the VM is needed back on the runner.\n          copyback: false\n          prepare: |\n            pkg install -y gmake bash python3\n          run: |\n            set -e\n            # The Makefile uses GNU make syntax, which is what issue #66 was\n            # really about: on FreeBSD it is gmake, not make.\n            gmake ndppd CC=clang\n            gmake check-unit CC=clang\n            # Unlike the Linux job this runs as root, because a VNET jail\n            # and an epair are privileged operations with no unprivileged\n            # equivalent. The VM is disposable, which is what makes that\n            # acceptable here and nowhere else.\n            gmake check-integration CC=clang > tap.txt 2>&1 || {\n                cat tap.txt\n                exit 1\n            }\n            cat tap.txt\n\n            # The suite skips cleanly where a host cannot run it, which is\n            # right for a developer's machine and wrong here: a skip exits\n            # 0 and would hand us a green tick for having tested nothing.\n            if grep -q '^1\\.\\.0 # SKIP' tap.txt; then\n                echo \"the integration suite skipped; CI must not count that as a pass\"\n                exit 1\n            fi\n",
+            "byteSize": 4617
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(ndppd C)\nset(CMAKE_C_STANDARD 99)\n\naux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/src SRC)\n\nadd_executable(ndppd ${SRC})\ntarget_compile_options(ndppd PRIVATE -O2 -Werror -Wall -Wextra\n        -fno-strict-aliasing\n        -Wno-strict-aliasing\n        -Wno-missing-braces\n        -Wno-missing-field-initializers\n        -Wno-address-of-packed-member\n)\n\n",
+      "byteSize": 398
+    }
+  }
+}

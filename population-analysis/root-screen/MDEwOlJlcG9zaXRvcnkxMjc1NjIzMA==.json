@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMjc1NjIzMA==",
+    "nameWithOwner": "form-dev/form",
+    "url": "https://github.com/form-dev/form",
+    "stargazerCount": 1244,
+    "pushedAt": "2026-11-03T09:12:10Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "5efefc2ffc57f1f1d5c8c9a24c73c31e9507834d",
+        "tree": {
+          "oid": "3b821dbfd2a232d62ab8e82120be23e8a99d764e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "fd134258d51602ee96454f61135d4fe461857227"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8ac1b6dfe8ed94e8e51843bba2da16915366e772"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "9a2894c81d274531a7b3db35847475725c643b7c"
+        },
+        {
+          "name": ".lcovrc",
+          "type": "blob",
+          "oid": "08b59bf60c9e01fd817c9aeb8540f19597cb590f"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "b1daad394d9d363c8ba140cf2be9ea456273b14e"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "INSTALL",
+          "type": "blob",
+          "oid": "be170053e85ecac0ae81274c10c730c273749936"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "ac8906fbab986e02c87093620fd82e2f28fc324b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9dfa74a57b90ffca98e2af85fa236cf493db5ec3"
+        },
+        {
+          "name": "check",
+          "type": "tree",
+          "oid": "5f3576d337c7db34cc59328256ba8736c6a18f3f"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "ae64ba56e4c6b57409e1cca27481c91494308ca7"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "ea87d18ca778c418015c3525438709009180da20"
+        },
+        {
+          "name": "extern",
+          "type": "tree",
+          "oid": "1aa49041642b8c6425c8f08a2bdcca67b04caf45"
+        },
+        {
+          "name": "m4",
+          "type": "tree",
+          "oid": "fd95cec4fbbbd67b26775c68ff8429465c2f1be0"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "60d07d721b7d394494fd2aed288a3244ffbc0a90"
+        },
+        {
+          "name": "sources",
+          "type": "tree",
+          "oid": "9a1f788b98aab4d890837ce73e78575142e9c11a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "deploy.yml",
+          "type": "blob",
+          "oid": "6f4e04a2b0f69155c60bdd197dcb886487509404",
+          "object": {
+            "text": "name: Deploy\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\nenv:\n  FORM_IGNORE_DEPRECATION: 1\n\njobs:\n  # Generate the tarball distribution, e.g., \"form-v4.2.1.tar.gz\" for v4.2.1.\n  # The tarball will be tested in the following \"build-bin\" job.\n  build-src:\n    name: Build tarball distribution\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0  # ensures a reachable tag\n\n      - name: Set up build\n        uses: ./.github/actions/setup-build\n\n      - name: Build tarball distribution\n        run: |\n          distname=\"${{ env.DISTNAME }}\"\n          echo \"distname=$distname\" >>\"$GITHUB_ENV\"\n          make distdir=\"$distname\" dist-gzip\n\n      - name: Print tarball information\n        run: |\n          ls -l \"$distname.tar.gz\"\n          file \"$distname.tar.gz\"\n          tar -tf \"$distname.tar.gz\"\n\n      - name: Upload tarball as artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: src\n          path: '*.tar.gz'\n          if-no-files-found: error\n\n  # Build executables from the tarball distribution (w/o the Git repository).\n  # The executables must not be too optimized for the build machine and must be\n  # statically linked in such a way that they are suitable for binary distributions.\n  build-bin:\n    name: Build ${{ matrix.bin }} on ${{ matrix.os }}\n    needs: build-src\n    runs-on: ${{ matrix.os }}\n    defaults:\n      run:\n        shell: ${{ matrix.shell }} {0}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - {os: ubuntu-24.04, shell: bash, bin: form}\n          - {os: ubuntu-24.04, shell: bash, bin: tform}\n          # To maximize compatibility, we build executables on the oldest\n          # platforms available.\n          - {os: ubuntu-24.04-arm, shell: bash, bin: form}\n          - {os: ubuntu-24.04-arm, shell: bash, bin: tform}\n          - {os: macos-15-intel, shell: bash, bin: form}\n          - {os: macos-15-intel, shell: bash, bin: tform}\n          - {os: macos-15, shell: bash, bin: form}\n          - {os: macos-15, shell: bash, bin: tform}\n          # NOTE: Windows native executables may have some problems.\n          # Unfortunately, \"allow-failure\" is not available on GitHub Actions\n          # (https://github.com/actions/toolkit/issues/399).\n          # We have to use \"continue-on-error\", instead.\n          - {os: windows-2022, shell: msys2, bin: form}\n          - {os: windows-2022, shell: msys2, bin: tform}\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          sparse-checkout: .github/actions\n          sparse-checkout-cone-mode: false\n\n      - name: Download tarball\n        uses: actions/download-artifact@v8\n        with:\n          name: src\n\n      - name: Set up build\n        uses: ./.github/actions/setup-build\n        with:\n          features: ${{ matrix.bin }} ${{ matrix.shell }} deploy\n\n      - name: Build\n        id: build\n        continue-on-error: ${{ runner.os == 'Windows' }}\n        run: make -j 4\n\n      - name: Test\n        if: steps.build.outcome == 'success' && steps.build.conclusion == 'success'\n        continue-on-error: ${{ runner.os == 'Windows' }}\n        run: make check\n\n      - name: Print executable information\n        id: check-portability\n        if: steps.build.outcome == 'success' && steps.build.conclusion == 'success'\n        continue-on-error: ${{ runner.os == 'Windows' }}\n        run: |\n          binname=${{ matrix.bin }}\n          if [ \"${{ runner.os }}\" == \"Windows\" ]; then\n            binname=$binname.exe\n          fi\n          ls -l \"sources/$binname\"\n          file \"sources/$binname\"\n          if [ \"${{ runner.os }}\" == \"macOS\" ]; then\n            otool -L \"sources/$binname\"\n            # Check if brewed/built libraries are statically linked.\n            if otool -L \"sources/$binname\" | grep -Eq '/usr/local/opt/|/opt/homebrew/opt/|/form/form/lib/'; then\n              echo 'Error: unexpected dependency on shared libraries' >&2\n              exit 1\n            fi\n          fi\n          if [ \"${{ runner.os }}\" == \"Windows\" ]; then\n            ldd \"sources/$binname\"\n            # Check if MSYS2/built DLLs are not linked.\n            if ldd \"sources/$binname\" | grep -Eq 'msys|mingw|/form/form/lib/'; then\n              echo 'Error: unexpected dependency on DLLs' >&2\n              exit 1\n            fi\n          fi\n          ./sources/$binname -vv\n\n      - name: Upload binary as artifact\n        if: steps.check-portability.outcome == 'success' && steps.check-portability.conclusion == 'success'\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ matrix.bin }}-${{ matrix.os }}\n          path: |\n            sources/${{ matrix.bin }}\n            sources/${{ matrix.bin }}.exe\n          if-no-files-found: error\n\n  # Generate the PDF reference manual, e.g., \"form-4.2.1-manual.pdf\" for v4.2.1.\n  build-doc-pdf:\n    name: Build PDF document\n    needs: build-src\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          sparse-checkout: .github/actions\n          sparse-checkout-cone-mode: false\n\n      - name: Download tarball\n        uses: actions/download-artifact@v8\n        with:\n          name: src\n\n      - name: Set up build\n        uses: ./.github/actions/setup-build\n        with:\n          features: latex\n\n      - name: Build PDF file\n        run: |\n          distname=\"${{ env.DISTNAME }}-manual\"\n          echo \"distname=$distname\" >>\"$GITHUB_ENV\"\n          make pdf\n          mv doc/manual/manual.pdf \"$distname.pdf\"\n\n      - name: Print document information\n        run: |\n          ls -l \"$distname.pdf\"\n          file \"$distname.pdf\"\n\n      - name: Upload document as artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: doc-pdf\n          path: '*.pdf'\n          if-no-files-found: error\n\n  # Generate the HTML reference manual packed as, e.g.,\n  # \"form-4.2.1-manual-html.tar.gz\" for v4.2.1.\n  build-doc-html:\n    name: Build HTML document\n    needs: build-src\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          sparse-checkout: .github/actions\n          sparse-checkout-cone-mode: false\n\n      - name: Download tarball\n        uses: actions/download-artifact@v8\n        with:\n          name: src\n\n      - name: Set up build\n        uses: ./.github/actions/setup-build\n        with:\n          features: latex2html\n\n      - name: Build HTML files\n        run: |\n          distname=\"${{ env.DISTNAME }}-manual-html\"\n          echo \"distname=$distname\" >>\"$GITHUB_ENV\"\n          make -C doc/manual latex2html\n          (\n            cd doc/manual/manual\n            rm -f images.aux images.idx images.log images.pdf images.pl images.tex internals.pl labels.pl WARNINGS\n            # Print generated files.\n            ls -A -C\n            # Check if there are no unexpected files.\n            shopt -s nullglob\n            for f in * .*; do\n              case \"$f\" in\n                index.html|manual.html|manual.css|img*.svg)\n                  ;;\n                *)\n                  echo \"Error: unexpected file: $f\" >&2\n                  exit 1\n                  ;;\n              esac\n            done\n          )\n          mv doc/manual/manual \"$distname\"\n          tar -c \"$distname\"/* | gzip -c -9 > \"$distname.tar.gz\"\n\n      - name: Print file information\n        run: |\n          ls -l \"$distname.tar.gz\"\n          file \"$distname.tar.gz\"\n          tar -tf \"$distname.tar.gz\"\n\n      - name: Upload file as artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: doc-html\n          path: '*.tar.gz'\n          if-no-files-found: error\n\n  # Prepare binaries to be published in GitHub Releases.\n  # They will be actually delivered when the commit has a tag\n  # starting with \"v\" (e.g., v4.2.1).\n  publish-binaries:\n    name: Publish binaries to GitHub Releases\n    needs:\n      - build-src\n      - build-bin\n      - build-doc-pdf\n      - build-doc-html\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download all artifacts\n        uses: actions/download-artifact@v8\n        with:\n          path: artifacts\n\n      - name: Print all artifacts\n        run: ls -l -R artifacts\n\n      - name: Prepare distributions\n        run: |\n          distname=$(basename artifacts/src/*.tar.gz .tar.gz)\n          mkdir dist\n          mv artifacts/src/*.tar.gz dist/\n          mv artifacts/doc-html/*.tar.gz dist/\n          mv artifacts/doc-pdf/*.pdf dist/\n          make_tar_gz() {\n            if compgen -G \"artifacts/$2\" >/dev/null; then\n              pkgname=$distname-$1\n              mkdir \"$pkgname\"\n              mv artifacts/$2 \"$pkgname\"/\n              chmod +x \"$pkgname\"/*form*\n              tar -c \"$pkgname\"/* | gzip -c -9 >\"dist/$pkgname.tar.gz\"\n              rm -rf \"$pkgname\"\n            fi\n          }\n          make_zip() {\n            if compgen -G \"artifacts/$2\" >/dev/null; then\n              pkgname=$distname-$1\n              mkdir \"$pkgname\"\n              mv artifacts/$2 \"$pkgname\"/\n              chmod +x \"$pkgname\"/*form*\n              zip -9 \"dist/$pkgname.zip\" \"$pkgname\"/*\n              rm -rf \"$pkgname\"\n            fi\n          }\n          make_tar_gz x86_64-linux '*-ubuntu-24.04/*form'\n          make_tar_gz arm64-linux '*-ubuntu-24.04-arm/*form'\n          make_tar_gz x86_64-osx '*-macos-15-intel/*form'\n          make_tar_gz arm64-osx '*-macos-15/*form'\n          make_zip x86_64-windows '*-windows-2022/*form.exe'\n\n      - name: Summarize the distributions\n        run: |\n          expected_count=8\n          actual_count=$(find dist -type f | wc -l)\n\n          {\n            echo \"Number of files: $actual_count\"\n            echo\n            echo '| File Name | Size (bytes) |'\n            echo '| --- | ---: |'\n            find dist -type f -printf \"| %f | %s |\\n\"\n          } >>\"$GITHUB_STEP_SUMMARY\"\n\n          if [[ $actual_count -ne $expected_count ]]; then\n            echo \"Error: expected $expected_count files, but found $actual_count.\" >&2\n            exit 1\n          fi\n\n      # Upload the distributions as an artifact, regardless of whether\n      # the commit has a versioning tag. This makes checking and debugging easy.\n      - name: Upload distributions as artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: dist\n          path: |\n            dist/*.tar.gz\n            dist/*.zip\n            dist/*.pdf\n          if-no-files-found: error\n\n      # To prevent the distribution of Windows binaries, uncomment the following lines.\n      # - name: Delete Windows binaries\n      #   run: rm -fv dist/*windows*\n\n      # Publish the distributions to GitHub Releases, only if the commit has\n      # a versioning tag.\n      - name: Publish distributions\n        if: startsWith(github.ref, 'refs/tags/v')\n        uses: softprops/action-gh-release@v3.0.3\n        with:\n          files: |\n            dist/*.tar.gz\n            dist/*.zip\n            dist/*.pdf\n",
+            "byteSize": 11075
+          }
+        },
+        {
+          "name": "stale.yml",
+          "type": "blob",
+          "oid": "30df7ada61f4d2b706211eb2ef82fc9b2010a811",
+          "object": {
+            "text": "name: Close stale issues\non:\n  schedule:\n    - cron: '30 0 * * 1-5'  # Runs daily on weekdays\n  workflow_dispatch:\n\npermissions:\n  actions: write\n  issues: write\n\njobs:\n  stale:\n    runs-on: ubuntu-slim\n    steps:\n      - uses: actions/stale@v11.0.0\n        with:\n          days-before-issue-stale: 90\n          days-before-issue-close: 30\n          stale-issue-message: >\n            This issue has been marked as stale after 90 days of inactivity.\n            It will be closed automatically in 30 days unless there is any further activity.\n            If this issue is still relevant, please leave a comment to keep it open.\n          stale-issue-label: stale\n          exempt-issue-labels: bug,documentation,enhancement,help wanted,needs decision\n          exempt-all-issue-milestones: true\n          days-before-pr-stale: -1  # Do not touch PRs.\n          days-before-pr-close: -1\n          remove-pr-stale-when-updated: false\n",
+            "byteSize": 932
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "38700dd8414ad7cb5eb68763dac8b29f663d9220",
+          "object": {
+            "text": "name: Test\n\non:\n  push:\n    # Only run the (slow) full tests if FORM source code, tests or this file change.\n    # The \"deploy\" workflow still compiles FORM and runs basic `make check` unconditionally.\n    paths:\n      - \"sources/**\"\n      - \"check/**\"\n      - \".github/workflows/test.yml\"\n  pull_request:\n    paths:\n      - \"sources/**\"\n      - \"check/**\"\n      - \".github/workflows/test.yml\"\n    # Manually triggered CI runs will still run the full set of tests.\n  workflow_dispatch:\n\nenv:\n  FORM_IGNORE_DEPRECATION: 1\n  OMPI_MCA_rmaps_base_oversubscribe: 1\n\njobs:\n  # Simple tests on Linux; except the ParFORM case, they probably pass unless\n  # the committer has forgotten running \"make check\".\n  check:\n    name: Test (${{ matrix.test }}) for ${{ matrix.bin }}${{ matrix.nthreads && format(' -w{0}', matrix.nthreads) || '' }}${{ matrix.flint && format(' (flint - {0})', matrix.flint) || '' }}\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - {bin: form,    test: default}\n          - {bin: tform,   test: default}\n          - {bin: form,    test: default, flint: no}\n          - {bin: tform,   test: default, flint: no}\n          - {bin: form,    test: extra,   timeout: 60}\n          - {bin: tform,   test: extra,   timeout: 60}\n          - {bin: form,    test: extra,   timeout: 60, flint: no}\n          - {bin: tform,   test: extra,   timeout: 60, flint: no}\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0  # ensures a reachable tag\n\n      - name: Set up build\n        uses: ./.github/actions/setup-build\n        with:\n          features: >-\n            ${{ matrix.bin }}\n            ${{ matrix.flint == 'no' && 'noflint' || '' }}\n            ${{ matrix.test == 'extra' && 'formlib' || '' }}\n\n      - name: Build\n        run: make -C sources -j 4 ${{ matrix.bin }}\n\n      - name: Test\n        run: >-\n          ./check/check.rb ./sources/${{ matrix.bin }} --stat\n          ${{ matrix.nthreads && format('-w{0}', matrix.nthreads) || '' }}\n          ${{ matrix.timeout && format('--timeout {0}', matrix.timeout) || '' }}\n          ${{ matrix.test != 'default' && format('-C {0}', matrix.test) || '' }}\n          ${{ ( matrix.test != 'default' && matrix.flint == 'no' ) && '-x ''HypSimplifyDiffLogDiffFuncs_(59|60|61|62)*'' -x HypSimplifyDiffLogDiffFuncs_126' || '' }}\n\n  check-parform:\n    name: Test (${{ matrix.test }}) for ${{ matrix.bin }}${{ matrix.nthreads && format(' -w{0}', matrix.nthreads) || '' }}${{ matrix.flint && format(' (flint - {0})', matrix.flint) || '' }}\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - {bin: parform, test: default, timeout: 15}\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0  # ensures a reachable tag\n\n      - name: Set up build\n        uses: ./.github/actions/setup-build\n        with:\n          features: >-\n            ${{ matrix.bin }}\n            ${{ matrix.flint == 'no' && 'noflint' || '' }}\n            ${{ matrix.test == 'extra' && 'formlib' || '' }}\n\n      - name: Build\n        run: make -C sources -j 4 ${{ matrix.bin }}\n\n      - name: Test\n        run: ./check/check.rb ./sources/${{ matrix.bin }} --stat ${{ matrix.nthreads && format('-w{0}', matrix.nthreads) || '' }} ${{ matrix.timeout && format('--timeout {0}', matrix.timeout) || '' }} ${{ matrix.test != 'default' && format('-C {0}', matrix.test) || '' }}\n\n  # Check memory errors (e.g., uninitialized values and memory leaks)\n  # thoroughly by using Valgrind on Linux. To maximize the use of concurrent\n  # jobs, we divide the tests into smaller parts.\n  valgrind-check:\n    name: Valgrind check (${{ matrix.test }}) for ${{ matrix.bin }}${{ matrix.nthreads && format(' -w{0}', matrix.nthreads) || '' }} (${{ matrix.group }})\n    needs: [check, check-i386]\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - {bin: vorm,  test: default, group: 1/5}\n          - {bin: vorm,  test: default, group: 2/5}\n          - {bin: vorm,  test: default, group: 3/5}\n          - {bin: vorm,  test: default, group: 4/5}\n          - {bin: vorm,  test: default, group: 5/5}\n          - {bin: tvorm, test: default, group: 1/10}\n          - {bin: tvorm, test: default, group: 2/10}\n          - {bin: tvorm, test: default, group: 3/10}\n          - {bin: tvorm, test: default, group: 4/10}\n          - {bin: tvorm, test: default, group: 5/10}\n          - {bin: tvorm, test: default, group: 6/10}\n          - {bin: tvorm, test: default, group: 7/10}\n          - {bin: tvorm, test: default, group: 8/10}\n          - {bin: tvorm, test: default, group: 9/10}\n          - {bin: tvorm, test: default, group: 10/10}\n          - {bin: vorm,  test: extra,   group: 1/5}\n          - {bin: vorm,  test: extra,   group: 2/5}\n          - {bin: vorm,  test: extra,   group: 3/5}\n          - {bin: vorm,  test: extra,   group: 4/5}\n          - {bin: vorm,  test: extra,   group: 5/5}\n          - {bin: tvorm, test: extra,   group: 1/10}\n          - {bin: tvorm, test: extra,   group: 2/10}\n          - {bin: tvorm, test: extra,   group: 3/10}\n          - {bin: tvorm, test: extra,   group: 4/10}\n          - {bin: tvorm, test: extra,   group: 5/10}\n          - {bin: tvorm, test: extra,   group: 6/10}\n          - {bin: tvorm, test: extra,   group: 7/10}\n          - {bin: tvorm, test: extra,   group: 8/10}\n          - {bin: tvorm, test: extra,   group: 9/10}\n          - {bin: tvorm, test: extra,   group: 10/10}\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0  # ensures a reachable tag\n\n      - name: Set up build\n        uses: ./.github/actions/setup-build\n        with:\n          features: >-\n            ${{ matrix.bin }}\n            ${{ matrix.flint == 'no' && 'noflint' || '' }}\n            ${{ matrix.test == 'extra' && 'formlib' || '' }}\n            valgrind\n\n      - name: Build\n        run: make -C sources -j 4 ${{ matrix.bin }}\n\n      - name: Test\n        run: ./check/check.rb valgrind ./sources/${{ matrix.bin }} --stat -g ${{ matrix.group }} --retries 5 ${{ matrix.nthreads && format('-w{0}', matrix.nthreads) || '' }} ${{ matrix.test != 'default' && format('-C {0}', matrix.test) || '' }}\n\n  # Generate LCOV coverage data to be posted to coveralls.io. Note that\n  # we measure code coverage only for tests checked with Valgrind.\n  coverage:\n    name: Code coverage (${{ matrix.test }}) for ${{ matrix.bin }}${{ matrix.nthreads && format(' -w{0}', matrix.nthreads) || '' }}${{ matrix.flint && format(' (flint - {0})', matrix.flint) || '' }}\n    needs: [check, check-i386]\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - {bin: vorm,  test: default}\n          - {bin: tvorm, test: default}\n          - {bin: vorm,  test: extra,   timeout: 60}\n          - {bin: tvorm, test: extra,   timeout: 60}\n          - {bin: vorm,  test: default, flint: no}\n          - {bin: tvorm, test: default, flint: no}\n          - {bin: vorm,  test: extra,   timeout: 60, flint: no}\n          - {bin: tvorm, test: extra,   timeout: 60, flint: no}\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0  # ensures a reachable tag\n\n      - name: Set up build\n        uses: ./.github/actions/setup-build\n        with:\n          features: >-\n            ${{ matrix.bin }}\n            ${{ matrix.flint == 'no' && 'noflint' || '' }}\n            ${{ matrix.test == 'extra' && 'formlib' || '' }}\n            coverage\n\n      - name: Build\n        run: make -C sources -j 4 ${{ matrix.bin }}\n\n      - name: Test\n        run: >-\n          ./check/check.rb ./sources/${{ matrix.bin }} --stat --fake-valgrind\n          --timeout ${{ matrix.timeout && format('{0}', matrix.timeout) || '30' }}\n          ${{ matrix.nthreads && format('-w{0}', matrix.nthreads) || '' }}\n          ${{ matrix.test != 'default' && format('-C {0}', matrix.test) || '' }}\n          ${{ ( matrix.test != 'default' && matrix.flint == 'no' ) && '-x ''HypSimplifyDiffLogDiffFuncs_(59|60|61|62)*'' -x HypSimplifyDiffLogDiffFuncs_126' || '' }}\n\n      - name: Generate LCOV coverage data\n        run: |\n          lcov --config-file .lcovrc -d . -c -o coverage.lcov\n          lcov -r coverage.lcov '*/usr/include/*' '*/extern/*'${{ matrix.flint != 'no' && ' ''*/lib/*''' || '' }} -o coverage.lcov\n\n      - name: Coveralls Parallel\n        uses: coverallsapp/github-action@v2.3.8\n        with:\n          flag-name: ${{ matrix.bin }}${{ matrix.nthreads && format(' -w{0}', matrix.nthreads) || '' }} (${{ matrix.test }})${{ matrix.flint && format(' (flint - {0})', matrix.flint) || '' }}\n          parallel: true\n\n  # Post LCOV coverage data to coveralls.io.\n  coverage-finish:\n    needs: [check, valgrind-check, coverage]\n    runs-on: ubuntu-latest\n    steps:\n    - name: Coveralls Finished\n      uses: coverallsapp/github-action@v2.3.8\n      with:\n        parallel-finished: true\n\n  # Tests with a 32-bit container.\n  check-i386:\n    name: 32-bit container check for ${{ matrix.bin }}${{ matrix.nthreads && format(' -w{0}', matrix.nthreads) || '' }}\n    runs-on: ubuntu-latest\n    container:\n      image: i386/debian:12.15\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - {bin: form}\n          - {bin: tform}\n    steps:\n      # 32-bit containers lack the amd64 libstdc++ runtime library needed by\n      # the runner-provided Node.js runtime.\n      # See: https://github.com/EliahKagan/gitoxide/pull/5\n      #\n      # Install Git so that actions/checkout can create a local Git repository\n      # instead of downloading the files through the GitHub REST API.\n      - name: Prerequisites for 32-bit containers\n        run: |\n          dpkg --add-architecture amd64\n          apt-get update\n          apt-get install --no-install-recommends -y ca-certificates git libstdc++6:amd64\n\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0  # ensures a reachable tag\n\n      - name: Set up build\n        uses: ./.github/actions/setup-build\n        with:\n          features: ${{ matrix.bin }} noflint  # The FLINT interface currently assumes a 64-bit environment.\n\n      - name: Build\n        run: make -C sources -j 4 ${{ matrix.bin }}\n\n      - name: Test\n        run: ./check/check.rb ./sources/${{ matrix.bin }} --stat --wordsize 2 ${{ matrix.nthreads && format('-w{0}', matrix.nthreads) || '' }}\n",
+            "byteSize": 10606
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

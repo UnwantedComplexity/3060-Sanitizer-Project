@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "R_kgDOOFzdhw",
+    "nameWithOwner": "emp0ry/cs2-ErScripts",
+    "url": "https://github.com/emp0ry/cs2-ErScripts",
+    "stargazerCount": 514,
+    "pushedAt": "2026-10-23T19:17:25Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e52b19436b3cdeb9e20691032264b66314e092fd",
+        "tree": {
+          "oid": "b4f1fa736900a3c3690b8b1a8ac7b11cc4894bfa"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "d9ef72c84e43c6f406ab5daecc9c49a6bd5250ac"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "c6ef5a9a45230d931ddbec793a37af838bcb2e12"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "57da446027f22617d98d0f2c2d123d954b89b27a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "eef3b9d5df162e7af5fbe473ab4468fcd49010aa"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "4f6f870703dc47a33b9095ef1fe9a838e999653f"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "d45386a1ad80a1c6a3e7348ab3b8e8734a6e600f"
+        },
+        {
+          "name": "ErScripts.sln",
+          "type": "blob",
+          "oid": "0c496884c063db1ab09c76bca4819f1b6f8b1d74"
+        },
+        {
+          "name": "ErScripts",
+          "type": "tree",
+          "oid": "ea4902d563727b76b049c988ba3e01c0002fa677"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "f48e70918f71baefdf1cc585808d4198f1fe7178"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "251352cb8c263cdbfce5c2729b65066546a6c60e"
+        },
+        {
+          "name": "third_party",
+          "type": "tree",
+          "oid": "a39c8c890a367ade04e412f7fc86959aed300a3f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "notify-website.yml",
+          "type": "blob",
+          "oid": "bd44e8eb30924242263b916e52a9aa7c753d17b1",
+          "object": {
+            "text": "name: Notify EMP0RY websites\n\non:\n  release:\n    types: [published, edited, deleted, unpublished]\n  workflow_dispatch:\n\npermissions: {}\n\nconcurrency:\n  group: emp0ry-web-notification\n  cancel-in-progress: false\n\njobs:\n  notify:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Trigger the central static build\n        env:\n          DEPLOY_HOOK: ${{ secrets.EMP0RY_WEB_DEPLOY_HOOK }}\n        shell: python\n        run: |\n          import json, os, sys, time, urllib.request, urllib.error\n          from urllib.parse import urlsplit\n          hook = os.environ.get('DEPLOY_HOOK', '')\n          url = urlsplit(hook)\n          if url.scheme != 'https' or url.hostname != 'api.cloudflare.com' or not url.path.startswith('/client/v4/workers/builds/deploy_hooks/') or url.username or url.password or url.query or url.fragment:\n              sys.exit('Missing or invalid EMP0RY_WEB_DEPLOY_HOOK secret. No request sent.')\n          for attempt in range(3):\n              try:\n                  request = urllib.request.Request(hook, data=b'', method='POST')\n                  with urllib.request.urlopen(request, timeout=30) as response:\n                      data = json.load(response)\n                  if not data.get('success') or not data.get('result', {}).get('build_uuid'):\n                      raise ValueError('Build not acknowledged')\n                  print('Central website build queued: ' + data['result']['build_uuid'])\n                  break\n              except Exception:\n                  if attempt == 2:\n                      sys.exit('Cloudflare build notification failed. Retry this workflow manually.')\n                  time.sleep(2 ** attempt)\n",
+            "byteSize": 1666
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.24)\nproject(ErScripts LANGUAGES C CXX)\nset(CMAKE_CXX_STANDARD 20)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nif(NOT EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui/imgui.h\" OR\n   NOT EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/third_party/json/single_include/nlohmann/json.hpp\" OR\n   NOT EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/third_party/httplib/httplib.h\")\n    message(FATAL_ERROR \"Run: git submodule update --init --recursive\")\nendif()\nadd_library(imgui STATIC\n    third_party/imgui/imgui.cpp third_party/imgui/imgui_draw.cpp\n    third_party/imgui/imgui_tables.cpp third_party/imgui/imgui_widgets.cpp)\ntarget_include_directories(imgui PUBLIC third_party/imgui)\nif(WIN32)\n    target_sources(imgui PRIVATE third_party/imgui/backends/imgui_impl_win32.cpp third_party/imgui/backends/imgui_impl_dx11.cpp)\n    file(GLOB ERSCRIPTS_SOURCES CONFIGURE_DEPENDS ErScripts/*.cpp)\n    add_executable(ErScripts ${ERSCRIPTS_SOURCES} ErScripts/UIAccess.c ErScripts/ErScripts.rc)\n    target_include_directories(ErScripts PRIVATE ErScripts third_party/json/single_include third_party/httplib)\n    target_compile_definitions(ErScripts PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)\n    target_link_libraries(ErScripts PRIVATE imgui d3d11 d3dcompiler dxgi dwmapi windowscodecs winmm winhttp ws2_32 crypt32 advapi32 user32 gdi32 ole32 shell32 comdlg32)\n    if(MSVC)\n        target_compile_options(ErScripts PRIVATE /utf-8 /W3)\n    endif()\nendif()\n",
+      "byteSize": 1457
+    }
+  }
+}

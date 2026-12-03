@@ -1,0 +1,112 @@
+{
+  "repository": {
+    "id": "R_kgDOQaeRfw",
+    "nameWithOwner": "19h/ida-lifter",
+    "url": "https://github.com/19h/ida-lifter",
+    "stargazerCount": 118,
+    "pushedAt": "2026-07-15T16:48:03Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "695b447b2cdacb5d0e5d9141892377a1bda4efa8",
+        "tree": {
+          "oid": "9b56bffaa80d512027796d803e9123cf7dae1308"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "eb34ae009a5f7a25d9903483201a9d2b188c208a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ee303076119582da86db1c27ea8eb36b7d0844e2"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "c8c4144f644edf35e70626048466e51272444e44"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "2788eb5310eb3d92cbcda68ad031bf21d915c278"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "36ae23ab2ffcb057f923147a41cf91f60838df9b"
+        },
+        {
+          "name": "codes.txt",
+          "type": "blob",
+          "oid": "612e0b2a4125955bc43b6663ee9284564bd18328"
+        },
+        {
+          "name": "ida-cmake",
+          "type": "tree",
+          "oid": "4940c7fb7763a5b18214805a5d494bbca39f0a8f"
+        },
+        {
+          "name": "ida-plugin.json",
+          "type": "blob",
+          "oid": "ed360a1aa5b85db136b2374cf428492e69514abe"
+        },
+        {
+          "name": "logo-narrow.png",
+          "type": "blob",
+          "oid": "6b6c752efa4af072eab4c79f499c919ad3fa0fac"
+        },
+        {
+          "name": "logo-wide.png",
+          "type": "blob",
+          "oid": "0f218cbdb5a8fbb81c5738c94df5e18c1b83a921"
+        },
+        {
+          "name": "logo.png",
+          "type": "blob",
+          "oid": "1da2a8c2375da47fd69b34aeba3b7a74a976acb9"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "21d9aba03d444f083accc92add0d96f7d8062779"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "125fd945e904bd2648c4cdeebe5530232698aeb7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "df49987c1257c3c204c5d3d4c1196a5f5c922a4f",
+          "object": {
+            "text": "name: Build IDA Lifter Plugin\n\non:\n  push:\n    branches: [ master, main ]\n    tags: [ 'v*' ]\n  pull_request:\n    branches: [ master, main ]\n  workflow_dispatch:\n\nenv:\n  IDA_SDK_REPO: HexRaysSA/ida-sdk\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # macOS builds (SDK supports both x64 and arm64)\n          - os: macos-latest\n            name: macos-x86_64\n            cmake_arch: x86_64\n          - os: macos-latest\n            name: macos-arm64\n            cmake_arch: arm64\n\n          # Linux build (SDK only supports x64)\n          - os: ubuntu-latest\n            name: linux-x86_64\n\n          # Windows build (SDK only supports x64)\n          - os: windows-latest\n            name: windows-x86_64\n            cmake_arch: x64\n\n    runs-on: ${{ matrix.os }}\n    name: Build ${{ matrix.name }}\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Checkout IDA SDK\n        uses: actions/checkout@v4\n        with:\n          repository: ${{ env.IDA_SDK_REPO }}\n          path: ida-sdk\n\n      - name: Setup MSVC (Windows)\n        if: runner.os == 'Windows'\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: ${{ matrix.cmake_arch }}\n\n      - name: Install dependencies (Linux)\n        if: runner.os == 'Linux'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y build-essential cmake\n\n      - name: Configure CMake (macOS)\n        if: runner.os == 'macOS'\n        run: |\n          mkdir -p build\n          cd build\n          cmake .. \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.cmake_arch }} \\\n            -DIDASDK_VER=92\n        env:\n          IDASDK: ${{ github.workspace }}/ida-sdk\n\n      - name: Configure CMake (Linux)\n        if: runner.os == 'Linux'\n        run: |\n          mkdir -p build\n          cd build\n          cmake .. \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DIDASDK_VER=92\n        env:\n          IDASDK: ${{ github.workspace }}/ida-sdk\n\n      - name: Configure CMake (Windows)\n        if: runner.os == 'Windows'\n        run: |\n          mkdir build -Force\n          cd build\n          # Use Ninja with the MSVC environment set up by msvc-dev-cmd above.\n          # This avoids pinning to a specific Visual Studio generator, which\n          # breaks whenever the GitHub runner image bumps the VS version\n          # (e.g. windows-2025-vs2026 ships VS 18, not \"Visual Studio 17 2022\").\n          cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -DIDASDK_VER=92\n        env:\n          IDASDK: ${{ github.workspace }}/ida-sdk\n\n      - name: Build (Unix)\n        if: runner.os != 'Windows'\n        run: |\n          cd build\n          cmake --build . --config Release -j$(nproc 2>/dev/null || sysctl -n hw.ncpu)\n\n      - name: Build (Windows)\n        if: runner.os == 'Windows'\n        run: |\n          cd build\n          cmake --build . --config Release\n\n      - name: Find built plugin (Unix)\n        if: runner.os != 'Windows'\n        id: find_plugin_unix\n        run: |\n          # Plugin is built to ida-sdk/src/bin/plugins/\n          if [ \"${{ runner.os }}\" = \"macOS\" ]; then\n            PLUGIN_FILE=$(find . -name \"lifter*.dylib\" -type f | head -1)\n            EXT=\"dylib\"\n          else\n            PLUGIN_FILE=$(find . -name \"lifter*.so\" -type f | head -1)\n            EXT=\"so\"\n          fi\n\n          if [ -z \"$PLUGIN_FILE\" ]; then\n            echo \"ERROR: Could not find built plugin\"\n            find . -type f -name \"lifter*\"\n            exit 1\n          fi\n\n          echo \"plugin_file=$PLUGIN_FILE\" >> $GITHUB_OUTPUT\n          echo \"extension=$EXT\" >> $GITHUB_OUTPUT\n          echo \"Found plugin: $PLUGIN_FILE\"\n\n      - name: Find built plugin (Windows)\n        if: runner.os == 'Windows'\n        id: find_plugin_windows\n        shell: pwsh\n        run: |\n          # Plugin is built to ida-sdk/src/bin/plugins/\n          $plugin = Get-ChildItem -Path . -Recurse -Filter \"lifter*.dll\" | Select-Object -First 1\n          if ($null -eq $plugin) {\n            Write-Error \"Could not find built plugin\"\n            Get-ChildItem -Path . -Recurse -Filter \"lifter*\"\n            exit 1\n          }\n          echo \"plugin_file=$($plugin.FullName)\" >> $env:GITHUB_OUTPUT\n          echo \"extension=dll\" >> $env:GITHUB_OUTPUT\n          Write-Host \"Found plugin: $($plugin.FullName)\"\n\n      - name: Prepare artifact (Unix)\n        if: runner.os != 'Windows'\n        run: |\n          mkdir -p artifacts\n          cp \"${{ steps.find_plugin_unix.outputs.plugin_file }}\" \"artifacts/lifter_${{ matrix.name }}.${{ steps.find_plugin_unix.outputs.extension }}\"\n\n      - name: Prepare artifact (Windows)\n        if: runner.os == 'Windows'\n        shell: pwsh\n        run: |\n          New-Item -ItemType Directory -Force -Path artifacts\n          Copy-Item \"${{ steps.find_plugin_windows.outputs.plugin_file }}\" \"artifacts/lifter_${{ matrix.name }}.${{ steps.find_plugin_windows.outputs.extension }}\"\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: lifter-${{ matrix.name }}\n          path: artifacts/\n          retention-days: 30\n\n  release:\n    if: startsWith(github.ref, 'refs/tags/v')\n    needs: build\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n\n    steps:\n      - name: Download all artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: artifacts\n\n      - name: Prepare release files\n        run: |\n          mkdir -p release\n          find artifacts -type f \\( -name \"*.dylib\" -o -name \"*.so\" -o -name \"*.dll\" \\) -exec cp {} release/ \\;\n          ls -la release/\n\n      - name: Create Release\n        uses: softprops/action-gh-release@v1\n        with:\n          files: release/*\n          generate_release_notes: true\n          draft: false\n          prerelease: ${{ contains(github.ref, '-') }}\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 6013
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(lifter)\n\n# Find IDA SDK\nSET(IDASDK_VER \"92\" CACHE STRING \"92\")\nSET(IDASDK $ENV{IDASDK})\nMESSAGE(\"${PROJECT_NAME}\")\nMESSAGE(\"Using IDA SDK dir: ${IDASDK}\")\nMESSAGE(\"-------------------\")\n\nIF( NOT CMAKE_BUILD_TYPE )\n\tset(CMAKE_BUILD_TYPE Release CACHE STRING \"Choose the type of build.\" FORCE)\nENDIF()\nSET(CMAKE_SKIP_RPATH TRUE)\n\ninclude(${CMAKE_CURRENT_LIST_DIR}/ida-cmake/bootstrap.cmake)\nfind_package(idasdk REQUIRED)\n\n# Set plugin variables before including addons.cmake\nida_add_plugin(lifter\n  SOURCES\n    src/plugin/lifter_plugin.cpp\n    src/plugin/component_registry.cpp\n    src/avx/avx_lifter.cpp\n    src/avx/avx_types.cpp\n    src/avx/avx_intrinsic.cpp\n    src/avx/avx_helpers.cpp\n    src/avx/avx_utils.cpp\n    src/avx/avx_debug.cpp\n    src/avx/handlers/handler_cvt.cpp\n    src/avx/handlers/handler_mov.cpp\n    src/avx/handlers/handler_math.cpp\n    src/avx/handlers/handler_logic.cpp\n    src/inline/inline_component.cpp\n    src/vmx/vmx_lifter.cpp\n)\n",
+      "byteSize": 1000
+    }
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4OTQ1MDc=",
+    "nameWithOwner": "ps2dev/ps2link",
+    "url": "https://github.com/ps2dev/ps2link",
+    "stargazerCount": 117,
+    "pushedAt": "2026-11-03T16:08:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "22c08eb21fab9effb239f5c22a97984fedac3b6e",
+        "tree": {
+          "oid": "9b0721dbf40f337ec18b1915d04b315fd9494c90"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "a94a105469c56b02e387d0e15679c76b8b535b8a"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "52b28e683314b80177338afa0ab398137384309a"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "1dc9955849ec69bd0233051ed81f7c9d68462421"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2abf086af65784c9b035a344fa162f69c402396b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "77b166707a8a4948501929f78574db6768dbde71"
+        },
+        {
+          "name": "CHANGELOG",
+          "type": "blob",
+          "oid": "125f0d4a3bce323ee38423e02655bb0ed1c2a4c9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "ae1aca2ebc3799c70860bf81ec7d30ee720145cb"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "903d89d65bd55dcbd28638f20aefa13562f2d4de"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4b16c2d47aff71f4016759a00a824c291a94b5f0"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "e2985bc57a90ee0bd2a7ee7c84d4317b917127ce"
+        },
+        {
+          "name": "contrib",
+          "type": "tree",
+          "oid": "0ccdb79ec0acd89cde40bdd82914915054facc90"
+        },
+        {
+          "name": "doxy.conf",
+          "type": "blob",
+          "oid": "3399fa834abf4e79998a812cb9c8b0f0fa81bb93"
+        },
+        {
+          "name": "ee",
+          "type": "tree",
+          "oid": "11e4d764208f392f4691c88fbb546b3931a20d3e"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "0c49776e40e8a1315d79d12df96e866831323d3d"
+        },
+        {
+          "name": "iop",
+          "type": "tree",
+          "oid": "4c6ff0b0d4b7837f7f06681ebbf1ab9654e8fdd2"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "aeaa3985a2f405021964e6114bdffe2ab446b599"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compilation.yml",
+          "type": "blob",
+          "oid": "e7dcf51faa99fef5cd554fe75eba3c26e0a36455",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches:\n      - \"*\"\n    tags:\n      - v*\n  pull_request:\n  repository_dispatch:\n    types: [run_build]\n  workflow_dispatch: {}\n\njobs:\n  exception-packet-test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Validate IOP exception packet layout and bounds (plain C)\n        run: |\n          cc -std=c99 -Wall -Wextra -Werror tests/exception_packet.c -o /tmp/ps2link-exception-packet-test\n          /tmp/ps2link-exception-packet-test\n\n  build:\n    runs-on: ubuntu-latest\n    container: ghcr.io/ps2dev/ps2-packer:latest\n    strategy:\n      matrix:\n        version: [[default, 0], [highloading, 1]]\n\n    steps:\n      - name: Install dependencies\n        run: |\n          apk add build-base git\n\n      - uses: actions/checkout@v4\n      - name: Compile project\n        run: |\n          make -j $(getconf _NPROCESSORS_ONLN) clean \n          make -j $(getconf _NPROCESSORS_ONLN) LOADHIGH=${{ matrix.version[1] }}\n\n      - name: Get short SHA\n        id: slug\n        run: |\n          printf '%s\\n' \"sha8=$(printf '%s\\n' ${GITHUB_SHA} | cut -c1-8)\" >> $GITHUB_OUTPUT\n\n      - name: Extract tag name\n        if: startsWith(github.ref, 'refs/tags/')\n        run: |\n          echo \"DOCKER_TAG=${GITHUB_REF/refs\\/tags\\//}\" >> $GITHUB_ENV\n\n      - name: Compress & Rename bin folder\n        run: |\n          mv bin/ ps2link/\n          mv contrib/icon.sys ps2link/icon.sys\n          mv contrib/PS2LINK.icn ps2link/PS2LINK.icn\n          tar -zcvf ps2link-${{ steps.slug.outputs.sha8 }}-${{ matrix.version[0] }}.tar.gz ps2link\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: ps2link-${{ steps.slug.outputs.sha8 }}-${{ matrix.version[0] }}\n          path: ps2link-${{ steps.slug.outputs.sha8 }}-${{ matrix.version[0] }}.tar.gz\n\n      - name: Upload uncompressd artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: ps2link-uncompressed-${{ steps.slug.outputs.sha8 }}-${{ matrix.version[0] }}\n          path: ee/ps2link.elf\n\n  release:\n    needs: [build, exception-packet-test]\n    runs-on: ubuntu-latest\n    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'\n    steps:\n      - name: Download all artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: ps2link\n\n      - name: Create pre-release\n        if: github.ref == 'refs/heads/master'\n        uses: marvinpinto/action-automatic-releases@latest\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          prerelease: true\n          automatic_release_tag: latest\n          title: Development build\n          files: ps2link/**/*.tar.gz\n\n      - name: Create Tagged Release Draft\n        if: startsWith(github.ref, 'refs/tags/v')\n        uses: marvinpinto/action-automatic-releases@latest\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          prerelease: false\n          draft: true\n          automatic_release_tag: RenameMe\n          files: ps2link/**/*.tar.gz\n",
+            "byteSize": 3033
+          }
+        },
+        {
+          "name": "fileio-reply-tests.yml",
+          "type": "blob",
+          "oid": "8362d943e54fde25606e50a7dfe46f7d9112562c",
+          "object": {
+            "text": "name: IOP File-I/O Reply Tests\n\non:\n  push:\n  pull_request:\n  workflow_dispatch: {}\n\njobs:\n  fileio-reply-test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Validate TCP reply types, bounds and socket invalidation (plain C)\n        run: |\n          cc -std=c99 -Wall -Wextra -Werror -Iinclude tests/fileio_reply.c -o /tmp/ps2link-fileio-reply-test\n          /tmp/ps2link-fileio-reply-test\n",
+            "byteSize": 430
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

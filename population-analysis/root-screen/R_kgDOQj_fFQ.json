@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "R_kgDOQj_fFQ",
+    "nameWithOwner": "pound-emu/ballistic",
+    "url": "https://github.com/pound-emu/ballistic",
+    "stargazerCount": 208,
+    "pushedAt": "2026-10-28T00:53:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "de07fcaa7708a06380810e808051faca8b53cf25",
+        "tree": {
+          "oid": "89e9ab17996e9cd09bb3f5f08800e612edc27d27"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "1911dbbd62f71bbeed954775d7757a39321c56d0"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "c4fada4900e6252947674aa08d318a5009b20d8f"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8fc256150eb2cb375fd8bd8d9053d234ebfd1bb6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bd1f046f8c346ae9ef3a594a8b2a41460c1472c0"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "d3ffc633a02fa8684dae9a29bf7f8ed4d21d5adf"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "c411f98e3a558ed8cad9e21f5b8d1256f2eac86e"
+        },
+        {
+          "name": "CMakePresets.json",
+          "type": "blob",
+          "oid": "0e0e327f19a3e707bc10c6dbc6e85d59e563d11b"
+        },
+        {
+          "name": "CODE_STANDARD.pdf",
+          "type": "blob",
+          "oid": "83f74f3d0114424a1b4e3007cca394147b71cb5f"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "6cc2981f302b7f319ed3221b891fa50eb41e4c4a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ae39143381659c347504fed05ef297e3fc1c6d3b"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "87b52cc9c21e8502f6f3eb63767f74c774308cc0"
+        },
+        {
+          "name": "extern",
+          "type": "tree",
+          "oid": "d03542e1f28d8c458fb0407e338c569dcaa3de33"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "907faa12ae7beb43e492ce3081ed8f376d517675"
+        },
+        {
+          "name": "spec",
+          "type": "tree",
+          "oid": "55f1a4b901245ebb536acd562808d407ba4fcafc"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "db8d0ee1e612266b365d0319bbd0bc6bc5db56a5"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "97baa8084efb07288af1ea90aa73588adc6f2e46"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "56411c3473636cf7e2fff82a94b41b8d66fe38be"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "5b14596217df556fdb27306caa723153570e6384",
+          "object": {
+            "text": "name: CI\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\nconcurrency:\n  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}\n  cancel-in-progress: false\n\nenv:\n  BUILD_DIRECTORY: ${{ github.workspace }}/build\n\njobs:\n  get-commits:\n    name: Get Commits to Build\n    runs-on: ubuntu-latest\n    outputs:\n      commits: ${{ steps.get-commits.outputs.commits }}\n      short_sha: ${{ steps.get-short-sha.outputs.sha }}\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n\n      - name: Get Commits\n        id: get-commits\n        run: >-\n          bash tools/scripts/get_commits.sh\n          \"${{ github.event_name }}\"\n          \"${{ github.event.before }}\"\n          \"${{ github.event.after }}\"\n          \"${{ github.event.pull_request.base.sha }}\"\n          \"${{ github.event.pull_request.head.sha }}\"\n          \"${{ github.sha }}\"\n\n  Build-Linux:\n    needs: get-commits\n    name: Ubuntu / ${{ matrix.type }} / (${{ matrix.commit.index }}) ${{ matrix.commit.short_sha }} ${{ matrix.commit.message }}\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        type: [ Debug, Release ]\n        commit: ${{ fromJson(needs.get-commits.outputs.commits) }}\n    env:\n      CC: clang-18\n      CXX: clang++-18\n      CCACHE_COMPRESS: true\n      CCACHE_MAX_SIZE: 5G\n      CCACHE_SLOPPINESS: time_macros,include_file_ctime,include_file_mtime\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          ref: ${{ matrix.commit.sha }}\n          submodules: recursive\n          fetch-depth: 1\n\n      - name: Install System Dependencies\n        run: bash tools/scripts/setup_dependencies.sh apt\n\n      - name: Setup Compiler Cache\n        uses: actions/cache@v6\n        with:\n          path: ~/.ccache\n          key: ${{ runner.os }}-clang-18-${{ matrix.type }}-ccache-${{ github.sha }}\n          restore-keys: |\n            ${{ runner.os }}-clang-18-${{ matrix.type }}-ccache-\n\n      - name: Prepare ccache\n        run: |\n          mkdir -p ~/.ccache\n          ccache -z       \n          ccache -M 5G\n          ccache -s     \n\n      - name: Configure CMake\n        run: cmake --preset ${{ matrix.type == 'Debug' && 'debug' || 'release' }}\n\n      - name: Build Project\n        run: cmake --build --preset ${{ matrix.type == 'Debug' && 'debug' || 'release' }}\n\n      - name: Run Test Suite\n        if: matrix.type == 'Debug'\n        run: ctest --preset debug\n\n      - name: Stage Artifacts\n        if: github.ref == 'refs/heads/main'\n        run: |\n          mkdir -p bin lib\n          cp -r build/${{ matrix.type == 'Debug' && 'debug' || 'release' }}/bin/linux/* bin/\n          cp -r build/${{ matrix.type == 'Debug' && 'debug' || 'release' }}/lib/linux/* lib/\n\n      - name: Upload Artifacts\n        if: github.ref == 'refs/heads/main'\n        uses: actions/upload-artifact@v7\n        with:\n          name: Ballistic-Engine Linux ${{ matrix.type }} Build ${{ matrix.commit.short_sha }}\n          path: |\n            include/**\n            bin/**\n            lib/**\n  \n  \n  Build-Windows:\n    needs: get-commits\n    name: Windows / ${{ matrix.type }} / (${{ matrix.commit.index }}) ${{ matrix.commit.short_sha }} ${{ matrix.commit.message }}\n    runs-on: windows-2022\n    strategy:\n      fail-fast: false\n      matrix:\n        type: [ Debug, Release ]\n        commit: ${{ fromJson(needs.get-commits.outputs.commits) }}\n    env:\n      SCCACHE_DIR: ${{ github.workspace }}\\.sccache\n      SCCACHE_CACHE_SIZE: 2G\n\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          ref: ${{ matrix.commit.sha }}\n          submodules: recursive\n          fetch-depth: 1\n\n      - name: Setup Developer Command Prompt\n        uses: TheMrMilchmann/setup-msvc-dev@v4\n        with:\n          arch: x64\n\n      - name: Install Dependencies\n        run: pwsh tools/scripts/setup_dependencies.ps1\n\n      - name: Setup sccache\n        uses: actions/cache@v6\n        with:\n          path: ${{ github.workspace }}\\.sccache\n          key: ${{ runner.os }}-msvc-${{ matrix.type }}-sccache-${{ github.sha }}\n          restore-keys: |\n            ${{ runner.os }}-msvc-${{ matrix.type }}-sccache-\n\n      - name: Disable Windows Defender Scanning\n        shell: pwsh\n        run: |\n          $buildPath = \"${{ github.workspace }}\\build\"\n          if (!(Test-Path $buildPath)) { New-Item -ItemType Directory -Path $buildPath -Force | Out-Null }\n          Add-MpPreference -ExclusionPath $buildPath -ErrorAction SilentlyContinue\n          Write-Host \"\u2713 Build directory excluded from Windows Defender\"\n\n      - name: Configure CMake\n        run: cmake --preset ${{ matrix.type == 'Debug' && 'debug-windows' || 'release-windows' }}\n\n      - name: Build Project\n        run: cmake --build --preset ${{ matrix.type == 'Debug' && 'debug-windows' || 'release-windows' }}\n\n      - name: Run Test Suite\n        if: matrix.type == 'Debug'\n        run: ctest --preset debug-windows\n\n      - name: Stage Artifacts\n        if: github.ref == 'refs/heads/main'\n        shell: bash\n        run: |\n          mkdir -p bin lib\n          cp -r build/${{ matrix.type == 'Debug' && 'debug' || 'release' }}/bin/windows/* bin/\n          cp -r build/${{ matrix.type == 'Debug' && 'debug' || 'release' }}/lib/windows/* lib/\n\n      - name: Upload Artifacts\n        if: github.ref == 'refs/heads/main'\n        uses: actions/upload-artifact@v7\n        with:\n          name: Ballistic-Engine Windows ${{ matrix.type }} Build ${{ matrix.commit.short_sha }}\n          path: |\n            include/**\n            bin/**\n            lib/**\n\n#  Build-macOS:\n#    name: macOS / ${{ matrix.type }}\n#    runs-on: macos-14\n#    strategy:\n#      fail-fast: false\n#      matrix:\n#        type: [ Debug, Release ]\n#    env:\n#      CC: clang\n#      CXX: clang++\n#      CCACHE_COMPRESS: true\n#      CCACHE_MAX_SIZE: 5G\n#      CCACHE_SLOPPINESS: time_macros,include_file_ctime,include_file_mtime,locale\n#    steps:\n#      - uses: actions/checkout@v4\n#        with:\n#          submodules: recursive\n#          fetch-depth: 1\n#\n#      - name: Install Dependencies\n#        run: brew install ccache ninja\n#\n#      - name: Setup Compiler Cache\n#        uses: actions/cache@v4\n#        with:\n#          path: ~/.ccache\n#          key: ${{ runner.os }}-clang-${{ matrix.type }}-ccache-${{ github.sha }}\n#          restore-keys: |\n#            ${{ runner.os }}-clang-${{ matrix.type }}-ccache-\n#\n#      - name: Prepare ccache\n#        run: |\n#          mkdir -p ~/.ccache\n#          ccache -z\n#          ccache -M 5G\n#          ccache -s\n#\n#      - name: Configure CMake\n#        run: |\n#          EXTRA_FLAGS=\"\"\n#          if [ \"${{ matrix.type }}\" == \"Debug\" ]; then\n#            EXTRA_FLAGS=\"-fsanitize=address,undefined -fno-omit-frame-pointer -O0\"\n#          else\n#            EXTRA_FLAGS=\"-ffile-prefix-map=${{ github.workspace }}=. -O3\"\n#          fi\n#\n#          cmake -G Ninja -B build \\\n#            -DCMAKE_BUILD_TYPE=${{ matrix.type }} \\\n#            -DCMAKE_C_COMPILER=${{ env.CC }} \\\n#            -DCMAKE_CXX_COMPILER=${{ env.CXX }} \\\n#            -DCMAKE_C_FLAGS=\"$EXTRA_FLAGS\" \\\n#            -DCMAKE_CXX_FLAGS=\"$EXTRA_FLAGS\" \\\n#            -DCMAKE_C_COMPILER_LAUNCHER=ccache \\\n#            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \\\n#            -DBALLISTIC_BUILD_TESTS=ON \\\n#\n#      - name: Build Project\n#        env:\n#          ASAN_OPTIONS: detect_leaks=0\n#        run: |\n#          ccache -z\n#          # sysctl dynamically grabs all available M1 cores\n#          cmake --build build --config ${{ matrix.type }} --target all -j$(sysctl -n hw.ncpu)\n#          ccache -s\n#\n#      - name: Run Test Suite\n#        working-directory: build\n#        run: |\n#          ctest -C ${{ matrix.type }} --output-on-failure -j$(sysctl -n hw.ncpu)\n",
+            "byteSize": 7789
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.17)\n\nset(CMAKE_C_STANDARD 99)\nset(CMAKE_C_STANDARD_REQUIRED ON)\nset(CMAKE_C_EXTENSIONS OFF) # Strict ISO C\n\nif (NOT CMAKE_BUILD_TYPE)\n    set(CMAKE_BUILD_TYPE Release)\nendif ()\n\nproject(Ballistic LANGUAGES C VERSION 0.8.0)\n\n# Macro to add external without compiler warnings.\nmacro(add_external_subdirectory directory)\n    set(_EXTERNAL_OLD_C_FLAGS \"${CMAKE_C_FLAGS}\")\n    set(_EXTERNAL_OLD_C_FLAGS_DEBUG \"${CMAKE_C_FLAGS_DEBUG}\")\n    set(_EXTERNAL_OLD_C_FLAGS_RELWITHDEBINFO \"${CMAKE_C_FLAGS_RELWITHDEBINFO}\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -w\")\n\n    add_subdirectory(${directory} ${ARGN})\n    set(CMAKE_C_FLAGS \"${_EXTERNAL_OLD_C_FLAGS}\")\n    set(CMAKE_C_FLAGS_DEBUG \"${_EXTERNAL_OLD_C_FLAGS_DEBUG}\")\n    set(CMAKE_C_FLAGS_RELWITHDEBINFO \"${_EXTERNAL_OLD_C_FLAGS_RELWITHDEBINFO}\")\nendmacro()\n\n# Macro to add strict compiler flags\nfunction(add_strict_compiler_flags target_name)\n    if (DEFINED BALLISTIC_COMPILER_FLAGS AND NOT BALLISTIC_COMPILER_FLAGS STREQUAL \"\")\n        separate_arguments(COMPILER_FLAGS_LIST NATIVE_COMMAND \"${BALLISTIC_COMPILER_FLAGS}\")\n        target_compile_options(${target_name} PRIVATE ${COMPILER_FLAGS_LIST})\n    endif ()\nendfunction()\n\n# Macro to add linker flags.\nfunction(add_linker_flags target_name)\n    if (DEFINED BALLISTIC_LINKER_FLAGS AND NOT BALLISTIC_LINKER_FLAGS STREQUAL \"\")\n        separate_arguments(LINKER_FLAGS_LIST NATIVE_COMMAND \"${BALLISTIC_LINKER_FLAGS}\")\n        target_link_options(${target_name} PRIVATE ${LINKER_FLAGS_LIST})\n    endif ()\nendfunction()\n\n# Macro to add sanitizers.\nfunction(add_sanitizers target_name)\n    if (DEFINED BALLISTIC_SANITIZERS AND NOT BALLISTIC_SANITIZERS STREQUAL \"\")\n        target_compile_options(${target_name} PRIVATE ${BALLISTIC_SANITIZERS})\n        target_link_options(${target_name} PRIVATE ${BALLISTIC_SANITIZERS})\n    endif ()\nendfunction()\n\n# -----------------------------------------------------------------------------\n# Setup Build Directory\n# -----------------------------------------------------------------------------\n\nif (CMAKE_SYSTEM_NAME STREQUAL \"Windows\")\n    set(BALLISTIC_PLATFORM \"windows\")\nelseif (CMAKE_SYSTEM_NAME STREQUAL \"Darwin\")\n    set(BALLISTIC_PLATFORM \"mac\")\nelseif (CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n    set(BALLISTIC_PLATFORM \"linux\")\nelse ()\n    set(BALLISTIC_PLATFORM \"Unknown\")\nendif ()\n\nset(BALLISTIC_BINARIES_DIRECTORY \"${CMAKE_BINARY_DIR}/bin/${BALLISTIC_PLATFORM}\")\nset(BALLISTIC_LIBRARIES_DIRECTORY \"${CMAKE_BINARY_DIR}/lib/${BALLISTIC_PLATFORM}\")\n\nforeach (CONFIG IN ITEMS \"\" _DEBUG _RELEASE _MINSIZEREL _RELWITHDEBINFO)\n    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY${CONFIG} \"${BALLISTIC_BINARIES_DIRECTORY}\")\n    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY${CONFIG} \"${BALLISTIC_LIBRARIES_DIRECTORY}\")\n    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY${CONFIG} \"${BALLISTIC_LIBRARIES_DIRECTORY}\")\nendforeach ()\n\n\nmessage(STATUS \"==================================================================\")\nmessage(STATUS \"[Ballistic] Configuring Ballistic JIT Compiler v${PROJECT_VERSION}\")\nmessage(STATUS \"[Ballistic] Build Type: ${CMAKE_BUILD_TYPE}\")\nmessage(STATUS \"[Ballistic] Target OS:  ${CMAKE_SYSTEM_NAME}\")\nmessage(STATUS \"[Ballistic] Compiler:   ${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION}\")\nmessage(STATUS \"[Ballistic] Binaries:   ${BALLISTIC_BINARIES_DIRECTORY}\")\nmessage(STATUS \"[Ballistic] Libraries:  ${BALLISTIC_LIBRARIES_DIRECTORY}\")\nmessage(STATUS \"==================================================================\")\n\n\n# option(BALLISTIC_ENABLE_CPU_FEATURE_DETECTION \"Makes Ballistic able to detect CPU features of the host\" ON)\noption(BALLISTIC_ENABLE_LINK_TIME_OPTIMIZATION \"Enables LTO for Ballistic\" ON)\noption(BALLISTIC_BUILD_TESTS \"Enables Ballistic tests\" ON)\n\n# -----------------------------------------------------------------------------\n# Compile Ballistic\n# -----------------------------------------------------------------------------\n\nmessage(STATUS \"[Ballistic] Verifying dependencies before generating ARM64 Decoder Lookup Table.\")\n\nset(SCRIPT_GENERATE_DECODER_TABLE ${CMAKE_SOURCE_DIR}/tools/scripts/generate_decoder_tables.lua)\nset(GENERATED_DECODER_TABLE_HEADER ${CMAKE_SOURCE_DIR}/src/generated/decoder_table.h)\nset(GENERATED_DECODER_TABLE_SOURCE ${CMAKE_SOURCE_DIR}/src/generated/decoder_table.c)\nset(ARM_SPECIFICATION_PATH ${CMAKE_SOURCE_DIR}/spec/arm64_xml)\nset(OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/src/generated)\n\nif (NOT EXISTS \"${SCRIPT_GENERATE_DECODER_TABLE}\")\n    message(FATAL_ERROR \"[Ballistic] Missing decoder generation script at: ${SCRIPT_GENERATE_DECODER_TABLE}. \"\n            \"Did you clone this repo correctly?\")\nendif ()\n\nif (NOT EXISTS ${ARM_SPECIFICATION_PATH})\n    message(STATUS \"[Ballistic] Missing ARM64 XML specification at: ${ARM_SPECIFICATION_PATH}. \"\n            \"Did you clone this repo correctly?\")\nendif ()\n\nadd_external_subdirectory(extern/LuaJIT-2.1)\nadd_custom_command(\n        OUTPUT ${GENERATED_DECODER_TABLE_HEADER} ${GENERATED_DECODER_TABLE_SOURCE}\n        COMMAND $<TARGET_FILE:luajit_exe> ${SCRIPT_GENERATE_DECODER_TABLE} --xml-directory ${ARM_SPECIFICATION_PATH} --output-directory\n        ${OUTPUT_DIRECTORY}\n        WORKING_DIRECTORY ${BALLISTIC_LIBRARIES_DIRECTORY}\n        DEPENDS ${SCRIPT_GENERATE_DECODER_TABLE}\n        COMMENT \"Generating ARM64 Decoder Tables...\"\n)\n\nmessage(STATUS \"[Ballistic] Configuring Ballistic Static Library...\")\n\nadd_library(Ballistic STATIC\n        src/bal_assembler.c\n        src/bal_assert.c\n        src/bal_decoder.c\n        src/bal_engine.c\n        src/bal_errors.c\n        src/bal_jit_debug.c\n        src/bal_jit_debug_signal.c\n        src/bal_log.c\n        src/bal_memory.c\n        src/generated/decoder_table.c\n        src/backend/x86/bal_x86_assembler.c\n        src/backend/x86/bal_x86_sliding_window.c\n        src/backend/x86/bal_x86_tier1_compiler.c\n)\n\ntarget_include_directories(Ballistic PUBLIC include)\ntarget_include_directories(Ballistic PRIVATE src)\ntarget_compile_definitions(Ballistic PUBLIC BAL_MAX_LOG_LEVEL=4)\nadd_strict_compiler_flags(Ballistic)\nadd_linker_flags(Ballistic)\nadd_sanitizers(Ballistic)\n\nif (CMAKE_SYSTEM_NAME STREQUAL \"Windows\")\n    target_compile_definitions(Ballistic PRIVATE interface=interface)\nendif ()\n\nif (BALLISTIC_ENABLE_LINK_TIME_OPTIMIZATION)\n    include(CheckIPOSupported)\n    check_ipo_supported(RESULT ipo_supported OUTPUT ipo_error)\n\n    if (ipo_supported)\n        message(STATUS \"[Ballistic] Link Time Optimization is ENABLED and supported.\")\n        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)\n    else ()\n        message(WARNING \"[Ballistic] Link Time Optimization was requested but is NOT supported by your compiler, disabling LTO. \"\n                \"Reason: ${ipo_error}\")\n        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION OFF)\n    endif ()\nelse ()\n    message(STATUS \"[Ballistic] Link Time Optimization is DISABLED via CMake options.\")\nendif ()\n\n# -----------------------------------------------------------------------------\n# Compile Tools\n# -----------------------------------------------------------------------------\nmessage(STATUS \"[Ballistic] Configuring developer tools...\")\n\n\nset(DECODER_CLI_NAME \"decoder_cli\")\nadd_executable(${DECODER_CLI_NAME} tools/decoder_cli.c)\ntarget_link_libraries(${DECODER_CLI_NAME} PRIVATE ${PROJECT_NAME})\nadd_strict_compiler_flags(${DECODER_CLI_NAME})\nadd_sanitizers(${DECODER_CLI_NAME})\n\n# Our documentation generator completely relies on Clang running on UNIX\n# compatable machines for parsing C code. I do not have a Windows machine to\n# to test this so only Linux and macOS are supported.\n#if (CMAKE_SYSTEM_NAME STREQUAL \"Linux\" OR CMAKE_SYSTEM_NAME STREQUAL \"Darwin\")\n#    message(STATUS \"[Ballistic] Unix environment detected. Configuring 'cdoc' documentation generator.\")\n#    set(CDOC_NAME \"cdoc\")\n#    find_library(CLANG_LIBRARY NAMES clang libclang)\n#    find_path(CLANG_INCLUDE_DIR NAMES clang-c/Index.h)\n#\n#    if (NOT CLANG_LIBRARY OR NOT CLANG_INCLUDE_DIR)\n#        message(WARNING \"[Ballistic] 'libclang' is required to build the 'cdoc' tool on Unix. \"\n#                \"Please install libclang-dev (Linux) or llvm (macOS).\")\n#    else ()\n#\n#        message(STATUS \"[Ballistic] Found libclang at: ${CLANG_LIBRARY}.\")\n#\n#        add_executable(${CDOC_NAME} tools/cdoc.c)\n#        target_include_directories(${CDOC_NAME} PRIVATE ${CLANG_INCLUDE_DIR}\n#                ${CMAKE_CURRENT_SOURCE_DIR}/extern/cmark/src\n#                ${CMAKE_CURRENT_BINARY_DIR}/extern/cmark/src/)\n#        target_link_libraries(${CDOC_NAME} PRIVATE ${CLANG_LIBRARY} cmark)\n#        set(PROJECT_HEADERS\n#                include/bal_engine.h\n#                include/bal_engine_flags.h\n#                include/bal_decoder.h\n#                include/bal_memory.h\n#                include/bal_types.h\n#                include/bal_errors.h\n#                include/bal_log.h\n#                include/bal_assembler.h\n#                include/backend/bal_cpu.h\n#                include/backend/x86/bal_x86_assembler.h\n#                include/backend/x86/bal_x86_sliding_window.h\n#                include/backend/x86/bal_x86_tier1_compiler.h\n#        )\n#\n#        add_custom_target(doc ALL\n#                COMMAND $<TARGET_FILE:cdoc> docs/cdoc ${PROJECT_HEADERS}\n#                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n#                COMMENT \"Generating Documentation...\"\n#                DEPENDS cdoc\n#        )\n#    endif ()\n#endif ()\n\n# -----------------------------------------------------------------------------\n# Compile Tests\n# -----------------------------------------------------------------------------\nif (BALLISTIC_BUILD_TESTS)\n    message(STATUS \"[Ballistic-Tests] Test suite ENABLED, configuring GoogleTest and LuaJIT...\")\n\n    # Needed to test certain private functions.\n    add_definitions(-DBALLISTIC_BUILD_TESTS)\n\n    enable_testing()\n    add_subdirectory(tests)\nelse ()\n    message(STATUS \"[Ballistic] Test suite is DISABLED.\")\nendif ()\n\nmessage(STATUS \"==================================================================\")\nmessage(STATUS \"[Ballistic] Cmake configuration completed successfully.\")\nmessage(STATUS \"==================================================================\")\n",
+      "byteSize": 10141
+    }
+  }
+}

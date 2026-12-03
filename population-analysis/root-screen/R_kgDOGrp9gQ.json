@@ -1,0 +1,176 @@
+{
+  "repository": {
+    "id": "R_kgDOGrp9gQ",
+    "nameWithOwner": "libbpf/bpftool",
+    "url": "https://github.com/libbpf/bpftool",
+    "stargazerCount": 723,
+    "pushedAt": "2026-11-09T11:27:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "c7fcff7628909b5f03afbd1cd6e7c64f91fd88d9",
+        "tree": {
+          "oid": "8fe53965b32c7658e7ed978f355f8efdfc3f6e1f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "05e03be4c4a5fdfa0c56bfec293474fc02cbb47a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a4afb55df774aa65f28cca85abb44c115b813aad"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "1706b4a8fc8bf121f9fda22afa9f514f66e5575b"
+        },
+        {
+          "name": ".mailmap",
+          "type": "blob",
+          "oid": "9cf152a99ae353977fceb0f1ca1e01738a3498bd"
+        },
+        {
+          "name": "BPF-CHECKPOINT-COMMIT",
+          "type": "blob",
+          "oid": "82786ef52e62290722ed2f0a567a37fde7b1343f"
+        },
+        {
+          "name": "CHECKPOINT-COMMIT",
+          "type": "blob",
+          "oid": "b42fd9da9326a8282b27f3a0d5325265ab052cb0"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "359890be6af1124a48bc2d303e8f6cb9bed80c73"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "00c68fe05996a71e7b7cf138e5147b9d797dc81a"
+        },
+        {
+          "name": "LICENSE.BSD-2-Clause",
+          "type": "blob",
+          "oid": "da366e2ce50be9b4ec250cad773677bee7fc1d9d"
+        },
+        {
+          "name": "LICENSE.GPL-2.0",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "87d0428c1a0c04ff831f21f6dff313678e85c0ea"
+        },
+        {
+          "name": "bash-completion",
+          "type": "tree",
+          "oid": "f98dd71e06857f0b6fccd24acdcdf4aa5671d306"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "7bfd10bb26263fa68efeaacb82ed8695d840a8d2"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "26eb71d76466eb133423999e1af393cf5ba40284"
+        },
+        {
+          "name": "libbpf",
+          "type": "commit",
+          "oid": "872299d94e27d2fa9f119667c7e52268698dc760"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "4d5560aea30caeea94fc957e46d3dcda530b1375"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "203b370fc94245d0a3296db2f24051ca5758f3bc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "e1d7babc9bbfdf7b6b5f4f9c05eaa5e2d1091b6e",
+          "object": {
+            "text": "name: build\n\non:\n  pull_request:\n    paths:\n      - '.github/workflows/build.yaml'\n      - 'docs/**'\n      - 'include/**'\n      - 'libbpf/**'\n      - 'src/**'\n  push:\n    branches:\n      - main\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.after }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-22.04, ubuntu-24.04]\n    runs-on: ${{ matrix.os }}\n    env:\n      FEATURES: .llvm and .skeletons\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          submodules: true\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y \\\n              libbfd-dev libcap-dev libelf-dev libiberty-dev libssl-dev \\\n              python3-docutils\n          # clang/LLVM are already installed, but we're missing some aliases.\n          CLANG_VERSION=\"$(echo '__clang_major__' | clang -E - | tail -n 1)\"\n          sudo update-alternatives \\\n              --install /usr/bin/llvm-config llvm-config /usr/bin/llvm-config-\"${CLANG_VERSION}\" 50 \\\n              --slave /usr/bin/llvm-ar llvm-ar /usr/bin/llvm-ar-\"${CLANG_VERSION}\" \\\n              --slave /usr/bin/llvm-strip llvm-strip /usr/bin/llvm-strip-\"${CLANG_VERSION}\"\n          echo \"CLANG_VERSION=${CLANG_VERSION}\" >> \"${GITHUB_ENV}\"\n\n      - name: Build bpftool (default LLVM disassembler)\n        run: |\n          make -j -C src V=1\n          ./src/bpftool 2>&1 | grep -q Usage\n          ./src/bpftool -p version | \\\n              tee /dev/stderr | \\\n              jq --exit-status \".features | ${FEATURES}\"\n\n      - name: Build bpftool, with clang\n        run: |\n          make -C src clean\n          LLVM=1 make -j -C src V=1\n          ./src/bpftool 2>&1 | grep -q Usage\n          ./src/bpftool -p version | \\\n              tee /dev/stderr | \\\n              jq --exit-status \".features | ${FEATURES}\"\n\n      - name: Build bpftool, with fallback to libbfd disassembler\n        run: |\n          sudo apt-get remove -y llvm-\"${CLANG_VERSION}\"-dev\n          make -C src clean\n          make -j -C src V=1\n          ./src/bpftool 2>&1 | grep -q Usage\n          ./src/bpftool -p version | \\\n              tee /dev/stderr | \\\n              jq --exit-status \".features | .libbfd and (.llvm | not)\"\n\n      - name: Build bpftool, with libbfd, static build\n        run: |\n          make -C src clean\n          if [[ \"${{ matrix.os }}\" == \"ubuntu-24.04\" ]]; then\n              # FIXME - See #73\n              echo \"... building bootstrap bpftool\"\n              EXTRA_LDFLAGS=-static make -j -C src V=1 \\\n                  LIBS=\"./bootstrap/libbpf/libbpf.a -lelf -lz -lcrypto -lzstd -lcap -lbfd -ldl -liberty -lz -lzstd -lsframe -lopcodes\" \\\n                  bootstrap\n              echo \"... building main bpftool binary\"\n              EXTRA_LDFLAGS=-static make -j -C src V=1 \\\n                  LIBS=\"./libbpf/libbpf.a -lelf -lz -lcrypto -lzstd -lcap -lbfd -ldl -liberty -lz -lzstd -lsframe -lopcodes\"\n          else\n              EXTRA_LDFLAGS=-static make -j -C src V=1\n          fi\n          ./src/bpftool 2>&1 | grep -q Usage\n          ./src/bpftool -p version | \\\n              tee /dev/stderr | \\\n              jq --exit-status \".features | .libbfd and (.llvm | not)\"\n          ldd ./src/bpftool 2>&1 | \\\n              tee /dev/stderr | \\\n              grep -q 'not a dynamic executable'\n\n      - name: Build bpftool's documentation\n        run: |\n          make -j -C docs\n          grep -q '.TH \"\\?BPFTOOL\"\\? 8' ./docs/bpftool.8\n",
+            "byteSize": 3639
+          }
+        },
+        {
+          "name": "docker.yaml",
+          "type": "blob",
+          "oid": "73ebe62f4ef1fb1d1f0d918941d49979feb81d91",
+          "object": {
+            "text": "name: docker\n\non:\n  pull_request:\n    paths:\n      - '.github/workflows/docker.yaml'\n      - 'Dockerfile'\n      - 'include/**'\n      - 'libbpf/**'\n      - 'src/**'\n  push:\n    branches:\n      - main\n    tags:\n      - 'v[0-9]+.[0-9]+.[0-9]+'\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.after }}\n  cancel-in-progress: true\n\nenv:\n  REGISTRY: ghcr.io\n  IMAGE_NAME: ${{ github.repository }}\n\njobs:\n  test:\n    name: Test Docker image\n    if: github.event_name == 'pull_request'\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          submodules: recursive\n\n      - name: Build bpftool container image\n        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0\n        with:\n          context: .\n          load: true\n          tags: bpftool:test\n\n      - name: Test bpftool container image\n        run: |\n          docker run --rm --privileged --pid=host bpftool:test version\n          docker run --rm --privileged --pid=host bpftool:test prog\n          docker run --rm --privileged --pid=host bpftool:test map\n\n      - name: Lint Docker image\n        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0\n        with:\n          dockerfile: Dockerfile\n\n  build-and-push:\n    name: Build and push Docker image\n    if: github.event_name != 'pull_request'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: write\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          submodules: recursive\n\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1\n\n      - name: Log in to the Container registry\n        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0\n        with:\n          registry: ${{ env.REGISTRY }}\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Extract metadata (tags, labels) for Docker\n        id: meta\n        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0\n        with:\n          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}\n          flavor: |\n            latest=auto\n          tags: |\n            type=ref,event=branch\n            type=semver,pattern={{version}}\n\n      - name: Build and push bpftool container image\n        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0\n        with:\n          context: .\n          platforms: linux/amd64,linux/arm64\n          push: true\n          tags: ${{ steps.meta.outputs.tags }}\n          labels: ${{ steps.meta.outputs.labels }}\n          cache-from: type=gha\n          cache-to: type=gha,mode=max\n",
+            "byteSize": 3044
+          }
+        },
+        {
+          "name": "lint-commits.yaml",
+          "type": "blob",
+          "oid": "0866c6008faee1497dbd711963347b884ff177cb",
+          "object": {
+            "text": "name: lint-commits\n\non:\n  pull_request:\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}\n  cancel-in-progress: true\n\njobs:\n  checkCommits:\n    name: check commits\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0\n\n      - name: Get list of commits\n        run: |\n          read PR_BASE PR_TIP < <(curl -L \\\n            -H \"Accept: application/vnd.github.v3+json\" \\\n            -H \"Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}\" \\\n            -H \"X-GitHub-Api-Version: 2022-11-28\" \\\n            ${{ github.event.pull_request.url }} | \\\n            tee /dev/stderr | \\\n            jq -r '\"\\(.base.sha) \\(.head.sha)\"' | \\\n            tee /dev/stderr)\n            echo \"PR_TIP=${PR_TIP}\" >> \"${GITHUB_ENV}\"\n            echo \"PR_BASE=${PR_BASE}\" >> \"${GITHUB_ENV}\"\n\n      - name: Check commit prefixes\n        run: |\n          if [[ -z \"${PR_TIP}\" || -z \"${PR_BASE}\" ]]; then\n              echo \"::error title=invalid base and head:: Failed to retrieve base and head for Pull Request\"\n              # Fail workflow\n              false\n          fi\n          START_MARKER='sync: Update libbpf submodule'\n          END_MARKER='sync: Pull latest bpftool changes from kernel'\n          declare -a PREFIXES=(\n              \"ci\"\n              \"mirror\"\n          )\n\n          misformed=0\n          syncing=0\n          while read commit ; do\n              valid=1\n              sha=\"${commit%% *}\"\n              object=\"${commit#* }\"\n              case \"${object}\" in\n                  \"${START_MARKER}\")\n                      syncing=1\n                      ;;\n                  \"${END_MARKER}\")\n                      syncing=0\n                      ;;\n                  *)\n                      if [[ \"${syncing}\" == 0 ]]; then\n                          valid=0\n                          for prefix in \"${PREFIXES[@]}\"; do\n                              if [[ \"${object}\" =~ ^\"${prefix}: \" ]]; then\n                                  valid=1\n                                  break\n                              fi\n                          done\n                      fi\n                      ;;\n              esac\n              if [[ \"${valid}\" = 1 ]]; then\n                  echo \"::notice title=valid prefix::${sha} (\\\"${object}\\\") has a valid prefix\"\n              else\n                  echo \"::error title=invalid prefix::${sha} (\\\"${object}\\\") does not have a valid prefix\"\n                  misformed=$((misformed+1))\n              fi\n          done < <(git log --format='%h %s' --reverse ${{ env.PR_BASE }}..${{ env.PR_TIP }})\n\n          echo \"::notice ::Found ${misformed} invalid commit object(s)\"\n          if [[ \"${misformed}\" != 0 ]]; then\n              echo \"Please ensure all commits not part of kernel sync are prefixed with one of:\"\n              echo \"    ${PREFIXES[@]/%/:}\"\n              # Fail workflow\n              false\n          fi\n",
+            "byteSize": 3028
+          }
+        },
+        {
+          "name": "lint-shell.yaml",
+          "type": "blob",
+          "oid": "29dfc8ae647d34b0f28a69254c8fbfe3eee07711",
+          "object": {
+            "text": "name: lint-shell\n\non:\n  pull_request:\n    paths:\n      - '.github/workflows/lint-shell.yaml'\n      - 'scripts/**'\n  push:\n    branches:\n      - main\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.after }}\n  cancel-in-progress: true\n\njobs:\n  shellcheck:\n    name: ShellCheck\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n      - name: Run ShellCheck\n        uses: ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38 # v2.0.0\n        with:\n          scandir: './scripts'\n",
+            "byteSize": 644
+          }
+        },
+        {
+          "name": "release.yaml",
+          "type": "blob",
+          "oid": "ef0e4cdeacbc27f58d66d7b4f3c335d400661568",
+          "object": {
+            "text": "name: build and release\n\non:\n  push:\n    tags:\n      - 'v[0-9]+.[0-9]+.[0-9]*'\n  workflow_dispatch:\n    inputs:\n      tag_ref:\n        description: 'Tag reference (e.g., v1.2.3)'\n        required: true\n        type: string\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.after || github.run_id }}\n  cancel-in-progress: true\n\nenv:\n  # https://github.com/llvm/llvm-project/releases/tag/llvmorg-15.0.0\n  LLVM_URL_PREFIX: https://github.com/llvm/llvm-project/releases/download/llvmorg-15.0.0\n  LLVM_arm64: clang+llvm-15.0.0-aarch64-linux-gnu\n  LLVM_amd64: clang+llvm-15.0.0-x86_64-linux-gnu-rhel-8.4\n  # Set the tag reference based on trigger type\n  TAG_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_ref || github.ref_name }}\n\njobs:\n  validate-tag:\n    name: Validate tag exists (manual dispatch only)\n    runs-on: ubuntu-22.04\n    if: github.event_name == 'workflow_dispatch'\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0  # Fetch all tags\n\n      - name: Check if tag exists\n        run: |\n          if ! git tag -l | grep -q \"^${{ inputs.tag_ref }}$\"; then\n            echo \"Error: Tag '${{ inputs.tag_ref }}' does not exist in the repository\"\n            echo \"Available tags:\"\n            git tag -l\n            exit 1\n          fi\n          echo \"Tag '${{ inputs.tag_ref }}' found\"\n\n  build:\n    name: Build static bpftool binary\n    runs-on: ubuntu-22.04\n    needs: [validate-tag]\n    if: always() && (needs.validate-tag.result == 'success' || needs.validate-tag.result == 'skipped')\n    env:\n      TARGETARCH: ${{ matrix.arch }}\n      FILE_STRING_ARCH_amd64: x86-64\n      FILE_STRING_ARCH_arm64: aarch64\n    strategy:\n      matrix:\n        arch: [arm64, amd64]\n\n    steps:\n      # amd64 needs the dependencies to build bpftool\n      - name: Install dependencies (amd64)\n        if: matrix.arch == 'amd64'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libelf-dev libcap-dev libssl-dev\n\n      - name: Download and extract compiled LLVM release\n        env:\n          LLVM: ${{ env[format('LLVM_{0}', matrix.arch)] }}\n        run: |\n          curl -L -O \"${{ env.LLVM_URL_PREFIX}}/${{ env.LLVM }}.tar.xz\"\n          tar -xvf \"${{ env.LLVM }}.tar.xz\"\n\n      - name: Checkout bpftool code\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          submodules: recursive\n          # Create a new directory to avoid wiping out LLVM on bpftool checkout\n          path: 'bpftool'\n          # For manual dispatch, checkout the specific tag\n          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_ref || github.ref }}\n\n      - name: Build static bpftool natively for amd64\n        if: matrix.arch == 'amd64'\n        working-directory: 'bpftool'\n        env:\n          LLVM_PATH: ${{ env[format('LLVM_{0}', matrix.arch)] }}\n        run: |\n          EXTRA_LDFLAGS=-static \\\n              LLVM_CONFIG=\"${GITHUB_WORKSPACE}/${{ env.LLVM_PATH }}/bin/llvm-config\" \\\n              LLVM_STRIP=\"${GITHUB_WORKSPACE}/${{ env.LLVM_PATH }}/bin/llvm-strip\" \\\n              HOSTAR=\"${GITHUB_WORKSPACE}/${{ env.LLVM_PATH }}/bin/llvm-ar\" \\\n              make -j -C src V=1\n          strip src/bpftool\n\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0\n        if: matrix.arch == 'arm64'\n        with:\n          platforms: arm64\n\n      # The emulated build leverages Docker and Ubuntu 22.04 container image\n      # distribution to have all the needed arm64 packages.\n      - name: Build static bpftool for arm64 with emulation\n        if: matrix.arch == 'arm64'\n        env:\n          LLVM_PATH: ${{ env[format('LLVM_{0}', matrix.arch)] }}\n        run:  |\n          docker run --platform linux/arm64 --rm -v $(pwd):/build ubuntu:22.04 \\\n          bash -c \"apt-get update && \\\n                   apt-get install -y make pkg-config gcc libssl-dev \\\n                       libelf-dev libcap-dev libstdc++-11-dev zlib1g-dev && \\\n                   cd /build/bpftool && \\\n                   EXTRA_LDFLAGS=-static \\\n                       LLVM_CONFIG='/build/${{ env.LLVM_PATH }}/bin/llvm-config' \\\n                       LLVM_STRIP='/build/${{ env.LLVM_PATH }}/bin/llvm-strip' \\\n                       CLANG='/build/${{ env.LLVM_PATH }}/bin/clang' \\\n                       make -j -C src V=1 && \\\n                   strip src/bpftool\"\n\n      - name: Test bpftool binary\n        working-directory: 'bpftool/src'\n        env:\n          ARCH: ${{ env[format('FILE_STRING_ARCH_{0}', matrix.arch)] }}\n        run: |\n          file ./bpftool | \\\n              tee /dev/stderr | \\\n              grep -q \"${{ env.ARCH }}\"\n          ./bpftool 2>&1 | grep -q Usage\n          ./bpftool -p version | \\\n              tee /dev/stderr | \\\n              jq --exit-status \".features | .llvm and .skeletons\"\n          ldd ./bpftool 2>&1 | \\\n              tee /dev/stderr | \\\n              grep -q 'not a dynamic executable'\n\n      - name: Upload Artifact\n        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n        with:\n          name: ${{ format('bpftool_{0}', matrix.arch) }}\n          path: bpftool/src/bpftool\n\n  draft-release:\n    name: Create a draft release\n    runs-on: ubuntu-22.04\n    needs: [build]\n    if: ${{ !cancelled() && needs.build.result == 'success' }}\n    permissions:\n      contents: write\n    steps:\n      - name: Download artifacts from build\n        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n\n      - name: Rename binaries and compress\n        run: |\n          archive_amd64=\"bpftool-${{ env.TAG_REF }}-amd64.tar.gz\"\n          archive_arm64=\"bpftool-${{ env.TAG_REF }}-arm64.tar.gz\"\n          tar -C bpftool_amd64 -I 'gzip -9' -cvf \"${archive_amd64}\" bpftool\n          tar -C bpftool_arm64 -I 'gzip -9' -cvf \"${archive_arm64}\" bpftool\n          sha256sum \"${archive_amd64}\" > \"${archive_amd64}.sha256sum\"\n          sha256sum \"${archive_arm64}\" > \"${archive_arm64}.sha256sum\"\n\n      - name: Checkout bpftool and libbpf code\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          submodules: recursive\n          path: 'bpftool'\n          # For manual dispatch, checkout the specific tag\n          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_ref || github.ref }}\n\n      - name: Package source code including submodules\n        uses: qmonnet/git-archive-all-action@791fb850881cf58b1d1fcc9b06c01940080bba0a # v1.0.1\n        with:\n          output-files: bpftool-libbpf-${{ env.TAG_REF }}-sources.tar.gz\n          base-repo: bpftool\n\n      - name: Create draft release and add artifacts\n        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4\n        with:\n          draft: true\n          files: bpftool*\n          tag_name: ${{ env.TAG_REF }}\n          generate_release_notes: true\n",
+            "byteSize": 7048
+          }
+        },
+        {
+          "name": "static-build.yaml",
+          "type": "blob",
+          "oid": "21dd0ce48575b52a6038624783738b9956eb3dbb",
+          "object": {
+            "text": "name: static LLVM build\n\non:\n  pull_request:\n    paths:\n      - '.github/workflows/static-build.yaml'\n      - 'include/**'\n      - 'libbpf/**'\n      - 'src/**'\n  push:\n    branches:\n      - main\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.after }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: ubuntu-22.04\n    env:\n      LLVM_URL_PREFIX: https://github.com/llvm/llvm-project/releases/download/llvmorg-15.0.0\n      LLVM_PATH: clang+llvm-15.0.0-x86_64-linux-gnu-rhel-8.4\n\n    steps:\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libelf-dev libssl-dev\n\n      - name: Download and extract compiled LLVM release\n        run: |\n          curl -L -O \"${{ env.LLVM_URL_PREFIX }}/${{ env.LLVM_PATH }}.tar.xz\"\n          tar -xvf \"${{ env.LLVM_PATH }}.tar.xz\"\n\n      - name: Checkout bpftool\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          submodules: recursive\n          # Create a new directory to avoid wiping out LLVM on bpftool checkout\n          path: 'bpftool'\n\n      - name: Build bpftool (static build, default LLVM disassembler)\n        working-directory: 'bpftool'\n        run: |\n          EXTRA_LDFLAGS=-static \\\n              LLVM_CONFIG=\"${GITHUB_WORKSPACE}/${LLVM_PATH}/bin/llvm-config\" \\\n              LLVM_STRIP=\"${GITHUB_WORKSPACE}/${LLVM_PATH}/bin/llvm-strip\" \\\n              make -j -C src V=1\n\n      - name: Test bpftool binary\n        working-directory: 'bpftool'\n        run: |\n          ./src/bpftool 2>&1 | grep -q Usage\n          ./src/bpftool -p version | \\\n              tee /dev/stderr | \\\n              jq --exit-status \".features | .llvm\"\n          ldd ./src/bpftool 2>&1 | \\\n              tee /dev/stderr | \\\n              grep -q 'not a dynamic executable'\n",
+            "byteSize": 1870
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

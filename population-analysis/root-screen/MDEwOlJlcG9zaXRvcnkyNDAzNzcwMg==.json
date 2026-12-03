@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNDAzNzcwMg==",
+    "nameWithOwner": "stephaneguindon/phyml",
+    "url": "https://github.com/stephaneguindon/phyml",
+    "stargazerCount": 200,
+    "pushedAt": "2026-05-28T08:21:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "42bb4b52f479938a3427dfe4357b861f0e306686",
+        "tree": {
+          "oid": "8467081e985410497499dca358b7088939b5ad13"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7d7fd0e2f180eb051634aabc3bf172a10c624da7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4baf71f66e5fc21f749ae9d2675c74a7f8080ec4"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "fb17f6055ab7296cd582424d1626850807d853ec"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "69682d47e59897731de6b5b9fcb761e70b7e4541"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "c01179eb33caaee3ff091cf93a2a1b07745c7073"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c8fabc3ff55c20efa71c332ded28c9753eb0f8ce"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "3064bae8b16676fd21d113058ad11f3d7daf1fb3"
+        },
+        {
+          "name": "config.h",
+          "type": "blob",
+          "oid": "b6d88c0ffb77c22e7418d51873f8dbde4838e214"
+        },
+        {
+          "name": "config.log",
+          "type": "blob",
+          "oid": "8bf0a5bf8d6cedf1b5ccc5d7034068f1b0b16122"
+        },
+        {
+          "name": "config.status",
+          "type": "blob",
+          "oid": "9d916a2bf0f9a575486e10b3814866d20a8d25bc"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "a07265e6f370b395ab0a3e3e2ae576629c219c4b"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "ff77e8d62082bdb1feb2adb18afd5e7204e5e69b"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "f05304cc990ee0a5f9f148f51ffaac17d2de0797"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "09b2f6a5e6d869d3314896c6a1985b71de98437e"
+        },
+        {
+          "name": "stamp-h1",
+          "type": "blob",
+          "oid": "4547fe1b5efa99ebbf20e1fa55fdbd528abd3a97"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yaml",
+          "type": "blob",
+          "oid": "a5782a98109c117ae4b024c1a064f0a6dfe83d9f",
+          "object": {
+            "text": "name: CI\n\non:\n  push: \n    branches: [\"master\"]\n  pull_request:\n    branches: [\"master\"]\n\njobs:\n  build:\n    name: Linux x86_64\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n\n    - name: Build\n      run: |\n        set -xe\n        sh ./autogen.sh\n        autoupdate\n        ./configure \\\n          --prefix=/tmp/phyml \\\n          --disable-dependency-tracking \\\n          --enable-phyml\n        make -j2 CFLAGS=\"-O3 -fomit-frame-pointer -funroll-loops -msse4.1\"\n        make install\n        file /tmp/phyml/bin/phyml | grep x86-64\n\n  build-aarch64:\n    name: Linux aarch64\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Build on Linux ARM64\n        uses: uraimo/run-on-arch-action@v2\n        with:\n          arch: aarch64\n          distro: ubuntu22.04\n          githubToken: ${{ github.token }}\n          dockerRunArgs: |\n            --volume \"${PWD}:/phyml\"\n          install: |\n            apt-get update -q -y\n            apt-get install -q -y make autoconf automake libtool file\n          run: |\n            set -xe\n            cd /phyml\n            sh ./autogen.sh\n            autoupdate\n            ./configure \\\n              --prefix=\"/tmp/phyml\" \\\n              --disable-dependency-tracking \\\n              --enable-phyml\n              make -j2 CFLAGS=\"-O3 -fomit-frame-pointer -funroll-loops\"\n              make install\n              file /tmp/phyml/bin/phyml | grep aarch64\n\n  build-macos-m:\n    name: Mac OS ARM64\n    runs-on: macos-14\n\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n\n    - name: Install dependencies\n      run: brew install make autoconf automake libtool\n\n    - name: Build\n      run: |\n        set -xe\n        sh ./autogen.sh\n        autoupdate\n        ./configure \\\n          --prefix=\"/tmp/phyml\" \\\n          --disable-dependency-tracking \\\n          --enable-phyml\n          make -j2 CFLAGS=\"-O3 -fomit-frame-pointer -funroll-loops\"\n          make install\n          file /tmp/phyml/bin/phyml | grep arm64\n",
+            "byteSize": 2066
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

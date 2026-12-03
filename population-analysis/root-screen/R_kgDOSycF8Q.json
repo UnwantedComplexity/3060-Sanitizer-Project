@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "R_kgDOSycF8Q",
+    "nameWithOwner": "nfzerox/NanoApps",
+    "url": "https://github.com/nfzerox/NanoApps",
+    "stargazerCount": 163,
+    "pushedAt": "2026-11-08T06:57:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "0c2bd815217b964f364edd527ae07c72b4217b94",
+        "tree": {
+          "oid": "1e3d8e533a3b8c27af88619c513781a5bd55f35b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "228c32a4d13914b4e5159240c54eea0402ba2688"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3d622a56539261fe82b2097e0161d3ed04e287e3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2ac31d5b7f0677c0a8a1a216b575997d5f8ee011"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "29a335d7bd16b18a2dd874de2a4d4253a6c5296a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b7f6da579f6b44ecd3ab763a947ae2c18421d19d"
+        },
+        {
+          "name": "apps",
+          "type": "tree",
+          "oid": "8c4ef2d9cf40e67cdbd94224070468809039c814"
+        },
+        {
+          "name": "compile_flags.txt",
+          "type": "blob",
+          "oid": "7b1b30d11093a8980f01abc7cfe353527a73c8e7"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "ad418769fa76e5a8102a5742a520faaa60fcbc41"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "53d08c5001055588b2567ad9c8e2491a8883bc22"
+        },
+        {
+          "name": "harnesses",
+          "type": "tree",
+          "oid": "3d10f70bc4e8bf0815c58a211a46c2cfe5eaf284"
+        },
+        {
+          "name": "ports",
+          "type": "tree",
+          "oid": "846158e59fbbe614b546126427922086edce9470"
+        },
+        {
+          "name": "screenshots",
+          "type": "tree",
+          "oid": "456d288a362f5f140563152c2eae26b75218a96a"
+        },
+        {
+          "name": "sdk",
+          "type": "tree",
+          "oid": "13c16661aa257f8717c1a3721b117461ce2947bd"
+        },
+        {
+          "name": "start",
+          "type": "blob",
+          "oid": "f47e7c73ee7aa56cb09c4652623c136dc3c964c0"
+        },
+        {
+          "name": "system",
+          "type": "tree",
+          "oid": "95d33d0d9d147cbf88282fb66cafad08afa02ce5"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "f2191b954d00f7d2d3031c1cd9416d8bc6f79986"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "5ae0cd208578c01b6caf83f1a62c0525f852c6e3",
+          "object": {
+            "text": "name: Build and release\n\non:\n  push:\n    branches: ['**']\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n        with:\n          persist-credentials: false\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7\n        with:\n          python-version: '3.12'\n      - name: Install build dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi build-essential pkg-config libssl-dev cmake\n          python -m venv .venv\n          .venv/bin/python -m pip install -r tools/requirements-release.txt\n          toolchain=$(sed -n 's/^channel = \"\\(.*\\)\"/\\1/p' firmware/rust-toolchain.toml)\n          rustup toolchain install \"$toolchain\" --profile minimal --target thumbv6m-none-eabi\n          rustup default \"$toolchain\"\n          echo \"$PWD/.venv/bin\" >> \"$GITHUB_PATH\"\n      - name: Prepare firmware cache key\n        id: firmware\n        run: |\n          python tools/build_firmware.py --fingerprint-file build/firmware-key\n          echo \"key=$(cat build/firmware-key)\" >> \"$GITHUB_OUTPUT\"\n      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n        with:\n          path: build/firmware-cache\n          key: firmware-${{ runner.os }}-${{ steps.firmware.outputs.key }}\n      - name: Build and verify both IPSWs and the disk ZIP\n        run: python tools/build_release.py\n      - name: Check loader, resident, demo hooks and installer\n        run: |\n          make -s -C tools/fixtures/untether_bootstrap\n          PYTHONPATH=tools python -m unittest test_firmware_publisher test_untether test_demo_statusbar test_compat_fixes test_device_reboot test_app_install test_release test_app_packages test_live_apps test_deferred_stage test_disk_bootstrap test_checked_reloc_loader test_firmware_cache\n      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7\n        with:\n          name: release\n          path: build/release/*\n          if-no-files-found: error\n          compression-level: 0\n          retention-days: 7\n\n  publish:\n    needs: build\n    if: github.ref_name == github.event.repository.default_branch\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8\n        with:\n          name: release\n          path: release\n      - name: Publish the complete release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GH_REPO: ${{ github.repository }}\n          COMMIT: ${{ github.sha }}\n          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}\n        shell: bash\n        run: |\n          set -euo pipefail\n          cd release\n          sha256sum --check SHA256SUMS\n          tag=\"build-$COMMIT\"\n          if draft=$(gh release view \"$tag\" --json isDraft --jq .isDraft); then\n            if [ \"$draft\" = false ]; then\n              echo \"This commit already has a published release.\"\n              exit 0\n            fi\n          else\n            cat > notes.txt <<EOF\n          Built automatically from [$COMMIT](https://github.com/$GH_REPO/commit/$COMMIT).\n\n          Download NanoApps-2012-Model.ipsw or NanoApps-2015-Model.ipsw for your iPod nano and NanoApps-disk.zip from this release. Follow [Download and Install NanoApps](https://github.com/$GH_REPO/blob/$COMMIT/README.md#download-and-install-nanoapps).\n          EOF\n            gh release create \"$tag\" --target \"$COMMIT\" --draft \\\n              --title \"NanoApps \u2014 ${COMMIT:0:7}\" --notes-file notes.txt\n          fi\n          gh release upload \"$tag\" NanoApps-2012-Model.ipsw NanoApps-2015-Model.ipsw NanoApps-disk.zip build.json SHA256SUMS --clobber\n          # Preserve every push's release, but keep an older build finishing\n          # later from replacing the current head's latest-release link.\n          head=$(gh api \"repos/$GH_REPO/commits/$DEFAULT_BRANCH\" --jq .sha)\n          latest=false\n          if [ \"$COMMIT\" = \"$head\" ]; then latest=true; fi\n          gh release edit \"$tag\" --draft=false --latest=\"$latest\"\n",
+            "byteSize": 4307
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "repository": {
+    "id": "R_kgDOIsATjQ",
+    "nameWithOwner": "bmatcuk/flipperzero-qrcode",
+    "url": "https://github.com/bmatcuk/flipperzero-qrcode",
+    "stargazerCount": 158,
+    "pushedAt": "2026-10-18T14:08:46Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "2ec19ef069862d1d6ae0b84de0184e444a976a86",
+        "tree": {
+          "oid": "220cd4aadefb9a8e943d9ab285ecec8479064b7c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8778bcae258f11272c0e3ee5b3417915e1bd343a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c6127b38c1aa25968a88db3940604d41529e4cf5"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "85e7f6b4033acb6d841b324ad0318dcd20e928d0"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "796185ddfceb6af648c6ab3392680c5c5ac71f52"
+        },
+        {
+          "name": "application.fam",
+          "type": "blob",
+          "oid": "9e0c11d03cc867ef3b6e4954313f5ef9b0046d5d"
+        },
+        {
+          "name": "icons",
+          "type": "tree",
+          "oid": "fd02c71b342c00a0380f0956d6c96431f262254c"
+        },
+        {
+          "name": "qrcode.c",
+          "type": "blob",
+          "oid": "61e1d30daa65d7961baa92cecc5981b967bb1562"
+        },
+        {
+          "name": "qrcode.h",
+          "type": "blob",
+          "oid": "4f995d48418499274014e7e98934490812e680ac"
+        },
+        {
+          "name": "qrcode_app.c",
+          "type": "blob",
+          "oid": "66f17d2d63d5003a343c2f262fd3cba8c4461e10"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "01f8a6db5f081ff4a9c2ba92b1a200811b7aa302"
+        },
+        {
+          "name": "ss1.png",
+          "type": "blob",
+          "oid": "ed5f1d2f77bb4a2634a5902b523b161a921bce21"
+        },
+        {
+          "name": "ss2.png",
+          "type": "blob",
+          "oid": "438fba9889d537bef48ca6b07b77be9a4231934d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "check-for-new-firmware.yml",
+          "type": "blob",
+          "oid": "a07f80374ddd77486be6b9031c09a6c0786f8d1e",
+          "object": {
+            "text": "name: Check for New Firmware\n\non:\n  schedule:\n    - cron: '42 10 * * 0'\n  workflow_dispatch:\n\njobs:\n  getversion:\n    name: Check for New Firmware\n    runs-on: ubuntu-latest\n    outputs:\n      version: ${{ steps.check.outputs.version }}\n    steps:\n      - name: Checkout Flipper Zero Firmware\n        uses: actions/checkout@v4\n        with:\n          repository: 'flipperdevices/flipperzero-firmware'\n          fetch-depth: 0\n          # we don't need submodules yet - fbt will get them if we build\n          # submodules: true\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          path: 'applications_user/qrcode_app'\n          token: ${{ secrets.CustomGithubToken }}\n          fetch-depth: 0\n      - name: Check Version\n        id: check\n        shell: bash\n        run: applications_user/qrcode_app/scripts/check-firmware.sh \"$GITHUB_WORKSPACE\"\n      - name: Build\n        if: ${{ steps.check.outputs.version }}\n        shell: bash\n        run: |\n          git checkout \"${{ steps.check.outputs.version }}\"\n          ./fbt fap_qrcode\n          [ -e build/f7-firmware-D/.extapps/qrcode.fap ]\n      - name: Update Firmware Version\n        if: ${{ steps.check.outputs.version }}\n        shell: bash\n        run: applications_user/qrcode_app/scripts/update-firmware.sh \"${{ steps.check.outputs.version }}\"\n        env:\n          GIT_USER_NAME: ${{ secrets.GitUserName }}\n          GIT_USER_EMAIL: ${{ secrets.GitUserEmail }}\n          GITHUB_TOKEN: ${{ secrets.CustomGithubToken }}\n",
+            "byteSize": 1508
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "eb867969772d47f132d104617a90de9f81384254",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - 'v[0-9]+.[0-9]+.[0-9]+'\n\nenv:\n  firmware_version: '1.5.1'\n\njobs:\n  build:\n    name: Build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout Flipper Zero Firmware\n        uses: actions/checkout@v4\n        with:\n          repository: 'flipperdevices/flipperzero-firmware'\n          ref: ${{ env.firmware_version }}\n          submodules: true\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          path: 'applications_user/qrcode_app'\n      - name: Build\n        run: ./fbt fap_qrcode\n      - name: Publish\n        uses: softprops/action-gh-release@v2\n        with:\n          files: build/f7-firmware-D/.extapps/qrcode.fap\n          body: Built against firmware v${{ env.firmware_version }}\n          generate_release_notes: true\n          fail_on_unmatched_files: true\n",
+            "byteSize": 849
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

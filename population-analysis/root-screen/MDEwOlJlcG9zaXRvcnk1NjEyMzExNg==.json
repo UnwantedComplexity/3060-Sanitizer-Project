@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1NjEyMzExNg==",
+    "nameWithOwner": "lhmouse/mcfgthread",
+    "url": "https://github.com/lhmouse/mcfgthread",
+    "stargazerCount": 316,
+    "pushedAt": "2026-11-12T03:15:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "9b025d65a85ad5d9b4e395d8c5e1ebb114a78af1",
+        "tree": {
+          "oid": "ced4a971660a5d58418ab7144e3ceba44e6d6856"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "ad6417972368e524b4e0e39ba446b13968ecf2d0"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "24d860f562a75ef987c3d6dad848c55d9b769b70"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e63abc1065c2ea9958303c49cee0582346c3cae8"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "ba02efe687ab00bc8389f6a056ecc92cf9ad8516"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "9a8326e0cdb29717a9e98c917c543bcddd7cd29e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b527eea42090ec0e4abeb2d4abda1fe5861f441c"
+        },
+        {
+          "name": "check_includes.sh",
+          "type": "blob",
+          "oid": "a2b11ad93c30b841640c9dc2a11badefac4f98d7"
+        },
+        {
+          "name": "cross",
+          "type": "tree",
+          "oid": "32194c659619da04aa8210166ee238d0b3e2ecc6"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "2535b896c39f7c4a0cccf077722c345e40e87c52"
+        },
+        {
+          "name": "licenses",
+          "type": "tree",
+          "oid": "f9b27cfdffa891692a9ae9e3e5c674aa025a2738"
+        },
+        {
+          "name": "mcfgthread",
+          "type": "tree",
+          "oid": "71fb8734be5eac9199bc812bf2edf95d4bbb46e4"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "e79f5653cccd79462ed93400573cea2945e08098"
+        },
+        {
+          "name": "meson.options",
+          "type": "blob",
+          "oid": "d3db10384622c97ce7f2f77d8f2726b2c1870f6c"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "b8432d96abc9ca72950793ad1e97534789bfa826"
+        },
+        {
+          "name": "setup_meson.sh",
+          "type": "blob",
+          "oid": "9c568a54a56558365d176879e7b56fdfdc136fb7"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "929b518aff5c146d704c0dc2d4253ba813c0ec04"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "benchmark.yml",
+          "type": "blob",
+          "oid": "8187fc8df7dcc84bb431c5a89740a81fbf1192da",
+          "object": {
+            "text": "name: Benchmark\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ${{ github.ref }}-benchmark\n  cancel-in-progress: true\n\non:\n  workflow_dispatch:\n\njobs:\n  windows-x86-64:\n    name: Windows x86-64 (GCC, UCRT)\n    runs-on: windows-2022\n\n    defaults:\n      run: { shell: 'msys2 {0}' }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: msys2/setup-msys2@v2\n        with: { msystem: UCRT64 }\n\n      - name: Install dependencies\n        run: >-\n             pacman -Sy ;\n             pacman -S --needed --noconfirm\n             mingw-w64-ucrt-x86_64-{headers,crt,gcc,meson,gnuplot}\n\n      - name: Configure\n        run: >-\n             meson setup --buildtype=release build_ci\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run benchmark\n        run: >-\n             cd build_ci &&\n             ../doc/benchmark_mutex.sh &&\n             mv benchmark_result_{OS_VER_CPU_MODEL,ACTIONS_windows-x86-64}.png\n\n      - uses: actions/upload-artifact@v7\n        with:\n          path: build_ci/benchmark_result_ACTIONS_windows-x86-64.png\n          name: benchmark_result_ACTIONS_windows-x86-64\n\n  wine-x86-64:\n    name: Wine x86-64 (GCC, MSVCRT)\n    runs-on: ubuntu-26.04\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             sudo apt-get update ;\n             sudo apt-get purge mono-runtime ;\n             sudo apt-get install -y --no-install-recommends\n             mingw-w64-x86-64-dev {gcc,g++,binutils}-mingw-w64-x86-64 meson\n             ninja-build gnuplot wine wine-binfmt\n\n      - name: Warm Wine up\n        run: >-\n             mkdir ~/.wine &&\n             /usr/lib/x86_64-linux-gnu/wine/wineserver -p &&\n             wine wineboot\n\n      - name: Configure\n        run: >-\n             meson setup --buildtype=release build_ci\n             --cross-file cross/gcc.x86_64-w64-mingw32\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run benchmark\n        run: >-\n             cd build_ci &&\n             CC=x86_64-w64-mingw32-gcc ../doc/benchmark_mutex.sh &&\n             mv benchmark_result_{OS_VER_CPU_MODEL,ACTIONS_wine-x86-64}.png\n\n      - uses: actions/upload-artifact@v7\n        with:\n          path: build_ci/benchmark_result_ACTIONS_wine-x86-64.png\n          name: benchmark_result_ACTIONS_wine-x86-64\n\n  windows-arm64:\n    name: Windows ARM64 (Clang, UCRT)\n    runs-on: windows-11-arm\n\n    defaults:\n      run: { shell: 'msys2 {0}' }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: msys2/setup-msys2@v2\n        with: { msystem: CLANGARM64 }\n\n      - name: Install dependencies\n        run: >-\n             pacman -Sy ;\n             pacman -S --needed --noconfirm\n             mingw-w64-clang-aarch64-{headers,crt,clang,meson,gnuplot}\n\n      - name: Configure\n        run: >-\n             meson setup --buildtype=release build_ci\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run benchmark\n        run: >-\n             cd build_ci &&\n             CC=clang ../doc/benchmark_mutex.sh &&\n             mv benchmark_result_{OS_VER_CPU_MODEL,ACTIONS_windows-arm64}.png\n\n      - uses: actions/upload-artifact@v7\n        with:\n          path: build_ci/benchmark_result_ACTIONS_windows-arm64.png\n          name: benchmark_result_ACTIONS_windows-arm64\n\n  wine-arm64:\n    name: Wine ARM64 (Clang, UCRT)\n    runs-on: ubuntu-22.04-arm\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             sudo apt-get update ;\n             sudo apt-get purge mono-runtime ;\n             sudo apt-get install -y --no-install-recommends\n             wget ninja-build gnuplot wine wine-binfmt &&\n             sudo PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install meson\n\n      - name: Download LLVM MinGW\n        run: >-\n             wget 'https://github.com/mstorsjo/llvm-mingw/releases/download/20260602/llvm-mingw-20260602-ucrt-ubuntu-22.04-aarch64.tar.xz' &&\n             tar -xaf llvm-mingw-20260602-ucrt-ubuntu-22.04-aarch64.tar.xz &&\n             readlink -fe llvm-mingw-20260602-ucrt-ubuntu-22.04-aarch64/bin | tee -a \"${GITHUB_PATH}\"\n\n      - name: Warm Wine up\n        run: >-\n             mkdir ~/.wine &&\n             /usr/lib/wine/wineserver64 -p &&\n             wine wineboot\n\n      - name: Configure\n        run: >-\n             meson setup --buildtype=release build_ci\n             --cross-file cross/llvm.aarch64-w64-mingw32\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run benchmark\n        run: >-\n             cd build_ci &&\n             CC=aarch64-w64-mingw32-clang ../doc/benchmark_mutex.sh &&\n             mv benchmark_result_{OS_VER_CPU_MODEL,ACTIONS_wine-arm64}.png\n\n      - uses: actions/upload-artifact@v7\n        with:\n          path: build_ci/benchmark_result_ACTIONS_wine-arm64.png\n          name: benchmark_result_ACTIONS_wine-arm64\n",
+            "byteSize": 4878
+          }
+        },
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "49ef280ba78b633eae26f90fce0165830305fdaa",
+          "object": {
+            "text": "name: CI\n\npermissions:\n  contents: read\n  pull-requests: read\n\nconcurrency:\n  group: ${{ github.ref }}-ci\n  cancel-in-progress: true\n\non:\n  push:\n    branches:\n      - master\n      - releases/*\n\n  pull_request:\n    branches:\n      - master\n\njobs:\n  #==========================================================================\n  # Primary builds\n  #==========================================================================\n\n  ubuntu-x86-64:\n    name: Ubuntu cross (GCC, mingw-w64 runtime, MSVCRT, x86-64)\n    runs-on: ubuntu-26.04\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             sudo apt-get update ;\n             sudo apt-get purge mono-runtime ;\n             sudo apt-get install -y --no-install-recommends\n             mingw-w64-x86-64-dev {gcc,g++,binutils}-mingw-w64-x86-64 meson\n             ninja-build wine wine-binfmt\n\n      - name: Warm Wine up\n        run: >-\n             mkdir ~/.wine &&\n             /usr/lib/x86_64-linux-gnu/wine/wineserver -p &&\n             wine wineboot\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n             --cross-file cross/gcc.x86_64-w64-mingw32\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n  msys2-ucrt64:\n    name: MSYS2 native (GCC, mingw-w64 runtime, UCRT, x86-64)\n    runs-on: windows-2022\n\n    defaults:\n      run: { shell: 'msys2 {0}' }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: msys2/setup-msys2@v2\n        with: { msystem: UCRT64 }\n\n      - name: Install dependencies\n        run: >-\n             pacman -Sy ;\n             pacman -S --needed --noconfirm\n             mingw-w64-ucrt-x86_64-{headers,crt,gcc,meson}\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'x86-64_mingw-w64_gcc' }\n\n  msys2-mingw32:\n    name: MSYS2 native (GCC, mingw-w64 runtime, MSVCRT, x86-32)\n    runs-on: windows-2022\n\n    defaults:\n      run: { shell: 'msys2 {0}' }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: msys2/setup-msys2@v2\n        with: { msystem: MINGW32 }\n\n      - name: Install dependencies\n        run: >-\n             pacman -Sy ;\n             pacman -S --needed --noconfirm\n             mingw-w64-i686-{headers,crt,gcc,meson,ninja}\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'x86-32_mingw-w64_gcc' }\n\n  msys2-ucrt64-x86-64-v3:\n    name: MSYS2 native (GCC, mingw-w64 runtime, UCRT, x86-64-v3)\n    runs-on: windows-2022\n\n    defaults:\n      run: { shell: 'msys2 {0}' }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: msys2/setup-msys2@v2\n        with: { msystem: UCRT64 }\n\n      - name: Install dependencies\n        run: >-\n             pacman -Sy ;\n             pacman -S --needed --noconfirm\n             mingw-w64-ucrt-x86_64-{headers,crt,gcc,meson}\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             -Dc_args='-march=x86-64-v3' -Dcpp_args='-march=x86-64-v3'\n             --prefix $PWD/build_pkg\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'x86-64-v3_mingw-w64_gcc' }\n\n  llvm-mingw-arm64:\n    name: LLVM-MinGW native (Clang, mingw-w64 runtime, UCRT, ARM64)\n    runs-on: windows-11-arm\n\n    defaults:\n      run: { shell: pwsh }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             pip3 install --break-system-packages meson unzip\n\n      - name: Download LLVM MinGW\n        run: >-\n             curl.exe -LO \"https://github.com/mstorsjo/llvm-mingw/releases/download/20260602/llvm-mingw-20260602-ucrt-aarch64.zip\" &&\n             unzip llvm-mingw-20260602-ucrt-aarch64.zip &&\n             cvpa llvm-mingw-20260602-ucrt-aarch64/bin | tee -a \"${env:GITHUB_PATH}\"\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n             --native-file cross/llvm.aarch64-w64-mingw32\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'arm64_mingw-w64_clang' }\n\n  llvm-mingw-armv81:\n    name: LLVM-MinGW native (Clang, mingw-w64 runtime, UCRT, ARMv8.1)\n    runs-on: windows-11-arm\n\n    defaults:\n      run: { shell: pwsh }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             pip3 install --break-system-packages meson unzip\n\n      - name: Download LLVM MinGW\n        run: >-\n             curl.exe -LO \"https://github.com/mstorsjo/llvm-mingw/releases/download/20260602/llvm-mingw-20260602-ucrt-aarch64.zip\" &&\n             unzip llvm-mingw-20260602-ucrt-aarch64.zip &&\n             cvpa llvm-mingw-20260602-ucrt-aarch64/bin | tee -a \"${env:GITHUB_PATH}\"\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             -Dc_args='-march=armv8.1-a' -Dcpp_args='-march=armv8.1-a'\n             --prefix $PWD/build_pkg\n             --native-file cross/llvm.aarch64-w64-mingw32\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'armv8.1_mingw-w64_clang' }\n\n  #==========================================================================\n  # Secondary builds\n  #==========================================================================\n\n  msys2-clang64:\n    name: MSYS2 native (Clang, mingw-w64 runtime, UCRT, x86-64)\n    runs-on: windows-2022\n\n    defaults:\n      run: { shell: 'msys2 {0}' }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: msys2/setup-msys2@v2\n        with: { msystem: CLANG64 }\n\n      - name: Install dependencies\n        run: >-\n             pacman -Sy ;\n             pacman -S --needed --noconfirm\n             mingw-w64-clang-x86_64-{headers,crt,clang,meson,ninja}\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'x86-64_mingw-w64_clang' }\n\n  msys2-clangarm64:\n    name: MSYS2 native (Clang, mingw-w64 runtime, UCRT, ARM64)\n    runs-on: windows-11-arm\n\n    defaults:\n      run: { shell: 'msys2 {0}' }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: msys2/setup-msys2@v2\n        with: { msystem: CLANGARM64 }\n\n      - name: Install dependencies\n        run: >-\n             pacman -Sy ;\n             pacman -S --needed --noconfirm\n             mingw-w64-clang-aarch64-{headers,crt,clang,meson,ninja}\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n  ubuntu-arm64:\n    name: Ubuntu cross (Clang, mingw-w64 runtime, UCRT, ARM64)\n    runs-on: ubuntu-22.04-arm\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             sudo apt-get update ;\n             sudo apt-get purge mono-runtime ;\n             sudo apt-get install -y --no-install-recommends\n             wget ninja-build python3-pip wine wine-binfmt &&\n             sudo PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install meson\n\n      - name: Download LLVM MinGW\n        run: >-\n             wget 'https://github.com/mstorsjo/llvm-mingw/releases/download/20260602/llvm-mingw-20260602-ucrt-ubuntu-22.04-aarch64.tar.xz' &&\n             tar -xaf llvm-mingw-20260602-ucrt-ubuntu-22.04-aarch64.tar.xz &&\n             readlink -fe llvm-mingw-20260602-ucrt-ubuntu-22.04-aarch64/bin | tee -a \"${GITHUB_PATH}\"\n\n      - name: Warm Wine up\n        run: >-\n             mkdir ~/.wine &&\n             /usr/lib/wine/wineserver64 -p &&\n             wine wineboot\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n             --cross-file cross/llvm.aarch64-w64-mingw32\n\n      - name: Build\n        run:  meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n  llvm-mingw-i686:\n    name: LLVM-MinGW native (Clang, mingw-w64 runtime, UCRT, x86-32)\n    runs-on: windows-2022\n\n    defaults:\n      run: { shell: pwsh }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             pip3 install --break-system-packages meson unzip\n\n      - name: Download LLVM MinGW\n        run: >-\n             curl.exe -LO \"https://github.com/mstorsjo/llvm-mingw/releases/download/20260602/llvm-mingw-20260602-ucrt-i686.zip\" &&\n             unzip llvm-mingw-20260602-ucrt-i686.zip &&\n             cvpa llvm-mingw-20260602-ucrt-i686/bin | tee -a \"${env:GITHUB_PATH}\"\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n             --native-file cross/llvm.i686-w64-mingw32 -Denable-gc-sections=false\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'x86-32_mingw-w64_clang' }\n\n  llvm-mingw-arm64ec:\n    name: LLVM-MinGW native (Clang, mingw-w64 runtime, UCRT, ARM64EC)\n    runs-on: windows-11-arm\n\n    defaults:\n      run: { shell: pwsh }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             pip3 install --break-system-packages meson unzip\n\n      - name: Download LLVM MinGW\n        run: >-\n             curl.exe -LO \"https://github.com/mstorsjo/llvm-mingw/releases/download/20260602/llvm-mingw-20260602-ucrt-aarch64.zip\" &&\n             unzip llvm-mingw-20260602-ucrt-aarch64.zip &&\n             cvpa llvm-mingw-20260602-ucrt-aarch64/bin | tee -a \"${env:GITHUB_PATH}\"\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n             --native-file cross/llvm.arm64ec-w64-mingw32 -Denable-gc-sections=false\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Configure emulated x64\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_x64\n             --native-file cross/llvm.x86_64-w64-mingw32\n\n      - name: Build emulated x64\n        run: meson compile -Cbuild_x64\n\n      - name: Run emulated x64 tests\n        run: meson test -Cbuild_x64 --print-errorlogs\n\n      - name: Run emulated x64 tests, linking against ARM64EC\n        run: >-\n             copy build_ci/bin/*.dll build_x64/bin/ &&\n             meson test -Cbuild_x64 --no-rebuild --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'arm64ec_mingw-w64_clang' }\n\n  llvm-msvc-x64:\n    name: LLVM-MSVC native (Clang, MSVC runtime, UCRT, x86-64)\n    runs-on: windows-2022\n\n    defaults:\n      run: { shell: pwsh }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             pip3 install --break-system-packages meson\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n             --native-file cross/llvm-windows.x86_64-pc-windows-msvc\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'x86-64_msvc_clang' }\n\n  llvm-msvc-x86:\n    name: LLVM-MSVC native (Clang, MSVC runtime, UCRT, x86-32)\n    runs-on: windows-2022\n\n    defaults:\n      run: { shell: pwsh }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             pip3 install --break-system-packages meson\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n             --native-file cross/llvm-windows.i686-pc-windows-msvc\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'x86-32_msvc_clang' }\n\n  llvm-msvc-arm64:\n    name: LLVM-MSVC native (Clang, MSVC runtime, UCRT, ARM64)\n    runs-on: windows-11-arm\n\n    defaults:\n      run: { shell: pwsh }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             pip3 install --break-system-packages meson\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n             --native-file cross/llvm-windows.aarch64-pc-windows-msvc\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'arm64_msvc_clang' }\n\n  llvm-msvc-arm64ec:\n    name: LLVM-MSVC native (Clang, MSVC runtime, UCRT, ARM64EC)\n    runs-on: windows-11-arm\n\n    defaults:\n      run: { shell: pwsh }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: >-\n             pip3 install --break-system-packages meson\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n             --native-file cross/llvm-windows.arm64ec-pc-windows-msvc\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n\n      - name: Configure emulated x64\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_x64\n             --native-file cross/llvm-windows.x86_64-pc-windows-msvc\n\n      - name: Build emulated x64\n        run: meson compile -Cbuild_x64\n\n      - name: Run emulated x64 tests\n        run: meson test -Cbuild_x64 --print-errorlogs\n\n      - name: Run emulated x64 tests, linking against ARM64EC\n        run: >-\n             copy build_ci/bin/*.dll build_x64/bin/ &&\n             meson test -Cbuild_x64 --no-rebuild --print-errorlogs\n\n      - name: Install\n        run: meson install -Cbuild_ci --strip\n\n      - uses: actions/upload-artifact@v7\n        with: { path: build_pkg, name: 'arm64ec_msvc_clang' }\n\n  #==========================================================================\n  # Tertiary builds\n  #==========================================================================\n\n  msys2-msys:\n    name: MSYS2 native (GCC, Cygwin/MSYS2 runtime, x86-64)\n    runs-on: windows-2022\n\n    defaults:\n      run: { shell: 'msys2 {0}' }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: msys2/setup-msys2@v2\n        with: { msystem: MSYS }\n\n      - name: Install dependencies\n        run: >-\n             pacman -Sy ;\n             pacman -S --needed --noconfirm\n             msys2-{w32api-headers,runtime-devel} gcc meson\n\n      - name: Configure\n        run: >-\n             meson setup -Ddebug=true -Doptimization=s build_ci\n             --prefix $PWD/build_pkg\n\n      - name: Build\n        run: meson compile -Cbuild_ci\n\n      - name: Run tests\n        run: meson test -Cbuild_ci --print-errorlogs\n",
+            "byteSize": 17440
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMzgxODc1OTA=",
+    "nameWithOwner": "pimoroni/vl53l1x-python",
+    "url": "https://github.com/pimoroni/vl53l1x-python",
+    "stargazerCount": 107,
+    "pushedAt": "2026-11-04T17:41:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "28222d0a8c907e18487c08a290e003e3efe162e3",
+        "tree": {
+          "oid": "e5e38ab893e0eb21236d1635872b11489a07bca5"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4babbce18aff67bdb9c959cc7926d9f727c28cb6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5246526d52ac7c12fe2306e4a44d8adc8235c29e"
+        },
+        {
+          "name": "CHANGELOG.txt",
+          "type": "blob",
+          "oid": "ef81515b432ad15233b0b99edd5cbef025f77993"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "b192f1f281392044750b271d764137ee5a064a31"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "3d6f1193b00450e3d0257254bb08a1947166ef74"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5a1f720c423e8859856c56aafbd5e83fff60873d"
+        },
+        {
+          "name": "api",
+          "type": "tree",
+          "oid": "8669ed04de62a5520edcd309d3766e593dd549f9"
+        },
+        {
+          "name": "dist.sh",
+          "type": "blob",
+          "oid": "aa94c49e65a3621e84eb684b1dbe8f1a4026e3bb"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "3c9230d39b5a0f64ed5f191f4b330b40cf5d7c88"
+        },
+        {
+          "name": "install.sh",
+          "type": "blob",
+          "oid": "dc3697e09ed9c3a2bbe4b67df0a5b8cfc7c15104"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "c9ecdd14688bbd91ccb3fa457b699c00279e75d7"
+        },
+        {
+          "name": "python",
+          "type": "tree",
+          "oid": "4fbd0db831fee3f723b7688b9c3937cd1ee7c091"
+        },
+        {
+          "name": "python_lib",
+          "type": "tree",
+          "oid": "f309eff618116a6055492e1a3e45f26c7e22d419"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "1a54a0065288d19686891cfe0964d6166a7f6363"
+        },
+        {
+          "name": "test.py",
+          "type": "blob",
+          "oid": "fee92e9ec3f0f672432650299b908f63bcd78436"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "301b6820d0088173fe4ae477418bc00319f28c00",
+          "object": {
+            "text": "name: Build and release\n\non:\n  push:\n    tags: [\"v*\"]\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  sdist:\n    name: Build sdist\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          # setuptools-scm derives the version from tags, which a shallow\n          # clone does not fetch.\n          fetch-depth: 0\n\n      - uses: actions/setup-python@v7\n        with:\n          python-version: \"3.13\"\n\n      - run: pipx run build --sdist\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: dist-sdist\n          path: dist/*.tar.gz\n\n  wheels:\n    name: Build ${{ matrix.arch }} wheels\n    needs: [sdist]\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: aarch64\n            runner: ubuntu-24.04-arm\n          - arch: armv7l\n            runner: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          name: dist-sdist\n          path: dist\n\n      # aarch64 builds run native on ARM runners; armv7l has no runner and is\n      # emulated, which makes it substantially slower.\n      - if: matrix.arch == 'armv7l'\n        uses: docker/setup-qemu-action@v4\n\n      # Building from the sdist rather than the checkout proves the sdist is\n      # self-contained, and avoids setuptools-scm needing git inside the\n      # manylinux container.\n      - id: sdist\n        run: echo \"path=$(ls dist/*.tar.gz)\" >> \"$GITHUB_OUTPUT\"\n\n      - uses: pypa/cibuildwheel@v4.2.0\n        with:\n          package-dir: ${{ steps.sdist.outputs.path }}\n        env:\n          CIBW_ARCHS_LINUX: ${{ matrix.arch }}\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: dist-${{ matrix.arch }}\n          path: wheelhouse/*.whl\n\n  publish:\n    name: Publish to PyPI\n    needs: [sdist, wheels]\n    if: startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-latest\n    # Requires a PyPI trusted publisher for pimoroni/vl53l1x-python, workflow\n    # release.yml, environment pypi. No API token is stored anywhere.\n    environment:\n      name: pypi\n      url: https://pypi.org/p/vl53l1x\n    permissions:\n      id-token: write\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          pattern: dist-*\n          merge-multiple: true\n          path: dist\n\n      - uses: pypa/gh-action-pypi-publish@v1.14.2\n",
+            "byteSize": 2363
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

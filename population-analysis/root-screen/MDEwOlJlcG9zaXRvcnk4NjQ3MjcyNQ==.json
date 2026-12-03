@@ -1,0 +1,133 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4NjQ3MjcyNQ==",
+    "nameWithOwner": "fossasia/pslab-firmware",
+    "url": "https://github.com/fossasia/pslab-firmware",
+    "stargazerCount": 1598,
+    "pushedAt": "2026-08-28T07:47:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "33b0b136b826fe30f59b177bb6f6ddf105cbcce4",
+        "tree": {
+          "oid": "6c98d6b70f467649dfe08b43c5404c6daaa18190"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "05b99655116eac6e0afc51829b70086cc8e58343"
+        },
+        {
+          "name": ".clang-tidy",
+          "type": "blob",
+          "oid": "998eddc7e7ad3731b601512eb9ac802793e5f537"
+        },
+        {
+          "name": ".devcontainer",
+          "type": "tree",
+          "oid": "31974eae35adb6b6d97b4100d9f8ebad15544972"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2c22eea0327637ad5df2f85b8bf8f6a2dcda465f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "70ab351aa06bd53df8bcdfd03b70f9d622c65f14"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "bb76ef3211c4c79f9b931f4443bd3800c246527c"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "acb1bb3a5508139297140c8994032234eb480859"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "f9c526ccca4e87fc036b892bcb893c08c2ecf31b"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "0310eced7630042ad3f710d3d672122387ffeabe"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8dada3edaf50dbc082c9a125058f25def75e625a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "efa70d1ff26022bf2e341f4330a4bda3122682c5"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "68c4d0dd3f2ac596c4209802aa146586a63cf482"
+        },
+        {
+          "name": "external",
+          "type": "tree",
+          "oid": "22ae751baad421af5a3c86876033511c4ce7ccb6"
+        },
+        {
+          "name": "flash.mdbscript",
+          "type": "blob",
+          "oid": "b6fcd4da81b6bd9be57421d3d3230e2344780729"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "af9526706ab60eceb6bd8280fe6d3bfa59112f6f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main-builder.yml",
+          "type": "blob",
+          "oid": "86f8f94204af029641076fc7b2c90571d3e6bd36",
+          "object": {
+            "text": "name: pslab-firmware\n\non:\n    push:\n        branches: [ main ]\n    pull_request:\n        branches: [ main ]\n    workflow_call:\n\njobs:\n    build:\n      strategy:\n        matrix:\n          target: [v6, v5, v6_esp01]\n          include:\n            - target: v6\n              branch: main\n              cmake_flags: '-DCMAKE_BUILD_TYPE=RelWithDebInfo'\n            - target: v5\n              branch: main\n              cmake_flags: '-DCMAKE_BUILD_TYPE=RelWithDebInfo -DLEGACY_HARDWARE=1'\n            - target: v6_esp01\n              branch: esp-01\n              cmake_flags: '-DCMAKE_BUILD_TYPE=RelWithDebInfo'\n\n      runs-on: ubuntu-latest\n      steps:\n          - name: Download project files\n            uses: actions/checkout@v7\n            with:\n              path: ${{ matrix.branch }}\n\n          - name: Cache Compilers\n            id: cache-compiler\n            uses: actions/cache@v6\n            with:\n              path: ~/.cache/mplab-xc\n              key: xc16-v2.10-cache\n\n          - name: Download XC16 Compiler\n            if: steps.cache-compiler.outputs.cache-hit != 'true'\n            run: |\n              mkdir -p ~/.cache/mplab-xc\n              cd ~/.cache/mplab-xc\n              wget https://ww1.microchip.com/downloads/aemDocuments/documents/DEV/ProductDocuments/SoftwareTools/xc16-v2.10-full-install-linux64-installer.run\n              chmod +x xc16-v2.10-full-install-linux64-installer.run\n\n          - name: Install XC16 Compiler\n            run: |\n              cd ~/.cache/mplab-xc\n              sudo ./xc16-v2.10-full-install-linux64-installer.run --mode unattended --netservername dontknow\n\n          - name: Set up cmake-microchip submodules\n            run: |\n              cd ${{ matrix.branch }}\n              git submodule init\n              git submodule update\n\n          - name: Build firmware\n            run: |\n              cd ${{ matrix.branch }}\n              mkdir build_${{ matrix.target }}\n              cd build_${{ matrix.target }}\n              cmake .. ${{ matrix.cmake_flags}}\n              make\n          \n          - name: Fetch bootloader\n            run: |\n              git clone https://github.com/fossasia/pslab-bootloader.git pslab-bootloader\n              cd pslab-bootloader\n              mkdir build\n              cd build\n              wget https://github.com/fossasia/pslab-bootloader/releases/latest/download/pslab-bootloader.hex\n\n          - name: Download XC8 Compiler\n            if: steps.cache-compiler.outputs.cache-hit != 'true'\n            run: |\n              mkdir -p ~/.cache/mplab-xc\n              cd ~/.cache/mplab-xc\n              wget https://ww1.microchip.com/downloads/aemDocuments/documents/DEV/ProductDocuments/SoftwareTools/xc8-v3.00-full-install-linux-x64-installer.run\n              chmod +x xc8-v3.00-full-install-linux-x64-installer.run\n\n          - name: Install XC8 Compiler\n            run: |\n              cd ~/.cache/mplab-xc\n              sudo ./xc8-v3.00-full-install-linux-x64-installer.run --mode unattended --netservername dontknow\n              echo \"/opt/microchip/xc8/v3.00/pic/bin\" >> $GITHUB_PATH\n\n          - name: Combine hex files\n            run: |\n              mv ${{ matrix.branch }}/build_${{ matrix.target }}/pslab-firmware.hex pslab-bootloader/build/pslab-firmware.hex\n              cd pslab-bootloader\n              chmod +x combine_hex.sh\n              ./combine_hex.sh  \n          \n          - name: Publish build files\n            uses: actions/upload-artifact@v7\n            with:\n              name: pslab-firmware_${{ matrix.target}}\n              path: pslab-bootloader/build/combined.hex\n",
+            "byteSize": 3606
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "8ef1feb1d5ddf8049a13495e2ea2470700833b95",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - '[0-9]+.[0-9]+.[0-9]+'\n\njobs:\n  set-body:\n    runs-on: ubuntu-latest\n\n    steps:\n    - run: sudo apt install pcregrep\n\n    - uses: actions/checkout@v7\n\n    - name: Parse changelog\n      id: parse-changelog\n      run: |\n        tag='${{ github.ref_name }}'\n        re_current_tag=\"## \\[$tag\\].*\\n\\n\" # Match, but do not capture, current version tag, then...\n        re_changes_body='((.|\\n)+?)' # capture everything including newlines...\n        re_previous_tag='## \\[[0-9]+.[0-9]+.[0-9]+\\]' # until previous version tag.\n        re_full=\"${re_current_tag}${re_changes_body}${re_previous_tag}\"\n        echo 'match<<EOF' >> $GITHUB_OUTPUT\n        # Match multiple lines, output capture group 1.\n        pcregrep -M -o1 \"$re_full\" ./CHANGELOG.md >> $GITHUB_OUTPUT\n        echo 'EOF' >> $GITHUB_OUTPUT\n\n    - name: Set release body\n      uses: softprops/action-gh-release@v3\n      with:\n        draft: true\n        body: ${{ steps.parse-changelog.outputs.match }}\n\n  build:\n    uses: fossasia/pslab-firmware/.github/workflows/main-builder.yml@main\n\n  attach-artifacts:\n    needs: build\n\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: download\n        uses: actions/download-artifact@v8\n\n      - name: zip\n        run: |\n          zip -rj pslab-firmware_v6.zip pslab-firmware_v6/pslab-firmware.hex\n          zip -rj pslab-firmware_v5.zip pslab-firmware_v5/pslab-firmware.hex\n          zip -rj pslab-firmware_v6_esp01.zip pslab-firmware_v6_esp01/pslab-firmware.hex\n\n      - name: attach\n        uses: softprops/action-gh-release@v3\n        with:\n          draft: true\n          files: pslab-firmware*\n          fail_on_unmatched_files: true\n",
+            "byteSize": 1686
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\nset(CMAKE_TOOLCHAIN_FILE external/cmake-microchip/toolchain.cmake)\nset(MICROCHIP_MCU PIC24EP256GP204)\n\nproject(PSLAB_FIRMWARE LANGUAGES C ASM)\n\nadd_executable(pslab-firmware.elf)\n\nadd_subdirectory(src)\n\ntarget_include_directories(pslab-firmware.elf\n  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})\n\ntarget_compile_options(pslab-firmware.elf PRIVATE\n  -Wall\n  -Wextra\n  -mno-eds-warn)\n\ntarget_link_options(pslab-firmware.elf PRIVATE\n  \"LINKER:-Map=pslab-firmware.map,--report-mem\")\n\nif (LEGACY_HARDWARE)\n  message(\"Building for PSLab v5\")\n  add_compile_definitions(V5_HW)\nelse()\n  message(\"Building for PSLab v6\")\nendif(LEGACY_HARDWARE)\n\nif (ENABLE_DEBUG)\n  message(\"Debug messages enabled\")\n  add_compile_definitions(PSLAB_DEBUG)\nendif(ENABLE_DEBUG)\n\nbin2hex(pslab-firmware.elf)\n",
+      "byteSize": 806
+    }
+  }
+}

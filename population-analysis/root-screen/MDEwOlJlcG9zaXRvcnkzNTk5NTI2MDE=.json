@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNTk5NTI2MDE=",
+    "nameWithOwner": "pgvector/pgvector",
+    "url": "https://github.com/pgvector/pgvector",
+    "stargazerCount": 23654,
+    "pushedAt": "2026-11-11T07:47:46Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "66accb3af6705ea9975a33f6704f1cde50d99447",
+        "tree": {
+          "oid": "64e93b61481e8a5149a715530762a42c341567f3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "54324ab335a7699f3a8b9e9b78cdeb398d1a59fe"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "79d3771731d1c1f8e2f251555038998c988314cf"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "9d51a94f6b9cf9e4f568602f49fc083f2ee61401"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "dfce94f522af97e8e835380cf7697ed1ae26d46a"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "cbeaed72f87696f1345c720b1dbb9b43e939df2d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "fc5f177fa5d9c0d20a949f4b4faa028999977008"
+        },
+        {
+          "name": "META.json",
+          "type": "blob",
+          "oid": "9389c3e37368c9ecac30eefe22612d9957505a29"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "207a19b2d9117ded08c3550ac16b5dd3a09f1a38"
+        },
+        {
+          "name": "Makefile.win",
+          "type": "blob",
+          "oid": "597108877eb26883f2747de2f70b6902cb40e699"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f5fde78f3a110cc3fcbc000046c13ca21a90f3fa"
+        },
+        {
+          "name": "sql",
+          "type": "tree",
+          "oid": "5cdd94f4eb2c6d025430e415cb85b53e65dee9d9"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "8fd51a01fb2b4243479046ecde654f7997e70211"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "0b10eb50b6ecfbf572b72868640be26518861b22"
+        },
+        {
+          "name": "vector.control",
+          "type": "blob",
+          "oid": "c9c4b6a0ae87c61ef8092d6c5163da9b7ef05fab"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "b9c422d43f9af43043b08badb21c387bc87dc38a",
+          "object": {
+            "text": "name: build\non: [push, pull_request]\njobs:\n  ubuntu:\n    runs-on: ${{ matrix.os }}\n    if: ${{ !startsWith(github.ref_name, 'mac') && !startsWith(github.ref_name, 'windows') }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - postgres: 20\n            os: ubuntu-26.04\n          - postgres: 19\n            os: ubuntu-26.04-arm\n          - postgres: 18\n            os: ubuntu-24.04\n          - postgres: 17\n            os: ubuntu-24.04-arm\n          - postgres: 16\n            os: ubuntu-22.04\n          - postgres: 15\n            os: ubuntu-22.04-arm\n    steps:\n      - uses: actions/checkout@v7\n      - uses: ankane/setup-postgres@v1\n        with:\n          postgres-version: ${{ matrix.postgres }}\n          dev-files: true\n      - run: make\n        env:\n          PG_CFLAGS: -DUSE_ASSERT_CHECKING -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare ${{ matrix.postgres == 18 && '-Wno-missing-field-initializers' || '' }}\n      - run: |\n          export PG_CONFIG=`which pg_config`\n          sudo --preserve-env=PG_CONFIG make install\n      - run: make installcheck\n      - if: ${{ failure() }}\n        run: cat regression.diffs\n      - run: |\n          sudo apt-get update\n          sudo apt-get install libipc-run-perl\n      - run: make prove_installcheck\n  mac:\n    runs-on: ${{ matrix.os }}\n    if: ${{ !startsWith(github.ref_name, 'windows') }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - postgres: 18\n            os: macos-26\n          - postgres: 15\n            os: macos-15-intel\n    steps:\n      - uses: actions/checkout@v7\n      - uses: ankane/setup-postgres@v1\n        with:\n          postgres-version: ${{ matrix.postgres }}\n      - run: make\n        env:\n          PG_CFLAGS: -DUSE_ASSERT_CHECKING -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unknown-warning-option ${{ matrix.postgres == 18 && '-Wno-missing-field-initializers' || '' }}\n      - run: make install\n      - run: make installcheck\n      - if: ${{ failure() }}\n        run: cat regression.diffs\n      # Homebrew Postgres does not enable TAP tests, so need to download\n      - run: |\n          brew install cpanm\n          cpanm --notest IPC::Run\n          wget -q https://github.com/postgres/postgres/archive/refs/tags/$TAG.tar.gz\n          tar xf $TAG.tar.gz\n          mv postgres-$TAG postgres\n        env:\n          TAG: ${{ matrix.postgres == 18 && 'REL_18_6' || 'REL_15_19' }}\n      - run: make prove_installcheck PROVE_FLAGS=\"-I ./postgres/src/test/perl -I ./test/perl\"\n        env:\n          PERL5LIB: /Users/runner/perl5/lib/perl5\n      - run: make clean && $(brew --prefix llvm@$LLVM_VERSION)/bin/scan-build --status-bugs make\n        env:\n          LLVM_VERSION: ${{ matrix.os == 'macos-26' && 20 || 18 }}\n          PG_CFLAGS: -DUSE_ASSERT_CHECKING\n  windows:\n    runs-on: ${{ matrix.os }}\n    if: ${{ !startsWith(github.ref_name, 'mac') }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - postgres: 17\n            os: windows-2025\n          # - postgres: 14\n          #   os: windows-2022\n    steps:\n      - uses: actions/checkout@v7\n      - uses: ankane/setup-postgres@v1\n        with:\n          postgres-version: ${{ matrix.postgres }}\n      - run: |\n          call \"C:\\Program Files\\Microsoft Visual Studio\\${{ matrix.os == 'windows-2025' && 18 || 2022 }}\\Enterprise\\VC\\Auxiliary\\Build\\vcvars64.bat\" && ^\n          nmake /NOLOGO /F Makefile.win && ^\n          nmake /NOLOGO /F Makefile.win install && ^\n          nmake /NOLOGO /F Makefile.win installcheck ${{ matrix.postgres != 17 && 'PG_REGRESS=$(PGROOT)\\bin\\pg_regress' || '' }} && ^\n          nmake /NOLOGO /F Makefile.win clean && ^\n          nmake /NOLOGO /F Makefile.win uninstall\n        shell: cmd\n      - if: ${{ failure() }}\n        run: cat regression.diffs\n  i386:\n    if: ${{ !startsWith(github.ref_name, 'mac') && !startsWith(github.ref_name, 'windows') }}\n    # https://github.com/actions/runner-images/issues/14790\n    runs-on: ubuntu-24.04\n    container:\n      image: debian:12\n      options: --platform linux/386\n    steps:\n      - run: apt-get update && apt-get install -y build-essential git libipc-run-perl postgresql-15 postgresql-server-dev-15 sudo\n      - run: service postgresql start\n      - run: |\n          git clone https://github.com/${{ github.repository }}.git pgvector\n          cd pgvector\n          git fetch origin ${{ github.ref }}\n          git reset --hard FETCH_HEAD\n          make\n          make install\n          chown -R postgres .\n          sudo -u postgres make installcheck\n          sudo -u postgres make prove_installcheck\n        env:\n          PG_CFLAGS: -DUSE_ASSERT_CHECKING -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare\n      - if: ${{ failure() }}\n        run: cat pgvector/regression.diffs\n  valgrind:\n    if: ${{ !startsWith(github.ref_name, 'mac') && !startsWith(github.ref_name, 'windows') }}\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: ankane/setup-postgres-valgrind@v1\n        with:\n          postgres-version: 18\n          check-ub: yes\n      - run: make OPTFLAGS=\"\"\n      - run: sudo --preserve-env=PG_CONFIG make install\n      - run: make installcheck\n",
+            "byteSize": 5227
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

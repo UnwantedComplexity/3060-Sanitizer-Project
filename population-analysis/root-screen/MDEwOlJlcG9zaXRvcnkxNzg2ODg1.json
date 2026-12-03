@@ -1,0 +1,118 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNzg2ODg1",
+    "nameWithOwner": "leafo/moonscript",
+    "url": "https://github.com/leafo/moonscript",
+    "stargazerCount": 3481,
+    "pushedAt": "2026-10-23T00:27:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "dc34a657b77783af42ee4d231c18358b7443c6e4",
+        "tree": {
+          "oid": "ccc2d1a21d722a689ac68a45fb26de739f8404c0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "51cdf19934f82826fd90bda80de1787743541af6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "eea16b9dc421e35c8d693f1cbf20f050af01d11a"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "2a79588acd00bbb612e6faa9db8cac065fa15217"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "b377dacd938e21df5e1e06fb385eeffac6017826"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "251205be9e7db4c621caf5f5567564fba2c707d8"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "70e83b2a3f79032c2a7cc008d26f50ad8341cd5f"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "4bf1cfff2853935cd507a1077368c056bf4a3022"
+        },
+        {
+          "name": "gen_rockspec.sh",
+          "type": "blob",
+          "oid": "cf20ce98bb11dd3215e3e7b1ececdda90477a448"
+        },
+        {
+          "name": "moon",
+          "type": "tree",
+          "oid": "f28e60ceb5262c1f95dd9ff341e34f01fea50291"
+        },
+        {
+          "name": "moonscript-dev-1.rockspec",
+          "type": "blob",
+          "oid": "5f35d8b00ca141701f616a97de68a3a53e1a6c2c"
+        },
+        {
+          "name": "moonscript",
+          "type": "tree",
+          "oid": "56aea4320196c9e04f7381456ade39b980a8e864"
+        },
+        {
+          "name": "spec",
+          "type": "tree",
+          "oid": "16447b4f42b151b83bb6b5df955ff34a94062fa6"
+        },
+        {
+          "name": "thoughts",
+          "type": "blob",
+          "oid": "dfd6b69da5e7308c3fa615990734b2c5efedab6e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "binaries.yml",
+          "type": "blob",
+          "oid": "007e6854c7829e657a4dd7c41800d87e0e2be47e",
+          "object": {
+            "text": "name: \"binaries\"\n\non: [push]\n\nenv:\n  # LuaJIT has no releases; pin a commit from the v2.1 branch\n  LUAJIT_COMMIT: 346ab587cb235b4ef0b5777b4cd29009808d0cc0\n\njobs:\n  generate-headers:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@master\n\n    - uses: leafo/gh-actions-lua@master\n      with:\n        luaVersion: \"5.1\"\n\n    - uses: leafo/gh-actions-luarocks@master\n\n    - name: Install dependencies\n      run: |\n        luarocks install argparse\n        luarocks make\n\n    - name: Generate embedded chunks\n      run: |\n        bin/splat.moon -x moonscript.parse.slow -x moonscript.parse.grammar moonscript moon > moonscript.lua\n        awk 'FNR>1' bin/moon > moon.lua\n        awk 'FNR>1' bin/moonc > moonc.lua\n        luarocks install argparse --tree=lua_modules\n        bin/splat.moon --strip-prefix -l argparse $(find lua_modules/share/lua -name \"argparse.lua\" -exec dirname {} \\; | head -1) > argparse.lua\n\n    # Embedded chunks are precompiled to bytecode so the binaries skip\n    # parsing at startup. Unstripped (luac default, luajit -g) so tracebacks\n    # keep line numbers.\n    #\n    # 5.1 bytecode embeds endianness and type sizes; this x86_64 output\n    # loads on every PUC target in the matrix (all little-endian, 4-byte\n    # int, 8-byte size_t).\n    - name: Generate PUC bytecode headers\n      run: |\n        luac -v\n        mkdir -p headers-puc\n        for chunk in moonscript moon moonc argparse; do\n          luac -o $chunk.luac $chunk.lua\n          xxd -i -n ${chunk}_lua $chunk.luac > headers-puc/$chunk.h\n        done\n\n    - name: Build LuaJIT\n      run: |\n        curl -L -o luajit.tar.gz https://github.com/LuaJIT/LuaJIT/archive/$LUAJIT_COMMIT.tar.gz\n        tar -xzf luajit.tar.gz\n        mv LuaJIT-* luajit\n        make -C luajit/src -j$(nproc) amalg BUILDMODE=static\n\n    # LuaJIT bytecode is portable across architectures but tied to the\n    # bytecode version and GC64 mode: the pinned commit plus an all-GC64\n    # matrix (x64 defaults on, arm64 always on) keeps every target\n    # compatible with this generator build.\n    # LUA_PATH: -b lives in jit.bcsave, which the uninstalled binary can\n    # only find in the source tree\n    - name: Generate LuaJIT bytecode headers\n      run: |\n        mkdir -p headers-luajit\n        for chunk in moonscript moon moonc argparse; do\n          LUA_PATH=\"luajit/src/?.lua;;\" luajit/src/luajit -bg $chunk.lua $chunk.raw\n          xxd -i -n ${chunk}_lua $chunk.raw > headers-luajit/$chunk.h\n        done\n\n    - name: Upload PUC headers\n      uses: actions/upload-artifact@v6\n      with:\n        name: generated-headers-puc\n        path: headers-puc/*.h\n\n    - name: Upload LuaJIT headers\n      uses: actions/upload-artifact@v6\n      with:\n        name: generated-headers-luajit\n        path: headers-luajit/*.h\n\n  linux:\n    runs-on: ${{ matrix.runner }}\n    needs: generate-headers\n\n    strategy:\n      matrix:\n        include:\n        - runner: ubuntu-latest\n          architecture: x86_64\n          artifact_suffix: \"\"\n          runtime: puc\n          lua_version: \"5.1.5\"\n          runtime_label: \"lua5.1.5\"\n          release_suffix: \"\"\n          lua_include: lua-5.1.5/src\n          lua_lib: lua-5.1.5/src/liblua.a\n        - runner: ubuntu-latest\n          architecture: x86_64\n          artifact_suffix: \"\"\n          runtime: luajit\n          runtime_label: \"luajit2.1\"\n          release_suffix: \"-luajit\"\n          lua_include: luajit/src\n          lua_lib: luajit/src/libluajit.a\n        - runner: ubuntu-24.04-arm\n          architecture: arm64\n          artifact_suffix: \"-arm64\"\n          runtime: puc\n          lua_version: \"5.1.5\"\n          runtime_label: \"lua5.1.5\"\n          release_suffix: \"\"\n          lua_include: lua-5.1.5/src\n          lua_lib: lua-5.1.5/src/liblua.a\n        - runner: ubuntu-24.04-arm\n          architecture: arm64\n          artifact_suffix: \"-arm64\"\n          runtime: luajit\n          runtime_label: \"luajit2.1\"\n          release_suffix: \"-luajit\"\n          lua_include: luajit/src\n          lua_lib: luajit/src/libluajit.a\n\n    steps:\n    - uses: actions/checkout@master\n\n    - name: Set version suffix\n      run: |\n        if [[ \"${{ github.ref_type }}\" == \"tag\" ]]; then\n          echo \"VERSION_SUFFIX=${{ github.ref_name }}\" >> $GITHUB_ENV\n        else\n          echo \"VERSION_SUFFIX=$(git rev-parse --short HEAD)\" >> $GITHUB_ENV\n        fi\n        # commit time, not wall clock, so identical inputs build identical binaries\n        echo \"BUILD_TIME=$(git show -s --format=%cI HEAD)\" >> $GITHUB_ENV\n\n    - name: Download headers\n      uses: actions/download-artifact@v4\n      with:\n        name: generated-headers-${{ matrix.runtime }}\n        path: bin/binaries/\n\n    - name: Show GCC\n      run: gcc -v\n\n    - name: Setup Lua\n      if: matrix.runtime == 'puc'\n      run: |\n        curl -L -O https://www.lua.org/ftp/lua-${{ matrix.lua_version }}.tar.gz\n        tar -xzf lua-${{ matrix.lua_version }}.tar.gz\n        cd lua-${{ matrix.lua_version }}/src && make liblua.a MYCFLAGS=-DLUA_USE_POSIX\n\n    - name: Setup LuaJIT\n      if: matrix.runtime == 'luajit'\n      run: |\n        curl -L -o luajit.tar.gz https://github.com/LuaJIT/LuaJIT/archive/$LUAJIT_COMMIT.tar.gz\n        tar -xzf luajit.tar.gz\n        mv LuaJIT-* luajit\n        make -C luajit/src -j$(nproc) amalg BUILDMODE=static\n\n    - name: Get LPeg\n      run: |\n        curl -L -o lpeg.tar.gz https://www.inf.puc-rio.br/~roberto/lpeg/lpeg-1.0.2.tar.gz\n        tar -xzf lpeg.tar.gz\n\n    - name: Get Luafilesystem\n      run: |\n        curl -L -o luafilesystem.tar.gz https://github.com/keplerproject/luafilesystem/archive/v1_8_0.tar.gz\n        tar -xzf luafilesystem.tar.gz\n\n    - name: Build\n      run: |\n        mkdir -p dist\n        gcc -static -o dist/moon \\\n          -I${{ matrix.lua_include }} \\\n          -Ilpeg-1.0.2/ \\\n          -Ibin/binaries/ \\\n          -DMOON_BUILD_COMMIT=\"\\\"${{ env.VERSION_SUFFIX }}\\\"\" \\\n          -DMOON_BUILD_TIME=\"\\\"${{ env.BUILD_TIME }}\\\"\" \\\n          bin/binaries/moon.c \\\n          bin/binaries/moonscript.c \\\n          moonscript/parse/native.c \\\n          lpeg-1.0.2/lpvm.c \\\n          lpeg-1.0.2/lpcap.c \\\n          lpeg-1.0.2/lptree.c \\\n          lpeg-1.0.2/lpcode.c \\\n          lpeg-1.0.2/lpprint.c \\\n          ${{ matrix.lua_lib }} \\\n          -lm -ldl\n        gcc -static -o dist/moonc \\\n          -I${{ matrix.lua_include }} \\\n          -Ilpeg-1.0.2/ \\\n          -Ibin/binaries/ \\\n          -DMOON_BUILD_COMMIT=\"\\\"${{ env.VERSION_SUFFIX }}\\\"\" \\\n          -DMOON_BUILD_TIME=\"\\\"${{ env.BUILD_TIME }}\\\"\" \\\n          bin/binaries/moonc.c \\\n          bin/binaries/moonscript.c \\\n          moonscript/parse/native.c \\\n          lpeg-1.0.2/lpvm.c \\\n          lpeg-1.0.2/lpcap.c \\\n          lpeg-1.0.2/lptree.c \\\n          lpeg-1.0.2/lpcode.c \\\n          lpeg-1.0.2/lpprint.c \\\n          luafilesystem-1_8_0/src/lfs.c \\\n          ${{ matrix.lua_lib }} \\\n          -lm -ldl\n\n    - name: Test run\n      run: |\n        dist/moon -h\n        dist/moon -e 'print \"hello world\"'\n        dist/moonc -h\n\n    - name: Test JIT\n      if: matrix.runtime == 'luajit'\n      run: dist/moon -e 'print jit.version'\n\n    - name: Upload artifact\n      uses: actions/upload-artifact@v6\n      with:\n        name: moonscript-${{ env.VERSION_SUFFIX }}-linux-${{ matrix.runtime_label }}${{ matrix.artifact_suffix }}\n        path: dist/\n\n    - name: Package for release\n      if: github.ref_type == 'tag'\n      run: |\n        cd dist\n        tar -czvf ../moonscript-${{ env.VERSION_SUFFIX }}-linux-${{ matrix.architecture }}${{ matrix.release_suffix }}.tar.gz *\n\n    - name: Upload to release\n      if: github.ref_type == 'tag'\n      uses: softprops/action-gh-release@v2\n      with:\n        files: moonscript-${{ env.VERSION_SUFFIX }}-linux-${{ matrix.architecture }}${{ matrix.release_suffix }}.tar.gz\n\n  windows:\n    runs-on: windows-latest\n    needs: generate-headers\n\n    strategy:\n      matrix:\n        include:\n        - runtime: puc\n          lua_version: \"5.1.5\"\n          runtime_label: \"lua5.1.5\"\n          release_suffix: \"\"\n          msys_install: gcc make curl zip\n          lua_include: lua-5.1.5/src\n          lua_lib: lua-5.1.5/src/liblua.a\n        - runtime: luajit\n          runtime_label: \"luajit2.1\"\n          release_suffix: \"-luajit\"\n          msys_install: make curl zip mingw-w64-x86_64-gcc\n          lua_include: luajit/src\n          lua_lib: luajit/src/libluajit.a\n\n    defaults:\n      run:\n        shell: msys2 {0}\n\n    steps:\n    - uses: actions/checkout@master\n\n    - name: Download headers\n      uses: actions/download-artifact@v4\n      with:\n        name: generated-headers-${{ matrix.runtime }}\n        path: bin/binaries/\n\n    - uses: msys2/setup-msys2@v2\n      with:\n        install: ${{ matrix.msys_install }}\n\n    - name: Set version suffix\n      shell: bash\n      run: |\n        if [[ \"${{ github.ref_type }}\" == \"tag\" ]]; then\n          echo \"VERSION_SUFFIX=${{ github.ref_name }}\" >> $GITHUB_ENV\n        else\n          echo \"VERSION_SUFFIX=$(git rev-parse --short HEAD)\" >> $GITHUB_ENV\n        fi\n        # commit time, not wall clock, so identical inputs build identical binaries\n        echo \"BUILD_TIME=$(git show -s --format=%cI HEAD)\" >> $GITHUB_ENV\n\n    - name: Show GCC\n      run: gcc -v\n\n    - name: Setup Lua\n      if: matrix.runtime == 'puc'\n      run: |\n        curl -L -O https://www.lua.org/ftp/lua-${{ matrix.lua_version }}.tar.gz\n        tar -xzf lua-${{ matrix.lua_version }}.tar.gz\n        cd lua-${{ matrix.lua_version }}/src && make liblua.a\n\n    - name: Setup LuaJIT\n      if: matrix.runtime == 'luajit'\n      run: |\n        curl -L -o luajit.tar.gz https://github.com/LuaJIT/LuaJIT/archive/$LUAJIT_COMMIT.tar.gz\n        tar -xzf luajit.tar.gz\n        mv LuaJIT-* luajit\n        make -C luajit/src -j$(nproc) amalg BUILDMODE=static\n\n    - name: Get LPeg\n      run: |\n        curl -L -o lpeg.tar.gz https://www.inf.puc-rio.br/~roberto/lpeg/lpeg-1.0.2.tar.gz\n        tar -xzf lpeg.tar.gz\n\n    - name: Get Luafilesystem\n      run: |\n        curl -L -o luafilesystem.tar.gz https://github.com/keplerproject/luafilesystem/archive/v1_8_0.tar.gz\n        tar -xzf luafilesystem.tar.gz\n\n    - name: Build\n      run: |\n        mkdir -p dist\n        gcc -static -o dist/moon.exe \\\n          -I${{ matrix.lua_include }} \\\n          -Ilpeg-1.0.2/ \\\n          -Ibin/binaries/ \\\n          -DMOON_BUILD_COMMIT=\"\\\"${{ env.VERSION_SUFFIX }}\\\"\" \\\n          -DMOON_BUILD_TIME=\"\\\"${{ env.BUILD_TIME }}\\\"\" \\\n          bin/binaries/moon.c \\\n          bin/binaries/moonscript.c \\\n          moonscript/parse/native.c \\\n          lpeg-1.0.2/lpvm.c \\\n          lpeg-1.0.2/lpcap.c \\\n          lpeg-1.0.2/lptree.c \\\n          lpeg-1.0.2/lpcode.c \\\n          lpeg-1.0.2/lpprint.c \\\n          ${{ matrix.lua_lib }} \\\n          -lm\n        gcc -static -o dist/moonc.exe \\\n          -I${{ matrix.lua_include }} \\\n          -Ilpeg-1.0.2/ \\\n          -Ibin/binaries/ \\\n          -DMOON_BUILD_COMMIT=\"\\\"${{ env.VERSION_SUFFIX }}\\\"\" \\\n          -DMOON_BUILD_TIME=\"\\\"${{ env.BUILD_TIME }}\\\"\" \\\n          bin/binaries/moonc.c \\\n          bin/binaries/moonscript.c \\\n          moonscript/parse/native.c \\\n          lpeg-1.0.2/lpvm.c \\\n          lpeg-1.0.2/lpcap.c \\\n          lpeg-1.0.2/lptree.c \\\n          lpeg-1.0.2/lpcode.c \\\n          lpeg-1.0.2/lpprint.c \\\n          luafilesystem-1_8_0/src/lfs.c \\\n          ${{ matrix.lua_lib }} \\\n          -lm\n\n    - name: Test run\n      run: |\n        dist/moon.exe -h\n        dist/moon.exe -e 'print \"hello world\"'\n        dist/moonc.exe -h\n\n    - name: Test JIT\n      if: matrix.runtime == 'luajit'\n      run: dist/moon.exe -e 'print jit.version'\n\n    - name: Upload artifact\n      uses: actions/upload-artifact@v6\n      with:\n        name: moonscript-${{ env.VERSION_SUFFIX }}-windows-${{ matrix.runtime_label }}\n        path: dist/\n\n    - name: Package for release\n      if: github.ref_type == 'tag'\n      run: |\n        cd dist\n        zip ../moonscript-${{ env.VERSION_SUFFIX }}-windows-x86_64${{ matrix.release_suffix }}.zip *\n\n    - name: Upload to release\n      if: github.ref_type == 'tag'\n      uses: softprops/action-gh-release@v2\n      with:\n        files: moonscript-${{ env.VERSION_SUFFIX }}-windows-x86_64${{ matrix.release_suffix }}.zip\n",
+            "byteSize": 12212
+          }
+        },
+        {
+          "name": "spec.yml",
+          "type": "blob",
+          "oid": "ac6d852df03792e09d071cfe8614caa850956379",
+          "object": {
+            "text": "name: \"spec\"\n\non: [push, pull_request]\n\njobs:\n  test:\n    strategy:\n      fail-fast: false\n      matrix:\n        luaVersion: [\"5.1\", \"5.2\", \"5.3\", \"5.4\", \"luajit\", \"luajit-openresty\"]\n\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@master\n\n    - uses: leafo/gh-actions-lua@master\n      with:\n        luaVersion: ${{ matrix.luaVersion }}\n\n    - uses: leafo/gh-actions-luarocks@master\n\n    - name: build\n      run: |\n        luarocks install busted\n        luarocks install loadkit\n        luarocks make\n\n    - name: test\n      run: |\n        busted -o utfTerminal\n        busted -o utfTerminal --helper=spec/use_slow_parser.moon\n",
+            "byteSize": 649
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

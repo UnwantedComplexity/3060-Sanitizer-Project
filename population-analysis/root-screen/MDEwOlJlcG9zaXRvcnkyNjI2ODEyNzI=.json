@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNjI2ODEyNzI=",
+    "nameWithOwner": "skeeto/w64devkit",
+    "url": "https://github.com/skeeto/w64devkit",
+    "stargazerCount": 4997,
+    "pushedAt": "2026-11-11T01:51:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Unlicense"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "667d0d3435f961d4352c968cc5d825e9605812fd",
+        "tree": {
+          "oid": "1fe2b54212743f953e5f3e6d28df6e5210e0fb8e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "fe26ee68651a4d83aa5c00c30c1ff0a1a47b76e6"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "aecf25037634d698b9e1c5f020e194e374bfd9a0"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "66a1ca7226f5b29bfe6cf7fdfc60196d5449d745"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0fdf1e97454f2715e4ab63bf4e77469c8cd16a09"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "d68900d12100c48d26408c4fc15d181de8fbfd03"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1e996faaa560f042e497769f23fedaa0a3d4f80f"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "89d1d131a93e021c9fe9bc237bf1a19ea3f4b1cb"
+        },
+        {
+          "name": "UNLICENSE",
+          "type": "blob",
+          "oid": "68a49daad8ff7e35068f2b7a97d643aab440eaec"
+        },
+        {
+          "name": "contrib",
+          "type": "tree",
+          "oid": "1945f035a08e8d5aef3276891288bde593cc1837"
+        },
+        {
+          "name": "etc",
+          "type": "tree",
+          "oid": "f16e506048a8c110ef3094d93cd93da1e0f47d15"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "aa9e84ce44856fd9e2a9843f3bf51ede12e92bf8"
+        },
+        {
+          "name": "multibuild.sh",
+          "type": "blob",
+          "oid": "bb267190a476e03231a9536d93807488dc3f1532"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "9ce650978437f255808434e104b3386c45a9e109"
+        },
+        {
+          "name": "w64devkit.ini",
+          "type": "blob",
+          "oid": "f9a55999fedfc7425263722afc5cbcc1c38419f0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "84ff4ee7b14722eb00830daef89cc87059dae892",
+          "object": {
+            "text": "name: Build and test\n\nconcurrency:\n  group: w64devkit-${{ github.ref }}\n  cancel-in-progress: true\n\non:\n  push:\n  pull_request:\n    branches: [ \"master\" ]\n\n# Must set Settings -> Actions -> General -> Workflow permissions to\n# \"Read and write permissions\"\npermissions:\n  contents: write\n  id-token: write\n\njobs:\n  build-x64:\n    runs-on: ubuntu-latest\n    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository\n    env:\n      ARCH: x64\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v4\n\n      - name: Generate archive name and version string\n        id: filename\n        run: |\n          GIT_VERSION=\"$(git describe --tags --always)\"\n          VERSION=\"${GIT_VERSION#v}\"\n          echo \"version=$VERSION\" >> $GITHUB_OUTPUT\n          echo \"archive=w64devkit-$ARCH-$VERSION\" >> $GITHUB_OUTPUT\n\n      - name: Build image\n        uses: docker/build-push-action@v7\n        with:\n          context: .\n          build-args: VARIANT=x64\n          tags: w64devkit:${{ env.ARCH }}\n          load: true\n          cache-from: type=gha,scope=w64devkit-${{ env.ARCH }}\n          cache-to: type=gha,scope=w64devkit-${{ env.ARCH }},mode=max,ignore-error=true\n\n      - name: Build source image\n        if: startsWith(github.ref, 'refs/tags/')\n        uses: docker/build-push-action@v7\n        with:\n          context: .\n          target: source\n          tags: w64devkit:source\n          load: true\n          cache-from: type=gha,scope=w64devkit-${{ env.ARCH }}\n\n      - name: Extract artifact\n        run: |\n          docker run --rm w64devkit:${{ env.ARCH }} > w64devkit.exe\n          mv w64devkit.exe ${{ steps.filename.outputs.archive }}.7z.exe\n          ls -lh ${{ steps.filename.outputs.archive }}.7z.exe\n\n      - name: Extract source tarball\n        if: startsWith(github.ref, 'refs/tags/')\n        run: |\n          docker run --rm w64devkit:source tar cf - \\\n            --sort=name --mtime='1970-01-01' --owner=0 --group=0 --numeric-owner \\\n            source/ > source.tar\n          ls -lh source.tar\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ steps.filename.outputs.archive }}.7z.exe\n          path: ${{ steps.filename.outputs.archive }}.7z.exe\n          archive: false\n\n      - name: Upload source tarball\n        if: startsWith(github.ref, 'refs/tags/')\n        uses: actions/upload-artifact@v7\n        with:\n          name: source.tar\n          path: source.tar\n          archive: false\n\n  build-x86:\n    runs-on: ubuntu-latest\n    needs: build-x64\n    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository\n    env:\n      ARCH: x86\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v4\n\n      - name: Generate archive name and version string\n        id: filename\n        run: |\n          GIT_VERSION=\"$(git describe --tags --always)\"\n          VERSION=\"${GIT_VERSION#v}\"\n          echo \"version=$VERSION\" >> $GITHUB_OUTPUT\n          echo \"archive=w64devkit-$ARCH-$VERSION\" >> $GITHUB_OUTPUT\n\n      - name: Build image\n        uses: docker/build-push-action@v7\n        with:\n          context: .\n          build-args: VARIANT=x86\n          tags: w64devkit:${{ env.ARCH }}\n          load: true\n          cache-from: type=gha,scope=w64devkit-${{ env.ARCH }}\n          cache-to: type=gha,scope=w64devkit-${{ env.ARCH }},mode=max,ignore-error=true\n\n      - name: Extract artifact\n        run: |\n          docker run --rm w64devkit:${{ env.ARCH }} > w64devkit.exe\n          mv w64devkit.exe ${{ steps.filename.outputs.archive }}.7z.exe\n          ls -lh ${{ steps.filename.outputs.archive }}.7z.exe\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ steps.filename.outputs.archive }}.7z.exe\n          path: ${{ steps.filename.outputs.archive }}.7z.exe\n          archive: false\n\n  release:\n    needs: [build-x64, build-x86]\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-latest\n    environment: release\n\n    env:\n      AZURE_CLIENT_ID:   ${{ secrets.AZURE_CLIENT_ID }}\n      AZURE_TENANT_ID:   ${{ secrets.AZURE_TENANT_ID }}\n      AAS_SIGN_ENDPOINT: ${{ secrets.TRUSTED_SIGNING_ENDPOINT }}\n      AAS_SIGN_ACCOUNT:  ${{ secrets.TRUSTED_SIGNING_ACCOUNT }}\n      AAS_SIGN_PROFILE:  ${{ secrets.CERTIFICATE_PROFILE }}\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v4\n\n      - name: Compute version\n        id: filename\n        run: |\n          VERSION=${GITHUB_REF_NAME#v}\n          echo \"version=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      # Checkout leaves a lightweight tag, so re-fetch the annotated tag\n      # to read its message. The body omits the \"Release vX.Y.Z\" subject\n      # and the signature. Do this before the slow builds to fail early.\n      - name: Release notes from the tag\n        run: |\n          git fetch --force origin \\\n              \"refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME\"\n          git tag -l --format='%(contents:body)' \"$GITHUB_REF_NAME\" \\\n              >\"$RUNNER_TEMP/notes.md\"\n          if ! grep -q '[^[:space:]]' \"$RUNNER_TEMP/notes.md\"; then\n              echo \"::error::tag $GITHUB_REF_NAME has no message body\"\n              exit 1\n          fi\n          cat \"$RUNNER_TEMP/notes.md\"\n\n      - name: Build signed image (x64)\n        uses: docker/build-push-action@v7\n        with:\n          context: .\n          build-args: VARIANT=x64\n          target: signed\n          tags: w64devkit:x64-signed\n          load: true\n          cache-from: type=gha,scope=w64devkit-x64\n          cache-to: type=gha,scope=w64devkit-x64,mode=max,ignore-error=true\n\n      - name: Sign and pack (x64)\n        run: |\n          docker run --rm \\\n            -e AZURE_CLIENT_ID -e AZURE_TENANT_ID \\\n            -e AAS_SIGN_ENDPOINT -e AAS_SIGN_ACCOUNT -e AAS_SIGN_PROFILE \\\n            -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \\\n            w64devkit:x64-signed \\\n            > w64devkit-x64-${{ steps.filename.outputs.version }}.7z.exe\n          ls -lh w64devkit-x64-${{ steps.filename.outputs.version }}.7z.exe\n\n      - name: Build signed image (x86)\n        uses: docker/build-push-action@v7\n        with:\n          context: .\n          build-args: VARIANT=x86\n          target: signed\n          tags: w64devkit:x86-signed\n          load: true\n          cache-from: type=gha,scope=w64devkit-x86\n          cache-to: type=gha,scope=w64devkit-x86,mode=max,ignore-error=true\n\n      - name: Sign and pack (x86)\n        run: |\n          docker run --rm \\\n            -e AZURE_CLIENT_ID -e AZURE_TENANT_ID \\\n            -e AAS_SIGN_ENDPOINT -e AAS_SIGN_ACCOUNT -e AAS_SIGN_PROFILE \\\n            -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \\\n            w64devkit:x86-signed \\\n            > w64devkit-x86-${{ steps.filename.outputs.version }}.7z.exe\n          ls -lh w64devkit-x86-${{ steps.filename.outputs.version }}.7z.exe\n\n      - name: Download source tarball\n        uses: actions/download-artifact@v8\n        with:\n          name: source.tar\n\n      - name: Create release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          VERSION=${{ steps.filename.outputs.version }}\n          # Tags like vX.Y.Z-rcN are pipeline-test runs: publish as a\n          # draft prerelease so they don't trigger release immutability\n          # and can be deleted/retried freely.\n          FLAGS=()\n          if [[ \"$VERSION\" == *-rc* ]]; then\n            FLAGS+=(--draft --prerelease)\n          fi\n          gh release create \"$GITHUB_REF_NAME\" \\\n            --repo \"$GITHUB_REPOSITORY\" \\\n            --title \"$VERSION\" \\\n            --notes-file \"$RUNNER_TEMP/notes.md\" \\\n            \"${FLAGS[@]}\" \\\n            w64devkit-*.7z.exe \\\n            source.tar\n",
+            "byteSize": 7975
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

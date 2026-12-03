@@ -1,0 +1,82 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxODgyNTY1NTc=",
+    "nameWithOwner": "NVIDIAGameWorks/GeForceNOW-SDK",
+    "url": "https://github.com/NVIDIAGameWorks/GeForceNOW-SDK",
+    "stargazerCount": 140,
+    "pushedAt": "2026-10-05T19:03:09Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "3194e9e6b0d806be7f46fb0f7f5050dd69dbcd96",
+        "tree": {
+          "oid": "f1665f95c356593a8f5aae1479d1f5b76767c345"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b2eb0540838ee49c693903404bdb59d06bca37d1"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "5323db5a4c6c483f8dd7d0ace55f4cc98c5ea769"
+        },
+        {
+          "name": "CMakePresets.json",
+          "type": "blob",
+          "oid": "c4bbb7f9b6ee750198395d3abd98618bda099ecc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "86b6d02edc1711eb5a760c1372111ac3fb1a21d0"
+        },
+        {
+          "name": "LICENSE.thirdparty",
+          "type": "blob",
+          "oid": "29856ae74b78ed13e000243a5f861d59661a6ef3"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "de0d00f624603bc67eec659bb2184507ed86884a"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "39e32140706f36f4a082f20554b7a8ad43e1dda9"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "b1d66817d187985faefbe6698260cf82b16c371f"
+        },
+        {
+          "name": "samples",
+          "type": "tree",
+          "oid": "09d2459baadc0f7aefd4dd43a651f0f8373eb41d"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required (VERSION 3.19.0)\n\n# Define LINUX for compatibility with earlier versions of cmake\nif(${CMAKE_MAJOR_VERSION} LESS_EQUAL 3 AND ${CMAKE_MINOR_VERSION} LESS 25 AND UNIX AND NOT APPLE)\n    set(LINUX TRUE)\nendif()\n\nproject (GFNSDK)\n\nset(CMAKE_CONFIGURATION_TYPES Debug RelWithDebInfo)\nset_property(GLOBAL PROPERTY USE_FOLDERS ON)\n\nif(CMAKE_SIZEOF_VOID_P EQUAL 8)\n    set(BUILD_ARCH x64)\n    set(SAMPLES_ARCH \"64\" CACHE STRING \"Build architecture for sample apps\")\nelseif(CMAKE_SIZEOF_VOID_P EQUAL 4)\n    set(BUILD_ARCH x86)\n    set(SAMPLES_ARCH \"32\" CACHE STRING \"Build architecture for sample apps\")\nendif()\n\nif (WIN32)\n    # To enable usage of CMAKE_MSVC_RUNTIME_LIBRARY\n    cmake_policy(SET CMP0091 NEW)\n    # Statically link the CRT to avoid needing to install CRT debug binaries\n    set(CMAKE_MSVC_RUNTIME_LIBRARY \"MultiThreaded$<$<CONFIG:Debug>:Debug>\")\nendif ()\n\n##### Cache Configuration #####\nset(GFN_SDK_DIST_DIR ${CMAKE_CURRENT_SOURCE_DIR} CACHE PATH \"Location of the GFN SDK root\")\n\nif(NOT GFN_SDK_LIB_DIR)\n    set(GFN_SDK_LIB_DIR ${CMAKE_CURRENT_SOURCE_DIR}/lib/${BUILD_ARCH}\n        CACHE PATH \"Location of the GFN SDK library binaries\"\n    )\nendif()\n\nset(SAMPLE_CLOUDCHECKAPI_INSTALL_ROOT \"\" CACHE STRING \"(Optional) location to install Cloud Check API sample with cmake install command\")\n\nset_property(CACHE SAMPLES_ARCH PROPERTY STRINGS 64 32)\noption(BUILD_SAMPLES \"Build the GFN SDK samples\" ON)\nset(AVAILABLE_SAMPLES CGameAPISample CloudCheckAPI CubeSample OpenClientBrowser PartnerDataAPI PreWarmSample SessionTerminationSample)\nset(BUILD_SAMPLES_LIST \"${AVAILABLE_SAMPLES}\" CACHE STRING \"List of GFN SDK samples to build (e.g. 'CGameAPISample;CloudCheckAPI)\")\nif (LINUX)\n    # If the option is set to `OFF` then OpenSSL dependency can be provided by the user instead\n    # of downloading it from the internet.\n    #\n    # The `find_package(OpenSSL REQUIRED)` call will be made, and it's up to the user how to\n    # make this call succeed. E.g. if OpenSSL was built and installed elsewhere on the machine,\n    # then normally it's enough to set `OPENSSL_ROOT_DIR` variable as a hint for CMake.\n    #\n    # See https://cmake.org/cmake/help/latest/module/FindOpenSSL.html for more details.\n    option(BUILD_INTERNAL_OPENSSL \"Download and build OpenSSL internally within the samples\" ON)\nendif ()\n\n###############################\n\nadd_library(GfnSdkWrapper STATIC\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/GfnRuntimeSdk_Wrapper.c\n)\nset(GfnSdkWrapper_Headers\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/GfnRuntimeSdk_CAPI.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/GfnRuntimeSdk_Wrapper.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/GfnSdk.h\n)\nset_target_properties(GfnSdkWrapper PROPERTIES\n    PUBLIC_HEADER \"${GfnSdkWrapper_Headers}\"\n)\n\nif (WIN32)\n    add_library(GfnSdkSecureLoadLibrary STATIC\n        ${CMAKE_CURRENT_SOURCE_DIR}/include/GfnSdk_SecureLoadLibrary.h\n        ${CMAKE_CURRENT_SOURCE_DIR}/include/GfnSdk_SecureLoadLibrary.c\n    )\n    target_link_libraries(GfnSdkWrapper PRIVATE GfnSdkSecureLoadLibrary)\nelseif (LINUX)\n    set(STRICT_WARNINGS\n        -Werror\n        -Wformat\n        -Wreturn-type\n        -Wswitch\n        -Wunused-local-typedefs\n        -Wparentheses\n        -Wpointer-arith\n        -Wall\n        -Wextra\n        -Wno-sign-compare\n        -Wno-unused-parameter\n        -Wmissing-declarations\n        -Wimplicit\n        -Wno-format-zero-length\n        -Wdeclaration-after-statement\n        -Wstrict-prototypes\n        -Wmissing-prototypes\n    )\n    target_link_libraries(GfnSdkWrapper PUBLIC ${CMAKE_DL_LIBS})\n    target_compile_options(GfnSdkWrapper\n        PUBLIC\n            -fPIC\n        PRIVATE\n            ${STRICT_WARNINGS}\n    )\nendif ()\n\ntarget_include_directories(GfnSdkWrapper PUBLIC\n    $<INSTALL_INTERFACE:include>\n    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>\n)\n\nif (BUILD_SAMPLES)\n    # Prerequisite library for a number of samples\n    add_subdirectory(samples/Common)\n\n    foreach(SAMPLE ${BUILD_SAMPLES_LIST})\n        if (SAMPLE IN_LIST AVAILABLE_SAMPLES)\n            message(STATUS \"Adding sample to the build: ${SAMPLE}\")\n            add_subdirectory(\"samples/${SAMPLE}\")\n        else ()\n            message(FATAL_ERROR \"Skipping unknown sample: ${SAMPLE}\")\n        endif ()\n    endforeach()\nendif ()\n",
+      "byteSize": 4286
+    }
+  }
+}

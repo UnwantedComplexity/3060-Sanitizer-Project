@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMzIzODQ1OQ==",
+    "nameWithOwner": "RhodiumToad/ip4r",
+    "url": "https://github.com/RhodiumToad/ip4r",
+    "stargazerCount": 166,
+    "pushedAt": "2026-06-03T11:34:49Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "PostgreSQL"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "5d74d1d96206cbacc7df0218f58e34f799a5c890",
+        "tree": {
+          "oid": "9248b57c15d268c7d5cc53a74a7e3448b5374cc5"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dir-locals.el",
+          "type": "blob",
+          "oid": "6a03d9f03117c7f11b5fe00f303208552c3c0b2e"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "eb1fd43d61955e0ef14c97a9823f0e74011c8122"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "2ccaa009b6763b2305643df89f0fe4421a9a8371"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f0009c15bf25a59aacf42c99bfa8a5096966070e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "06bafb4b4c301a1e688589de618f8cdedc1a8096"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "042cdfd58df49f0ca14ec955fe5235a7c4222be9"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "487cc4cf11bbef2b11688e24b1e9d67c747e9ca3"
+        },
+        {
+          "name": "README.ip4r",
+          "type": "blob",
+          "oid": "40feb00e10f294d38f97a0e614fd7e2bd0e8852d"
+        },
+        {
+          "name": "expected",
+          "type": "tree",
+          "oid": "559ec4393dfea522c4a179e2ede0ad6e93007108"
+        },
+        {
+          "name": "ip4r.control",
+          "type": "blob",
+          "oid": "c2c8d17b389faede389a01adfc1af0f586118d21"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "21632baf0324a97ec11dc6f1f2d19abf40ee1c7a"
+        },
+        {
+          "name": "sql",
+          "type": "tree",
+          "oid": "9c6ea53dec81d9dc373f619a2cbeac4cc95ee4da"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "8bd74ded9427ee353a41d3e48ad5fe5c0375cbcb"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "cbb7a4bc9791c16a0a3ee91ed4cf53e81020bbe5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "regr_macos.yml",
+          "type": "blob",
+          "oid": "bce4b7b38e69b7faee4658ebd50835d0dd393db9",
+          "object": {
+            "text": "name: Build on MacOS\n\non:\n  push:\n    branches: [ master ]\n    tags:     [ REL_* ]\n  pull_request:\n    branches: [ master ]\n\njobs:\n  build:\n    runs-on: macos-latest\n\n    defaults:\n      run:\n        shell: sh\n\n    steps:\n    - name: checkout\n      uses: actions/checkout@main\n\n    - name: install pg\n      run: |\n        brew install postgresql\n\n    - name: start pg\n      run: |\n        brew services start postgresql\n\n    - name: build\n      run: |\n        make && sudo -E make install\n\n    - name: wait for pg\n      run: |\n        n=0\n        while ! pg_isready; do [ $(( n += 1 )) -gt 10 ] && exit 1; sleep $n; done\n\n    - name: test\n      run: |\n        time make installcheck\n\n    - name: show output\n      if: always()\n      run: |\n        cat regression.diffs || true\n",
+            "byteSize": 777
+          }
+        },
+        {
+          "name": "regression.yml",
+          "type": "blob",
+          "oid": "f0598e95697e416eb966954ac6a932ad635cdc8f",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches: [ master ]\n    tags:     [ REL_* ]\n  pull_request:\n    branches: [ master ]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    defaults:\n      run:\n        shell: sh\n\n    strategy:\n      matrix:\n        pgver:  [ 9.5, 9.6, 10, 11, 12, 13, 14, 15, 16, 17, 18 ]\n        include:\n          - pgrepo: \"\"\n          - pgver: 19\n            pgrepo: \"-pgdg-snapshot\"\n\n    env:\n      PG:       ${{ matrix.pgver }}\n      PGREPO:   ${{ matrix.pgrepo }}\n\n    steps:\n    - name: checkout\n      uses: actions/checkout@main\n\n    - name: cleanup pg\n      run: |\n        sudo apt-get -y --purge --no-upgrade remove postgresql libpq-dev libpq5 postgresql-client-common postgresql-common\n        curl https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo apt-key add -\n        sudo sh -c 'echo \"deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main\" >/etc/apt/sources.list.d/pgdg.list'\n        sudo sh -c 'echo \"deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg-snapshot main 19\" >/etc/apt/sources.list.d/pgdg-snap.list'\n        sudo apt-get update -qq\n        sudo rm -rf /var/lib/postgresql\n\n    - name: install pg\n      run: |\n        sudo apt-get -y \\\n               -o Dpkg::Options::=--force-confdef \\\n               -o Dpkg::Options::=--force-confnew \\\n               ${PGREPO:+-t \"$(lsb_release -cs)$PGREPO\"} \\\n               install postgresql-${PG:?} postgresql-server-dev-${PG:?}\n        sudo -u postgres createuser -s \"$USER\"\n\n    - name: build and test\n      run: |\n        make && sudo -E make install && time make installcheck\n\n    - name: show output\n      if: always()\n      run: |\n        cat regression.diffs || true\n",
+            "byteSize": 1694
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

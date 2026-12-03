@@ -1,0 +1,128 @@
+{
+  "repository": {
+    "id": "R_kgDOI0HglA",
+    "nameWithOwner": "elehobica/pico_spdif_rx",
+    "url": "https://github.com/elehobica/pico_spdif_rx",
+    "stargazerCount": 121,
+    "pushedAt": "2026-10-18T12:03:20Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "58653d41e8f009c0f6da91f57df50c86237bd72a",
+        "tree": {
+          "oid": "e4069c0ebc5a71f2f8112df71b5284dab9b054da"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9b22444ea92414983f1d4e40c094fc168c27b0a3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5d2f407de968ee28af5b307b65ec01de4fd5f10c"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "04e2561272280255287ca28f729bc3af5a4c4a5e"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "95c1d44e066db6959a923c17f0f6e0abc413bf76"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "6c02dc2a4961c2b904343940b008059491334e9a"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "312a91c29de4fbc7b9b891a0385eadee206b8fd6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "2c3e541d71b2431d5a1a20192d6178739d4958ed"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "ca25609aded4ceec487273981782e2e4c9f40e48"
+        },
+        {
+          "name": "samples",
+          "type": "tree",
+          "oid": "f97e78d459fd357e2f2dd470c5cde81a381f45de"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "43f97c603ba0de79a32232286156391c42192fd0"
+        },
+        {
+          "name": "spdif_rx.c",
+          "type": "blob",
+          "oid": "8fe922ce4b971df80a0e4d4638fc5079657a9166"
+        },
+        {
+          "name": "spdif_rx.h",
+          "type": "blob",
+          "oid": "53874ff14261b50f091233ecd3711f6794276223"
+        },
+        {
+          "name": "spdif_rx.pio",
+          "type": "blob",
+          "oid": "52e34f64feb827edc7690fbe550ef228f77f2623"
+        },
+        {
+          "name": "spdif_rx_capture.pio",
+          "type": "blob",
+          "oid": "38bf2cce553a76aa46cf7abde780630a9316d90e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-binaries.yml",
+          "type": "blob",
+          "oid": "2413a21cf5713687ee3860870e68eff9a98d5dc9",
+          "object": {
+            "text": "#------------------------------------------------------\n# Copyright (c) 2025, Elehobica\n# Released under the BSD-2-Clause\n# refer to https://opensource.org/licenses/BSD-2-Clause\n#------------------------------------------------------\n\nname: Build\n\non: [push, pull_request]\n\njobs:\n  build-binaries:\n    strategy:\n      matrix:\n        project: [detect_samp_freq, spdif_to_i2s_32b]\n        build: [build, build2]\n        include:\n          - build: build\n            platform: rp2040\n            board: pico\n          - build: build2\n            platform: rp2350\n            board: pico2\n    runs-on: ubuntu-latest\n    env:\n      RELEASE_DIR: Release\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          submodules: true\n      - name: Build\n        uses: ./.github/actions/build-and-rename\n        with:\n          path: samples/${{ matrix.project }}\n          build: ${{ matrix.build }}\n          platform: ${{ matrix.platform }}\n          board: ${{ matrix.board }}\n          identifier: ${{ matrix.board}}\n          output_path: ${{ env.RELEASE_DIR }}\n      - name: Upload production artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: dist-binaries-${{ matrix.project }}-${{ matrix.board }}\n          path: |\n            ${{ env.RELEASE_DIR }}/*.uf2\n            ${{ env.RELEASE_DIR }}/*.elf\n\n  release-tag-condition:\n    runs-on: ubuntu-latest\n    outputs:\n      matched: ${{ steps.check.outputs.matched }}\n    steps:\n      - name: Check if Release Tag Condition Matched\n        id: check\n        run: |\n          if [[ ${{ github.ref_type }} == 'tag' && ${{ github.ref_name }} =~ ^v[0-9]+.[0-9]+.[0-9]+$ ]]; then\n            echo \"matched=true\" >> $GITHUB_OUTPUT\n            echo \"Release tag condition matched\"\n          else\n            echo \"matched=false\" >> $GITHUB_OUTPUT\n            echo \"Release tag condition not matched\"\n          fi\n\n  call-upload-release-asset:\n    needs: [build-binaries, release-tag-condition]\n    if: ${{ needs.release-tag-condition.outputs.matched == 'true' }}\n    uses: ./.github/workflows/upload-release-asset.yml\n    with:\n      source_run_id: ${{ github.run_id }}\n      artifacts_dirs: \"dist-binaries-*\"\n",
+            "byteSize": 2211
+          }
+        },
+        {
+          "name": "upload-release-asset.yml",
+          "type": "blob",
+          "oid": "d17d9b7d9ad5348fdd1953376763aa39f2a72639",
+          "object": {
+            "text": "#------------------------------------------------------\n# Copyright (c) 2025, Elehobica\n# Released under the BSD-2-Clause\n# refer to https://opensource.org/licenses/BSD-2-Clause\n#------------------------------------------------------\n\nname: Upload Release Asset\n\non:\n  workflow_call:\n    inputs:\n      source_run_id:\n        description: 'The run ID of the source workflow'\n        type: string\n        required: true\n      artifacts_dirs:\n        description: 'The directories of the artifacts'\n        type: string\n        required: true\n\njobs:\n  upload-release-asset:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n      checks: write\n    env:\n      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      CHANGELOG: ./CHANGELOG.md\n      RELEAESE_NOTE: ./ReleaseNote.md\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Extract Release Note from CHANGELOG\n        run: |\n          pattern1=\"^## \\[${{ github.ref_name }}\\]\"\n          pattern2=\"^## \\[\"\n          print=false\n          while read line; do\n              if [[ $line =~ $pattern1 ]]; then\n                  print=true\n              elif [[ $line =~ $pattern2 ]]; then\n                  print=false\n              elif $print; then\n                  echo \"$line\" >> ${{ env.RELEAESE_NOTE }}\n              fi\n          done < ${{ env.CHANGELOG }}\n      - name: Create Release as Draft\n        id: create-release\n        run: |\n          gh release create ${{ github.ref_name }} \\\n            --title \"Release ${{ github.ref_name }}\" \\\n            --notes-file ${{ env.RELEAESE_NOTE}} \\\n            --draft \\\n            --target ${{ github.sha }}\n      - name: Download Artifacts\n        id: download-artifacts\n        run: |\n          gh run download ${{ inputs.source_run_id }}\n      - name: Upload Release Assets\n        id: upload-release-assets\n        run: |\n          for dir in ${{ inputs.artifacts_dirs }}; do\n            for file in $(ls $dir/*.uf2 $dir/*.elf); do\n              gh release upload ${{ github.ref_name }} \"$file\"\n            done\n          done",
+            "byteSize": 2070
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.12)\nif (NOT TARGET pico_spdif_rx)\n    add_library(pico_spdif_rx INTERFACE)\n\n    pico_generate_pio_header(pico_spdif_rx ${CMAKE_CURRENT_BINARY_DIR}/spdif_rx_48000.pio)\n    pico_generate_pio_header(pico_spdif_rx ${CMAKE_CURRENT_BINARY_DIR}/spdif_rx_96000.pio)\n    pico_generate_pio_header(pico_spdif_rx ${CMAKE_CURRENT_BINARY_DIR}/spdif_rx_192000.pio)\n    pico_generate_pio_header(pico_spdif_rx ${CMAKE_CURRENT_LIST_DIR}/spdif_rx_capture.pio)\n\n    find_package (Python3 COMPONENTS Interpreter)\n    message(STATUS \"Python: version=${Python3_VERSION} interpreter=${Python3_EXECUTABLE}\")\n    if(NOT Python3_FOUND)\n        string(JOIN \"\\n\" errmsg\n        \"  Python3 not found.\"\n        \"  - Python3_FOUND=${Python3_FOUND}\"\n        )\n        message(FATAL_ERROR ${errmsg})\n    endif()\n\n    add_custom_command(\n        OUTPUT\n            ${CMAKE_CURRENT_BINARY_DIR}/spdif_rx_48000.pio\n            ${CMAKE_CURRENT_BINARY_DIR}/spdif_rx_96000.pio\n            ${CMAKE_CURRENT_BINARY_DIR}/spdif_rx_192000.pio\n        DEPENDS ${CMAKE_CURRENT_LIST_DIR}/spdif_rx.pio\n        COMMAND ${Python3_EXECUTABLE}\n            ${CMAKE_CURRENT_LIST_DIR}/scripts/gen_pio_by_freq.py\n            ${CMAKE_CURRENT_LIST_DIR}/spdif_rx.pio\n            ${CMAKE_CURRENT_BINARY_DIR}\n            48000\n            96000\n            192000\n    )\n\n    target_sources(pico_spdif_rx INTERFACE\n        ${CMAKE_CURRENT_LIST_DIR}/spdif_rx.c\n    )\n\n    target_include_directories(pico_spdif_rx INTERFACE\n        ${CMAKE_CURRENT_LIST_DIR}\n    )\n\n    target_link_libraries(pico_spdif_rx INTERFACE\n        pico_stdlib\n        hardware_dma\n        hardware_pio\n        hardware_irq\n        pico_audio_32b\n    )\nendif()\n",
+      "byteSize": 1701
+    }
+  }
+}

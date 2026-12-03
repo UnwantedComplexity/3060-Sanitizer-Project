@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "R_kgDOPzP4NQ",
+    "nameWithOwner": "AmanoTeam/JustDeleteMe",
+    "url": "https://github.com/AmanoTeam/JustDeleteMe",
+    "stargazerCount": 130,
+    "pushedAt": "2026-11-08T05:47:25Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "41a746f97e3af22b12bb9555c076f2966023c7a0",
+        "tree": {
+          "oid": "d53613b377d33bcc41df7dc22b358e1561476991"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "a4c1b8d94bb75f8b8e701247259a0560679c6226"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "6313b56c57848efce05faa7aa7e901ccfc2886ea"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4576005b34a4d48234c96efa997821d7582e70ef"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "cba4f0aed66c874f3026246b166811019a4151c2"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "aa3e2280710f2b19ce91f96b1ed5ddf8e4038a0d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "153d416dc8d2d60076698ec3cbfce34d91436a03"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "566e26d1361e4d3e256e8f62a1304490da33dcb7"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "8e88c892ed66daccd354d61b51fcbd6ce97a2206"
+        },
+        {
+          "name": "build.gradle",
+          "type": "blob",
+          "oid": "64438d8580d772f749a96947cf87784485584ada"
+        },
+        {
+          "name": "fastlane",
+          "type": "tree",
+          "oid": "a3a4c9d8dcd7e118dc932cb7afb761d9cf5cb3bc"
+        },
+        {
+          "name": "gradle.properties",
+          "type": "blob",
+          "oid": "42f28111760e118adc273415f585dacf7c52eb62"
+        },
+        {
+          "name": "gradle",
+          "type": "tree",
+          "oid": "afd6a019245454b82c42f438d0e2670f5d32a678"
+        },
+        {
+          "name": "gradlew",
+          "type": "blob",
+          "oid": "b9bb139f790567973216cd313e69ae65789c3754"
+        },
+        {
+          "name": "gradlew.bat",
+          "type": "blob",
+          "oid": "24c62d56f2d4a91975bd1aa72103d2ec628e449f"
+        },
+        {
+          "name": "settings.gradle",
+          "type": "blob",
+          "oid": "9fe0eda0deb41cfb5e0e7bc8da680a0fe59645e7"
+        },
+        {
+          "name": "submodules",
+          "type": "tree",
+          "oid": "9edd417469c0a380bacef77b00644badc6158299"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "ffba3168f1c53025d6a4cf3bcde7d98efcdd5ed6"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "ed644ad1b556c4961e46af81de160575cbad7f88",
+          "object": {
+            "text": "name: Build\n\non:\n  schedule:\n    - cron: '0 0 * * 0'\n  workflow_dispatch:\n    branches:\n        - '**'\n\njobs:\n  build:\n    concurrency:\n      group: ${{ github.workflow }}-${{ github.ref }}\n      cancel-in-progress: true\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@main\n    - name: Set up JDK\n      uses: actions/setup-java@main\n      with:\n        java-version: 25\n        distribution: temurin\n    - name: Set-up NDK\n      run: |\n        yes | \"${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager\" --licenses\n        ./gradlew --warning-mode 'all' --no-daemon clean\n    - name: Install android-gcc-cross\n      run: |\n        declare -r PINO_TAG=\"$(jq --raw-output '.tag_name' <<< \"$(curl --connect-timeout '10' --retry '15' --retry-all-errors --fail --silent --url 'https://api.github.com/repos/AmanoTeam/android-gcc-cross/releases/latest')\")\"\n        declare -r PINO_TARBALL='/tmp/toolchain.tar.xz'\n        declare -r PINO_URL=\"https://github.com/AmanoTeam/android-gcc-cross/releases/download/${PINO_TAG}/x86_64-unknown-linux-gnu.tar.xz\"\n            \n        curl --connect-timeout '10' --retry '15' --retry-all-errors --fail --silent --location --url \"${PINO_URL}\" --output \"${PINO_TARBALL}\"\n        tar --directory=\"$(dirname \"${PINO_TARBALL}\")\" --extract --file=\"${PINO_TARBALL}\"\n        \n        echo '/tmp/android-gcc-cross/bin' >> \"${GITHUB_PATH}\"\n        echo 'PINO_OPT_LEVEL=fast' >> \"${GITHUB_ENV}\"\n    - name: Patch the NDK\n      run: |\n        ndk-patch\n    - name: Run update.sh\n      run: |\n        bash tools/update.sh\n    - name: Build Android project\n      env: \n        PINO_LTO: full\n      run: |\n        ./gradlew --warning-mode 'all' --no-daemon 'assembleRelease'\n    - name: Upload artifact\n      uses: actions/upload-artifact@main\n      with:\n        path: ./app/build/outputs/apk/release/app-release-unsigned.apk\n    - name: Create release\n      uses: softprops/action-gh-release@master\n      with:\n        tag_name: '${{ env.APP_VERSION }}'\n        name: 'Just Delete Me v${{ env.APP_VERSION }}'\n        files: ./app/build/outputs/apk/release/app-release-unsigned.apk\n        draft: false\n        prerelease: false\n        fail_on_unmatched_files: true\n        body: \"* Update entries\"\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n",
+            "byteSize": 2298
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "R_kgDOPTJ-jA",
+    "nameWithOwner": "nitinbhat972/cwal",
+    "url": "https://github.com/nitinbhat972/cwal",
+    "stargazerCount": 131,
+    "pushedAt": "2026-11-10T07:56:27Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "483205082249839c60d5d7f1c24785d5b5947bcd",
+        "tree": {
+          "oid": "5242af447edf580b0c7789333739bdba8f02b12d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "76a707ace6c48d215dc1538ec5ed734075aeaac7"
+        },
+        {
+          "name": ".git-blame-ignore-revs",
+          "type": "blob",
+          "oid": "5f93a6e3a9299942d204d8db029b83ac6c9257d5"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "29af7d788a3199331e5e82bbc4d9c455ad9fec97"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3bb00b113d13f0face4d0b909fe9ab49216f4d53"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "f507bbc16d19d1d0ccf6a9a25f9c7dc58a6729b3"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4ed80809a4ce8ab7f8150f77c595b5f82c2d8602"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "571215736a666e8d79d7a7958b5ffc400514fb53"
+        },
+        {
+          "name": "config.h",
+          "type": "blob",
+          "oid": "9496b234fcf520fe885fa8d194a095e55921faf8"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "0feec411f0d9ba241aa7e2f35be1475f8576c5fd"
+        },
+        {
+          "name": "nob.c",
+          "type": "blob",
+          "oid": "5aeb393011ff0129976a679f5f65bc33b7496f10"
+        },
+        {
+          "name": "nob.h",
+          "type": "blob",
+          "oid": "2bdb16b12e3cbf9813939154d38ef54dc7698d9c"
+        },
+        {
+          "name": "nob_helper.h",
+          "type": "blob",
+          "oid": "5a709b05e86c62ffec92b23ea2663637a12ff7c2"
+        },
+        {
+          "name": "shell",
+          "type": "tree",
+          "oid": "006e147d3d867e91270bd069d5ab118508dc306f"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "ecd44d296f79e7421c81a182671925b8b796da54"
+        },
+        {
+          "name": "templates",
+          "type": "tree",
+          "oid": "4b794db36c59a041875d99849d9d72d321cc72f4"
+        },
+        {
+          "name": "themes",
+          "type": "tree",
+          "oid": "5ceabd6a5323cb67e0e2f8343ada6634dd71b451"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "806ef32e3facf5f603ac86abc49dbb916242b31f",
+          "object": {
+            "text": "name: Release\n\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        required: true\n        type: string\n\njobs:\n  prepare-release:\n    name: Prepare Release\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    outputs:\n      tag: ${{ steps.meta.outputs.tag }}\n      version: ${{ steps.meta.outputs.version }}\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          ref: ${{ github.ref_name }}\n          token: ${{ secrets.RELEASE_TOKEN }}\n\n      - name: Validate release input\n        id: meta\n        env:\n          INPUT_TAG: ${{ inputs.tag }}\n        run: |\n          if [[ \"${{ github.ref_name }}\" != \"main\" ]]; then\n            echo \"Releases can only be created from the main branch (current: ${{ github.ref_name }})\"\n            exit 1\n          fi\n\n          if [[ ! \"$INPUT_TAG\" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then\n            echo \"Invalid tag: $INPUT_TAG\"\n            echo \"Expected format: vX.Y.Z\"\n            exit 1\n          fi\n\n          git fetch --tags origin\n          latest_tag=$(git tag --sort=-v:refname | head -n 1)\n          if [[ -n \"$latest_tag\" && \\\n                \"$(printf '%s\\n' \"$latest_tag\" \"$INPUT_TAG\" | sort -V | tail -n 1)\" != \"$INPUT_TAG\" ]]; then\n            echo \"Tag $INPUT_TAG is not greater than the latest tag $latest_tag\"\n            exit 1\n          fi\n\n          echo \"tag=$INPUT_TAG\" >> \"$GITHUB_OUTPUT\"\n          echo \"version=${INPUT_TAG#v}\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Update VERSION\n        run: printf '%s\\n' \"${{ steps.meta.outputs.version }}\" > VERSION\n\n      - name: Commit VERSION and push tag\n        env:\n          RELEASE_TAG: ${{ steps.meta.outputs.tag }}\n          RELEASE_VERSION: ${{ steps.meta.outputs.version }}\n          RELEASE_BRANCH: ${{ github.ref_name }}\n        run: |\n          git fetch --tags origin\n\n          if git rev-parse \"$RELEASE_TAG\" >/dev/null 2>&1; then\n            echo \"Tag already exists: $RELEASE_TAG\"\n            exit 1\n          fi\n\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n\n          if ! git diff --quiet -- VERSION; then\n            git add VERSION\n            git commit -m \"chore(release): update version ${RELEASE_TAG}\"\n            git push origin \"HEAD:${RELEASE_BRANCH}\"\n          fi\n\n          git tag \"$RELEASE_TAG\"\n          git push origin \"$RELEASE_TAG\"\n\n  release:\n    name: Create GitHub Release\n    needs: prepare-release\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n      pull-requests: read\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          ref: ${{ needs.prepare-release.outputs.tag }}\n\n      - name: Generate Release Notes\n        id: cliff_current\n        uses: orhun/git-cliff-action@v4\n        with:\n          config: .github/release/release.toml\n          args: --current --strip header\n        env:\n          GITHUB_REPO: ${{ github.repository }}\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Create GitHub Release\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ needs.prepare-release.outputs.tag }}\n          name: ${{ needs.prepare-release.outputs.tag }}\n          body: ${{ steps.cliff_current.outputs.content }}\n\n",
+            "byteSize": 3324
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

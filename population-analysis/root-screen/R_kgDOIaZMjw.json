@@ -1,0 +1,79 @@
+{
+  "repository": {
+    "id": "R_kgDOIaZMjw",
+    "nameWithOwner": "illusionyy/PS-Game-Patch",
+    "url": "https://github.com/illusionyy/PS-Game-Patch",
+    "stargazerCount": 423,
+    "pushedAt": "2026-10-23T20:06:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "65914503123d4e643aa5aa0e8c720de8e99ef7e8",
+        "tree": {
+          "oid": "f33d67ce2c7f6eeecc842da316a3f69300f1ef0b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".ci",
+          "type": "tree",
+          "oid": "6110f3b3e63f34521bac579dd950c520e02459f8"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "0a544ee4743ff89c9d0d2d47c79bd92716117648"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3cbecd5e78e3d1ca128c805d62ccb87fdd04d4ed"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a65e983475b7447665efe83188f98a90f8becb60"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "23ddef3b828bc4894214abe389e7bea72d14d3a5"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "bb935f3698e68a2edec9178be05ceaff6b1f8392"
+        },
+        {
+          "name": "patches_old",
+          "type": "tree",
+          "oid": "c8fe8eeed71e2839032b6871ce7817ca4a956f10"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "zip.yml",
+          "type": "blob",
+          "oid": "2b634ad600f8624778097e09bac84cfa497d9b64",
+          "object": {
+            "text": "name: Pack patch zip\n\non:\n  push:\n    paths-ignore:\n      - \"**/*.md\"\n      - '**/*.txt'\n  pull_request:\n    paths-ignore:\n      - \"**/*.md\"\n      - '**/*.txt'\n  workflow_dispatch:\n\njobs:\n  zip-patches:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Checkout\n        uses: actions/checkout@main\n        with:\n          submodules: recursive\n\n      - name: Checkout mxml\n        uses: actions/checkout@main\n        with:\n          repository: bucanero/mxml\n          ref: f2d6c728b85333a9734bd7eebd4131c65ad11da2\n          path: mxml\n\n      - name: Configure mxml\n        working-directory: mxml\n        env:\n          CC: /usr/bin/gcc\n        run: ./configure --enable-debug --enable-maintainer\n\n      - name: Build mxml\n        working-directory: mxml\n        run: |\n          sudo make\n          sudo make install\n          echo LD_LIBRARY_PATH=$(pwd) >> $GITHUB_ENV\n\n      - name: Generate TitleID files\n        run: |\n          mkdir -p output/xml\n          mkdir -p output/xml_prospero\n          mkdir -p output/misc\n          current=$(date '+%Y-%m-%d %H:%M:%S %A (%Z %z)')\n          echo \"current_time=$(date +%s)\" >> ${{ github.env }}\n          echo \"current_date=$current\" >> ${{ github.env }}\n          msg=\"Patch database version: $current\"\n          msg_md=\"Patch archive built on: \\`$current\\`\"\n          echo $msg > output/xml/build.txt\n          echo $msg > output/xml_prospero/build.txt\n          echo $msg > output/misc/patch_ver.txt\n          echo $msg > output/build.txt\n          echo $msg_md > output/patch_built.md\n          echo $msg\n          echo $msg_md\n          python .ci/file-autogen-xml.py \"$(pwd)/patches/xml/*.xml\" \"$current\" \"output/xml\" > ${{ github.workspace }}/gen_ps4.log\n          python .ci/file-autogen-xml.py \"$(pwd)/patches/xml_prospero/*.xml\" \"$current\" \"output/xml_prospero\" > ${{ github.workspace }}/gen_ps5.log\n          mv output patch1\n\n      - name: Verify XML files\n        working-directory: mxml\n        run: |\n          clang ../.ci/test.c -lmxml -D__PC__\n          FILES=\"../patches/xml/*.xml\"\n          FILES_PS5=\"../patches/xml_prospero/*.xml\"\n          i=0\n          for f in $FILES\n          do\n            ./a.out $f >> ${{ github.workspace }}/verify_ps4.log\n            ((i=i+1))\n          done\n          for f in $FILES_PS5\n          do\n            ./a.out $f >> ${{ github.workspace }}/verify_ps5.log\n            ((i=i+1))\n          done\n          echo \"Passed $i files\"\n\n      - name: Verify Generated XML files\n        working-directory: mxml\n        run: |\n          FILES=\"../patch1/xml/*.xml\"\n          FILES_PS5=\"../patches/xml_prospero/*.xml\"\n          i=0\n          for f in $FILES\n          do\n            ./a.out $f >> ${{ github.workspace }}/verify_ps4.log\n            ((i=i+1))\n          done\n          for f in $FILES_PS5\n          do\n            ./a.out $f >> ${{ github.workspace }}/verify_ps5.log\n            ((i=i+1))\n          done\n          echo \"Passed $i files\"\n\n      - name: Pack zip\n        run: |\n          mkdir out\n          mv patch1 out/patches\n          cd out\n          cp -r patches/xml patches/xml_orbis # new patch folder\n          zip -r ${{ github.workspace }}/patch1.zip patches/* patches/build.txt patches/misc/patch_ver.txt\n          mkdir ../patch1_artifact \n          mv patches ../patch1_artifact/patches\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@main\n        with:\n          name: patch1\n          path: patch1_artifact\n\n      - name: Upload artifact logs\n        if: success() || failure()\n        uses: actions/upload-artifact@main\n        with:\n          name: logs\n          path: ./*.log\n\n      - name: Create Release\n        if: github.event_name != 'pull_request'\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          hash_md=\"hash.md\"\n          echo \"# Release date\" > $hash_md\n          echo \"- \\`${{ env.current_date }}\\`\" >> $hash_md\n          echo \"## File details\" >> $hash_md\n          echo \"\" >> $hash_md\n          echo \"<details>\" >> $hash_md\n          echo \"<summary>File hashes (Click to Expand)</summary>\" >> $hash_md\n          echo \"\" >> $hash_md\n          echo \"\\`\\`\\`sha256\" >> $hash_md\n          echo \"$(sha256sum ${{ github.workspace }}/patch1.zip)\" >> $hash_md\n          echo \"\\`\\`\\`\" >> $hash_md\n          echo \"\" >> $hash_md\n          echo \"</details>\" >> $hash_md\n          gh release create \"${{ env.current_time }}\" \"${{ github.workspace }}/patch1.zip\" --target \"${{ GITHUB.SHA }}\" -t \"${{ env.current_date }}\" -F $hash_md\n",
+            "byteSize": 4566
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

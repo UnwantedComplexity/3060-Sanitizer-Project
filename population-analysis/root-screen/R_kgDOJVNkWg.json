@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "R_kgDOJVNkWg",
+    "nameWithOwner": "alexbatalov/arcanum-ce",
+    "url": "https://github.com/alexbatalov/arcanum-ce",
+    "stargazerCount": 181,
+    "pushedAt": "2026-05-26T19:06:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a7ff41b300ef712f0e7d088183a3d08957110cdd",
+        "tree": {
+          "oid": "c541c5fe54f03f9a485bdf101671d5a1bf986031"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "fccbbe7363bd8079b51e6f883318f207259a3c9a"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "febb7ae922ed8632923beb09c966a1e7719fdc91"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "605224aeeb7a8e81d4b9cd2f347fc5233b7c90d6"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bfa000140129d46f37e176a6ef610e921c3b1994"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f9f8729ec05527646be6ce8733f86c241fd971f5"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "95fb3167a9be9a68b1c57579a0516bb61efb2fe7"
+        },
+        {
+          "name": "CMakePresets.json",
+          "type": "blob",
+          "oid": "e1ec56dea4df418973651801060d59bbdaa67c31"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "2b66da9e6ee6b7f85abf2fcd1b2ea07a1a4da9bb"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "02456631efb551f27e340d3e6335d16aa7007bce"
+        },
+        {
+          "name": "android",
+          "type": "tree",
+          "oid": "1e9cc8fd0addc60097d084a111cd6fe159e0ecab"
+        },
+        {
+          "name": "first_party",
+          "type": "tree",
+          "oid": "ddb3b74ce23850f3a9823f51edd63c630d0b152e"
+        },
+        {
+          "name": "ios",
+          "type": "tree",
+          "oid": "924c096e343f71e01538f0c6a867d03ae064dd56"
+        },
+        {
+          "name": "macos",
+          "type": "tree",
+          "oid": "e43b42b50c06c1fa4c8d1cb9e284c46cd2b5ff11"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e5429ae0a3af02b4a305082f7f0c3fc9fe610a0c"
+        },
+        {
+          "name": "third_party",
+          "type": "tree",
+          "oid": "91be08fb2030a00dfaa94c491a6b6ec66262385c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci-build.yml",
+          "type": "blob",
+          "oid": "f8b36c8103a3b000407db50df332f5b03dc7d99a",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches:\n      - main\n  pull_request:\n    types:\n      - opened\n      - synchronize\n\ndefaults:\n  run:\n    shell: bash\n\njobs:\n  code-format:\n    name: Code format check\n    runs-on: ubuntu-latest\n    steps:\n      - name: Clone\n        uses: actions/checkout@v5\n\n      - name: clang-format\n        run: find src -type f -name \\*.c -o -name \\*.h | xargs clang-format --dry-run --Werror\n\n  android:\n    name: Android\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Clone\n        uses: actions/checkout@v5\n\n      - name: Setup Java\n        uses: actions/setup-java@v5\n        with:\n          distribution: temurin\n          java-version: 17\n          cache: gradle\n\n      - name: Cache\n        uses: actions/cache@v5\n        with:\n          path: android/app/.cxx\n          key: android-cmake-v7\n\n      - name: Setup signing config\n        if: env.KEYSTORE_FILE_BASE64 != '' && env.KEYSTORE_PROPERTIES_FILE_BASE64 != ''\n        run: |\n          cd android\n          echo \"$KEYSTORE_FILE_BASE64\" | base64 --decode > debug.keystore\n          echo \"$KEYSTORE_PROPERTIES_FILE_BASE64\" | base64 --decode > debug-keystore.properties\n        env:\n          KEYSTORE_FILE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_FILE_BASE64 }}\n          KEYSTORE_PROPERTIES_FILE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PROPERTIES_FILE_BASE64 }}\n\n      - name: Build\n        run: |\n          cd android\n          ./gradlew assembleDebug\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: arcanum-ce-debug.apk\n          path: android/app/build/outputs/apk/debug/app-debug.apk\n          retention-days: 7\n\n  ios:\n    name: iOS\n    runs-on: macos-14\n\n    steps:\n      - name: Clone\n        uses: actions/checkout@v5\n\n      - name: Cache\n        uses: actions/cache@v5\n        with:\n          path: out/build/ios\n          key: ios-cmake-v7\n\n      - name: Configure\n        run: cmake --preset ios\n\n      - name: Build\n        run: cmake --build --preset ios-debug\n\n      - name: Pack\n        run: cpack --config out/build/ios/CPackConfig.cmake -C Debug -B out/build/ios\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: arcanum-ce.ipa\n          path: out/build/ios/arcanum-ce.ipa\n          retention-days: 7\n\n  linux:\n    name: Linux (${{ matrix.arch }})\n    runs-on: ${{ matrix.runner }}\n\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: x86\n            runner: ubuntu-22.04\n          - arch: x64\n            runner: ubuntu-22.04\n          - arch: arm64\n            runner: ubuntu-22.04-arm\n\n    steps:\n      - name: Dependencies (x86)\n        if: matrix.arch == 'x86'\n        run: |\n          sudo dpkg --add-architecture i386\n          sudo apt update\n          sudo apt install \\\n            g++-multilib \\\n            libx11-dev:i386 \\\n            libxext-dev:i386 \\\n            libxrandr-dev:i386 \\\n            libxi-dev:i386 \\\n            libxinerama-dev:i386 \\\n            libxcursor-dev:i386 \\\n            libasound2-dev:i386 \\\n            libpulse-dev:i386 \\\n            libxss-dev:i386 \\\n            libxtst-dev:i386 \\\n            ${NULL+}\n\n      - name: Dependencies (${{ matrix.arch }})\n        if: matrix.arch == 'x64' || matrix.arch == 'arm64'\n        run: |\n          sudo apt update\n          sudo apt install \\\n            libx11-dev \\\n            libxext-dev \\\n            libxrandr-dev \\\n            libxi-dev \\\n            libxinerama-dev \\\n            libxcursor-dev \\\n            libasound2-dev \\\n            libpulse-dev \\\n            libxss-dev \\\n            libxtst-dev \\\n            ${NULL+}\n\n      - name: Clone\n        uses: actions/checkout@v5\n\n      - name: Cache\n        uses: actions/cache@v5\n        with:\n          path: out/build/linux-${{ matrix.arch }}-debug\n          key: linux-${{ matrix.arch }}-debug-cmake-v7\n\n      - name: Configure\n        run: cmake --preset linux-${{ matrix.arch }}-debug\n\n      - name: Build\n        run: cmake --build --preset linux-${{ matrix.arch }}-debug\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: arcanum-ce-linux-${{ matrix.arch }}\n          path:  out/build/linux-${{ matrix.arch }}-debug/arcanum-ce\n          retention-days: 7\n\n  macos:\n    name: macOS\n    runs-on: macos-14\n\n    steps:\n      - name: Clone\n        uses: actions/checkout@v5\n\n      - name: Cache\n        uses: actions/cache@v5\n        with:\n          path: out/build/macos\n          key: macos-cmake-v7\n\n      - name: Configure\n        run: cmake --preset macos\n\n      - name: Build\n        run: cmake --build --preset macos-debug\n\n      - name: Pack\n        run: cpack --config out/build/macos/CPackConfig.cmake -C Debug -B out/build/macos\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: arcanum-ce-macos.dmg\n          path: out/build/macos/Arcanum Community Edition.dmg\n          retention-days: 7\n\n  windows:\n    name: Windows (${{ matrix.arch }})\n    runs-on: ${{ matrix.runner }}\n\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: x86\n            runner: windows-2022\n          - arch: x64\n            runner: windows-2022\n          - arch: arm64\n            runner: windows-11-arm\n\n    steps:\n      - name: Clone\n        uses: actions/checkout@v5\n\n      - name: Cache\n        uses: actions/cache@v5\n        with:\n          path: out/build/windows-${{ matrix.arch }}\n          key: windows-${{ matrix.arch }}-cmake-v7\n\n      - name: Configure\n        run: cmake --preset windows-${{ matrix.arch }}\n\n      - name: Build\n        run: cmake --build --preset windows-${{ matrix.arch }}-debug\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: arcanum-ce-windows-${{ matrix.arch }}\n          path:  out/build/windows-${{ matrix.arch }}/Debug/arcanum-ce.exe\n          retention-days: 7\n",
+            "byteSize": 5922
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.13)\n\nproject(arcanum LANGUAGES C)\n\nset(CMAKE_C_STANDARD 17)\nset(CMAKE_C_STANDARD_REQUIRED YES)\n\n# ------------------------------------------------------------------------------\n# DEPENDENCIES\n# ------------------------------------------------------------------------------\n\nadd_subdirectory(\"third_party/fpattern\" EXCLUDE_FROM_ALL)\nadd_subdirectory(\"third_party/sdl3\" EXCLUDE_FROM_ALL)\nadd_subdirectory(\"third_party/sdl3_mixer\" EXCLUDE_FROM_ALL)\nadd_subdirectory(\"third_party/zlib\" EXCLUDE_FROM_ALL)\n\nadd_subdirectory(\"first_party/bink_compat\" EXCLUDE_FROM_ALL)\nadd_subdirectory(\"first_party/mss_compat\" EXCLUDE_FROM_ALL)\nadd_subdirectory(\"first_party/tig\" EXCLUDE_FROM_ALL)\n\n# ------------------------------------------------------------------------------\n# ARCANUM\n# ------------------------------------------------------------------------------\n\n# Keep alphabetically sorted.\nset(SRCS\n    \"src/game/a_name.c\"\n    \"src/game/a_name.h\"\n    \"src/game/ai.c\"\n    \"src/game/ai.h\"\n    \"src/game/anim_private.c\"\n    \"src/game/anim_private.h\"\n    \"src/game/anim.c\"\n    \"src/game/anim.h\"\n    \"src/game/animfx.c\"\n    \"src/game/animfx.h\"\n    \"src/game/antiteleport.c\"\n    \"src/game/antiteleport.h\"\n    \"src/game/area.c\"\n    \"src/game/area.h\"\n    \"src/game/background.c\"\n    \"src/game/background.h\"\n    \"src/game/bless.c\"\n    \"src/game/bless.h\"\n    \"src/game/brightness.c\"\n    \"src/game/brightness.h\"\n    \"src/game/broadcast.c\"\n    \"src/game/broadcast.h\"\n    \"src/game/ci.c\"\n    \"src/game/ci.h\"\n    \"src/game/combat.c\"\n    \"src/game/combat.h\"\n    \"src/game/context.h\"\n    \"src/game/criticals.h\"\n    \"src/game/critter.c\"\n    \"src/game/critter.h\"\n    \"src/game/curse.c\"\n    \"src/game/curse.h\"\n    \"src/game/damage_type.h\"\n    \"src/game/description.c\"\n    \"src/game/description.h\"\n    \"src/game/descriptions.h\"\n    \"src/game/dialog.c\"\n    \"src/game/dialog.h\"\n    \"src/game/effect.c\"\n    \"src/game/effect.h\"\n    \"src/game/facade.c\"\n    \"src/game/facade.h\"\n    \"src/game/fate.c\"\n    \"src/game/fate.h\"\n    \"src/game/gameinit.c\"\n    \"src/game/gameinit.h\"\n    \"src/game/gamelib.c\"\n    \"src/game/gamelib.h\"\n    \"src/game/gfade.c\"\n    \"src/game/gfade.h\"\n    \"src/game/gmovie.c\"\n    \"src/game/gmovie.h\"\n    \"src/game/gsound.c\"\n    \"src/game/gsound.h\"\n    \"src/game/highres_config.c\"\n    \"src/game/highres_config.h\"\n    \"src/game/hrp.c\"\n    \"src/game/hrp.h\"\n    \"src/game/invensource.c\"\n    \"src/game/invensource.h\"\n    \"src/game/item_effect.c\"\n    \"src/game/item_effect.h\"\n    \"src/game/item.c\"\n    \"src/game/item.h\"\n    \"src/game/jumppoint.c\"\n    \"src/game/jumppoint.h\"\n    \"src/game/level.c\"\n    \"src/game/level.h\"\n    \"src/game/li.c\"\n    \"src/game/li.h\"\n    \"src/game/light_scheme.c\"\n    \"src/game/light_scheme.h\"\n    \"src/game/light.c\"\n    \"src/game/light.h\"\n    \"src/game/location.c\"\n    \"src/game/location.h\"\n    \"src/game/logbook.c\"\n    \"src/game/logbook.h\"\n    \"src/game/magictech.c\"\n    \"src/game/magictech.h\"\n    \"src/game/map.c\"\n    \"src/game/map.h\"\n    \"src/game/material.h\"\n    \"src/game/mes.c\"\n    \"src/game/mes.h\"\n    \"src/game/monstergen.c\"\n    \"src/game/monstergen.h\"\n    \"src/game/mp_utils.c\"\n    \"src/game/mp_utils.h\"\n    \"src/game/mt_ai.c\"\n    \"src/game/mt_ai.h\"\n    \"src/game/mt_item.c\"\n    \"src/game/mt_item.h\"\n    \"src/game/mt_obj_node.c\"\n    \"src/game/mt_obj_node.h\"\n    \"src/game/multiplayer.c\"\n    \"src/game/multiplayer.h\"\n    \"src/game/name.c\"\n    \"src/game/name.h\"\n    \"src/game/newspaper.c\"\n    \"src/game/newspaper.h\"\n    \"src/game/obj_file.c\"\n    \"src/game/obj_file.h\"\n    \"src/game/obj_find.c\"\n    \"src/game/obj_find.h\"\n    \"src/game/obj_flags.c\"\n    \"src/game/obj_flags.h\"\n    \"src/game/obj_id.c\"\n    \"src/game/obj_id.h\"\n    \"src/game/obj_pool.c\"\n    \"src/game/obj_pool.h\"\n    \"src/game/obj_private.c\"\n    \"src/game/obj_private.h\"\n    \"src/game/obj.c\"\n    \"src/game/obj.h\"\n    \"src/game/object_node.c\"\n    \"src/game/object_node.h\"\n    \"src/game/object.c\"\n    \"src/game/object.h\"\n    \"src/game/oname.c\"\n    \"src/game/oname.h\"\n    \"src/game/party.c\"\n    \"src/game/party.h\"\n    \"src/game/path.c\"\n    \"src/game/path.h\"\n    \"src/game/player.c\"\n    \"src/game/player.h\"\n    \"src/game/portal.c\"\n    \"src/game/portal.h\"\n    \"src/game/portrait.c\"\n    \"src/game/portrait.h\"\n    \"src/game/proto.c\"\n    \"src/game/proto.h\"\n    \"src/game/quest.c\"\n    \"src/game/quest.h\"\n    \"src/game/random.c\"\n    \"src/game/random.h\"\n    \"src/game/reaction.c\"\n    \"src/game/reaction.h\"\n    \"src/game/reputation.c\"\n    \"src/game/reputation.h\"\n    \"src/game/resistance.c\"\n    \"src/game/resistance.h\"\n    \"src/game/roof.c\"\n    \"src/game/roof.h\"\n    \"src/game/rumor.c\"\n    \"src/game/rumor.h\"\n    \"src/game/sa.c\"\n    \"src/game/sa.h\"\n    \"src/game/schematic.h\"\n    \"src/game/script_name.c\"\n    \"src/game/script_name.h\"\n    \"src/game/script.c\"\n    \"src/game/script.h\"\n    \"src/game/scroll.c\"\n    \"src/game/scroll.h\"\n    \"src/game/sector_block_list.c\"\n    \"src/game/sector_block_list.h\"\n    \"src/game/sector_light_list.c\"\n    \"src/game/sector_light_list.h\"\n    \"src/game/sector_object_list.c\"\n    \"src/game/sector_object_list.h\"\n    \"src/game/sector_roof_list.c\"\n    \"src/game/sector_roof_list.h\"\n    \"src/game/sector_script_list.c\"\n    \"src/game/sector_script_list.h\"\n    \"src/game/sector_script.c\"\n    \"src/game/sector_script.h\"\n    \"src/game/sector_sound_list.c\"\n    \"src/game/sector_sound_list.h\"\n    \"src/game/sector_tile_list.c\"\n    \"src/game/sector_tile_list.h\"\n    \"src/game/sector.c\"\n    \"src/game/sector.h\"\n    \"src/game/settings.c\"\n    \"src/game/settings.h\"\n    \"src/game/sfx.c\"\n    \"src/game/sfx.h\"\n    \"src/game/skill.c\"\n    \"src/game/skill.h\"\n    \"src/game/snd.h\"\n    \"src/game/spell.c\"\n    \"src/game/spell.h\"\n    \"src/game/stat.c\"\n    \"src/game/stat.h\"\n    \"src/game/target.c\"\n    \"src/game/target.h\"\n    \"src/game/tb.c\"\n    \"src/game/tb.h\"\n    \"src/game/tc.c\"\n    \"src/game/tc.h\"\n    \"src/game/tech.c\"\n    \"src/game/tech.h\"\n    \"src/game/teleport.c\"\n    \"src/game/teleport.h\"\n    \"src/game/terrain.c\"\n    \"src/game/terrain.h\"\n    \"src/game/text_filter.c\"\n    \"src/game/text_filter.h\"\n    \"src/game/tf.c\"\n    \"src/game/tf.h\"\n    \"src/game/tile_block.c\"\n    \"src/game/tile_block.h\"\n    \"src/game/tile_script_list.c\"\n    \"src/game/tile_script_list.h\"\n    \"src/game/tile_script.c\"\n    \"src/game/tile_script.h\"\n    \"src/game/tile.c\"\n    \"src/game/tile.h\"\n    \"src/game/timeevent.c\"\n    \"src/game/timeevent.h\"\n    \"src/game/townmap.c\"\n    \"src/game/townmap.h\"\n    \"src/game/trap.c\"\n    \"src/game/trap.h\"\n    \"src/game/ui.c\"\n    \"src/game/ui.h\"\n    \"src/game/walkmask.c\"\n    \"src/game/walkmask.h\"\n    \"src/game/wall.c\"\n    \"src/game/wall.h\"\n    \"src/game/wallcheck.c\"\n    \"src/game/wallcheck.h\"\n    \"src/game/wp.c\"\n    \"src/game/wp.h\"\n    \"src/game/written.h\"\n    \"src/ui/anim_ui.c\"\n    \"src/ui/anim_ui.h\"\n    \"src/ui/broadcast_ui.c\"\n    \"src/ui/broadcast_ui.h\"\n    \"src/ui/charedit_ui.c\"\n    \"src/ui/charedit_ui.h\"\n    \"src/ui/combat_ui.c\"\n    \"src/ui/combat_ui.h\"\n    \"src/ui/compact_ui.c\"\n    \"src/ui/compact_ui.h\"\n    \"src/ui/cyclic_ui.c\"\n    \"src/ui/cyclic_ui.h\"\n    \"src/ui/dialog_ui.c\"\n    \"src/ui/dialog_ui.h\"\n    \"src/ui/fate_ui.c\"\n    \"src/ui/fate_ui.h\"\n    \"src/ui/follower_ui.c\"\n    \"src/ui/follower_ui.h\"\n    \"src/ui/gameuilib.c\"\n    \"src/ui/gameuilib.h\"\n    \"src/ui/hotkey_ui.c\"\n    \"src/ui/hotkey_ui.h\"\n    \"src/ui/intgame.c\"\n    \"src/ui/intgame.h\"\n    \"src/ui/inven_ui.c\"\n    \"src/ui/inven_ui.h\"\n    \"src/ui/iso.c\"\n    \"src/ui/iso.h\"\n    \"src/ui/item_ui.c\"\n    \"src/ui/item_ui.h\"\n    \"src/ui/logbook_ui.c\"\n    \"src/ui/logbook_ui.h\"\n    \"src/ui/mainmenu_ui.c\"\n    \"src/ui/mainmenu_ui.h\"\n    \"src/ui/options_ui.c\"\n    \"src/ui/options_ui.h\"\n    \"src/ui/roller_ui.c\"\n    \"src/ui/roller_ui.h\"\n    \"src/ui/schematic_ui.c\"\n    \"src/ui/schematic_ui.h\"\n    \"src/ui/scrollbar_ui.c\"\n    \"src/ui/scrollbar_ui.h\"\n    \"src/ui/skill_ui.c\"\n    \"src/ui/skill_ui.h\"\n    \"src/ui/sleep_ui.c\"\n    \"src/ui/sleep_ui.h\"\n    \"src/ui/slide_ui.c\"\n    \"src/ui/slide_ui.h\"\n    \"src/ui/spell_ui.c\"\n    \"src/ui/spell_ui.h\"\n    \"src/ui/tb_ui.c\"\n    \"src/ui/tb_ui.h\"\n    \"src/ui/tech_ui.c\"\n    \"src/ui/tech_ui.h\"\n    \"src/ui/textedit_ui.c\"\n    \"src/ui/textedit_ui.h\"\n    \"src/ui/types.h\"\n    \"src/ui/wmap_rnd.c\"\n    \"src/ui/wmap_rnd.h\"\n    \"src/ui/wmap_ui.c\"\n    \"src/ui/wmap_ui.h\"\n    \"src/ui/written_ui.c\"\n    \"src/ui/written_ui.h\"\n    \"src/net_compat.h\"\n    \"src/main.c\"\n)\n\nif(ANDROID)\n    add_library(arcanum-ce SHARED)\nelse()\n    add_executable(arcanum-ce WIN32 MACOSX_BUNDLE)\nendif()\n\ntarget_sources(arcanum-ce PUBLIC\n    ${SRCS}\n)\n\ntarget_include_directories(arcanum-ce PUBLIC\n    \"${CMAKE_CURRENT_SOURCE_DIR}/src\"\n)\n\ntarget_link_libraries(arcanum-ce PUBLIC\n    ${TIG_LIBRARY}\n)\n\n# SDL HID on Android requires C++ linker.\nif(ANDROID)\n    enable_language(CXX)\nendif()\n\nif(APPLE)\n    if(IOS)\n        set(RESOURCES\n            \"ios/AppIcon.xcassets\"\n            \"ios/LaunchScreen.storyboard\"\n        )\n\n        target_sources(arcanum-ce PUBLIC ${RESOURCES})\n        set_source_files_properties(${RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION \"Resources\")\n\n        set_target_properties(arcanum-ce PROPERTIES\n            MACOSX_BUNDLE_INFO_PLIST \"${CMAKE_SOURCE_DIR}/ios/Info.plist\"\n            XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME \"AppIcon\"\n            XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER \"com.alexbatalov.arcanum-ce\"\n            XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY \"1,2\"\n        )\n\n        set(MACOSX_BUNDLE_BUNDLE_NAME arcanum-ce)\n        set(MACOSX_BUNDLE_DISPLAY_NAME \"Arcanum\")\n    else()\n        set(RESOURCES\n            \"macos/arcanum-ce.icns\"\n        )\n\n        target_sources(arcanum-ce PUBLIC ${RESOURCES})\n        set_source_files_properties(${RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION \"Resources\")\n\n        set_target_properties(arcanum-ce PROPERTIES\n            OUTPUT_NAME \"Arcanum Community Edition\"\n            MACOSX_BUNDLE_INFO_PLIST \"${CMAKE_SOURCE_DIR}/macos/Info.plist\"\n            XCODE_ATTRIBUTE_EXECUTABLE_NAME \"arcanum-ce\"\n            XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER \"com.alexbatalov.arcanum-ce\"\n        )\n\n        set(MACOSX_BUNDLE_BUNDLE_NAME \"Arcanum: Community Edition\")\n        set(MACOSX_BUNDLE_ICON_FILE \"arcanum-ce.icns\")\n    endif()\n\n    set(MACOSX_BUNDLE_GUI_IDENTIFIER \"com.alexbatalov.arcanum-ce\")\n    set(MACOSX_BUNDLE_SHORT_VERSION_STRING \"1.0.0\")\n    set(MACOSX_BUNDLE_BUNDLE_VERSION \"1\")\nendif()\n\nif(APPLE)\n    if(IOS)\n        install(TARGETS arcanum-ce DESTINATION \"Payload\")\n\n        set(CPACK_GENERATOR \"ZIP\")\n        set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)\n        set(CPACK_PACKAGE_FILE_NAME \"arcanum-ce\")\n        set(CPACK_ARCHIVE_FILE_EXTENSION \"ipa\")\n    else()\n        install(TARGETS arcanum-ce DESTINATION .)\n\n        set(CPACK_GENERATOR \"DragNDrop\")\n        set(CPACK_DMG_DISABLE_APPLICATIONS_SYMLINK ON)\n        set(CPACK_PACKAGE_FILE_NAME \"Arcanum Community Edition\")\n    endif()\n\n    include(CPack)\nendif()\n",
+      "byteSize": 10803
+    }
+  }
+}

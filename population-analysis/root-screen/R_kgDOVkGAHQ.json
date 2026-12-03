@@ -1,0 +1,113 @@
+{
+  "repository": {
+    "id": "R_kgDOVkGAHQ",
+    "nameWithOwner": "sikoGD/playDB-CNT",
+    "url": "https://github.com/sikoGD/playDB-CNT",
+    "stargazerCount": 132,
+    "pushedAt": "2026-11-12T01:40:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "2e1e93fad815ee6d778ad0b0435234a15457a7b1",
+        "tree": {
+          "oid": "990291096c6410e3186dad3108dc5f49fe1f4b98"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "89482e2ce141c84e566ee5bb396a4cdc8a0365c0"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6f14ed5de48ad9c4c720ec0e6582dfa1ae3f585a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bc2aaab5b657d7a2ea5db01294c38795317da1d5"
+        },
+        {
+          "name": "ONLINE.md",
+          "type": "blob",
+          "oid": "59d577912cf1ac5c3a1e44b97ff238ef7ee726bf"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "814c974500eb00dcb7656f7715276028a435e4b9"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "2e9e771ae6032dfc1ec77856f4b7d1381b760465"
+        },
+        {
+          "name": "build_exe.py",
+          "type": "blob",
+          "oid": "38c7bc352c9a7da6ed78dcb1aec131ddd09c9635"
+        },
+        {
+          "name": "dusk_mods.py",
+          "type": "blob",
+          "oid": "b85d9007331feaa516f84271da421377b4d4424a"
+        },
+        {
+          "name": "linux",
+          "type": "tree",
+          "oid": "25bcfea734b7be8742d6cb3c3b95f29ba751980e"
+        },
+        {
+          "name": "mac",
+          "type": "tree",
+          "oid": "58662578082e0b31b3aed04ee1f5b6522dac5c81"
+        },
+        {
+          "name": "play_duskbloods.py",
+          "type": "blob",
+          "oid": "f3ebc6a560de63db7ffab3b90d594b65a55b2190"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "043aa98c0ed2f06336fa9f98b74309768e6421a6"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ooz_check.py",
+          "type": "blob",
+          "oid": "02e61b2a2de10d7e0f494bed5957e6deaa3c93d5",
+          "object": {
+            "text": "\"\"\"CI: decode ooz's dickens.kraken sample (4-byte size + Kraken stream) and check the result.\"\"\"\nimport hashlib, shlex, struct, subprocess, sys, tempfile\nfrom pathlib import Path\n\nEXPECTED = 'b24c37886142e11d0ee687db6ab06f936207aa7f2ea1fd1d9a36763c7a507e6a'\ncommand, sample = shlex.split(sys.argv[1]), Path(sys.argv[2]).read_bytes()\nsize = struct.unpack_from('<I', sample, 0)[0]\nwith tempfile.TemporaryDirectory() as tmp:\n    raw, out = Path(tmp) / 'in', Path(tmp) / 'out'\n    raw.write_bytes(sample[4:])\n    subprocess.run(command + [str(raw), str(size), str(out)], check=True)\n    digest = hashlib.sha256(out.read_bytes()).hexdigest()\nprint(sys.argv[1], digest)\nsys.exit(0 if digest == EXPECTED else 1)\n",
+            "byteSize": 705
+          }
+        },
+        {
+          "name": "packages.yml",
+          "type": "blob",
+          "oid": "5a643135ca79bacf7e14898f2dad771aa99a764a",
+          "object": {
+            "text": "# Builds the macOS and Linux packages (launcher source + a prebuilt ooz) and attaches them to the\n# release. Runs when a release is published, or by hand for an existing tag.\nname: packages\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: Release tag to attach the packages to (e.g. v1.2.0)\n        required: true\n\npermissions:\n  contents: write\n\nenv:\n  TAG: ${{ github.event.release.tag_name || inputs.tag }}\n\njobs:\n  mac:\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          ref: ${{ env.TAG }}\n      - name: \"Build ooz (universal: arm64 + x86_64)\"\n        working-directory: tools/ooz/source\n        run: |\n          c++ -O2 -w -arch arm64 kraken.cpp bitknit.cpp lzna.cpp -o ooz-arm64\n          c++ -O2 -w -arch x86_64 -msse4.1 kraken.cpp bitknit.cpp lzna.cpp -o ooz-x86_64\n          lipo -create ooz-arm64 ooz-x86_64 -output ../ooz\n          codesign --force -s - ../ooz\n          lipo -info ../ooz\n      - name: Test ooz on a Kraken sample (both slices)\n        run: |\n          git clone --quiet https://github.com/powzix/ooz.git /tmp/oozref\n          git -C /tmp/oozref checkout --quiet 05038060aa68f9187ae9923b2388ca8db40e58d1\n          python3 .github/workflows/ooz_check.py tools/ooz/ooz /tmp/oozref/testdata/dickens.kraken\n          python3 .github/workflows/ooz_check.py \"arch -x86_64 tools/ooz/ooz\" /tmp/oozref/testdata/dickens.kraken\n      - name: Check the launcher modules\n        run: python3 -c \"import ast; [ast.parse(open(f).read()) for f in ('play_duskbloods.py', 'dusk_mods.py')]\"\n      - name: Package\n        run: |\n          D=Play-Duskbloods-mac\n          mkdir -p \"$D\"\n          cp -R play_duskbloods.py dusk_mods.py tools assets ONLINE.md \"$D/\"\n          rm -rf \"$D/tools/ooz/ooz.exe\" \"$D/tools/ooz/source/ooz-arm64\" \"$D/tools/ooz/source/ooz-x86_64\"\n          cp \"mac/Play Duskbloods.command\" mac/README-MAC.md \"$D/\"\n          chmod +x \"$D/Play Duskbloods.command\" \"$D/tools/ooz/ooz\"\n          ditto -c -k --keepParent \"$D\" Play-Duskbloods-mac.zip\n      - name: Upload to the release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: gh release upload \"$TAG\" Play-Duskbloods-mac.zip --clobber\n\n  linux:\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          ref: ${{ env.TAG }}\n      - name: Build ooz (x86_64)\n        working-directory: tools/ooz/source\n        run: |\n          g++ -O2 -w -msse4.1 -static-libstdc++ -static-libgcc kraken.cpp bitknit.cpp lzna.cpp -o ../ooz\n          ../ooz || test $? -eq 2\n      - name: Test ooz on a Kraken sample\n        run: |\n          git clone --quiet https://github.com/powzix/ooz.git /tmp/oozref\n          git -C /tmp/oozref checkout --quiet 05038060aa68f9187ae9923b2388ca8db40e58d1\n          python3 .github/workflows/ooz_check.py tools/ooz/ooz /tmp/oozref/testdata/dickens.kraken\n      - name: Package\n        run: |\n          D=Play-Duskbloods-linux\n          mkdir -p \"$D\"\n          cp -R play_duskbloods.py dusk_mods.py tools assets ONLINE.md \"$D/\"\n          rm -f \"$D/tools/ooz/ooz.exe\"\n          cp linux/play-duskbloods.sh linux/README-LINUX.md \"$D/\"\n          chmod +x \"$D/play-duskbloods.sh\" \"$D/tools/ooz/ooz\"\n          tar czf Play-Duskbloods-linux.tar.gz \"$D\"\n      - name: Upload to the release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: gh release upload \"$TAG\" Play-Duskbloods-linux.tar.gz --clobber\n",
+            "byteSize": 3464
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

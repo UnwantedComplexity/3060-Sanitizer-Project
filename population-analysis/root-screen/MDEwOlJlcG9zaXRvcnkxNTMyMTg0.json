@@ -1,0 +1,184 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNTMyMTg0",
+    "nameWithOwner": "ipxe/ipxe",
+    "url": "https://github.com/ipxe/ipxe",
+    "stargazerCount": 2098,
+    "pushedAt": "2026-11-10T16:52:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "fc23df6fb245eec9f68d5ae3f95469875c3dcade",
+        "tree": {
+          "oid": "db2c85e6189e1c04d734823b736a504ae9c1bfe1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".claude",
+          "type": "tree",
+          "oid": "e5b9b1ff8e60ce502871016408e53431e29a4fe2"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "cb1b5ab5f07af67ea0d8dae702c623656df62fd2"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "6f7b67a7e8dbad4661e14a84268918f3cb29ba7a"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "da4c27079ef475bdc502854c1eb69f2a7e4bb490"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "9af606c9e1d81f5905d55dc80d0b1414a5f4fb98"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "98eae6ac27690604bdac0c683f913b412a86f8ed"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "342330bb98489fc1072461c09d987ec427c279f0"
+        },
+        {
+          "name": "COPYING.GPLv2",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "COPYING.UBDL",
+          "type": "blob",
+          "oid": "780ddcd775ab2f33e76971ad92485e77efddc11b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4a9f2c0d546f5b7f95f97f9d6e3b8c1912f8e0df"
+        },
+        {
+          "name": "RELEASE.md",
+          "type": "blob",
+          "oid": "df3409beb1d0b3c9fe28d07c893cbee1b94cfbea"
+        },
+        {
+          "name": "RELNOTES.tmpl.md",
+          "type": "blob",
+          "oid": "11ac761ec90fd6fa0e56784857ba9fa22d90081e"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "a58f3c67daad9a08959edcf519ff678f4585eb39"
+        },
+        {
+          "name": "contrib",
+          "type": "tree",
+          "oid": "eac55d6cbf1c700a574b9130f3190677d64395ba"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "3e5534e85adca6aa01ee8a0662c5d4eb2a1b4bf5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ali-import.yml",
+          "type": "blob",
+          "oid": "25533f9149a87ec9ada3b6d28c243f03d90bd33e",
+          "object": {
+            "text": "name: Alibaba Cloud Import\n\non:\n  push:\n    branches:\n      - alitest\n  workflow_dispatch:\n\nenv:\n  MAKEFLAGS: \"-j4 GITVERSION=${{ github.sha }}\"\n\njobs:\n\n  build:\n    name: Build / ${{ matrix.arch }}-${{ matrix.platform }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: arm64\n            platform: efi\n          - arch: x86_64\n            platform: efi\n          - arch: x86_64\n            platform: pcbios\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-${{ matrix.arch }}\n    env:\n      bindir: bin-${{ matrix.arch }}-${{ matrix.platform }}\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Build\n        working-directory: src\n        run: |\n          make CONFIG=cloud EMBED=config/cloud/ali.ipxe \\\n               ${{ env.bindir }}/ipxe.usb\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: ${{ env.bindir }}\n          if-no-files-found: error\n          path: |\n            src/${{ env.bindir }}/ipxe.usb\n\n  import:\n    name: Import\n    runs-on: ubuntu-latest\n    needs:\n      - build\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-cloud\n    env:\n      binaries: >-\n        bin-arm64-efi/ipxe.usb\n        bin-x86_64-efi/ipxe.usb\n        bin-x86_64-pcbios/ipxe.usb\n      family: >-\n        ${{ github.ref == 'refs/heads/alitest' && '--family ipxetest' || '' }}\n    environment: ali-import\n    permissions:\n      id-token: write\n      contents: read\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Download\n        uses: actions/download-artifact@v7\n        with:\n          path: src\n          pattern: \"bin-*\"\n\n      - name: Log in\n        uses: aliyun/configure-aliyun-credentials-action@v1\n        with:\n          role-to-assume: ${{ vars.ALICLOUD_ROLE }}\n          oidc-provider-arn: ${{ vars.ALICLOUD_IDP }}\n\n      - name: Log in (OSS)\n        run: |\n          cat >> \"${GITHUB_ENV}\" <<EOF\n          OSS_ACCESS_KEY_ID=${ALIBABA_CLOUD_ACCESS_KEY_ID}\n          OSS_ACCESS_KEY_SECRET=${ALIBABA_CLOUD_ACCESS_KEY_SECRET}\n          OSS_SESSION_TOKEN=${ALIBABA_CLOUD_SECURITY_TOKEN}\n          EOF\n\n      - name: Import\n        working-directory: src\n        run: |\n          ../contrib/cloud/ali-import \\\n              --verbose \\\n              --public \\\n              --overwrite \\\n              ${{ env.family }} \\\n              ${{ env.binaries }}\n",
+            "byteSize": 2455
+          }
+        },
+        {
+          "name": "aws-import.yml",
+          "type": "blob",
+          "oid": "0e935a7d76f83f50db5cdc4e5f37b21cf6a253a9",
+          "object": {
+            "text": "name: AWS Import\n\non:\n  push:\n    branches:\n      - awstest\n  workflow_dispatch:\n\nenv:\n  MAKEFLAGS: \"-j4 GITVERSION=${{ github.sha }}\"\n\njobs:\n\n  build:\n    name: Build / ${{ matrix.arch }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: arm64\n            platform: efi\n          - arch: x86_64\n            platform: pcbios\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-${{ matrix.arch }}\n    env:\n      bindir: bin-${{ matrix.arch }}-${{ matrix.platform }}\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Build\n        working-directory: src\n        run: |\n          make CONFIG=cloud EMBED=config/cloud/aws.ipxe \\\n               ${{ env.bindir }}/ipxe.usb\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: ${{ env.bindir }}\n          if-no-files-found: error\n          path: |\n            src/${{ env.bindir }}/ipxe.usb\n\n  import:\n    name: Import\n    runs-on: ubuntu-latest\n    needs:\n      - build\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-cloud\n    env:\n      amilist: >-\n        ${{ github.ref == 'refs/heads/awstest' &&\n            'ipxetest-amilist.txt' || 'amilist.txt' }}\n      binaries: >-\n        bin-arm64-efi/ipxe.usb\n        bin-x86_64-pcbios/ipxe.usb\n      bucket: ${{ vars.AWS_BUCKET }}\n      family: >-\n        ${{ github.ref == 'refs/heads/awstest' &&\n            '--family ipxetest' || '' }}\n      retain: >-\n        ${{ github.ref == 'refs/heads/awstest' &&\n            '0' || '3' }}\n    environment: aws-import\n    permissions:\n      id-token: write\n      contents: read\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Download\n        uses: actions/download-artifact@v7\n        with:\n          path: src\n          pattern: \"bin-*\"\n\n      - name: Log in\n        uses: aws-actions/configure-aws-credentials@v6\n        with:\n          role-to-assume: ${{ vars.AWS_ROLE }}\n          aws-region: ${{ vars.AWS_REGION }}\n\n      - name: Import\n        working-directory: src\n        run: |\n          ../contrib/cloud/aws-import \\\n              --public \\\n              --overwrite \\\n              --retain ${{ env.retain }} \\\n              --wiki ${{ env.amilist }} \\\n              --bucket ${{ env.bucket }} \\\n              --commit ${{ github.sha }} \\\n              ${{ env.family }} \\\n              ${{ env.binaries }}\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: amilist\n          if-no-files-found: error\n          path: |\n            src/${{ env.amilist }}\n\n  types:\n    name: Type coverage\n    uses: ./.github/workflows/aws-types.yml\n    permissions:\n      id-token: write\n      contents: read\n\n  test:\n    name: >-\n      Test / ${{ matrix.type }}${{ ''\n      }}${{ contains ( fromJson ( vars.AWS_SKIP ).*.type, matrix.type ) &&\n      ' (skipped)' || '' }}\n    runs-on: ubuntu-latest\n    needs:\n      - import\n      - types\n    strategy:\n      fail-fast: false\n      matrix:\n        include: ${{ fromJson ( vars.AWS_TEST ) }}\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-cloud\n    env:\n      family: >-\n        ${{ github.ref == 'refs/heads/awstest' && 'ipxetest' || 'iPXE' }}\n      testname: >-\n        gh-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.type }}\n    environment: aws-import\n    permissions:\n      id-token: write\n      contents: read\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Log in\n        uses: aws-actions/configure-aws-credentials@v6\n        with:\n          role-to-assume: ${{ vars.AWS_ROLE }}\n          aws-region: ${{ vars.AWS_REGION }}\n\n      - name: Test\n        if: >-\n          ${{ ! contains ( fromJson ( vars.AWS_SKIP ).*.type, matrix.type ) }}\n        working-directory: src\n        run: |\n          ../contrib/cloud/aws-test \\\n              --verbose \\\n              --name ${{ env.testname }} \\\n              --family ${{ env.family }} \\\n              --commit ${{ github.sha }} \\\n              --region ${{ matrix.region }} \\\n              ${{ matrix.type }}\n",
+            "byteSize": 4141
+          }
+        },
+        {
+          "name": "aws-types.yml",
+          "type": "blob",
+          "oid": "5803a9db20a90e88d1869dc7c0e8a05d53d7fc85",
+          "object": {
+            "text": "name: AWS Types\n\non:\n  workflow_dispatch:\n  workflow_call:\n  schedule:\n    - cron: '27 4 * * 1'\n\njobs:\n\n  types:\n    name: Type coverage\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-cloud\n    env:\n      types: ${{ join ( fromJson ( vars.AWS_TEST ).*.type, ' ' ) }}\n    environment: aws-import\n    permissions:\n      id-token: write\n      contents: read\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Log in\n        uses: aws-actions/configure-aws-credentials@v6\n        with:\n          role-to-assume: ${{ vars.AWS_ROLE }}\n          aws-region: ${{ vars.AWS_REGION }}\n\n      - name: Check type coverage\n        working-directory: src\n        run: |\n          ../contrib/cloud/aws-types ${{ env.types }}\n",
+            "byteSize": 782
+          }
+        },
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "647d01372f90a38accfd36224c933d74570125c5",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\nenv:\n  MAKEFLAGS: \"-j4 GITVERSION=${{ github.sha }}\"\n\njobs:\n\n  bios:\n    name: BIOS / ${{ matrix.arch }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        arch:\n          - i386\n          - x86_64\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-${{ matrix.arch }}\n    env:\n      bindir: bin-${{ matrix.arch }}-pcbios\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Build\n        working-directory: src\n        run: |\n          make ${{ env.bindir }}/10ec8139.rom \\\n               ${{ env.bindir }}/8086100e.mrom \\\n               ${{ env.bindir }}/ipxe.dsk \\\n               ${{ env.bindir }}/ipxe.iso \\\n               ${{ env.bindir }}/ipxe.lkrn \\\n               ${{ env.bindir }}/ipxe.pxe \\\n               ${{ env.bindir }}/ipxe.usb \\\n               ${{ env.bindir }}/ipxe-legacy.lkrn \\\n               ${{ env.bindir }}/ipxe-legacy.pxe \\\n               ${{ env.bindir }}/undionly.kpxe \\\n               ${{ env.bindir }}/errors\n\n      - name: Hardware list\n        working-directory: src\n        run: |\n          ./util/niclist.pl \\\n              --format dokuwiki \\\n              --sort bus-,vendor_id,device_id,device_name \\\n              --output ${{ env.bindir }}/niclist.txt\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: ${{ env.bindir }}\n          if-no-files-found: error\n          path: |\n            src/${{ env.bindir }}/ipxe.lkrn\n            src/${{ env.bindir }}/ipxe.pxe\n            src/${{ env.bindir }}/ipxe-legacy.lkrn\n            src/${{ env.bindir }}/ipxe-legacy.pxe\n            src/${{ env.bindir }}/undionly.kpxe\n            src/${{ env.bindir }}/errors\n            src/${{ env.bindir }}/niclist.txt\n\n  sbi:\n    name: SBI / ${{ matrix.arch }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        arch:\n          - riscv32\n          - riscv64\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-${{ matrix.arch }}\n    env:\n      bindir: bin-${{ matrix.arch }}\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Build\n        working-directory: src\n        run: |\n          make ${{ env.bindir }}/ipxe.pf32 \\\n               ${{ env.bindir }}/ipxe.lkrn \\\n               ${{ env.bindir }}/ipxe.sbi \\\n               ${{ env.bindir }}/errors\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: ${{ env.bindir }}\n          if-no-files-found: error\n          path: |\n            src/${{ env.bindir }}/ipxe.lkrn\n            src/${{ env.bindir }}/ipxe.sbi\n            src/${{ env.bindir }}/errors\n\n  uefi:\n    name: UEFI / ${{ matrix.arch }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        arch:\n          - arm32\n          - arm64\n          - i386\n          - loong64\n          - riscv32\n          - riscv64\n          - x86_64\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-${{ matrix.arch }}\n    env:\n      bindir: bin-${{ matrix.arch }}-efi\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Build\n        working-directory: src\n        run: |\n          make ${{ env.bindir }}/ipxe.efi \\\n               ${{ env.bindir }}/ipxe.iso \\\n               ${{ env.bindir }}/ipxe.usb \\\n               ${{ env.bindir }}/ipxe-legacy.efi \\\n               ${{ env.bindir }}/snponly.efi \\\n               ${{ env.bindir }}/errors\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: ${{ env.bindir }}\n          if-no-files-found: error\n          path: |\n            src/${{ env.bindir }}/ipxe.efi\n            src/${{ env.bindir }}/ipxe-legacy.efi\n            src/${{ env.bindir }}/snponly.efi\n            src/${{ env.bindir }}/errors\n\n  uefi-sb:\n    name: UEFI SB / ${{ matrix.arch }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        arch:\n          - arm64\n          - loong64\n          - riscv64\n          - x86_64\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-${{ matrix.arch }}\n    env:\n      bindir: bin-${{ matrix.arch }}-efi-sb\n    outputs:\n      sbsignenv: ${{ steps.sbsignenv.outputs.sbsignenv }}\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Build\n        working-directory: src\n        run: |\n          make ${{ env.bindir }}/ipxe.efi \\\n               ${{ env.bindir }}/snponly.efi\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: unsigned-${{ env.bindir }}\n          if-no-files-found: error\n          path: |\n            src/${{ env.bindir }}/ipxe.efi\n            src/${{ env.bindir }}/snponly.efi\n\n      - name: Select environment\n        id: sbsignenv\n        if: >-\n          github.ref == 'refs/heads/sbsign' ||\n          startsWith ( github.ref, 'refs/tags/v' )\n        run: |\n          echo \"sbsignenv=${{ vars.SBSIGN_ENVIRONMENT }}\" >> $GITHUB_OUTPUT\n\n  sbsign:\n    name: SB Sign / ${{ matrix.arch }}\n    runs-on: ${{ needs.uefi-sb.outputs.sbsignenv || 'ubuntu-latest' }}\n    needs:\n      - uefi-sb\n    strategy:\n      fail-fast: false\n      matrix:\n        arch:\n          - arm64\n          - loong64\n          - riscv64\n          - x86_64\n    container:\n      image: ghcr.io/ipxe/ipxe-signer\n      volumes:\n        - run-pcscd:/run/pcscd\n    services:\n      pcscd:\n        image: ghcr.io/ipxe/ipxe-signer-pcscd\n        volumes:\n          - run-pcscd:/run/pcscd\n        options: >-\n          ${{ needs.uefi-sb.outputs.sbsignenv && '--device /dev/bus/usb' }}\n          --label OPTIONS_VALUE_CANNOT_BE_EMPTY=1\n    env:\n      binaries: >-\n        ipxe.efi\n        snponly.efi\n      bindir: bin-${{ matrix.arch }}-efi-sb\n      cacert: ${{ vars.SBSIGN_CA_CERT || 'testsign.crt' }}\n      pkcs11: ${{ secrets.SBSIGN_PASSWORD && 'true' }}\n      signcerts: ${{ vars.SBSIGN_CERTS || 'testsign.crt' }}\n      signkey: ${{ vars.SBSIGN_KEY || 'testsign.key' }}\n      signpass: ${{ secrets.SBSIGN_PASSWORD || 'testpw' }}\n    environment: ${{ needs.uefi-sb.outputs.sbsignenv }}\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n        with:\n          repository: ipxe/secure-boot-ca\n\n      - name: Download\n        uses: actions/download-artifact@v7\n        with:\n          name: unsigned-${{ env.bindir }}\n          path: unsigned\n\n      - name: Test certificate\n        run: |\n          COMMITID=$(echo ${{ github.sha }} | cut -c1-9)\n          SUBJECT=\"iPXE Test Signing (${COMMITID}, ${{ matrix.arch }})\"\n          openssl req \\\n              -newkey rsa:2048 -passout 'pass:testpw' -keyout testsign.key \\\n              -subj \"/CN=${SUBJECT}/\" -x509 -out testsign.crt\n\n      - name: Certificate chain\n        run: |\n          for cert in ${{ env.signcerts }} ; do\n              openssl x509 -in ${cert} -noout -text\n              cat ${cert} >> chain.crts\n          done\n\n      - name: Sign\n        run: |\n          for binary in ${{ env.binaries }} ; do\n              osslsigncode sign \\\n                  ${{ env.pkcs11 && '-pkcs11module' }} \\\n                  ${{ env.pkcs11 && '/usr/lib64/opensc-pkcs11.so' }} \\\n                  -certs chain.crts \\\n                  -key ${{ env.signkey }} \\\n                  -pass ${{ env.signpass }} \\\n                  -ts http://timestamp.digicert.com \\\n                  -in unsigned/${binary} \\\n                  -out ${binary}\n          done\n\n      - name: Verify\n        run: |\n          for binary in ${{ env.binaries }} ; do\n              osslsigncode verify -CAfile ${{ env.cacert }} ${binary}\n          done\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: ${{ env.bindir }}\n          if-no-files-found: error\n          path: |\n            ${{ env.cacert }}\n            ipxe.efi\n            snponly.efi\n\n  linux:\n    name: Linux / ${{ matrix.arch }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: arm32\n            exec: qemu-arm-static\n          - arch: arm64\n            exec: qemu-aarch64-static\n          - arch: i386\n            exec: valgrind\n          - arch: loong64\n            exec: qemu-loongarch64-static\n          - arch: riscv32\n            exec: qemu-riscv32-static\n          - arch: riscv64\n            exec: qemu-riscv64-static\n          - arch: s390x\n            exec: qemu-s390x-static\n          - arch: x86_64\n            exec: valgrind\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-${{ matrix.arch }}\n    env:\n      bindir: bin-${{ matrix.arch }}-linux\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Build\n        working-directory: src\n        run: |\n          make ${{ env.bindir }}/ipxe.linux \\\n               ${{ env.bindir }}/tests.linux \\\n               ${{ env.bindir }}/slowtests.linux \\\n               ${{ env.bindir }}/errors\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: ${{ env.bindir }}\n          if-no-files-found: error\n          path: |\n            src/${{ env.bindir }}/ipxe.linux\n            src/${{ env.bindir }}/tests.linux\n            src/${{ env.bindir }}/slowtests.linux\n            src/${{ env.bindir }}/errors\n\n      - name: Test\n        working-directory: src\n        run: |\n          ${{ matrix.exec }} ${{ env.bindir }}/tests.linux\n\n      - name: Slow test\n        working-directory: src\n        if: >-\n          github.ref == 'refs/heads/slowtest'\n        run: |\n          ${{ matrix.exec }} ${{ env.bindir }}/slowtests.linux\n\n  shim:\n    name: UEFI shim\n    runs-on: ubuntu-latest\n    env:\n      shims: >-\n        shimaa64.efi\n        shimx64.efi\n      shimurl: >-\n        https://github.com/ipxe/shim/releases/latest/download\n    steps:\n\n      - name: Download\n        run: |\n          for shim in ${{ env.shims }} ; do\n              curl -L ${{ env.shimurl }}/ipxe-${shim} -o ${shim}\n          done\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: shim\n          if-no-files-found: error\n          path: |\n            shimaa64.efi\n            shimx64.efi\n\n  combine:\n    name: Combine\n    runs-on: ubuntu-latest\n    needs:\n      - bios\n      - uefi\n      - sbsign\n      - shim\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-utils\n    env:\n      efishims: >-\n        -e shim/shimaa64.efi\n        -e shim/shimx64.efi\n      fsbinaries: >-\n        bin-x86_64-pcbios/${DRIVERS}.lkrn\n        bin-arm32-efi/${DRIVERS}.efi\n        bin-arm64-efi/${DRIVERS}.efi\n        bin-i386-efi/${DRIVERS}.efi\n        bin-loong64-efi/${DRIVERS}.efi\n        bin-riscv32-efi/${DRIVERS}.efi\n        bin-riscv64-efi/${DRIVERS}.efi\n        bin-x86_64-efi/${DRIVERS}.efi\n      sbarchs: >-\n        arm64\n        loong64\n        riscv64\n        x86_64\n      sbbinaries: >-\n        bin-${ARCH}-efi-sb/ipxe.efi\n      srvbinaries: >-\n        bin-arm32-efi/ipxe.efi\n        bin-arm32-efi/ipxe-legacy.efi\n        bin-arm32-efi/snponly.efi\n        bin-arm64-efi/ipxe.efi\n        bin-arm64-efi/ipxe-legacy.efi\n        bin-arm64-efi/snponly.efi\n        bin-arm64-efi-sb/ipxe.efi\n        bin-arm64-efi-sb/snponly.efi\n        bin-i386-efi/ipxe.efi\n        bin-i386-efi/ipxe-legacy.efi\n        bin-i386-efi/snponly.efi\n        bin-i386-pcbios/ipxe.pxe\n        bin-i386-pcbios/ipxe-legacy.pxe\n        bin-i386-pcbios/undionly.kpxe\n        bin-loong64-efi/ipxe.efi\n        bin-loong64-efi/ipxe-legacy.efi\n        bin-loong64-efi/snponly.efi\n        bin-loong64-efi-sb/ipxe.efi\n        bin-loong64-efi-sb/snponly.efi\n        bin-riscv32-efi/ipxe.efi\n        bin-riscv32-efi/ipxe-legacy.efi\n        bin-riscv32-efi/snponly.efi\n        bin-riscv64-efi/ipxe.efi\n        bin-riscv64-efi/ipxe-legacy.efi\n        bin-riscv64-efi/snponly.efi\n        bin-riscv64-efi-sb/ipxe.efi\n        bin-riscv64-efi-sb/snponly.efi\n        bin-x86_64-efi/ipxe.efi\n        bin-x86_64-efi/ipxe-legacy.efi\n        bin-x86_64-efi/snponly.efi\n        bin-x86_64-efi-sb/ipxe.efi\n        bin-x86_64-efi-sb/snponly.efi\n        bin-x86_64-pcbios/ipxe.pxe\n        bin-x86_64-pcbios/ipxe-legacy.pxe\n        bin-x86_64-pcbios/undionly.kpxe\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Download\n        uses: actions/download-artifact@v7\n        with:\n          pattern: \"{bin-*-pcbios,bin-*-efi,bin-*-efi-sb,shim}\"\n\n      - name: Autoexec\n        run: |\n          # Provide an editable placeholder autoexec.ipxe for the USB image\n          cat > autoexec.ipxe <<'EOF'\n          #!ipxe\n          echo\n          prompt --key 0x02 --timeout 2000 \\\n              Press Ctrl-B for the iPXE command line... \\\n              && shell || autoboot\n          EOF\n\n      - name: ISO + USB\n        run: |\n          for DRIVERS in ipxe ipxe-legacy ; do\n              ./src/util/genfsimg -o ${DRIVERS}.iso ${{ env.fsbinaries }}\n              ./src/util/genfsimg -o ${DRIVERS}.usb -s autoexec.ipxe \\\n                                  ${{ env.fsbinaries }}\n          done\n\n      - name: ISO + USB (SB)\n        run: |\n          for ARCH in ${{ env.sbarchs }} ; do\n            ./src/util/genfsimg -o ipxe-${ARCH}-sb.iso \\\n                                ${{ env.efishims }} ${{ env.sbbinaries }}\n            ./src/util/genfsimg -o ipxe-${ARCH}-sb.usb -s autoexec.ipxe \\\n                                ${{ env.efishims }} ${{ env.sbbinaries }}\n          done\n\n      - name: Server\n        run: |\n          ./src/util/gensrvimg -o ipxeboot.tar.gz ${{ env.efishims }} \\\n              ${{ env.srvbinaries }}\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: bin-combi\n          if-no-files-found: error\n          path: |\n            ipxe.iso\n            ipxe.usb\n            ipxe-legacy.iso\n            ipxe-legacy.usb\n            ipxe-arm64-sb.iso\n            ipxe-arm64-sb.usb\n            ipxe-loong64-sb.iso\n            ipxe-loong64-sb.usb\n            ipxe-riscv64-sb.iso\n            ipxe-riscv64-sb.usb\n            ipxe-x86_64-sb.iso\n            ipxe-x86_64-sb.usb\n            ipxeboot.tar.gz\n\n  version:\n    name: Version\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-utils\n    env:\n      bindir: bin\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Build\n        working-directory: src\n        run: |\n          make REPOURL=${{ github.server_url }}/${{ github.repository }} \\\n               ${{ env.bindir }}/version.txt \\\n               ${{ env.bindir }}/relname.txt \\\n               ${{ env.bindir }}/reltitle.txt \\\n               ${{ env.bindir }}/relnotes.md\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: version\n          if-no-files-found: error\n          path: |\n            src/${{ env.bindir }}/version.txt\n            src/${{ env.bindir }}/relname.txt\n            src/${{ env.bindir }}/reltitle.txt\n            src/${{ env.bindir }}/relnotes.md\n\n  publish:\n    name: Publish\n    runs-on: ubuntu-latest\n    needs:\n      - bios\n      - sbi\n      - uefi\n      - sbsign\n      - linux\n      - shim\n      - combine\n      - version\n    if: >-\n      github.ref == 'refs/heads/master' &&\n      vars.PAGES_REPO_NAME\n    env:\n      workflow_url: >-\n        ${{ github.server_url }}/${{ vars.PAGES_REPO_OWNER }}/${{ ''\n        }}${{ vars.PAGES_REPO_NAME }}/actions/workflows/build.yml\n    environment:\n      name: publish\n      url: ${{ env.workflow_url }}\n    steps:\n\n      - name: Get token\n        id: token\n        uses: actions/create-github-app-token@v3\n        with:\n          client-id: ${{ vars.WORKFLOW_DISPATCHER_ID }}\n          private-key: ${{ secrets.WORKFLOW_DISPATCHER_KEY }}\n          owner: ${{ vars.PAGES_REPO_OWNER }}\n          repositories: ${{ vars.PAGES_REPO_NAME }}\n\n      - name: Dispatch\n        env:\n          GH_REPO: ${{ vars.PAGES_REPO_OWNER }}/${{ vars.PAGES_REPO_NAME }}\n          GH_TOKEN: ${{ steps.token.outputs.token }}\n        run: |\n          gh workflow run build.yml -f run_id=${{ github.run_id }}\n          echo \"Results at ${{ env.workflow_url }}\"\n\n  release:\n    name: Release\n    runs-on: ubuntu-latest\n    needs:\n      - bios\n      - sbi\n      - uefi\n      - sbsign\n      - linux\n      - shim\n      - combine\n      - version\n    if: >-\n      startsWith ( github.ref, 'refs/tags/v' )\n    steps:\n\n      - name: Download\n        uses: actions/download-artifact@v7\n        with:\n          pattern: \"{bin-combi,version}\"\n\n      - name: Tag check\n        run: |\n          RELNAME=$(cat version/relname.txt)\n          if [ \"${{ github.ref_name }}\" != \"${RELNAME}\" ] ; then\n              echo \"ERROR: Tag does not match release name ${RELNAME}\" >&2\n              exit 1\n          fi\n\n      - name: Release\n        env:\n          GH_REPO: ${{ github.repository }}\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          gh release create \"${{ github.ref_name }}\" --verify-tag --draft \\\n              --title \"$(cat version/relname.txt)\" \\\n              --notes-file version/relnotes.md \\\n              bin-combi/ipxe.iso bin-combi/ipxe.usb \\\n              bin-combi/ipxe-arm64-sb.iso bin-combi/ipxe-arm64-sb.usb \\\n              bin-combi/ipxe-loong64-sb.iso bin-combi/ipxe-loong64-sb.usb \\\n              bin-combi/ipxe-riscv64-sb.iso bin-combi/ipxe-riscv64-sb.usb \\\n              bin-combi/ipxe-x86_64-sb.iso bin-combi/ipxe-x86_64-sb.usb \\\n              bin-combi/ipxeboot.tar.gz\n",
+            "byteSize": 17509
+          }
+        },
+        {
+          "name": "coverity.yml",
+          "type": "blob",
+          "oid": "b16051e61c801a87be318aa1f56f4379de062e91",
+          "object": {
+            "text": "name: Coverity Scan\n\non:\n  workflow_dispatch:\n  schedule:\n    - cron: '42 0 * * *'\n\njobs:\n\n  secrets:\n    name: Secrets check\n    runs-on: ubuntu-latest\n    env:\n      COVERITY_SCAN_TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n    outputs:\n      present: ${{ steps.check.outputs.present }}\n    steps:\n\n      - name: Check secret presence\n        id: check\n        if: env.COVERITY_SCAN_TOKEN\n        run: |\n          echo \"present=true\" >> $GITHUB_OUTPUT\n\n  submit:\n    name: Submit\n    runs-on: ubuntu-latest\n    needs: secrets\n    if: needs.secrets.outputs.present\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v4\n\n      - name: Download Coverity Scan\n        run: |\n          curl --form token=${{ secrets.COVERITY_SCAN_TOKEN }} \\\n               --form project=${{ github.repository }} \\\n               --output coverity.tar.gz \\\n               https://scan.coverity.com/download/cxx/linux64\n          mkdir -p /opt/coverity\n          sudo tar xvzf coverity.tar.gz --strip 1 --directory /opt/coverity\n\n      - name: Build via Coverity Scan\n        run: |\n          make -C src bin/deps\n          /opt/coverity/bin/cov-build --dir cov-int make -C src bin/blib.a\n\n      - name: Create submission\n        run : |\n          tar cvzf cov-int.tar.gz cov-int\n\n      - name: Submit to Coverity Scan\n        run: |\n          curl --form token=${{ secrets.COVERITY_SCAN_TOKEN }} \\\n               --form email=${{ secrets.COVERITY_SCAN_EMAIL }} \\\n               --form file=@cov-int.tar.gz \\\n               --form version=${{ github.sha }} \\\n               --form description=${{ github.ref }} \\\n               https://scan.coverity.com/builds?project=${{ github.repository }}\n",
+            "byteSize": 1692
+          }
+        },
+        {
+          "name": "gce-import.yml",
+          "type": "blob",
+          "oid": "ed4763e4792449af557ba01f1974f4a360466450",
+          "object": {
+            "text": "name: Google Cloud Import\n\non:\n  push:\n    branches:\n      - gcetest\n  workflow_dispatch:\n\nenv:\n  MAKEFLAGS: \"-j4 GITVERSION=${{ github.sha }}\"\n\njobs:\n\n  build:\n    name: Build / ${{ matrix.arch }}-${{ matrix.platform }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: arm64\n            platform: efi\n          - arch: x86_64\n            platform: efi\n          - arch: x86_64\n            platform: pcbios\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-${{ matrix.arch }}\n    env:\n      bindir: bin-${{ matrix.arch }}-${{ matrix.platform }}\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Build\n        working-directory: src\n        run: |\n          make CONFIG=cloud EMBED=config/cloud/gce.ipxe \\\n               ${{ env.bindir }}/ipxe.usb\n\n      - name: Upload\n        uses: actions/upload-artifact@v6\n        with:\n          name: ${{ env.bindir }}\n          if-no-files-found: error\n          path: |\n            src/${{ env.bindir }}/ipxe.usb\n\n  import:\n    name: Import\n    runs-on: ubuntu-latest\n    needs:\n      - build\n    container:\n      image: ghcr.io/ipxe/ipxe-builder-cloud\n    env:\n      binaries: >-\n        bin-arm64-efi/ipxe.usb\n        bin-x86_64-efi/ipxe.usb\n        bin-x86_64-pcbios/ipxe.usb\n      family: >-\n        ${{ github.ref == 'refs/heads/gcetest' && '--family ipxetest' || '' }}\n    environment: gce-import\n    permissions:\n      id-token: write\n      contents: read\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v6\n\n      - name: Download\n        uses: actions/download-artifact@v7\n        with:\n          path: src\n          pattern: \"bin-*\"\n\n      - name: Log in\n        uses: 'google-github-actions/auth@v3'\n        with:\n          project_id: ${{ vars.GCLOUD_PROJECT }}\n          workload_identity_provider: ${{ vars.GCLOUD_WORKLOAD_IDP }}\n          service_account: ${{ vars.GCLOUD_SERVICE_ACCOUNT }}\n\n      - name: Import\n        working-directory: src\n        run: |\n          ../contrib/cloud/gce-import \\\n              --public \\\n              --overwrite \\\n              --project ${GCLOUD_PROJECT} \\\n              ${{ env.family }} \\\n              ${{ env.binaries }}\n",
+            "byteSize": 2251
+          }
+        },
+        {
+          "name": "syncforks.yml",
+          "type": "blob",
+          "oid": "a6a7872b807ccdfdb4c477e30f92674bf35cec4d",
+          "object": {
+            "text": "name: Sync Forks\n\non:\n  push:\n    branches:\n      - master\n      - synctest\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n\n  sync:\n    name: Sync\n    runs-on: ubuntu-latest\n    if: vars.SYNC_FORKS\n    strategy:\n      fail-fast: false\n      matrix:\n        fork: ${{ fromJSON ( vars.SYNC_FORKS ) }}\n    env:\n      workflow_url: >-\n        ${{ github.server_url }}/${{ matrix.fork.owner }}/${{ ''\n        }}${{ matrix.fork.repository }}/actions/workflows/syncrepo.yml\n    environment:\n      name: syncforks\n      url: ${{ env.workflow_url }}\n\n    steps:\n\n      - name: Get token\n        id: token\n        uses: actions/create-github-app-token@v3\n        with:\n          client-id: ${{ vars.WORKFLOW_DISPATCHER_ID }}\n          private-key: ${{ secrets.WORKFLOW_DISPATCHER_KEY }}\n          owner: ${{ matrix.fork.owner }}\n          repositories: ${{ matrix.fork.repository }}\n\n      - name: Dispatch\n        env:\n          GH_REPO: ${{ matrix.fork.owner }}/${{ matrix.fork.repository }}\n          GH_TOKEN: ${{ steps.token.outputs.token }}\n        run: |\n          gh workflow run syncrepo.yml\n          echo \"Results at ${{ env.workflow_url }}\"\n",
+            "byteSize": 1155
+          }
+        },
+        {
+          "name": "syncrepo.yml",
+          "type": "blob",
+          "oid": "62d6e928a6f1fbea695b2e85efc2290eb71abcde",
+          "object": {
+            "text": "name: Sync Repo\n\non:\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n\n  sync:\n    name: Sync\n    runs-on: ubuntu-latest\n    steps:\n\n      - name: Sync\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          gh repo sync \"${{ github.repository }}\"\n",
+            "byteSize": 289
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

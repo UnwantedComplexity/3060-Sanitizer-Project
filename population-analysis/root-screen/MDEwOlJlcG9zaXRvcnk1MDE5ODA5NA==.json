@@ -1,0 +1,134 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1MDE5ODA5NA==",
+    "nameWithOwner": "d0k3/GodMode9",
+    "url": "https://github.com/d0k3/GodMode9",
+    "stargazerCount": 2679,
+    "pushedAt": "2026-11-01T03:28:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "01aac721c4a3f34abb2eea71ca5a62e755c0918d",
+        "tree": {
+          "oid": "a72e7a0a3eac0b2e1beb8943723fd3e276604a53"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "21b6f777aac4ed673fea7a46e2dc74a4738858c0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0b2f6cff21e85b96d8c8f9b2e37c07427aa07863"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "81b6695b4fc7bd7c1dc0f93c28d936e81dafe2c8"
+        },
+        {
+          "name": "Makefile.build",
+          "type": "blob",
+          "oid": "0a4bd47c77da7c7cb08c5711cea6fd8a43e64506"
+        },
+        {
+          "name": "Makefile.common",
+          "type": "blob",
+          "oid": "71e40f9b206cecad544e58497ab911e73281baf0"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9e20b025cdd5173104db51267b6e3f66a1e0ed52"
+        },
+        {
+          "name": "arm11",
+          "type": "tree",
+          "oid": "bf0212e92e5bae81038e4649f445c5a29fb5dd46"
+        },
+        {
+          "name": "arm9",
+          "type": "tree",
+          "oid": "352dfcf9439036382cc3fa54052c0d3cbec2a4aa"
+        },
+        {
+          "name": "common",
+          "type": "tree",
+          "oid": "6a2a072e71c8263b3e58aa0dd016a0c1e2568785"
+        },
+        {
+          "name": "crowdin.yml",
+          "type": "blob",
+          "oid": "69e87c2cb84af650c069853d0ea71b282d6186a1"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "eddb7f958eb095d63bdef12d71293ed16151ace0"
+        },
+        {
+          "name": "license.txt",
+          "type": "blob",
+          "oid": "9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc"
+        },
+        {
+          "name": "resources",
+          "type": "tree",
+          "oid": "b60e5d84e0ba41059247bf8a09204d9919a28c8f"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "34342bde9559aaba58d3cad12d2e42af43e6c88a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "302c49949c1df453978b55c051bf5e0fae7c7232",
+          "object": {
+            "text": "name: CI\n\non: [push, pull_request]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: devkitpro/devkitarm\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Setup environment\n        run: git config --global safe.directory '*'\n\n      - name: Fix apt sources\n        run: |\n          apt-get update\n          apt-get -y install dirmngr\n          echo 'deb http://us.archive.ubuntu.com/ubuntu/ bionic main' >> /etc/apt/sources.list\n          apt-key adv --keyserver keyserver.ubuntu.com --recv-keys 3B4FE6ACC0B21F32\n          apt-get update\n\n      - name: Install and update packages\n        run: |\n          apt-get -y install python3 python3-pip p7zip-full libarchive13\n          python3 --version\n          python3 -m pip install --break-system-packages --upgrade pip setuptools\n          python3 -m pip install --break-system-packages cryptography git+https://github.com/TuxSH/firmtool.git\n\n      - name: Build Project\n        run: make release -j$(nproc)\n\n      - name: Prepare build artifact\n        working-directory: release\n        run: |\n          ZIPNAME=$(ls GodMode9-*.zip)\n          rm $ZIPNAME\n          echo \"OUTNAME=${ZIPNAME%.zip}\" >> $GITHUB_ENV\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ${{ env.OUTNAME }}\n          path: release/*\n          if-no-files-found: error\n",
+            "byteSize": 1371
+          }
+        },
+        {
+          "name": "crowdin-commit.yml",
+          "type": "blob",
+          "oid": "83bb3db96d06d0d6efd2fe17845dc1fe5d265426",
+          "object": {
+            "text": "name: \"Crowdin: Import translations\"\n\non:\n  schedule:\n    - cron: \"0 0 1,15 * *\"\n  workflow_dispatch:\n\njobs:\n  import:\n    runs-on: ubuntu-latest\n    container: devkitpro/devkitarm\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n          submodules: recursive\n\n      - name: Setup environment\n        run: git config --global safe.directory '*'\n\n      - name: Install tools\n        run: |\n          apt-get update\n          apt-get install python3 python3-pip p7zip-full -y\n          python3 -m pip install --upgrade pip setuptools --break-system-packages\n          python3 -m pip install cryptography git+https://github.com/TuxSH/firmtool.git --break-system-packages\n\n      - uses: actions/setup-node@v4\n        with:\n          node-version: lts/*\n\n      - name: Setup Crowdin CLI\n        run: |\n          npm i -g @crowdin/cli\n\n      - name: Pull from Crowdin\n        shell: bash\n        env:\n          CROWDIN_TOKEN: ${{ secrets.CROWDIN_TOKEN }}\n        run: |\n          crowdin pull\n\n          set +e # continue on errors, we're using the exit code\n          for item in resources/languages/*.json; do\n            if ! [[ $item =~ (source|en).json$ ]]; then\n              # Check if the translation is over 30% translated\n              utils/transcheck.py resources/languages/source.json $item 30\n              if [[ $? -ne 0 ]]; then\n                  rm $item\n              fi\n            fi\n          done\n\n      - name: Pull origin\n        run: git pull origin master --ff-only # Pull origin in case a commit has been done while updating\n\n      # This makes sure that the app actually builds before pushing to master\n      - name: Build test\n        run: |\n          make release -j$(nproc)\n\n      - name: Commit changes\n        continue-on-error: true\n        run: |\n          git config user.email \"actions@github.com\"\n          git config user.name \"GitHub Actions\"\n\n          git checkout master\n          git stage resources/languages\n          git commit -m \"Automatic translation import\"\n\n      - name: Push changes\n        uses: ad-m/github-push-action@master\n        with:\n          branch: master\n          github_token: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 2217
+          }
+        },
+        {
+          "name": "crowdin-upload.yml",
+          "type": "blob",
+          "oid": "432ca6991c21e5ca46cb6764996144ecb0c32944",
+          "object": {
+            "text": "name: \"Crowdin: Upload source\"\n\non:\n  push:\n    branches: [ master ]\n    paths: [ 'resources/languages/source.json' ]\n\njobs:\n  upload:\n    runs-on: ubuntu-latest\n    container: devkitpro/devkitarm\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n          submodules: recursive\n\n      - name: Setup environment\n        run: git config --global safe.directory '*'\n\n      - name: Install tools\n        run: |\n          apt-get update\n          apt-get -y install python3 python3-pip p7zip-full libarchive13\n          python3 -m pip install --upgrade pip setuptools --break-system-packages\n          python3 -m pip install cryptography git+https://github.com/TuxSH/firmtool.git --break-system-packages\n\n      - name: Build test\n        run: |\n          make release -j$(nproc)\n\n      - name: Push to Crowdin\n        uses: crowdin/github-action@v2\n        with:\n          upload_sources: true\n        env:\n          CROWDIN_TOKEN: ${{ secrets.CROWDIN_TOKEN }}\n",
+            "byteSize": 1004
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

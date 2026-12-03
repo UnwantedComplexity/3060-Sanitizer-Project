@@ -1,0 +1,94 @@
+{
+  "repository": {
+    "id": "R_kgDOK0s_Nw",
+    "nameWithOwner": "xhcoding/sshpass-win32",
+    "url": "https://github.com/xhcoding/sshpass-win32",
+    "stargazerCount": 162,
+    "pushedAt": "2026-06-19T11:13:49Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "fb878c32da7c7e9f270f1887e08c92a5ecb6bd32",
+        "tree": {
+          "oid": "c4e1459c29af01509cb04ce904fcf2dd0c80f92f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "39a143819a685df142b2f94aab2e1becf9590fe3"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "235e368da073171f5e0f9f93d26d2097083569a5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "7c512dbae4f933aac90a0eb25f73d48f68891fe0"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "6d38287c322975f05a00f73dbe0f29a2c5d219be"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "4a31422ecaaad6d891c6a61d82162ff7192cda2e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1029746a534e3ba67b12e2e5bf5439b2fa21b5df"
+        },
+        {
+          "name": "argparse.c",
+          "type": "blob",
+          "oid": "9eec9ab94f47647ef29883268b5b3447d31c3fc5"
+        },
+        {
+          "name": "argparse.h",
+          "type": "blob",
+          "oid": "fd1ddfca33c7220569394a14533959b53d26c331"
+        },
+        {
+          "name": "main.c",
+          "type": "blob",
+          "oid": "4afa50b1f13db6fd83551e5a767fd5ffa7a6a31a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "018cec7944ce14b15185487c8cd7534392f7463f",
+          "object": {
+            "text": "name: build\non: [ push, pull_request ]\njobs:\n  build:\n    runs-on: windows-latest\n\n    steps:\n      - uses: actions/checkout@v3\n        with:\n          fetch-depth: 0\n          fetch-tags: true\n\n      - uses: jwlawson/actions-setup-cmake@v2\n\n      - name: resolve version\n        id: version\n        shell: pwsh\n        run: |\n          $tag = git tag --sort=-v:refname | Select-Object -First 1\n          if (-not $tag) {\n            throw \"No git tags found.\"\n          }\n          \"git_tag=$tag\" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append\n      \n      - name: configure\n        run: cmake -S . -B build -G\"Visual Studio 17 2022\" -DSSHPASS_GIT_TAG=\"${{ steps.version.outputs.git_tag }}\"\n\n      - name: build\n        run: cmake --build build --config release\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: sshpass\n          path: build/Release/sshpass.exe\n          if-no-files-found: error\n\n      - name: Release\n        uses: softprops/action-gh-release@v2\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n            files: build/Release/sshpass.exe\n\n      - name: Publish to Winget\n        uses: vedantmgoyal9/winget-releaser@main\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          identifier: xhcoding.sshpass-win32\n          token: ${{ secrets.WINGET_TOKEN }}\n",
+            "byteSize": 1377
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\n\nset(SSHPASS_VERSION_TAG \"\")\n\nif(DEFINED SSHPASS_GIT_TAG AND NOT SSHPASS_GIT_TAG STREQUAL \"\")\n  set(SSHPASS_VERSION_TAG \"${SSHPASS_GIT_TAG}\")\nelse()\n  find_package(Git QUIET)\n  if(GIT_FOUND AND EXISTS \"${CMAKE_SOURCE_DIR}/.git\")\n    execute_process(\n      COMMAND \"${GIT_EXECUTABLE}\" tag --sort=-v:refname\n      WORKING_DIRECTORY \"${CMAKE_SOURCE_DIR}\"\n      RESULT_VARIABLE SSHPASS_GIT_TAG_RESULT\n      OUTPUT_VARIABLE SSHPASS_GIT_TAGS\n      ERROR_QUIET\n      OUTPUT_STRIP_TRAILING_WHITESPACE\n    )\n\n    if(SSHPASS_GIT_TAG_RESULT EQUAL 0 AND NOT SSHPASS_GIT_TAGS STREQUAL \"\")\n      string(REPLACE \"\\r\\n\" \"\\n\" SSHPASS_GIT_TAGS \"${SSHPASS_GIT_TAGS}\")\n      string(REPLACE \"\\r\" \"\\n\" SSHPASS_GIT_TAGS \"${SSHPASS_GIT_TAGS}\")\n      string(REGEX MATCH \"^[^\\n]+\" SSHPASS_VERSION_TAG \"${SSHPASS_GIT_TAGS}\")\n    endif()\n  endif()\nendif()\n\nif(NOT SSHPASS_VERSION_TAG)\n  set(SSHPASS_VERSION_TAG \"v0.0.0\")\nendif()\n\nstring(REGEX REPLACE \"^refs/tags/\" \"\" SSHPASS_VERSION_TAG \"${SSHPASS_VERSION_TAG}\")\nstring(REGEX REPLACE \"^v\" \"\" SSHPASS_VERSION_STRING \"${SSHPASS_VERSION_TAG}\")\nstring(REGEX MATCH \"^[0-9.]+\" SSHPASS_PROJECT_VERSION \"${SSHPASS_VERSION_STRING}\")\n\nif(NOT SSHPASS_PROJECT_VERSION)\n  message(WARNING \"Could not derive a CMake project version from tag '${SSHPASS_VERSION_TAG}'. Falling back to 0.0.0.\")\n  set(SSHPASS_PROJECT_VERSION \"0.0.0\")\nendif()\n\nproject(sshpass VERSION \"${SSHPASS_PROJECT_VERSION}\")\n\nmessage(STATUS \"Configuring sshpass version ${SSHPASS_VERSION_STRING} from tag '${SSHPASS_VERSION_TAG}'\")\n\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n\nadd_executable(${PROJECT_NAME} main.c argparse.c)\nadd_compile_options(/W4 /utf8)\ntarget_compile_definitions(${PROJECT_NAME} PRIVATE SSHPASS_VERSION=\"${SSHPASS_VERSION_STRING}\")\nset_property(TARGET ${PROJECT_NAME} PROPERTY\n  MSVC_RUNTIME_LIBRARY \"MultiThreaded$<$<CONFIG:Debug>:Debug>\")\n\n\n\n",
+      "byteSize": 1875
+    }
+  }
+}

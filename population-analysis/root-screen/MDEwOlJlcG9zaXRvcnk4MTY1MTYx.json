@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4MTY1MTYx",
+    "nameWithOwner": "google/ios-webkit-debug-proxy",
+    "url": "https://github.com/google/ios-webkit-debug-proxy",
+    "stargazerCount": 6209,
+    "pushedAt": "2026-11-11T00:00:56Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "2e63a8c06c17cef6958ba5abf84929478ca9bc1e",
+        "tree": {
+          "oid": "8ad1fd20e0aa1a7bdc94d5a5f69e480bfbdb384a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "da5d23d06323153a2a1732704c09d6807c0d70fc"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "1b775d000df857742aa8a37ad9c24d0d32cb92ee"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "14401137514ca7900b56b0b39cc2d699d58939ef"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "52dc7a82b3ab84393f65156f32f6328a8c288614"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f5c738848d854e51ba25a750897609aa8843a00c"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "762e397bd17f60a6bf1eb886e51a39c3fa02d58b"
+        },
+        {
+          "name": "clients.png",
+          "type": "blob",
+          "oid": "bb68508eab66cafa06854ba39c8791381953c726"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "909030e76e71c5c5ff0fadf2764a2b45b195dab6"
+        },
+        {
+          "name": "design.md",
+          "type": "blob",
+          "oid": "5be20b3e32dab5662514f16dcaf8ac08cb895e98"
+        },
+        {
+          "name": "design.png",
+          "type": "blob",
+          "oid": "b63d9121e915d8639c70d955c2330e432d20d327"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "c16b188b7e610c5f33e2f8db2c2422551303ca72"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "f62de74317b1c37828ec1f2a7e05c7ad1726fc0e"
+        },
+        {
+          "name": "overview.png",
+          "type": "blob",
+          "oid": "7524c0a77f3d78d8b4c092698eb5892fd9c37ea4"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2214a00a4116f77f8dff7251f42d7a877d366b53"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "9972d085ad00bcf3a0d9d8e4eee04ab00fa645c6",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n\njobs:\n  linux:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y autoconf automake libtool pkg-config \\\n            libimobiledevice-dev libplist-dev libusbmuxd-dev libssl-dev\n\n      - name: Generate configure script\n        run: NOCONFIGURE=1 ./autogen.sh\n\n      - name: Build and test (default)\n        run: |\n          mkdir build-default\n          cd build-default\n          ../configure\n          make -j\"$(nproc)\"\n          make check VERBOSE=1\n          ./src/ios_webkit_debug_proxy -V\n\n      - name: Build and test (ASan + UBSan)\n        run: |\n          mkdir build-asan\n          cd build-asan\n          ../configure CFLAGS=\"-fsanitize=address,undefined -fno-omit-frame-pointer -g -O1\"\n          make -j\"$(nproc)\"\n          ASAN_OPTIONS=detect_leaks=1 make check VERBOSE=1\n\n  macos:\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n\n      - name: Install dependencies\n        run: |\n          brew update\n          brew install autoconf automake libtool pkg-config \\\n            libimobiledevice libplist libusbmuxd openssl\n\n      - name: Build and test\n        run: |\n          export PKG_CONFIG_PATH=\"$(brew --prefix openssl)/lib/pkgconfig:${PKG_CONFIG_PATH:-}\"\n          ./autogen.sh\n          make -j\"$(sysctl -n hw.ncpu)\"\n          make check VERBOSE=1\n          ./src/ios_webkit_debug_proxy -V\n\n  windows:\n    runs-on: windows-latest\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n\n      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0\n        with:\n          msystem: UCRT64\n          update: true\n          install: >-\n            mingw-w64-ucrt-x86_64-gcc\n            mingw-w64-ucrt-x86_64-autotools\n            mingw-w64-ucrt-x86_64-libimobiledevice\n            mingw-w64-ucrt-x86_64-libplist\n            mingw-w64-ucrt-x86_64-libusbmuxd\n            mingw-w64-ucrt-x86_64-openssl\n            mingw-w64-ucrt-x86_64-pcre\n\n      - name: Build and test\n        run: |\n          ./autogen.sh\n          make -j\"$(nproc)\"\n          make check VERBOSE=1\n          ./src/ios_webkit_debug_proxy -V\n",
+            "byteSize": 2783
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

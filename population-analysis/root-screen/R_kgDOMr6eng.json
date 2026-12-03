@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "R_kgDOMr6eng",
+    "nameWithOwner": "pcm720/nhddl",
+    "url": "https://github.com/pcm720/nhddl",
+    "stargazerCount": 170,
+    "pushedAt": "2026-06-16T18:17:16Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "AFL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "legacy",
+      "target": {
+        "oid": "89141d470ea2e0a2f81ad485874869f057bca082",
+        "tree": {
+          "oid": "d28cbcccfe1c005f75a3ce37550ae25104d7c2ac"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "cc8a1d5c3c5603672166294925753435ac6b96b7"
+        },
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "bd18c9cf62deaaca107f78c17975cd7731a0cfd3"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "94c64cd52f4f0945d428893977b669fcef06df07"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b10a7d287d58243f54194135ba69c5e461a9cba8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "00661a894a2b1206137dd10fefe3dce358457d11"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "e60a74c7578ecf2a6041da9977cdc52fa8707422"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "78d99379cae2ae67f2e2f10a8d98cc561fb62f9a"
+        },
+        {
+          "name": ".zed",
+          "type": "tree",
+          "oid": "e7f92848636f6cb42682f0fdc3af06cd28a8b65f"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "5d1c8e0da9305b17d6af6f75f483d698f601637f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "52f3d65f73bc1f150f3ff61b9327ed1016c3ac88"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4f0f2fd8561abc12737ca808518e305d56fdf51d"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "025d006fea75145d1718291a657df3cdf21dcb81"
+        },
+        {
+          "name": "img",
+          "type": "tree",
+          "oid": "531e58612d3bb7d8aef28d2015c56a5adca615e1"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "e5990ea4255bcf51fb97fb1230722ad436000c14"
+        },
+        {
+          "name": "iop",
+          "type": "tree",
+          "oid": "ae6c8322acb2a1974ee2b0cabc70744be760165c"
+        },
+        {
+          "name": "irx.cmake",
+          "type": "blob",
+          "oid": "63335a87cd6729d7fc433712162dae2940d6e3a2"
+        },
+        {
+          "name": "linkfile",
+          "type": "blob",
+          "oid": "a18c03358ac710256c87b36aaf37b2d9b5a32664"
+        },
+        {
+          "name": "res",
+          "type": "tree",
+          "oid": "007032528c04de7cb10b9fafa999eae224c7b99a"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "eee53dc31d37d259b639d12f349c767b440f501f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "07b1b0632394860e4eb2841013ba01b00b9ddde0",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: ghcr.io/ps2homebrew/ps2homebrew:main\n    steps:\n    - name: Install cmake\n      run: |\n        apk add cmake\n\n    - uses: actions/checkout@v4\n      with:\n        submodules: recursive\n\n    - name: Fetch full clone\n      run: |\n        git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n        git fetch --prune --unshallow\n\n    - name: Compile project\n      id: make\n      run: |\n        cmake -B build\n        cmake --build build\n\n    - name: Prepare artifacts\n      if: steps.make.outcome == 'success'\n      run: |\n        mv build/nhddl.elf nhddl.elf\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v4\n      if: steps.make.outcome == 'success'\n      with:\n        name: artifacts\n        path: |\n          nhddl.elf\n          README.md\n          examples/*.yaml\n\n  release:\n    needs: [build]\n    runs-on: ubuntu-latest\n    permissions: write-all\n    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'\n    steps:\n    - uses: actions/checkout@v4\n\n    - name: Fetch full clone\n      run: |\n        git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n        git fetch --prune --unshallow\n\n    - name: Get git describe\n      run: |\n        echo \"GIT_VERSION=$(git describe --always --dirty --tags --exclude nightly)\" >> $GITHUB_ENV\n\n    - name: Download all artifacts\n      uses: actions/download-artifact@v4\n\n    - name: Prepare release archive\n      run: |\n        cd artifacts\n        zip -r ../nhddl-${{ env.GIT_VERSION }}.zip ./*\n\n    - uses: \"marvinpinto/action-automatic-releases@latest\"\n      if: github.ref == 'refs/heads/main'\n      with:\n        repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n        automatic_release_tag: \"nightly\"\n        prerelease: true\n        title: \"Nightly build\"\n        files: |\n          nhddl-${{ env.GIT_VERSION }}.zip\n\n    - uses: \"marvinpinto/action-automatic-releases@latest\"\n      if: startsWith(github.ref, 'refs/tags/v')\n      with:\n        repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n        draft: true\n        files: |\n          nhddl-${{ env.GIT_VERSION }}.zip\n",
+            "byteSize": 2169
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.13)\n\ninclude($ENV{PS2SDK}/ps2dev.cmake)\n\nproject(nhddl)\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n# Executable name\nset(EE_BIN \"nhddl_unc.elf\")\nset(EE_BIN_PKD \"nhddl.elf\")\n# Enable debug output if requested\noption(ENABLE_PRINTF \"Enable printf debugging output\" ON)\n\n# Source files\nset(SOURCES\n    src/main.c\n    src/common.c\n    src/options.c\n    src/neutrino.c\n    src/target.c\n    src/forwarder.c\n\n    # UI\n    src/ui/gui.c\n    src/ui/graphics.c\n    src/ui/args.c\n    src/ui/pad.c\n\n    # Devices\n    src/devices/init.c\n    src/devices/devices.c\n    src/devices/mmce.c\n    src/devices/udpfs.c\n    src/devices/bdm.c\n    src/devices/iso.c\n    src/devices/hdl.c\n    src/devices/title_id.c\n)\ninclude(irx.cmake)\n\n# Get git version for build info\nfind_package(Git QUIET)\nif(GIT_FOUND)\n  execute_process(\n        COMMAND ${GIT_EXECUTABLE} describe --always --dirty --tags --exclude nightly\n        OUTPUT_VARIABLE GIT_VERSION\n        OUTPUT_STRIP_TRAILING_WHITESPACE\n        ERROR_QUIET\n        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n    )\nelse()\n  set(GIT_VERSION \"unknown\")\nendif()\n\n# Set compiler flags\nadd_definitions(-DGIT_VERSION=\\\"${GIT_VERSION}\\\")\n\nif(ENABLE_PRINTF)\n  add_definitions(-DENABLE_PRINTF)\nendif()\n\n# Create the main executable\nadd_executable(${EE_BIN} ${SOURCES})\n\n# Include directories\ntarget_include_directories(${EE_BIN}\n    PRIVATE\n    ${CMAKE_CURRENT_SOURCE_DIR}/include\n)\n\n# Custom linker script\nseparate_arguments(LINKER_FLAGS UNIX_COMMAND ${CMAKE_EXE_LINKER_FLAGS})\nlist(REMOVE_ITEM LINKER_FLAGS \"-T$ENV{PS2SDK}/ee/startup/linkfile\")\nlist(JOIN LINKER_FLAGS \" \" CMAKE_EXE_LINKER_FLAGS)\ntarget_link_options(${EE_BIN}\n    PRIVATE\n    -T${CMAKE_CURRENT_SOURCE_DIR}/linkfile\n)\n\n# Link libraries\ntarget_link_libraries(${EE_BIN}\n    pad\n    patches\n    fileXio\n    libdebug.a\n    gskit_toolkit\n    gskit\n    dmakit\n    png\n    z\n    tiff\n)\n\n# Set link flags for PS2\nset_target_properties(${EE_BIN} PROPERTIES\n    LINK_FLAGS \"-s\"\n)\n\n# Create packed binary\nadd_custom_command(\n    TARGET ${EE_BIN}\n    POST_BUILD\n    COMMAND ${PS2DEV}/bin/ps2-packer\n            ${EE_BIN}\n            ${EE_BIN_PKD}\n    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}\n    COMMENT \"Packing ${EE_BIN} as ${EE_BIN_PKD}\"\n)\n",
+      "byteSize": 2241
+    }
+  }
+}

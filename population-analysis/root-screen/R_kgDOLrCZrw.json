@@ -1,0 +1,123 @@
+{
+  "repository": {
+    "id": "R_kgDOLrCZrw",
+    "nameWithOwner": "Sakion-Team/Re-Kernel",
+    "url": "https://github.com/Sakion-Team/Re-Kernel",
+    "stargazerCount": 313,
+    "pushedAt": "2026-09-20T02:42:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "ac08296174d7fb2801c0eee1084f067a34f8a0fe",
+        "tree": {
+          "oid": "97153e80167cb8ec42c2cfdc95d6bbae4468d532"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bb7f40c8411384d79ff351b8849be4a670d9f879"
+        },
+        {
+          "name": "Develop",
+          "type": "tree",
+          "oid": "46ac537741bbbf5bff0e2b6e5b242c9f33e377dd"
+        },
+        {
+          "name": "Integrate",
+          "type": "tree",
+          "oid": "e6f24c62344415f7c3be7cd1b2c33f269ad8d5c2"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "LKM-Source",
+          "type": "tree",
+          "oid": "7c2e0661a37d2b888c41972a1f2a6fb6458e091f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3ff9d8d9d252592414971e4e3d1e786f0b25a4e7"
+        },
+        {
+          "name": "README_CN.md",
+          "type": "blob",
+          "oid": "8147d84d0407ece96a2e5ccd9bbe598730c2ac13"
+        },
+        {
+          "name": "Supports",
+          "type": "tree",
+          "oid": "072ed9f5a064118649747b9159a03d57767cd1ea"
+        },
+        {
+          "name": "eBPF-Source",
+          "type": "tree",
+          "oid": "c83b3f6cf6055d8cd4ac918741c0ff2e333e2509"
+        },
+        {
+          "name": "template",
+          "type": "tree",
+          "oid": "1a5cafa949e6928f659498870cf8bce8fa4e282b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-lkm.yml",
+          "type": "blob",
+          "oid": "75e729f0e8a0312fa57a860ba80e5a840698b359",
+          "object": {
+            "text": "name: Build LKM for Re:Kernel\non:\n  push:\n    paths:\n      - 'LKM-Source/**'\n      - '.github/workflows/ddk-lkm.yml'\n      - '.github/workflows/build-lkm.yml'\n  workflow_dispatch:\njobs:\n  build-lkm:\n    strategy:\n      matrix:\n        include:\n          - kmi: android12-5.10\n            ddk_release: '20260313'\n          - kmi: android13-5.10\n            ddk_release: '20260313'\n          - kmi: android13-5.15\n            ddk_release: '20260313'\n          - kmi: android14-5.15\n            ddk_release: '20260313'\n          - kmi: android14-6.1\n            ddk_release: '20250825'\n          - kmi: android14-6.1\n            ddk_release: '20260313'\n          - kmi: android15-6.6\n            ddk_release: '20260313'\n          - kmi: android16-6.12\n            ddk_release: '20251104'\n          - kmi: android16-6.12\n            ddk_release: '20260313'\n          - kmi: android17-6.18\n            ddk_release: '20260828'\n    uses: ./.github/workflows/ddk-lkm.yml\n    with:\n      kmi: ${{ matrix.kmi }}\n      ddk_release: ${{ matrix.ddk_release }}\n",
+            "byteSize": 1047
+          }
+        },
+        {
+          "name": "ddk-lkm.yml",
+          "type": "blob",
+          "oid": "1633b8d0f5ccdb7aa3b9ec285014c5d562921c8a",
+          "object": {
+            "text": "name: Build Re:Kernel Kernel Module\n\non:\n  workflow_call:\n    inputs:\n      kmi:\n        description: 'KMI version'\n        required: true\n        type: string\n      ddk_release:\n        description: 'DDK release version'\n        required: false\n        default: '20260828'\n        type: string\n      version:\n        description: 'Re:Kernel version'\n        required: false\n        default: 'snapshot'\n        type: string\n\njobs:\n  build-rekernel-ko:\n    name: Build rekernel.ko for ${{ inputs.kmi }}-${{ inputs.ddk_release }}\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/ylarod/ddk:${{ inputs.kmi }}-${{ inputs.ddk_release }}\n      options: --privileged\n\n    steps:\n      - name: Checkout source code\n        uses: actions/checkout@v6\n\n      - name: Build rekernel.ko\n        run: |\n          \n          KMI=${{ inputs.kmi }}\n          \n          echo \"=== Building rekernel.ko for KMI: $KMI ===\"\n\n          # sources -> in-tree binder dir (skip Makefile/Kconfig/README)\n          cp ./LKM-Source/*.c ./LKM-Source/*.h /opt/ddk/src/$KMI/drivers/android/\n          cat ./LKM-Source/Makefile >> /opt/ddk/src/$KMI/drivers/android/Makefile\n\n          # Build\n          cd /opt/ddk/src/$KMI\n          make -C /opt/ddk/kdir/$KMI \\\n            M=/opt/ddk/src/$KMI/drivers/android \\\n            CONFIG_REKERNEL=m \\\n            CC=\"clang\" \\\n            REKERNEL_VERSION=\"${{ inputs.version }}\" \\\n            modules\n\n          echo \"=== Build completed ===\"\n\n          # Artifact\n          mkdir -p /github/workspace/out\n          OUTPUT_NAME=\"rekernel-${{ inputs.kmi }}-${{ inputs.ddk_release }}.ko\"\n          cp /opt/ddk/src/$KMI/drivers/android/rekernel.ko \"/github/workspace/out/$OUTPUT_NAME\"\n          llvm-strip -d \"/github/workspace/out/$OUTPUT_NAME\"\n          ls -la \"/github/workspace/out/$OUTPUT_NAME\"\n\n      - name: Upload rekernel.ko artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: rekernel-${{ inputs.kmi }}-${{ inputs.ddk_release }}.ko\n          path: /github/workspace/out/rekernel-${{ inputs.kmi }}-${{ inputs.ddk_release }}.ko\n",
+            "byteSize": 2086
+          }
+        },
+        {
+          "name": "ebpf-build.yml",
+          "type": "blob",
+          "oid": "17bc1d0b0c6e4917807af4a6efb8c624c54b6587",
+          "object": {
+            "text": "name: Build eBPF\n\non:\n  push:\n    paths:\n      - 'eBPF-Source/**'\n      - '.github/workflows/ebpf-build.yml'\n  pull_request:\n    paths:\n      - 'eBPF-Source/**'\n      - '.github/workflows/ebpf-build.yml'\n  workflow_dispatch:\n\njobs:\n  build:\n    name: aarch64 (Android NDK)\n    runs-on: ubuntu-24.04\n    defaults:\n      run:\n        working-directory: eBPF-Source\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Check vendored deps\n        run: |\n          missing=\n          for f in include/vmlinux.h include/bpf/bpf_helpers.h \\\n                   lib/aarch64/libbpf.a lib/aarch64/libelf.a lib/aarch64/libzstd.a; do\n            [ -f \"$f\" ] || missing=\"$missing $f\"\n          done\n          if [ -n \"$missing\" ]; then\n            echo \"::error::Missing vendored files:$missing \u2014 commit them (see README).\"\n            exit 1\n          fi\n          # arm64 BTF must contain a complete user_pt_regs; x86/host vmlinux.h does not.\n          if ! grep -q 'struct user_pt_regs {' include/vmlinux.h; then\n            echo \"::error::include/vmlinux.h has no complete 'struct user_pt_regs' \u2014 it is not from an arm64 device. Regenerate it from the TARGET device's BTF (see README).\"\n            exit 1\n          fi\n\n      - name: Set up Android NDK\n        id: ndk\n        uses: nttld/setup-ndk@v1\n        with:\n          ndk-version: r27c\n\n      - name: Build\n        run: make ARCH=aarch64 API=35 NDK_PATH=${{ steps.ndk.outputs.ndk-path }}\n\n      - name: Verify arch\n        run: file out/rekernel.bpf.o out/rekerneld_aarch64\n\n      - name: Upload build artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: rekernel-ebpf-aarch64\n          path: |\n            eBPF-Source/out/rekernel.bpf.o\n            eBPF-Source/out/rekerneld_aarch64\n          if-no-files-found: error\n",
+            "byteSize": 1807
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "ef7c630b848783a7995c4c6a7dc859bac00df849",
+          "object": {
+            "text": "name: Release Re:Kernel\n\non:\n  workflow_dispatch:\n    inputs:\n      version:\n        description: 'Version (e.g. 1.0)'\n        required: true\n        type: string\n      versionCode:\n        description: 'Version code (e.g. 1)'\n        required: true\n        type: string\n      changelog:\n        description: 'Changelog'\n        required: true\n        type: string\n\njobs:\n  build-lkm:\n    name: Build LKM\n    strategy:\n      matrix:\n        include:\n          - kmi: android12-5.10\n            ddk_release: '20260313'\n          - kmi: android13-5.10\n            ddk_release: '20260313'\n          - kmi: android13-5.15\n            ddk_release: '20260313'\n          - kmi: android14-5.15\n            ddk_release: '20260313'\n          - kmi: android14-6.1\n            ddk_release: '20250825'\n          - kmi: android14-6.1\n            ddk_release: '20260313'\n          - kmi: android15-6.6\n            ddk_release: '20260313'\n          - kmi: android16-6.12\n            ddk_release: '20251104'\n          - kmi: android16-6.12\n            ddk_release: '20260313'\n    uses: ./.github/workflows/ddk-lkm.yml\n    with:\n      kmi: ${{ matrix.kmi }}\n      ddk_release: ${{ matrix.ddk_release }}\n      version: ${{ inputs.version }}\n\n  package:\n    name: Package Magisk ZIP\n    needs: build-lkm\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout source code\n        uses: actions/checkout@v6\n\n      - name: Download all LKM artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: kmod-artifacts\n          pattern: rekernel-*.ko\n\n      - name: Prepare Magisk module\n        run: |\n          VERSION=${{ inputs.version }}\n          VERSION_CODE=${{ inputs.versionCode }}\n\n          # Copy template\n          cp -r template Re-Kernel\n\n          # Replace version placeholders in module.prop\n          sed -i \"s/@VERSION@/${VERSION}/g\" Re-Kernel/module.prop\n          sed -i \"s/@VERSION_CODE@/${VERSION_CODE}/g\" Re-Kernel/module.prop\n\n          # Collect all .ko files into kmod/\n          mkdir -p Re-Kernel/kmod\n          for dir in kmod-artifacts/rekernel-*.ko/; do\n            cp \"$dir\"/*.ko Re-Kernel/kmod/\n          done\n\n          echo \"=== kmod contents ===\"\n          ls -lh Re-Kernel/kmod/\n\n          # Pack ZIP\n          cd Re-Kernel\n          zip -r ../Re-Kernel-${VERSION}.zip .\n\n      - name: Upload ZIP artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: rekernel-zip\n          path: Re-Kernel-${{ inputs.version }}.zip\n\n  release:\n    name: Create GitHub Release\n    needs: package\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Checkout source code\n        uses: actions/checkout@v6\n\n      - name: Download ZIP\n        uses: actions/download-artifact@v4\n        with:\n          name: rekernel-zip\n\n      - name: Push update.json to magisk branch\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          VERSION=${{ inputs.version }}\n          VERSION_CODE=${{ inputs.versionCode }}\n          REPO=${{ github.repository }}\n\n          # Build files in a temp dir\n          TMPDIR=$(mktemp -d)\n          cat > \"$TMPDIR/update.json\" <<EOF\n          {\n            \"version\": \"${VERSION}\",\n            \"versionCode\": ${VERSION_CODE},\n            \"zipUrl\": \"https://github.com/${REPO}/releases/download/${VERSION}/Re-Kernel-${VERSION}.zip\",\n            \"changelog\": \"https://raw.githubusercontent.com/${REPO}/magisk/update.md\"\n          }\n          EOF\n          sed -i 's/^          //' \"$TMPDIR/update.json\"\n          echo '${{ inputs.changelog }}' > \"$TMPDIR/update.md\"\n\n          cat \"$TMPDIR/update.json\"\n          cat \"$TMPDIR/update.md\"\n\n          # Force-push to orphan magisk branch\n          cd \"$TMPDIR\"\n          git init\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git add .\n          git commit -m \"release: ${VERSION}\"\n          git push --force \"https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git\" HEAD:magisk\n\n      - name: Create Release\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          VERSION=${{ inputs.version }}\n\n          gh release create \"$VERSION\" \\\n            --title \"Re:Kernel $VERSION\" \\\n            --notes \"${{ inputs.changelog }}\" \\\n            Re-Kernel-${VERSION}.zip\n",
+            "byteSize": 4380
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

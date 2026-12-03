@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "R_kgDOOpZqFg",
+    "nameWithOwner": "punpckhdq/halo",
+    "url": "https://github.com/punpckhdq/halo",
+    "stargazerCount": 210,
+    "pushedAt": "2026-11-08T21:21:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "AGPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e90c5018e36def60f3746e3683acd1f28498fb29",
+        "tree": {
+          "oid": "09ed65789d397347679a294489de1801bf57a94b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "78b36ca0838fc0e4747c102a9b16154d7d481c2b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3e4ad1ba4a1182e17eed285d61c4d6502024e574"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c56835161f5886640c85e7f70b258b9b26872114"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0ad25db4bd1d86c452db3f9602ccdbe172438f52"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7a6cb7e4e7f04858a0712d3f46d9c0fd7f6fb7b0"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "4cb31455148c89ffb12b72c15a9b7d24c69eb3fa"
+        },
+        {
+          "name": "configure.py",
+          "type": "blob",
+          "oid": "01bbfc93d9c40bd9142839d7f2cae39d96c82160"
+        },
+        {
+          "name": "orig",
+          "type": "tree",
+          "oid": "bfaf0927d4b53fe34778ee56fb50b02dbb1a00c5"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "3f19b51fb00e1b9ccc28b70e49ac0e8dcb35b547"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "46664bd3bce0bd3f4321236c7b4463f4d02813fc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "84dca09b3b3c431bf68651a5f9df816c8e7d456a",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n\njobs:\n  build:\n    # This is a *private* build container.\n    # See docs/github_actions.md for more information.\n    container: ghcr.io/punpckhdq/halo-build:main\n\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        # Add game versions here\n        version: [\"2342\", \"2276_cachebeta\"]\n\n    steps:\n    # Checkout the repository\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 0\n        submodules: recursive\n\n    # Set Git config\n    - name: Git config\n      run: git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n    # Normalize file mod times\n    - name: Restore timestamps\n      run: |\n        uv run https://raw.githubusercontent.com/MestreLion/git-tools/refs/tags/v2022.12/git-restore-mtime \\\n            --merge --commit-time\n\n    # Copy the original files to the workspace\n    - name: Prepare\n      run: |\n        cp -a /orig/xbox .\n        cp -a /orig/${{ matrix.version }} orig/\n\n    # Restore cached files\n    - name: Cache build\n      uses: actions/cache@v4\n      with:\n        path: |\n          build\n          .ninja_deps\n          .ninja_log\n        key: ${{ runner.os }}-${{ matrix.version }}-${{ github.sha }}\n        restore-keys: ${{ runner.os }}-${{ matrix.version }}-\n\n    # Build the project\n    - name: Build\n      run: |\n        python configure.py --version ${{ matrix.version }}\n        ninja all_source progress build/${{ matrix.version }}/report.json\n\n    # Upload progress report\n    - name: Upload report\n      uses: actions/upload-artifact@v4\n      with:\n        name: ${{ matrix.version }}_report\n        path: build/${{ matrix.version }}/report.json\n",
+            "byteSize": 1706
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

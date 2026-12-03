@@ -1,0 +1,173 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMzc1MDM1MDM=",
+    "nameWithOwner": "void-linux/xbps",
+    "url": "https://github.com/void-linux/xbps",
+    "stargazerCount": 1182,
+    "pushedAt": "2026-11-03T17:39:47Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b8345365a4614c0d343089a37c03b3249723a6f8",
+        "tree": {
+          "oid": "c76659e176f9174362987afddd8381b65f2990b8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5ac3b79afb5929b3d7d8503aac059199188e41d8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "66249eedcf5d0a0185491ad8b6ae3e46027402a6"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "79dd18c75055f3c428475cff643220cea8dda24b"
+        },
+        {
+          "name": "3RDPARTY",
+          "type": "blob",
+          "oid": "020c11c09686611e1cba177a92d3ae3d2a1c2f3d"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "cfffc174c7dd67a086b151550eaa46c9a4dd2ef6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "ac62e06e60985ed007562a3b3faf600ecd5cfd3d"
+        },
+        {
+          "name": "LICENSE.3RDPARTY",
+          "type": "blob",
+          "oid": "4c33583080a496134f25fb18ed3c72e186c724ce"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "66a235c6fca29328834f32f686ef5dd8ac53ce4c"
+        },
+        {
+          "name": "NEWS",
+          "type": "blob",
+          "oid": "1f0608f2417afd2f50edde4656313c221a766db3"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9b7b8440f538f1ef0b19a9fdefa4e28f1d54530d"
+        },
+        {
+          "name": "TODO",
+          "type": "blob",
+          "oid": "eb95ee6e3b3623529cdc707b284d2362ff4a8005"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "01c475d9044e6f12d01cca224a8e4a97c4fa2223"
+        },
+        {
+          "name": "configure",
+          "type": "blob",
+          "oid": "846c57348443cc515ed3177f363289195b7493b2"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "b79b60b648ed3715e94442f64aa3e4cc7b3f4749"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "e866b51b7c5e9449f6b0060f9bfaf8fd57a71590"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "424cf44df0dba9ef0bc5e095ca8f8088a220983b"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "8e0d09ed0b77ab0c06a3dd786b960c8b2300bd00"
+        },
+        {
+          "name": "mk",
+          "type": "tree",
+          "oid": "f16d325104940f04c1d70c881e27520d16d368db"
+        },
+        {
+          "name": "run-tests",
+          "type": "blob",
+          "oid": "ab8a516d9776671f9d3d2a4810c4f56955b22232"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "df23bc96c03eed93cf96823cc1b8259e64291ff3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yaml",
+          "type": "blob",
+          "oid": "f824c180a7c42cb526adf33938123527cbd997b4",
+          "object": {
+            "text": "name: Tests\non:\n  pull_request:\n  push:\n    branches:\n      - 'master'\n      - 'ci-**'\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n   voidlinux:\n      strategy:\n         fail-fast: false\n         matrix:\n            c_library: [glibc, musl]\n            c_compiler: [gcc, clang]\n            include:\n               - c_library: glibc\n                 void_image: ghcr.io/void-linux/void-glibc-full:20260210r1\n\n               - c_library: musl\n                 void_image: ghcr.io/void-linux/void-musl-full:20260210r1\n\n      runs-on: ubuntu-latest\n      container: ${{ matrix.void_image }}\n      steps:\n         - uses: actions/checkout@v1\n         - name: Prepare container\n           run: |\n            xbps-install -Syu xbps; xbps-install -Syu\n            xbps-install -Sy ${{ matrix.c_compiler }} ${{ matrix.extra_deps }} make pkg-config zlib-devel openssl-devel libarchive-devel kyua atf-devel\n         - name: Build\n           env:\n              CC: ${{ matrix.c_compiler }}\n           run: |\n              ./configure --enable-tests\n              make -j\n         - name: Check\n           run: make check\n   fedora:\n      strategy:\n         fail-fast: false\n      runs-on: ubuntu-latest\n      container: registry.fedoraproject.org/fedora-minimal:43\n      steps:\n         - uses: actions/checkout@v1\n         - name: Prepare container\n           run: |\n            dnf -y update\n            dnf -y install gcc libarchive-devel openssl-devel zlib-devel kyua libatf-c-devel libatf-sh-devel\n            dnf -y clean all\n         - name: Build\n           env:\n              CC: ${{ matrix.c_compiler }}\n           run: |\n              ./configure --enable-tests\n              make -j\n         - name: Check\n           run: make check\n",
+            "byteSize": 1788
+          }
+        },
+        {
+          "name": "codeql.yaml",
+          "type": "blob",
+          "oid": "f7c1aa99f3a7aa1e0e2bedb62d1c640b1710151a",
+          "object": {
+            "text": "name: \"CodeQL\"\n\non:\n  push:\n    branches: [ \"master\" ]\n  pull_request:\n    branches: [ \"master\" ]\n  schedule:\n    - cron: '0 0 * * 0'\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  analyze:\n    name: Analyze\n    runs-on: ubuntu-latest\n    permissions:\n      actions: read\n      contents: read\n      security-events: write\n    container:\n      image: ghcr.io/void-linux/void-glibc-full:20260210R1\n    steps:\n    - name: Prepare container\n      run: |\n        xbps-install -Syu xbps\n        xbps-install -yu\n        # node-based actions require libstdc++.so.6\n        # codeql runs some bash scripts\n        xbps-install -Sy \\\n          libstdc++ bash git atf-devel kyua \\\n          gcc make pkg-config zlib-devel openssl-devel libarchive-devel\n    - name: Checkout repository\n      uses: actions/checkout@v3\n    - run: git config --global --add safe.directory $(pwd)\n    - name: Initialize CodeQL\n      uses: github/codeql-action/init@v4\n      with:\n        languages: c-cpp\n        build-mode: manual\n        config-file: ./.github/codeql/codeql-config.yaml\n    - name: Build xbps\n      run: |\n          ./configure --enable-tests\n          make -j\n    - name: Perform CodeQL Analysis\n      uses: github/codeql-action/analyze@v4\n      with:\n        category: \"/language:cpp\"\n",
+            "byteSize": 1328
+          }
+        },
+        {
+          "name": "coverity-scan.yml",
+          "type": "blob",
+          "oid": "23826a1f37e27d524ca7537901e15ae7f077639b",
+          "object": {
+            "text": "# based on https://github.com/ruby/actions-coverity-scan/blob/282dd059/.github/workflows/coverity-scan.yml\nname: coverity-scan\non:\n  schedule:\n    - cron: '0 18 * * *' # Daily at 18:00 UTC\n  workflow_dispatch:\n\njobs:\n  latest:\n    if: github.repository == 'void-linux/xbps'\n    runs-on: ubuntu-latest\n    container: ghcr.io/void-linux/void-glibc-full:20230830r1\n    env:\n      TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n    steps:\n      - uses: actions/checkout@v1\n\n      - name: Updating and installing packages\n        run: |\n         xbps-install -Suy xbps; xbps-install -Suy\n         xbps-install -Sy gcc make pkgconf kyua zlib-devel libarchive-devel atf-devel curl file\n\n      - name: Download Coverity Build Tool\n        run: |\n          curl -L -o cov-analysis-linux64.tar.gz --data \"token=$TOKEN&project=void-linux%2Fxbps\" https://scan.coverity.com/download/linux64\n          mkdir cov-analysis-linux64\n          tar xzf cov-analysis-linux64.tar.gz --strip 1 -C cov-analysis-linux64\n\n\n      - name: Configure and build\n        run: |\n          CC=gcc ./configure --enable-tests\n          PATH=$PWD/cov-analysis-linux64/bin:$PATH cov-build --dir cov-int make -j$(nproc)\n\n      - name: Submit the result to Coverity Scan\n        run: |\n          tar czvf xbps.tgz --ignore-failed-read cov-int\n          curl \\\n            --form project=xbps \\\n            --form token=$TOKEN \\\n            --form email=github@voidlinux.org \\\n            --form file=@xbps.tgz \\\n            --form version=trunk \\\n            --form description=\"github action coverity scan\" \\\n            https://scan.coverity.com/builds?project=void-linux%2Fxbps\n",
+            "byteSize": 1636
+          }
+        },
+        {
+          "name": "doxygen.yaml",
+          "type": "blob",
+          "oid": "9fb4218f4d1d2da9e52bb6d3af7bc7ffd04f8311",
+          "object": {
+            "text": "name: Deploy Doxygen\n\non:\n  push:\n    branches: [ \"master\" ]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: ${{ github.workflow }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: ghcr.io/void-linux/void-glibc-full:20230830r1\n    steps:\n      - name: Prepare container\n        run: |\n          xbps-install -Syu xbps; xbps-install -Syu\n          xbps-install -Sy bash git gcc make pkg-config zlib-devel openssl-devel libarchive-devel doxygen graphviz\n      - uses: classabbyamp/treeless-checkout-action@v1\n      - name: Build\n        run: |\n          ./configure --enable-api-docs\n          make -j -C include && make -j -C doc\n          rm -rf ./api/html/Nodes.xml Info.plist Makefile Tokens.xml\n      - name: Upload artifact\n        uses: actions/upload-pages-artifact@v3\n        with:\n          path: ./api/html\n  deploy:\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-latest\n    needs: build\n    steps:\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 1169
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

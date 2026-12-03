@@ -1,0 +1,140 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDc5ODA4NTE=",
+    "nameWithOwner": "avaraline/Avara",
+    "url": "https://github.com/avaraline/Avara",
+    "stargazerCount": 152,
+    "pushedAt": "2026-11-02T06:18:53Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "7ad63a0302c4fc54722e034f893305cc1ef43dc3",
+        "tree": {
+          "oid": "634023966188272c30461ac0f3370ceeb95c331c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "70331c677b9bf68acd0271e1bce017836b187498"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5cb2eb52a5b964489e34756e1ff571bcd0ab2ad9"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3321b34ad4b7f395d0e56a3526c65751935f33bc"
+        },
+        {
+          "name": "Avara.msvc",
+          "type": "tree",
+          "oid": "973bca2d083eeac8c9346d97fbb846b010937739"
+        },
+        {
+          "name": "Avara.xcodeproj",
+          "type": "tree",
+          "oid": "b2f7449c26a4a3f6bd2e894ced2fe2df609b3404"
+        },
+        {
+          "name": "CONTRIBUTORS.md",
+          "type": "blob",
+          "oid": "d83a3e1eef7e7a33d10fd8f49dee3ac8517e2967"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "c99c43f3212279de97d2adfa71db57ed697a1da9"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "834c07471ed8bdcbf8fdb847eaa893fb18b22e39"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ff3dba3adcf4a52da89369674acd90f471a0b76a"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "29938e613207c6fedecf045c1b26a44f7a81bceb"
+        },
+        {
+          "name": "editor",
+          "type": "tree",
+          "oid": "4f9c3c50a16f88b3f754a142d3755b8d280ec757"
+        },
+        {
+          "name": "levels",
+          "type": "tree",
+          "oid": "d06c7267d0962fc753500b888993264273ace3f2"
+        },
+        {
+          "name": "platform",
+          "type": "tree",
+          "oid": "874229fd8dca9f9a80e649eb0db3006756c567b0"
+        },
+        {
+          "name": "rsrc",
+          "type": "tree",
+          "oid": "72051e233edc305351f20c00d2f4609d91b4d935"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2cbc857b8b28167fce066fde519de98a49087e26"
+        },
+        {
+          "name": "vcpkg.json",
+          "type": "blob",
+          "oid": "1cb0443e887df69112f3a765dc1f0526949f8565"
+        },
+        {
+          "name": "vendor",
+          "type": "tree",
+          "oid": "04390031015b1cb63f0129d344546e52067a235d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "avara-beta.yml",
+          "type": "blob",
+          "oid": "bdfce1d93c9634010d315d7abc3265a4a8a60d89",
+          "object": {
+            "text": "name: Beta Release\n\non: workflow_dispatch\n\njobs:\n  Windows:\n    name: Windows\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Add MSBuild to PATH\n        uses: microsoft/setup-msbuild@v2\n      - name: Setup vcpkg\n        uses: lukka/run-vcpkg@v11\n      - name: Build\n        run: |\n          vcpkg integrate install\n          .\\bin\\git_version.ps1\n          msbuild /m /p:Platform=x64 /p:Configuration=Release .\\Avara.msvc\\Avara.sln\n        shell: pwsh\n      - name: WinAvara archive\n        run: .\\bin\\winavarazip.ps1\n        shell: pwsh\n      - name: Deploy beta\n        if: startsWith(github.repository_owner, 'avaraline') && (github.refname != 'main')\n        uses: WebFreak001/deploy-nightly@v1.0.1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: https://uploads.github.com/repos/avaraline/Avara/releases/28954246/assets{?name,label}\n          release_id: 28954246\n          asset_path: ./WinAvara.zip\n          asset_name: Avara-Windows-BETA-$$.zip\n          asset_content_type: application/zip\n          max_releases: 1\n  macOS:\n    name: MacOS\n    runs-on: macos-15\n    steps:\n      - name: install dependencies\n        run: |\n          wget -q \"https://github.com/libsdl-org/SDL/releases/download/release-2.26.2/SDL2-2.26.2.dmg\"\n          hdiutil attach SDL2-2.26.2.dmg\n          sudo cp -R /Volumes/SDL2/SDL2.framework /Library/Frameworks/\n          brew install googletest\n      - uses: actions/checkout@v4\n      - name: make macdist\n        run: make -j4 clean macdist\n      - name: Deploy beta\n        if: startsWith(github.repository_owner, 'avaraline') && (github.ref != 'main')\n        uses: WebFreak001/deploy-nightly@v1.0.1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: https://uploads.github.com/repos/avaraline/Avara/releases/28954246/assets{?name,label}\n          release_id: 28954246\n          asset_path: ./build/MacAvara.zip\n          asset_name: Avara-MacOS-BETA-$$.zip\n          asset_content_type: application/zip\n          max_releases: 1\n",
+            "byteSize": 2114
+          }
+        },
+        {
+          "name": "avara-ci.yml",
+          "type": "blob",
+          "oid": "02dedb46943503754d61479879fd3c71721ffa97",
+          "object": {
+            "text": "name: C/C++ CI\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  Ubuntu:\n    name: Ubuntu Latest\n    runs-on: ubuntu-latest\n    steps:\n    - name: install dependencies\n      run: |\n        sudo add-apt-repository -y \"deb http://archive.ubuntu.com/ubuntu `lsb_release -sc` main universe restricted multiverse\"\n        sudo apt-get update -y -qq\n        sudo apt-get install libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libegl1-mesa-dev libgles2-mesa-dev libdirectfb-dev libgtest-dev libsqlite3-dev\n    - uses: actions/checkout@v4\n    - name: make\n      run: make -j2\n    - name: Run headless test\n      uses: GabrielBB/xvfb-action@v1.7\n      with:\n        run: make tests\n  Windows:\n    name: Windows\n    runs-on: windows-2025\n    steps:\n      - uses: actions/checkout@v4\n      - name: Add MSBuild to PATH\n        uses: microsoft/setup-msbuild@v2\n      - name: Setup vcpkg\n        uses: lukka/run-vcpkg@v11\n      - name: Build\n        run: |\n          vcpkg integrate install\n          .\\bin\\git_version.ps1\n          msbuild /m /p:Platform=x64 /p:Configuration=Release .\\Avara.msvc\\Avara.sln\n        shell: pwsh\n      - name: Run headless test\n        run: .\\Avara.msvc\\x64\\Release\\Tests.exe\n        shell: pwsh\n        env:\n          AVARA_RSRC_PATH: ${{ github.workspace }}\\\n      - name: WinAvara archive\n        run: .\\bin\\winavarazip.ps1\n        shell: pwsh\n      - name: deploy main nightly\n        if: startsWith(github.repository_owner, 'avaraline') && endsWith(github.ref, 'main')\n        uses: WebFreak001/deploy-nightly@v1.0.1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: https://uploads.github.com/repos/avaraline/Avara/releases/28954246/assets{?name,label}\n          release_id: 28954246\n          asset_path: ./WinAvara.zip\n          asset_name: Avara-Windows-Nightly-$$.zip\n          asset_content_type: application/zip\n          max_releases: 1\n  macOS:\n    name: macOS\n    runs-on: macos-15\n    steps:\n      - name: install dependencies\n        run: |\n          wget -q \"https://github.com/libsdl-org/SDL/releases/download/release-2.26.2/SDL2-2.26.2.dmg\"\n          hdiutil attach SDL2-2.26.2.dmg\n          sudo cp -R /Volumes/SDL2/SDL2.framework /Library/Frameworks/\n          brew install googletest\n      - uses: actions/checkout@v4\n      - name: Run headless tests\n        run: make tests\n      - name: make macdist\n        run: make -j4 clean macdist\n      - name: deploy main nightly\n        if: startsWith(github.repository_owner, 'avaraline') && endsWith(github.ref, 'main')\n        uses: WebFreak001/deploy-nightly@v1.0.1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: https://uploads.github.com/repos/avaraline/Avara/releases/28954246/assets{?name,label}\n          release_id: 28954246\n          asset_path: ./build/MacAvara.zip\n          asset_name: Avara-macOS-Nightly-$$.zip\n          asset_content_type: application/zip\n          max_releases: 1\n",
+            "byteSize": 3039
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

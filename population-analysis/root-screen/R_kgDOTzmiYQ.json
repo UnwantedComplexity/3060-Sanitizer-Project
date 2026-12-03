@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "R_kgDOTzmiYQ",
+    "nameWithOwner": "ejalxndr/wallpiper",
+    "url": "https://github.com/ejalxndr/wallpiper",
+    "stargazerCount": 207,
+    "pushedAt": "2026-09-28T20:29:54Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "6319fe337cf2d4081e5d82d59ff9887c7089292e",
+        "tree": {
+          "oid": "f27fbef138a428e384f24e550640ffe4e1bd39af"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "a3c32531ea82a51f439d6ecb5d7d049513bfb047"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "92bf169f116fadc5345dd6a0dc14541cc5152692"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "abb7055835685bde5d0048a4bcce4c261842e111"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "bbacd1083246cc7c8200ba7dd1791c29522ddba0"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "30a4067a4c0a538cbac0af2064b1d666a24a0a52"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "2f4ff42879077698c015a3005252c8b3b590206c"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "9bf0da450d7d464bbccf7bc2e001b2ab97a3b66a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "bb5597a7972636dd600c4ef7ffb7532c9dd888f8"
+        },
+        {
+          "name": "TROUBLESHOOTING.md",
+          "type": "blob",
+          "oid": "0cf4717d48f763d3b12407cfce1a2cfbdc5a66d5"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "a7e13147db5317c2034848cbe818f1e40b62aac5"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "a3401c56f6e3ab1e3004d63eba7996bda82706fa"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "76f193489c28a6627e8742aa4bf82e56ae084cb0"
+        },
+        {
+          "name": "loader",
+          "type": "tree",
+          "oid": "b125559ffcc34eaec2f0df22713b37f8b7dc8c0b"
+        },
+        {
+          "name": "programs",
+          "type": "tree",
+          "oid": "4e46907b8c13131b402b4185371e066a7e681b33"
+        },
+        {
+          "name": "protocol",
+          "type": "tree",
+          "oid": "3f7dda7b55b736ec8229072cc61c913ec6f1b330"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "74a75039930ad12922d37fe5d91f670942fe897b"
+        },
+        {
+          "name": "x86_64-pc-windows-tcc",
+          "type": "tree",
+          "oid": "8a929fd39ec79c6b6a09c4fdfde1877793da95c1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "95d033fbc7aae1671304c0ea4873d6b363b5d6a1",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    branches: [main]\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: release-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  release:\n    runs-on: ubuntu-latest\n    outputs:\n      published: ${{ steps.semantic.outputs.new_release_published }}\n      version: ${{ steps.semantic.outputs.new_release_version }}\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Generate release config stub\n        run: echo '{\"extends\":\"./.github/packages/.releaserc.json\"}' > .releaserc.json\n\n      - name: Install release plugins\n        run: npm install --no-save --no-audit --silent semantic-release@24.2.9 @semantic-release/changelog@6.0.3 @semantic-release/exec@7.1.0 @semantic-release/git@10.0.1\n\n      - name: Release\n        id: semantic\n        uses: cycjimmy/semantic-release-action@v4\n        with:\n          semantic_version: 24.2.9\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n  test-pkgbuild:\n    needs: release\n    if: needs.release.outputs.published == 'true'\n    runs-on: ubuntu-latest\n    container:\n      image: archlinux:base-devel\n    concurrency:\n      group: aur-test-${{ matrix.pkg }}-${{ github.ref }}\n      cancel-in-progress: true\n    strategy:\n      fail-fast: false\n      matrix:\n        pkg:\n          - wallpiper\n          - wallpiper-hyprland\n          - wallpiper-sway\n          - wallpiper-cosmic\n          - wallpiper-i3\n          - wallpiper-gnome\n          - wallpiper-kde\n\n    steps:\n      - name: Setup pacman\n        run: |\n          pacman-key --init\n          pacman-key --populate archlinux\n          pacman -Syu --noconfirm\n          pacman -S --noconfirm git\n\n          useradd -m builder\n          echo \"builder ALL=(ALL) NOPASSWD: ALL\" >> /etc/sudoers\n\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          ref: main\n          fetch-depth: 0\n\n      - name: Build and install wallpiper\n        if: matrix.pkg != 'wallpiper'\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n          cp -r \".github/packages/arch/wallpiper\" /home/builder/core\n\n          sed -i \"s#git+\\$url.git#git+file://$GITHUB_WORKSPACE#\" /home/builder/core/PKGBUILD\n          chown -R builder:builder /home/builder/core\n          su builder -c 'cd /home/builder/core && makepkg -s --noconfirm'\n          corepkg=$(ls /home/builder/core/wallpiper-*.pkg.tar.zst | grep -v -- '-debug-')\n          pacman -U --noconfirm \"$corepkg\"\n\n      - name: Build package\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n          cp -r \".github/packages/arch/${{ matrix.pkg }}\" /home/builder/pkg\n\n          sed -i \"s#git+\\$url.git#git+file://$GITHUB_WORKSPACE#\" /home/builder/pkg/PKGBUILD\n          chown -R builder:builder /home/builder/pkg\n          su builder -c 'cd /home/builder/pkg && makepkg -s --noconfirm'\n\n      - name: Verify package\n        run: |\n          echo \"=== Built packages ===\"\n          ls -lh /home/builder/pkg/*.pkg.tar.zst\n\n          mkdir -p /tmp/verify\n          pkgfile=$(ls /home/builder/pkg/${{ matrix.pkg }}-*.pkg.tar.zst | grep -v -- '-debug-')\n          tar -xf \"$pkgfile\" -C /tmp/verify\n\n          MISSING=0\n          check() {\n            if [ -e \"/tmp/verify/$1\" ] || [ -L \"/tmp/verify/$1\" ]; then\n              echo \"  FOUND:   $1\"\n            else\n              echo \"  MISSING: $1\"\n              MISSING=1\n            fi\n          }\n\n          case \"${{ matrix.pkg }}\" in\n            wallpiper)\n              check usr/lib/wallpiper/wallpiperd\n              check usr/lib/wallpiper/wallpiperctl\n              check usr/lib/wallpiper/libwallpiper-preload.so\n              check usr/lib/wallpiper/libVkLayer_wallpiper_capture.so\n              check usr/lib/wallpiper/dwmapi.dll\n              check usr/bin/wallpiperd\n              check usr/bin/wallpiperctl\n              ;;\n            wallpiper-hyprland)\n              check usr/lib/wallpiper/wallpiper-portal-hyprland\n              ;;\n            wallpiper-sway)\n              check usr/lib/wallpiper/wallpiper-portal-sway\n              ;;\n            wallpiper-cosmic)\n              check usr/lib/wallpiper/wallpiper-portal-cosmic\n              ;;\n            wallpiper-i3)\n              check usr/lib/wallpiper/wallpiper-portal-i3\n              ;;\n            wallpiper-gnome)\n              check usr/lib/libwallpiper-1.0.so\n              check usr/lib/girepository-1.0/Wallpiper-1.0.typelib\n              check \"usr/share/gnome-shell/extensions/wallpiper-gnome@wallpiper.dev/metadata.json\"\n              ;;\n            wallpiper-kde)\n              check usr/lib/qt6/qml/dev/wallpiper/capture/libwallpiper_capture_plugin.so\n              check usr/share/plasma/wallpapers/dev.wallpiper.kde/metadata.json\n              ;;\n          esac\n\n          [ \"$MISSING\" -eq 0 ] || { echo \"ERROR: one or more required files missing from package\"; exit 1; }\n\n  publish-core:\n    needs: [release, test-pkgbuild]\n    if: needs.release.outputs.published == 'true'\n    runs-on: ubuntu-latest\n    concurrency:\n      group: aur-publish-core-${{ github.ref }}\n      cancel-in-progress: false\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          ref: main\n\n      - name: Publish wallpiper\n        uses: KSXGitHub/github-actions-deploy-aur@master\n        with:\n          pkgname: wallpiper\n          pkgbuild: ./.github/packages/arch/wallpiper/PKGBUILD\n          commit_username: GitHub Actions\n          commit_email: github-actions@github.com\n          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}\n          commit_message: Update AUR package\n          ssh_keyscan_types: rsa,ecdsa,ed25519\n\n  publish-portals:\n    needs: [release, publish-core]\n    runs-on: ubuntu-latest\n    concurrency:\n      group: aur-publish-portals-${{ matrix.pkg }}-${{ github.ref }}\n      cancel-in-progress: false\n    strategy:\n      matrix:\n        include:\n          - pkg: wallpiper-hyprland\n            assets: \"\"\n          - pkg: wallpiper-sway\n            assets: \"\"\n          - pkg: wallpiper-cosmic\n            assets: \"\"\n          - pkg: wallpiper-i3\n            assets: \"\"\n          - pkg: wallpiper-gnome\n            assets: \"./.github/packages/arch/wallpiper-gnome/wallpiper-gnome.install\"\n          - pkg: wallpiper-kde\n            assets: \"./.github/packages/arch/wallpiper-kde/wallpiper-kde.install\"\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          ref: main\n\n      - name: Publish AUR package\n        uses: KSXGitHub/github-actions-deploy-aur@master\n        with:\n          pkgname: ${{ matrix.pkg }}\n          pkgbuild: ./.github/packages/arch/${{ matrix.pkg }}/PKGBUILD\n          assets: ${{ matrix.assets }}\n          commit_username: GitHub Actions\n          commit_email: github-actions@github.com\n          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}\n          commit_message: Update AUR package\n          ssh_keyscan_types: rsa,ecdsa,ed25519\n",
+            "byteSize": 7076
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

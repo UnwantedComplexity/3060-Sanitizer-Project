@@ -1,0 +1,109 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1MDg3NzQ1Ng==",
+    "nameWithOwner": "mackron/dr_libs",
+    "url": "https://github.com/mackron/dr_libs",
+    "stargazerCount": 1890,
+    "pushedAt": "2026-11-11T04:12:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "f12e197fd462e4c22873fbd70d11b1d2f2c1dc3c",
+        "tree": {
+          "oid": "cdb2d0f77e322bd6940cceeb656581503b411cae"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3307837108d39c8deb275970f8342eb04ba0c3be"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0993609e6c753a380a9bf90f81f542ab48dd64d7"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "1179dfa49e35d76bcea2ff6cad86093da4f1db81"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "63cc7a6142578e14c310281c98264b5f173b2c86"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "16dfbdfda2b761d1ec2ed57266dbdc777349ad25"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c98f100e8d0fee373511c61116bcce22fe31b64d"
+        },
+        {
+          "name": "dr_flac.h",
+          "type": "blob",
+          "oid": "29edb66fbb8bcb022790f99245305f7fc5fb1cb0"
+        },
+        {
+          "name": "dr_mp3.h",
+          "type": "blob",
+          "oid": "bf884acf1e0e9ec1657347b137b2d9b956c7fc08"
+        },
+        {
+          "name": "dr_wav.h",
+          "type": "blob",
+          "oid": "65fa7a4fb45eff95fae09a2d92c1e271f43609d1"
+        },
+        {
+          "name": "external",
+          "type": "tree",
+          "oid": "d8154ccfa8ca5f7a9b738afee8061f6cbb22c827"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "69a9f54157fbb1d8f43ae0a718b1ed3941d292c9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "43ae5bcd9bab4b3614120180dc835f7b35809367",
+          "object": {
+            "text": "---\nname: Build and Test\n\non:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  audiovectors:\n    name: Resolve audiovectors revision\n    runs-on: ubuntu-latest\n    outputs:\n      revision: ${{ steps.resolve.outputs.revision }}\n    steps:\n      - name: Resolve latest revision\n        id: resolve\n        shell: bash\n        run: |\n          revision=$(git ls-remote https://github.com/mackron/audiovectors.git HEAD | cut -f1)\n          if [[ ! \"$revision\" =~ ^[0-9a-f]{40}$ ]]; then\n            echo \"Failed to resolve the audiovectors revision.\" >&2\n            exit 1\n          fi\n          echo \"revision=$revision\" >> \"$GITHUB_OUTPUT\"\n          echo \"audiovectors revision: $revision\"\n          echo \"audiovectors revision: $revision\" >> \"$GITHUB_STEP_SUMMARY\"\n\n  linux:\n    name: Linux (${{ matrix.compiler }}, ${{ matrix.config.name }}, NO_SIMD=${{ matrix.no_simd }})\n    runs-on: ubuntu-latest\n    needs: audiovectors\n    strategy:\n      fail-fast: false\n      matrix:\n        compiler: [gcc, clang]\n        no_simd: [\"OFF\", \"ON\"]\n        config:\n          - name: \"Force C++\"\n            cmake_args: \"-DDR_LIBS_FORCE_CXX=ON\"\n          - name: \"Force C89\"\n            cmake_args: \"-DDR_LIBS_FORCE_C89=ON\"\n\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y clang pkg-config libsndfile1-dev libflac-dev libogg-dev libmpg123-dev\n\n      - name: Setup compiler\n        run: |\n          if [ \"${{ matrix.compiler }}\" = \"clang\" ]; then\n            echo \"CC=clang\" >> \"$GITHUB_ENV\"\n            echo \"CXX=clang++\" >> \"$GITHUB_ENV\"\n          else\n            echo \"CC=gcc\" >> \"$GITHUB_ENV\"\n            echo \"CXX=g++\" >> \"$GITHUB_ENV\"\n          fi\n\n      - name: Configure CMake\n        run: >-\n          cmake -B build\n          -DDR_LIBS_BUILD_TESTS=ON\n          -DDR_LIBS_WARNINGS_AS_ERRORS=ON\n          -DDR_LIBS_NO_SIMD=${{ matrix.no_simd }}\n          ${{ matrix.config.cmake_args }}\n\n      - name: Build\n        run: cmake --build build --parallel $(nproc)\n\n      - name: Prepare audiovectors\n        if: matrix.compiler == 'gcc' && matrix.config.name == 'Force C89'\n        uses: ./.github/actions/audiovectors\n        with:\n          revision: ${{ needs.audiovectors.outputs.revision }}\n\n      - name: Run decoding and seeking tests\n        if: matrix.compiler == 'gcc' && matrix.config.name == 'Force C89'\n        run: ./build/dr_libs_test --exceptions tests/exceptions.txt\n\n  windows:\n    name: Windows (MSVC, ${{ matrix.config.name }}, NO_SIMD=${{ matrix.no_simd }})\n    runs-on: windows-latest\n    needs: audiovectors\n    strategy:\n      fail-fast: false\n      matrix:\n        no_simd: [\"OFF\", \"ON\"]\n        config:\n          - name: \"C\"\n            cmake_args: \"-DDR_LIBS_FORCE_CXX=OFF\"\n          - name: \"Force C++\"\n            cmake_args: \"-DDR_LIBS_FORCE_CXX=ON\"\n\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Download dependency sources\n        shell: bash\n        run: |\n          download_dependency() {\n            local name=\"$1\"\n            local url=\"$2\"\n            local archive=\"$RUNNER_TEMP/${url##*/}\"\n\n            curl --fail --location --retry 3 \"$url\" --output \"$archive\"\n\n            mkdir -p \"external/$name\"\n            # Use Git Bash's GNU tar, not Windows tar, for Unicode filenames.\n            /usr/bin/tar --force-local -xf \"$archive\" -C \"external/$name\" --strip-components=1\n          }\n\n          download_dependency ogg \"https://github.com/xiph/ogg/releases/download/v1.3.6/libogg-1.3.6.tar.xz\"\n          download_dependency flac \"https://github.com/xiph/flac/releases/download/1.5.0/flac-1.5.0.tar.xz\"\n          download_dependency libsndfile \"https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz\"\n          download_dependency mpg123 \"https://downloads.sourceforge.net/project/mpg123/mpg123/1.33.3/mpg123-1.33.3.tar.bz2\"\n\n      - name: Configure CMake\n        run: >-\n          cmake -B build -A x64\n          -DDR_LIBS_BUILD_TESTS=ON\n          -DDR_LIBS_WARNINGS_AS_ERRORS=ON\n          -DDR_LIBS_USE_BUNDLED_DEPENDENCIES=ON\n          -DDR_LIBS_NO_SIMD=${{ matrix.no_simd }}\n          ${{ matrix.config.cmake_args }}\n\n      - name: Build\n        run: cmake --build build --config Release --parallel\n\n      - name: Prepare audiovectors\n        if: matrix.config.name == 'C'\n        uses: ./.github/actions/audiovectors\n        with:\n          revision: ${{ needs.audiovectors.outputs.revision }}\n\n      - name: Run decoding and seeking tests\n        if: matrix.config.name == 'C'\n        run: ./build/Release/dr_libs_test.exe --exceptions tests/exceptions.txt\n",
+            "byteSize": 4741
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(dr_libs)\n\n# Options\noption(DR_LIBS_BUILD_TESTS        \"Build tests\"               OFF)\noption(DR_LIBS_BUILD_FUZZERS      \"Build libFuzzer harnesses\" OFF)\noption(DR_LIBS_FORCE_CXX          \"Force compilation as C++\"  OFF)\noption(DR_LIBS_FORCE_C89          \"Force compilation as C89\"  OFF)\noption(DR_LIBS_SANITIZE_ADDRESS   \"Enable AddressSanitizer\"   OFF)\noption(DR_LIBS_WARNINGS_AS_ERRORS \"Treat warnings as errors\"  OFF)\noption(DR_LIBS_NO_SIMD            \"Disable SIMD\"              OFF)\noption(DR_LIBS_NO_WAV             \"Disable WAV\"               OFF)\noption(DR_LIBS_NO_FLAC            \"Disable FLAC\"              OFF)\noption(DR_LIBS_NO_MP3             \"Disable MP3\"               OFF)\noption(DR_LIBS_USE_BUNDLED_DEPENDENCIES \"Build test dependencies from external/ without searching for system packages\" OFF)\n\n# Construct compiler flags.\nset(COMPILE_OPTIONS)\n\nif(DR_LIBS_FORCE_CXX AND DR_LIBS_FORCE_C89)\n    message(FATAL_ERROR \"DR_LIBS_FORCE_CXX and DR_LIBS_FORCE_C89 cannot be enabled at the same time.\")\nendif()\n\nif(DR_LIBS_FORCE_CXX)\n    if(CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\" OR CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n        message(STATUS \"Compiling as C++ (GNU/Clang)\")\n        list(APPEND COMPILE_OPTIONS -x c++)\n    elseif(CMAKE_CXX_COMPILER_ID STREQUAL \"MSVC\")\n        message(STATUS \"Compiling as C++ (MSVC)\")\n        list(APPEND COMPILE_OPTIONS /TP)\n    else()\n        message(WARNING \"DR_LIBS_FORCE_CXX is enabled but the compiler does not support it. Ignoring.\")\n    endif()\nendif()\n\nif(DR_LIBS_FORCE_C89)\n    if(CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\" OR CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n        message(STATUS \"Compiling as C89\")\n        list(APPEND COMPILE_OPTIONS -std=c89)\n    elseif(CMAKE_CXX_COMPILER_ID STREQUAL \"MSVC\")\n        message(WARNING \"MSVC does not support forcing C89. DR_LIBS_FORCE_C89 ignored.\")\n    else()\n        message(WARNING \"DR_LIBS_FORCE_C89 is enabled but the compiler does not support it. Ingoring.\")\n    endif()\nendif()\n\n# Warnings\nif(CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\" OR CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n    list(APPEND COMPILE_OPTIONS -Wall -Wextra -Wpedantic)\nelseif(CMAKE_CXX_COMPILER_ID STREQUAL \"MSVC\")\n    #list(APPEND COMPILE_OPTIONS /W4)\nendif()\n\n# Warnings as errors are opt-in and do not apply to bundled dependencies.\nif(DR_LIBS_WARNINGS_AS_ERRORS)\n    if(CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\" OR CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n        list(APPEND COMPILE_OPTIONS -Werror)\n    elseif(CMAKE_CXX_COMPILER_ID STREQUAL \"MSVC\")\n        list(APPEND COMPILE_OPTIONS /WX)\n    else()\n        message(WARNING \"DR_LIBS_WARNINGS_AS_ERRORS is enabled but the compiler does not support it. Ignoring.\")\n    endif()\nendif()\n\n# AddressSanitizer\nset(LINK_OPTIONS)\nif(DR_LIBS_SANITIZE_ADDRESS)\n    if(CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\" OR CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n        message(STATUS \"Enabling AddressSanitizer\")\n        list(APPEND COMPILE_OPTIONS -fsanitize=address)\n        list(APPEND LINK_OPTIONS -fsanitize=address)\n    elseif(CMAKE_CXX_COMPILER_ID STREQUAL \"MSVC\")\n        message(STATUS \"Enabling AddressSanitizer (MSVC)\")\n        list(APPEND COMPILE_OPTIONS /fsanitize=address)\n    else()\n        message(WARNING \"DR_LIBS_SANITIZE_ADDRESS is enabled but the compiler does not support it. Ignoring.\")\n    endif()\nendif()\n\n\n# Set up an interface for our compile options.\nadd_library(dr_libs_interface INTERFACE)\ntarget_compile_options(dr_libs_interface INTERFACE ${COMPILE_OPTIONS})\ntarget_link_options   (dr_libs_interface INTERFACE ${LINK_OPTIONS})\n\nif(DR_LIBS_NO_SIMD)\n    target_compile_definitions(dr_libs_interface INTERFACE DR_FLAC_NO_SIMD DR_MP3_NO_SIMD)\nendif()\n\n\n# Common includes for dl, pthread, etc.\nset(COMMON_LIBRARIES)\nif(UNIX)\n    list(APPEND COMMON_LIBRARIES dl pthread m dr_libs_interface)\nendif()\n\n\n# Prefer package targets, but also support development packages that only provide pkg-config files.\nfunction(dr_libs_find_system_test_library package target pkg_config_name)\n    if(DR_LIBS_USE_BUNDLED_DEPENDENCIES)\n        return()\n    endif()\n\n    if(TARGET ${target} OR CMAKE_DISABLE_FIND_PACKAGE_${package})\n        return()\n    endif()\n\n    find_package(${package} CONFIG QUIET)\n    if(TARGET ${target})\n        message(STATUS \"Using system ${package}.\")\n        return()\n    endif()\n\n    find_package(PkgConfig QUIET)\n    if(PKG_CONFIG_FOUND)\n        pkg_check_modules(DR_LIBS_${package} QUIET IMPORTED_TARGET ${pkg_config_name})\n        if(TARGET PkgConfig::DR_LIBS_${package})\n            add_library(${target} INTERFACE IMPORTED)\n            set_target_properties(${target} PROPERTIES INTERFACE_LINK_LIBRARIES PkgConfig::DR_LIBS_${package})\n            message(STATUS \"Using system ${package} through pkg-config.\")\n        endif()\n    endif()\nendfunction()\n\n\nfunction(dr_libs_disable_dependency_warnings target)\n    if(TARGET ${target})\n        if(MSVC)\n            target_compile_options(${target} PRIVATE \"$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:/W0>\")\n        elseif(CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\" OR CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n            target_compile_options(${target} PRIVATE \"$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-w>\")\n        endif()\n    endif()\nendfunction()\n\nfunction(dr_libs_add_dependency_subdirectory source_dir)\n    if(MSVC)\n        # Remove CMake's default warning level only in this scope to avoid D9025 when adding /W0.\n        string(REPLACE \"/W3\" \"\" CMAKE_C_FLAGS   \"${CMAKE_C_FLAGS}\")\n        string(REPLACE \"/W3\" \"\" CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS}\")\n    endif()\n\n    add_subdirectory(\"${source_dir}\" ${ARGN})\nendfunction()\n\n\n# Keep dependency options local so they do not change the parent project's build settings.\nfunction(dr_libs_setup_test_dependencies)\n    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)\n\n    # Allow the bundled libogg's older CMake file to run with CMake 4.\n    if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM OR CMAKE_POLICY_VERSION_MINIMUM VERSION_LESS 3.5)\n        set(CMAKE_POLICY_VERSION_MINIMUM 3.5)\n    endif()\n\n    set(BUILD_SHARED_LIBS OFF)\n    set(BUILD_TESTING OFF)\n    set(BUILD_REGTEST OFF)\n    set(BUILD_PROGRAMS OFF)\n    set(BUILD_EXAMPLES OFF)\n    set(BUILD_DOCS OFF)\n    set(BUILD_CXXLIBS OFF)\n    set(BUILD_LIBOUT123 OFF)\n    set(INSTALL_DOCS OFF)\n    set(INSTALL_MANPAGES OFF)\n    set(ENABLE_CPACK OFF)\n    set(ENABLE_BOW_DOCS OFF)\n    set(ENABLE_EXTERNAL_LIBS OFF)\n    set(ENABLE_MPEG OFF)\n    set(ENABLE_EXPERIMENTAL OFF)\n    set(WITH_OGG ON)\n\n    find_package(Threads REQUIRED)\n\n    dr_libs_find_system_test_library(Ogg Ogg::ogg ogg)\n    if(NOT TARGET Ogg::ogg)\n        if(NOT EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/external/ogg/CMakeLists.txt\")\n            message(FATAL_ERROR \"libogg was not found. Install its development package or add sources to external/ogg.\")\n        endif()\n\n        message(STATUS \"Building bundled libogg.\")\n        dr_libs_add_dependency_subdirectory(external/ogg EXCLUDE_FROM_ALL)\n        dr_libs_disable_dependency_warnings(ogg)\n    endif()\n\n    dr_libs_find_system_test_library(FLAC FLAC::FLAC flac)\n    if(NOT TARGET FLAC::FLAC)\n        if(NOT EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/external/flac/CMakeLists.txt\")\n            message(FATAL_ERROR \"libFLAC was not found. Install its development package or add sources to external/flac.\")\n        endif()\n\n        message(STATUS \"Building bundled libFLAC.\")\n        dr_libs_add_dependency_subdirectory(external/flac EXCLUDE_FROM_ALL)\n        dr_libs_disable_dependency_warnings(FLAC)\n    endif()\n\n    dr_libs_find_system_test_library(SndFile SndFile::sndfile sndfile)\n    if(NOT TARGET SndFile::sndfile)\n        if(NOT EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/external/libsndfile/CMakeLists.txt\")\n            message(FATAL_ERROR \"libsndfile was not found. Install its development package or add sources to external/libsndfile.\")\n        endif()\n\n        message(STATUS \"Building bundled libsndfile.\")\n        dr_libs_add_dependency_subdirectory(external/libsndfile EXCLUDE_FROM_ALL)\n        dr_libs_disable_dependency_warnings(sndfile)\n    endif()\n\n    dr_libs_find_system_test_library(MPG123 MPG123::libmpg123 libmpg123)\n    if(NOT TARGET MPG123::libmpg123)\n        if(NOT EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/external/mpg123/ports/cmake/CMakeLists.txt\")\n            message(FATAL_ERROR \"libmpg123 was not found. Install its development package or add sources to external/mpg123.\")\n        endif()\n\n        message(STATUS \"Building bundled libmpg123.\")\n        dr_libs_add_dependency_subdirectory(external/mpg123/ports/cmake external/mpg123 EXCLUDE_FROM_ALL)\n        dr_libs_disable_dependency_warnings(libmpg123)\n        dr_libs_disable_dependency_warnings(compat)\n        target_include_directories(libmpg123 INTERFACE \"$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/external/mpg123/src/include>\")\n        if(NOT TARGET MPG123::libmpg123)\n            add_library(MPG123::libmpg123 ALIAS libmpg123)\n        endif()\n    endif()\nendfunction()\n\n\nif(DR_LIBS_BUILD_TESTS)\n    dr_libs_setup_test_dependencies()\n\n    add_executable(dr_libs_test tests/dr_libs_test.c)\n    target_link_libraries(dr_libs_test PRIVATE dr_libs_interface ${COMMON_LIBRARIES} SndFile::sndfile FLAC::FLAC MPG123::libmpg123)\nendif()\n\n\nif(DR_LIBS_BUILD_FUZZERS)\n    if(DEFINED ENV{LIB_FUZZING_ENGINE})\n        set(DR_LIBS_FUZZING_ENGINE $ENV{LIB_FUZZING_ENGINE})\n    else()\n        if(NOT CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n            message(WARNING \"DR_LIBS_BUILD_FUZZERS: LIB_FUZZING_ENGINE is not set and the compiler is not Clang; defaulting to -fsanitize=fuzzer, which requires Clang.\")\n        endif()\n        set(DR_LIBS_FUZZING_ENGINE \"-fsanitize=fuzzer,address\")\n    endif()\n\n    function(add_dr_libs_fuzzer name source)\n        add_executable(${name} ${source})\n        if(NOT DEFINED ENV{LIB_FUZZING_ENGINE})\n            target_compile_options(${name} PRIVATE -fsanitize=fuzzer,address)\n        endif()\n        target_link_libraries(${name} PRIVATE ${COMMON_LIBRARIES} ${DR_LIBS_FUZZING_ENGINE})\n    endfunction()\nendif()\n\n\n# WAV\nif(NOT DR_LIBS_NO_WAV)\n    if(DR_LIBS_BUILD_TESTS)\n        add_library(dr_wav_compilation STATIC tests/compilation/dr_wav.c)\n        target_link_libraries(dr_wav_compilation PRIVATE dr_libs_interface)\n    endif()\n\n    if(DR_LIBS_BUILD_FUZZERS)\n        add_dr_libs_fuzzer(dr_wav_fuzzer tests/fuzzing/dr_wav_fuzzer.cc)\n    endif()\nendif()\n\n\n# FLAC\nif(NOT DR_LIBS_NO_FLAC)\n    if(DR_LIBS_BUILD_TESTS)\n        add_library(dr_flac_compilation STATIC tests/compilation/dr_flac.c)\n        target_link_libraries(dr_flac_compilation PRIVATE dr_libs_interface)\n    endif()\n\n    if(DR_LIBS_BUILD_FUZZERS)\n        add_dr_libs_fuzzer(dr_flac_fuzzer tests/fuzzing/dr_flac_fuzzer.cc)\n    endif()\nendif()\n\n\n# MP3\nif(NOT DR_LIBS_NO_MP3)\n    if(DR_LIBS_BUILD_TESTS)\n        add_library(dr_mp3_compilation STATIC tests/compilation/dr_mp3.c)\n        target_link_libraries(dr_mp3_compilation PRIVATE dr_libs_interface)\n    endif()\n\n    if(DR_LIBS_BUILD_FUZZERS)\n        add_dr_libs_fuzzer(dr_mp3_fuzzer tests/fuzzing/dr_mp3_fuzzer.cc)\n    endif()\nendif()\n",
+      "byteSize": 11087
+    }
+  }
+}

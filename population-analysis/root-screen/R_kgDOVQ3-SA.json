@@ -1,0 +1,117 @@
+{
+  "repository": {
+    "id": "R_kgDOVQ3-SA",
+    "nameWithOwner": "erica-synths/lxr-desktop-app",
+    "url": "https://github.com/erica-synths/lxr-desktop-app",
+    "stargazerCount": 134,
+    "pushedAt": "2026-10-23T12:21:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a43cd4fcda23ec3d577dc425261c3eb28bd5abff",
+        "tree": {
+          "oid": "aabe63d96c3a75313e5f22b3fc39fda692d3dab6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".directory",
+          "type": "blob",
+          "oid": "186de5be83b86e663e0f8a62113565b253bd70cb"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4ea31d47b295e16ab3d3450f7d5094a97b478343"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "0fc8678e5d6bec5725720703fb5a1c68c344ad92"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "7991457fe74bcf02bef596a819321ef41c103708"
+        },
+        {
+          "name": "CMakePresets.json",
+          "type": "blob",
+          "oid": "71c56b68af269ceb199283869f987c4549a8e721"
+        },
+        {
+          "name": "Core",
+          "type": "tree",
+          "oid": "32a67afce6579d9d78a8dffd0baf4944a6ea2778"
+        },
+        {
+          "name": "Drivers",
+          "type": "tree",
+          "oid": "22810292ea11dacd55ade4e81fe09b3c808a1473"
+        },
+        {
+          "name": "FATFS",
+          "type": "tree",
+          "oid": "bee6b0af61454165b7763994cf822ce4a6bd36f5"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Middlewares",
+          "type": "tree",
+          "oid": "591ccc58ad78afc0c8e4a512ae33c148237e3fbb"
+        },
+        {
+          "name": "NOTICE.md",
+          "type": "blob",
+          "oid": "9af2692150ab975c907444ff9c27379a005b8e2f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a0bb11ab3e4ae67b8d28f4ead75f998395704795"
+        },
+        {
+          "name": "STM32F765VGTX_FLASH.ld",
+          "type": "blob",
+          "oid": "19e3d4f0a847e48a4b1644be71d3088abf3bcbca"
+        },
+        {
+          "name": "USB_DEVICE_MIDI",
+          "type": "tree",
+          "oid": "4d24fa9dda7818145171c31ca556fd7c31938cda"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "d1db5b89ce1f107c5af9c524080047aca5cb4262"
+        },
+        {
+          "name": "mod_targ_lineup.ods",
+          "type": "blob",
+          "oid": "3856161d9f7e350a0f8e530c102e57fd688b2a64"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "# Copyright (C) 2026 Erica Synths\n# SPDX-License-Identifier: GPL-3.0-only\n\ncmake_minimum_required(VERSION 3.21)\n\n# LXR V2 desktop drum machine firmware (STM32F765VG, Cortex-M7).\n#\n#   cmake --preset release\n#   cmake --build --preset release\n#\n# For blank devices it can also produce a full-flash image (bootloader +\n# firmware) and a \"flash_full\" target, see LXR_BOOTLOADER_HEX / LXR_BOOTLOADER_DIR.\n#\n# See README.md for details.\n\n# CMake modules and tools (toolchain file, MCU settings, output generation).\nset(LXR_CMAKE_DIR \"${CMAKE_CURRENT_LIST_DIR}/cmake\")\nif(NOT CMAKE_TOOLCHAIN_FILE)\n    set(CMAKE_TOOLCHAIN_FILE \"${LXR_CMAKE_DIR}/arm-none-eabi.cmake\")\nendif()\n\nproject(LXR_V2_STM32F765\n    VERSION 1.7\n    DESCRIPTION \"LXR V2 drum machine firmware\"\n    LANGUAGES C ASM\n)\n\nif(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n    set(CMAKE_BUILD_TYPE Release CACHE STRING \"Build type (Debug or Release)\" FORCE)\nendif()\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\nset(CMAKE_C_EXTENSIONS ON)\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n\n# Same optimisation as the original STM32CubeIDE configurations: the audio\n# engine has to run at -O3 to keep up in real time, even in Debug builds.\nset(CMAKE_C_FLAGS_DEBUG     \"-O3 -g3\")\nset(CMAKE_C_FLAGS_RELEASE   \"-O3 -g0\")\nset(CMAKE_ASM_FLAGS_DEBUG   \"-g3\")\nset(CMAKE_ASM_FLAGS_RELEASE \"\")\n\n# The 16 KB ITCM is tight. Measured .itcm_text (without linker stubs, ~0.5 KB)\n# with Arm GNU 15.2.rel1: -O3 14564 B, -O2 10420 B (with -fno-thread-jumps on\n# ResonantFilter.c, see Core/CMakeLists.txt; without it -O3 18724 B, -O2 16152 B);\n# with Arm GNU 11.3.rel1: -O3 14552 B. Set e.g. -DLXR_ITCM_OPT=-O2 if a future\n# compiler overflows again. See LXR_ITCM_SOURCES in Core/CMakeLists.txt.\nset(LXR_ITCM_OPT \"\" CACHE STRING\n    \"Optimisation flag for translation units with IN_ITCM_RAM code (empty = same as the rest)\")\n\n# Bootloader for the full-flash image and \"flash_full\" (blank devices only).\n# Normal firmware updates don't need it, so by default neither is set and the\n# build produces just the firmware. Set at most one of them:\n#   A: a prebuilt bootloader .hex, e.g. from a bootloader release\n#   B: the bootloader source tree, which is then built together with the firmware\nset(LXR_BOOTLOADER_HEX \"\" CACHE FILEPATH \"Prebuilt LXR bootloader .hex for the full-flash image (optional)\")\nset(LXR_BOOTLOADER_DIR \"\" CACHE PATH \"LXR bootloader source tree to build for the full-flash image (optional)\")\n\ninclude(${LXR_CMAKE_DIR}/stm32f765.cmake)\ninclude(${LXR_CMAKE_DIR}/firmware_outputs.cmake)\n\n# Board configuration headers (main.h, stm32f7xx_hal_conf.h, ...) and the\n# code-generation flags of the original build. Needed by the HAL and middleware\n# as well as by the application.\nadd_library(lxr_board_config INTERFACE)\ntarget_include_directories(lxr_board_config INTERFACE Core/Inc)\ntarget_compile_options(lxr_board_config INTERFACE\n    $<$<COMPILE_LANGUAGE:C>:-ffast-math -freciprocal-math -mfp16-format=ieee -fomit-frame-pointer>\n)\n\nadd_subdirectory(Drivers)\nadd_subdirectory(Middlewares)\nadd_subdirectory(Core)\n\nadd_executable(${PROJECT_NAME})\ntarget_link_libraries(${PROJECT_NAME} PRIVATE\n    # Object libraries only contribute their objects to direct dependents,\n    # so every one of them is listed here.\n    stm32f7_hal\n    fatfs\n    usb_midi\n    ${LXR_APP_MODULES}\n)\n\n# Linked at 0x08008000, behind the 32 KB bootloader.\nlxr_firmware_executable(${PROJECT_NAME} LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/STM32F765VGTX_FLASH.ld)\nlxr_add_firmware_outputs(${PROJECT_NAME} IMAGE_MAGIC LXRV2IMG IMAGE_NAME LXR_V2_V${PROJECT_VERSION})\n\n# \"flash\": application only, the bootloader on the device is left alone.\nlxr_add_openocd_flash_target(flash\n    FILE $<TARGET_FILE:${PROJECT_NAME}>\n    DEPENDS ${PROJECT_NAME}\n    COMMENT \"Flashing the application with OpenOCD\"\n)\n\n# --- Bootloader + combined image for blank devices ----------------------------\nset(bootloader \"\")\nif(LXR_BOOTLOADER_HEX AND LXR_BOOTLOADER_DIR)\n    message(FATAL_ERROR \"Set only one of LXR_BOOTLOADER_HEX and LXR_BOOTLOADER_DIR.\")\nelseif(LXR_BOOTLOADER_HEX)\n    get_filename_component(bootloader \"${LXR_BOOTLOADER_HEX}\" ABSOLUTE BASE_DIR \"${CMAKE_BINARY_DIR}\")\n    if(NOT EXISTS \"${bootloader}\")\n        message(FATAL_ERROR \"LXR_BOOTLOADER_HEX: file not found: ${bootloader}\")\n    endif()\n    if(Python3_EXECUTABLE)  # report a wrong file now rather than at build time\n        execute_process(\n            COMMAND ${Python3_EXECUTABLE} ${LXR_CMAKE_TOOLS_DIR}/check_bootloader_hex.py --magic LXRV2IMG ${bootloader}\n            RESULT_VARIABLE check_result\n            OUTPUT_QUIET\n            ERROR_VARIABLE check_error\n            ERROR_STRIP_TRAILING_WHITESPACE\n        )\n        if(check_result)\n            message(FATAL_ERROR \"LXR_BOOTLOADER_HEX: ${check_error}\")\n        endif()\n    endif()\n    message(STATUS \"Bootloader for the full-flash image: ${bootloader}\")\nelseif(LXR_BOOTLOADER_DIR)\n    get_filename_component(bootloader_dir \"${LXR_BOOTLOADER_DIR}\" ABSOLUTE BASE_DIR \"${CMAKE_BINARY_DIR}\")\n    set(bootloader_project \"\")\n    if(EXISTS \"${bootloader_dir}/CMakeLists.txt\")\n        file(STRINGS \"${bootloader_dir}/CMakeLists.txt\" bootloader_project REGEX \"^project\\\\(LXR_V2_STM32F765_Bootloader\")\n    endif()\n    if(NOT bootloader_project)\n        message(FATAL_ERROR \"LXR_BOOTLOADER_DIR: ${bootloader_dir} is not the LXR bootloader project \"\n                            \"(no CMakeLists.txt with project(LXR_V2_STM32F765_Bootloader ...)).\")\n    endif()\n    set(LXR_BOOTLOADER_EURORACK OFF)  # the desktop firmware needs the desktop bootloader\n    add_subdirectory(${bootloader_dir} bootloader)\n    set(bootloader lxr_bootloader)\n    message(STATUS \"Bootloader for the full-flash image: built from ${bootloader_dir}\")\nelse()\n    message(STATUS \"No bootloader configured: building the firmware only (no full-flash image, no flash_full). \"\n                   \"Set LXR_BOOTLOADER_HEX or LXR_BOOTLOADER_DIR for blank devices.\")\nendif()\n\nstring(TOLOWER \"${CMAKE_BUILD_TYPE}\" preset)\nif(NOT bootloader)\n    # Explain how to get flash_full instead of Ninja's \"unknown target\" error.\n    lxr_add_unavailable_target(flash_full\n        \"'flash_full' is not available: no bootloader is configured for this build.\"\n        \"It is only needed for blank devices. To update a working LXR, use the SD card\"\n        \"update file (.img), or the 'flash' target which writes only the firmware.\"\n        \"For a blank device, set up the build with the bootloader, then run flash_full again:\"\n        \"  cmake --preset ${preset} -DLXR_BOOTLOADER_DIR=path/to/LXR_V2_STM32F765_Bootloader\"\n        \"or, with a prebuilt bootloader:\"\n        \"  cmake --preset ${preset} -DLXR_BOOTLOADER_HEX=path/to/LXR_V2_STM32F765_Bootloader.hex\"\n        \"(Give the path with -DLXR_BOOTLOADER_DIR= or -DLXR_BOOTLOADER_HEX=, not on its own.)\"\n    )\nendif()\n\nif(bootloader)\n    # LXR_V2_V<version>_full.hex/.bin: bootloader at 0x08000000 + firmware at 0x08008000.\n    lxr_add_combined_image(full_image\n        OUTPUT_NAME LXR_V2_V${PROJECT_VERSION}_full\n        BOOTLOADER ${bootloader}\n        APPLICATION ${PROJECT_NAME}\n        BOOTLOADER_MAGIC LXRV2IMG\n    )\n\n    # \"flash_full\": erases and programs bootloader and firmware. Asks for\n    # confirmation and lifts the bootloader's sector-0 write protection first\n    # (the bootloader re-protects itself on boot).\n    if(TARGET full_image)\n        get_target_property(full_hex full_image LXR_IMAGE_HEX)\n        lxr_add_openocd_flash_target(flash_full\n            FILE ${full_hex}\n            DEPENDS full_image\n            OVERWRITES_BOOTLOADER\n            COMMENT \"Flashing bootloader + firmware with OpenOCD\"\n        )\n    else()  # no Python 3: lxr_add_combined_image() already warned at configure time\n        lxr_add_unavailable_target(flash_full\n            \"'flash_full' needs Python 3 to create the full-flash image, but Python 3 was not found.\"\n            \"Install Python 3, then set up the build again with:  cmake --preset ${preset}\"\n        )\n    endif()\nendif()\n\n# --- How to install the update (printed at the end of every build) -------------\nset(info_depends ${PROJECT_NAME})\nif(TARGET full_image)\n    list(APPEND info_depends full_image)  # print after everything else is done\nendif()\nlxr_add_update_info(update_info\n    IMAGE ${CMAKE_CURRENT_BINARY_DIR}/LXR_V2_V${PROJECT_VERSION}.img\n    DEPENDS ${info_depends}\n)\n",
+      "byteSize": 8382
+    }
+  }
+}

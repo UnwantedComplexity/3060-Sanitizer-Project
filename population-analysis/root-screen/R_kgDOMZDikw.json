@@ -1,0 +1,118 @@
+{
+  "repository": {
+    "id": "R_kgDOMZDikw",
+    "nameWithOwner": "nicbarker/clay",
+    "url": "https://github.com/nicbarker/clay",
+    "stargazerCount": 18405,
+    "pushedAt": "2026-05-20T02:17:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Zlib"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e6cc36941ab2af5d81107617039d6f527a1c660b",
+        "tree": {
+          "oid": "f0876cdc59954ad80cb775c4e412ade654c052f5"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "e49d685ecaae2c08b24e8f09057696db0a7adcd4"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "93d36fc47f79de6061fa2d3eff263bc52f6d9af2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "920b1724a9ec5bd91edd6d2288827b5550c7efe2"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "6ab1b94e02123196ad5a98fcb450bc05dc796467"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "2968c61bcdc6ecbef470e02edd45b47aba1d8c44"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d34075348a55996a69095fee7e65ffe4e7457989"
+        },
+        {
+          "name": "bindings",
+          "type": "tree",
+          "oid": "c2e44f4d5b0e9c826e1bed257db46840d30ab8b4"
+        },
+        {
+          "name": "clay.h",
+          "type": "blob",
+          "oid": "7d9cf4cc7a918d1bdd766867c180851c949a3310"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "119464b74443bd1688b08d83674b9f5e6b65af9c"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "ad057752f71123f4e29b11112600d42fa110a79f"
+        },
+        {
+          "name": "renderers",
+          "type": "tree",
+          "oid": "34d19727e31a96c2d5e5aca4fde9c5a4b6f0b239"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "1db7511d890188f4c2753ff853b46d11b6c791d1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cmake-multi-platform.yml",
+          "type": "blob",
+          "oid": "bb37dd2056037a603ada98ed705588a59539d8c2",
+          "object": {
+            "text": "name: CMake on multiple platforms\n\non:\n  push:\n    branches: [ \"main\" ]\n  pull_request:\n    branches: [ \"main\" ]\n\njobs:\n  build:\n    runs-on: ${{ matrix.os }}\n\n    strategy:\n      # Set fail-fast to false to ensure that feedback is delivered for all matrix combinations. Consider changing this to true when your workflow is stable.\n      fail-fast: false\n\n      # Set up a matrix to run the following 3 configurations:\n      # 1. <Windows, Release, latest MSVC compiler toolchain on the default runner image, default generator>\n      # 2. <Linux, Release, latest GCC compiler toolchain on the default runner image, default generator>\n      # 3. <Linux, Release, latest Clang compiler toolchain on the default runner image, default generator>\n      #\n      # To add more build types (Release, Debug, RelWithDebInfo, etc.) customize the build_type list.\n      matrix:\n        os: [ubuntu-latest, windows-latest]\n        build_type: [Release]\n        c_compiler: [gcc, clang, cl]\n        include:\n          - os: windows-latest\n            c_compiler: cl\n            cpp_compiler: cl\n          - os: ubuntu-latest\n            c_compiler: gcc\n            cpp_compiler: g++\n          - os: ubuntu-latest\n            c_compiler: clang\n            cpp_compiler: clang++\n        exclude:\n          - os: windows-latest\n            c_compiler: gcc\n          - os: windows-latest\n            c_compiler: clang\n          - os: ubuntu-latest\n            c_compiler: cl\n\n    steps:\n    - uses: actions/checkout@v4\n\n    - name: Set reusable strings\n      # Turn repeated input strings (such as the build output directory) into step outputs. These step outputs can be used throughout the workflow file.\n      id: strings\n      shell: bash\n      run: |\n        echo \"build-output-dir=${{ github.workspace }}/build\" >> \"$GITHUB_OUTPUT\"\n\n    - name: Cache\n      uses: actions/cache@v4.2.0\n      with:\n        # A list of files, directories, and wildcard patterns to cache and restore\n        path: \"/home/runner/work/clay/clay/build/_deps\"\n        # An explicit key for restoring and saving the cache\n        key: \"_deps\"\n\n    - name: Install Dependencies\n      if: runner.os == 'Linux'\n      run: |\n        DEBIAN_FRONTEND=noninteractive sudo apt-get update -y\n        DEBIAN_FRONTEND=noninteractive sudo apt-get install -y git\n        DEBIAN_FRONTEND=noninteractive sudo apt-get install -y libwayland-dev\n        DEBIAN_FRONTEND=noninteractive sudo apt-get install -y pkg-config\n        DEBIAN_FRONTEND=noninteractive sudo apt-get install -y libxkbcommon-dev\n        DEBIAN_FRONTEND=noninteractive sudo apt-get install -y xorg-dev\n\n\n    - name: Configure CMake\n      # Configure CMake in a 'build' subdirectory. `CMAKE_BUILD_TYPE` is only required if you are using a single-configuration generator such as make.\n      # See https://cmake.org/cmake/help/latest/variable/CMAKE_BUILD_TYPE.html?highlight=cmake_build_type\n      run: >\n        cmake -B ${{ steps.strings.outputs.build-output-dir }}\n        -DCMAKE_CXX_COMPILER=${{ matrix.cpp_compiler }}\n        -DCMAKE_C_COMPILER=${{ matrix.c_compiler }}\n        -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}\n        -S ${{ github.workspace }}\n\n    - name: Build\n      # Build your program with the given configuration. Note that --config is needed because the default Windows generator is a multi-config generator (Visual Studio generator).\n      run: cmake --build ${{ steps.strings.outputs.build-output-dir }} --config ${{ matrix.build_type }}\n\n    - name: Test\n      working-directory: ${{ steps.strings.outputs.build-output-dir }}\n      # Execute tests defined by the CMake configuration. Note that --build-config is needed because the default Windows generator is a multi-config generator (Visual Studio generator).\n      # See https://cmake.org/cmake/help/latest/manual/ctest.1.html for more detail\n      run: ctest --build-config ${{ matrix.build_type }}\n",
+            "byteSize": 3892
+          }
+        },
+        {
+          "name": "odin-bindings-update.yml",
+          "type": "blob",
+          "oid": "11a6f3de028bdf1d2164304a96c0437988c30fbb",
+          "object": {
+            "text": "name: Odin Bindings Update\non:\n  push:\n    branches: [main]\njobs:\n  check_changes:\n    runs-on: ubuntu-latest\n    outputs:\n      changed: ${{ steps.check_clay.outputs.changed }}\n    steps:\n      - name: Checkout repo\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 2\n\n      - name: Check if clay.h changed\n        id: check_clay\n        run: |\n          if git diff --name-only HEAD^ HEAD | grep -Fx \"clay.h\"; then\n            echo \"changed=true\" >> $GITHUB_OUTPUT\n          else\n            echo \"changed=false\" >> $GITHUB_OUTPUT\n          fi\n\n  build:\n    needs: check_changes\n    if: needs.check_changes.outputs.changed == 'true'\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macos-latest]\n    steps:\n      - name: Checkout repo\n        uses: actions/checkout@v4\n\n      - name: Install clang (Linux)\n        if: runner.os == 'Linux'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y clang\n\n      - name: Build libs\n        run: |\n          mkdir -p build\n          mkdir -p artifacts\n          cp clay.h clay.c\n\n          COMMON_FLAGS=\"-DCLAY_IMPLEMENTATION -fno-ident -frandom-seed=clay\"\n\n          if [[ \"$(uname)\" == \"Linux\" ]]; then\n            mkdir -p artifacts/linux\n            mkdir -p artifacts/windows\n            mkdir -p artifacts/wasm\n\n            echo \"Building for Linux...\"\n            clang -c $COMMON_FLAGS -fPIC -ffreestanding -static -target x86_64-unknown-linux-gnu clay.c -o build/linux.o\n            ar rD artifacts/linux/clay.a build/linux.o\n\n            echo \"Building for Windows...\"\n            clang -c $COMMON_FLAGS -ffreestanding -target x86_64-pc-windows-msvc -fuse-ld=llvm-lib clay.c -o artifacts/windows/clay.lib\n\n            echo \"Building for WASM...\"\n            clang -c $COMMON_FLAGS -fPIC -target wasm32 -nostdlib -static clay.c -o artifacts/wasm/clay.o\n          elif [[ \"$(uname)\" == \"Darwin\" ]]; then\n            mkdir -p artifacts/macos\n            mkdir -p artifacts/macos-arm64\n            echo \"Building for macOS (x86_64)...\"\n            clang -c $COMMON_FLAGS -fPIC -target x86_64-apple-macos clay.c -o build/macos.o\n            libtool -static -o artifacts/macos/clay.a build/macos.o\n\n            echo \"Building for macOS (ARM64)...\"\n            clang -c $COMMON_FLAGS -fPIC -target arm64-apple-macos clay.c -o build/macos-arm64.o\n            libtool -static -o artifacts/macos-arm64/clay.a build/macos-arm64.o\n          fi\n          rm -f clay.c build/*.o\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: artifacts-${{ matrix.os }}\n          path: artifacts/\n\n  commit:\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repo\n        uses: actions/checkout@v4\n\n      - name: Download artifacts\n        uses: actions/download-artifact@v4\n\n      - name: Move artifacts\n        run: |\n          cp -r artifacts-ubuntu-latest/* bindings/odin/clay-odin/\n          cp -r artifacts-macos-latest/* bindings/odin/clay-odin/\n\n      - name: Commit/Push changes\n        run: |\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git add bindings/odin/clay-odin/\n          git commit -m \"[bindings/odin] Update Odin bindings\"\n          git push\n",
+            "byteSize": 3349
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.27)\nproject(clay)\n\nlist(APPEND CMAKE_MODULE_PATH \"${CMAKE_CURRENT_SOURCE_DIR}/cmake\")\n\noption(CLAY_INCLUDE_ALL_EXAMPLES \"Build all examples\" ON)\noption(CLAY_INCLUDE_DEMOS \"Build video demo and website\" OFF)\noption(CLAY_INCLUDE_CPP_EXAMPLE \"Build C++ example\" OFF)\noption(CLAY_INCLUDE_RAYLIB_EXAMPLES \"Build raylib examples\" OFF)\noption(CLAY_INCLUDE_SDL2_EXAMPLES \"Build SDL 2 examples\" OFF)\noption(CLAY_INCLUDE_SDL3_EXAMPLES \"Build SDL 3 examples\" OFF)\noption(CLAY_INCLUDE_WIN32_GDI_EXAMPLES \"Build Win32 GDI examples\" OFF)\noption(CLAY_INCLUDE_SOKOL_EXAMPLES \"Build Sokol examples\" OFF)\noption(CLAY_INCLUDE_PLAYDATE_EXAMPLES \"Build Playdate examples\" OFF)\n\nmessage(STATUS \"CLAY_INCLUDE_DEMOS: ${CLAY_INCLUDE_DEMOS}\")\n\nif(APPLE)\n  enable_language(OBJC)\nendif()\n\nif(CLAY_INCLUDE_ALL_EXAMPLES OR CLAY_INCLUDE_CPP_EXAMPLE)\n  add_subdirectory(\"examples/cpp-project-example\")\nendif()\nif(CLAY_INCLUDE_ALL_EXAMPLES OR CLAY_INCLUDE_DEMOS)\n  if(NOT MSVC)\n    add_subdirectory(\"examples/clay-official-website\")\n    add_subdirectory(\"examples/terminal-example\")\n  endif()\n  add_subdirectory(\"examples/introducing-clay-video-demo\")\nendif ()\n\nif(CLAY_INCLUDE_ALL_EXAMPLES OR CLAY_INCLUDE_RAYLIB_EXAMPLES)\n  add_subdirectory(\"examples/raylib-multi-context\")\n  add_subdirectory(\"examples/raylib-sidebar-scrolling-container\")\n  add_subdirectory(\"examples/raylib-transitions\")\nendif ()\nif(CLAY_INCLUDE_ALL_EXAMPLES OR CLAY_INCLUDE_SDL2_EXAMPLES)\n  add_subdirectory(\"examples/SDL2-video-demo\")\nendif ()\nif(NOT MSVC AND (CLAY_INCLUDE_ALL_EXAMPLES OR CLAY_INCLUDE_SDL3_EXAMPLES))\n    add_subdirectory(\"examples/SDL3-simple-demo\")\nendif()\nif(CLAY_INCLUDE_ALL_EXAMPLES OR CLAY_INCLUDE_SOKOL_EXAMPLES)\n  add_subdirectory(\"examples/sokol-video-demo\")\n  add_subdirectory(\"examples/sokol-corner-radius\")\nendif()\n\n# Playdate example not included in ALL because users need to install the playdate SDK first which requires a license agreement\nif(CLAY_INCLUDE_PLAYDATE_EXAMPLES)\n  add_subdirectory(\"examples/playdate-project-example\")\nendif()\n\nif(WIN32)   # Build only for Win or Wine\n    if(CLAY_INCLUDE_ALL_EXAMPLES OR CLAY_INCLUDE_WIN32_GDI_EXAMPLES)\n        add_subdirectory(\"examples/win32_gdi\")\n    endif()\nendif()\n\n#  add_subdirectory(\"examples/cairo-pdf-rendering\") Some issue with github actions populating cairo, disable for now\n\n#add_library(${PROJECT_NAME} INTERFACE)\n#target_include_directories(${PROJECT_NAME} INTERFACE .)\n",
+      "byteSize": 2439
+    }
+  }
+}

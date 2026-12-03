@@ -1,0 +1,141 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNTAzMDIzMw==",
+    "nameWithOwner": "OpenAMP/open-amp",
+    "url": "https://github.com/OpenAMP/open-amp",
+    "stargazerCount": 926,
+    "pushedAt": "2026-11-03T13:46:29Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "3cfbaa0b311a3486ce9ca5835f9bd56e12a64218",
+        "tree": {
+          "oid": "735a17b3607b27e8a86b1f417f96ac89b23e7178"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".checkpatch.conf",
+          "type": "blob",
+          "oid": "e16a8149623fe5a27e9bfacfac22ce8994bf0a21"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f060017d82facc3be2eac3ec66bafadfae54eb1c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3678ab7abdc3737376fe63eef931d638e401b8b8"
+        },
+        {
+          "name": ".gitlint",
+          "type": "blob",
+          "oid": "92d9e1b8db145a9bfe8c73c5de0066734faadbb0"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "477cf958e5199cdb3922a2349d650f9d852e0b94"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "94a2abc869a0181c0a0d4d1bffa5724424036185"
+        },
+        {
+          "name": "MAINTAINERS.md",
+          "type": "blob",
+          "oid": "2e5273299a0917cf9e4605a9786a11e9e88a03b9"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0810034471bb9b7c730f5175e32a9275f82186db"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "aee4be18718023d059be1285b5e849f539bcda99"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "b48fe7e4957aa0a095a34693abb9bd94ab0a19b9"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "6fb7d85fbda7e2c9cd5befcb0ad32e01271d31f7"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "3b716b8b585b5c6aba49e287338afc08eb2ae786"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "b4c42b69e17a5ba457d94983f9efd595fc3ff7b5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compliance.yml",
+          "type": "blob",
+          "oid": "c7d28ceccfa1f13800b89456ad561729eac70d2c",
+          "object": {
+            "text": "# SPDX-License-Identifier: BSD-3-Clause\n# Copyright (c) 2020 STMicroelectronics\n\nname: open-amp lib compliance checks\n\non:\n  pull_request:\n    branches: [ main ]\n\njobs:\n  checkpatch_review:\n    name: checkpatch review\n    runs-on: ubuntu-latest\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v4\n      with:\n        ref: ${{ github.event.pull_request.head.sha }}\n        fetch-depth: 0\n\n    - name: Detect changed files\n      id: changes\n      run: |\n        git fetch origin ${{ github.base_ref }} --depth=1\n\n        files=$(git diff --name-only origin/${{ github.base_ref }}...${{ github.event.pull_request.head.sha }})\n\n        echo \"Changed files:\"\n        printf '%s\\n' \"$files\"\n\n        files_spaced=$(echo \"$files\" | tr '\\n' ' ')\n        files_spaced=$(echo \"$files_spaced\" | sed 's/[[:space:]]*$//')\n\n        echo \"files=$files_spaced\" >> \"$GITHUB_OUTPUT\"\n\n    - name: Check if only ignored paths changed\n      id: skip\n      run: |\n        IGNORED_PATHS=(\"docs/\" \"scripts/\" \".github/\")\n\n        only_ignored=\"true\"\n\n        for f in ${{ steps.changes.outputs.files }}; do\n          echo \"Processing file: $f\"\n          is_ignored=\"false\"\n          for p in \"${IGNORED_PATHS[@]}\"; do\n            if [[ \"$f\" == \"$p\"* ]]; then\n              is_ignored=\"true\"\n              break\n            fi\n          done\n\n          if [[ \"$is_ignored\" == \"false\" ]]; then\n            only_ignored=\"false\"\n            break\n          fi\n        done\n\n        echo \"only_ignored=$only_ignored\" >> \"$GITHUB_OUTPUT\"\n\n    - name: Skip compliance if only ignored paths changed\n      if: steps.skip.outputs.only_ignored == 'true'\n      run: |\n        echo \"Only ignored paths changed; skipping compliance checks.\"\n        echo \"<testsuite name=\\\"compliance\\\" tests=\\\"0\\\" failures=\\\"0\\\"/>\" > compliance.xml\n\n    - name: Install python dependencies\n      if: steps.skip.outputs.only_ignored != 'true'\n      run: |\n        pip3 install setuptools\n        pip3 install python-magic junitparser gitlint codespell lxml\n\n    - name: Run Compliance Tests\n      if: steps.skip.outputs.only_ignored != 'true'\n      continue-on-error: true\n      id: compliance\n      env:\n        BASE_REF: ${{ github.base_ref }}\n      run: |\n        export PATH=$PATH:~/.local/bin\n        export PROJECT_BASE=$PWD\n        git config --global user.email \"you@example.com\"\n        git config --global user.name \"Your Name\"\n        git rebase origin/${BASE_REF}\n        git log  --pretty=oneline | head -n 10\n        ./scripts/ci/check_compliance.py --annotate -c origin/${BASE_REF}..\n\n    - name: upload-results\n      uses: actions/upload-artifact@main\n      continue-on-error: True\n      with:\n        name: compliance.xml\n        path: compliance.xml\n\n    - name: check-warns\n      if: steps.skip.outputs.only_ignored != 'true'\n      run: |\n        if [[ ! -s \"compliance.xml\" ]]; then\n          exit 1;\n        fi\n\n        files=($(./scripts/ci/check_compliance.py -l))\n        for file in \"${files[@]}\"; do\n          f=\"${file}.txt\"\n          if [[ -s $f ]]; then\n            errors=$(cat \"$f\")\n            errors=\"${errors//'%'/'%25'}\"\n            errors=\"${errors//$'\\n'/'%0A'}\"\n            errors=\"${errors//$'\\r'/'%0D'}\"\n            echo \"::error file=${f}::$errors\"\n            exit=1\n          fi\n        done\n\n        if [ \"${exit}\" == \"1\" ]; then\n          exit 1;\n        fi\n",
+            "byteSize": 3368
+          }
+        },
+        {
+          "name": "continuous-integration.yml",
+          "type": "blob",
+          "oid": "6fdc5605bc76de80459db46d089467fb18f71406",
+          "object": {
+            "text": "# SPDX-License-Identifier: BSD-3-Clause\n# Copyright (c) 2020 STMicroelectronics\n\nname: open-amp lib Continuous Integration\n\non:\n  push:\n    branches: [ main ]\n    paths-ignore:\n      - docs/**\n      - cmake/**\n      - scripts/**\n  pull_request:\n    branches: [ main ]\n    paths-ignore:\n      - docs/**\n      - cmake/**\n      - scripts/**\n\n  # Allows you to run this workflow manually from the Actions tab or gh API\n  workflow_dispatch:\n\njobs:\n  platform_builds:\n    name: check builds on different platforms\n    runs-on: ubuntu-latest\n    steps:\n    - name: Checkout open-amp\n      uses: actions/checkout@v4\n      with:\n        path: open-amp\n    - name: Checkout libmetal\n      uses: actions/checkout@v4\n      with:\n        repository: OpenAMP/libmetal\n        path: libmetal\n    - name: Checkout openamp-system-reference\n      uses: actions/checkout@v4\n      with:\n        repository: OpenAMP/openamp-system-reference\n        path: openamp-system-reference\n    - name: build for Linux\n      id: build_linux\n      uses: ./open-amp/.github/actions/build_ci\n      with:\n        target: linux\n    - name: build for generic arm\n      id: build_generic\n      uses: ./open-amp/.github/actions/build_ci\n      with:\n        target: generic\n\n  # Break the zephyr builds into their own job as the common runner was\n  # running out of space when runs were together\n  # Also, as the longest running jobs, this allows them to run in ||\n  zephyr_build_known_good_version:\n    name: Zephyr build with a version that is known to work\n    runs-on: ubuntu-latest\n    steps:\n    - name: Free Disk Space (Ubuntu)\n      uses: jlumbroso/free-disk-space@main\n      with:\n        # this might remove tools that are actually needed,\n        # if set to \"true\" but frees about 6 GB\n        tool-cache: false\n        android: true\n        dotnet: true\n        haskell: true\n        large-packages: true\n        docker-images: true\n        swap-storage: true\n    - name: Checkout open-amp\n      uses: actions/checkout@v4\n      with:\n        path: open-amp\n    - name: Checkout libmetal\n      uses: actions/checkout@v4\n      with:\n        repository: OpenAMP/libmetal\n        path: libmetal\n    - name: Checkout openamp-system-reference\n      uses: actions/checkout@v4\n      with:\n        repository: OpenAMP/openamp-system-reference\n        path: openamp-system-reference\n    - name: build for Zephyr (Known Good)\n      id: build_Zephyr\n      uses: ./open-amp/.github/actions/build_ci\n      with:\n        target: zephyr\n",
+            "byteSize": 2493
+          }
+        },
+        {
+          "name": "heathcheck.yml",
+          "type": "blob",
+          "oid": "5b48de225fec095405224d9d49532a258a007d4c",
+          "object": {
+            "text": "# SPDX-License-Identifier: BSD-3-Clause\n# Copyright (c) 2024 Linaro Limited.\n\n# The focus of this flow is to check for external changes that will effect\n# the project.  Even if no code changes are happening, changes in external\n# distros or projects can invalidate our work and this flow lets us know\n\nname: open-amp Heath Check\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n    paths-ignore:\n      - docs/**\n\n  # Allows you to run this workflow manually from the Actions tab or gh API\n  workflow_dispatch:\n\n  # run weekly on Sunday at 5:10 AM UTC (9:10 PM US western)\n  schedule:\n    - cron:  '10 5 * * 0'\n\njobs:\n  zephyr_build_main:\n    name: 'Zephyr build from latest on main'\n    runs-on: ubuntu-latest\n    steps:\n    - name: Free Disk Space (Ubuntu)\n      uses: jlumbroso/free-disk-space@main\n      with:\n        # this might remove tools that are actually needed,\n        # if set to \"true\" but frees about 6 GB\n        tool-cache: false\n        android: true\n        dotnet: true\n        haskell: true\n        large-packages: true\n        docker-images: true\n        swap-storage: true\n    - name: Checkout open-amp\n      uses: actions/checkout@v4\n      with:\n        path: open-amp\n    - name: Checkout libmetal\n      uses: actions/checkout@v4\n      with:\n        repository: OpenAMP/libmetal\n        path: libmetal\n    - name: Checkout openamp-system-reference\n      uses: actions/checkout@v4\n      with:\n        repository: OpenAMP/openamp-system-reference\n        path: openamp-system-reference\n    - name: Zephyr Latest\n      id: build_Zephyr_latest\n      uses: ./open-amp/.github/actions/build_ci\n      with:\n        target: zephyr-latest\n",
+            "byteSize": 1681
+          }
+        },
+        {
+          "name": "stales.yml",
+          "type": "blob",
+          "oid": "401e51440bfe0ca85aea08caae030218383ed4c7",
+          "object": {
+            "text": "name: 'Stale issues and pull requests with no recent activity'\non:\n  schedule:\n  - cron: \"15 00 * * *\"\n\npermissions:\n  issues: write\n  pull-requests: write\n\njobs:\n  stale:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/stale@v4.1.0\n      with:\n        repo-token: ${{ secrets.GITHUB_TOKEN }}\n        stale-issue-message: 'This issue has been marked as a stale issue because it has been open (more than) 45 days with no activity.'\n        stale-pr-message: 'This pull request has been marked as a stale pull request because it has been open (more than) 45 days with no activity.'\n        stale-issue-label: Stale\n        stale-pr-label: Stale\n        exempt-issue-labels: bug,enhancement\n        exempt-pr-labels: bug,enhancement\n        days-before-stale: 45\n        remove-stale-when-updated: true\n        remove-issue-stale-when-updated: true\n        remove-pr-stale-when-updated: true\n        days-before-close: -1",
+            "byteSize": 928
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required (VERSION 3.16)\n\nset (OPENAMP_ROOT_DIR \"${CMAKE_CURRENT_SOURCE_DIR}\")\nset (OPENAMP_BIN_ROOT \"${CMAKE_CURRENT_BINARY_DIR}\")\n\nlist (APPEND CMAKE_MODULE_PATH\n  \"${CMAKE_CURRENT_SOURCE_DIR}/cmake\"\n  \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules\"\n  \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/platforms\")\n\ninclude (syscheck)\nproject (open_amp C)\n\ninclude (CheckIncludeFiles)\ninclude (CheckCSourceCompiles)\ninclude (collect)\ninclude (options)\ninclude (depends)\nenable_testing ()\n\n\nif (WITH_OBSOLETE)\n  add_subdirectory (obsolete)\nendif (WITH_OBSOLETE)\n\nadd_subdirectory (lib)\n\nif (WITH_DOC)\n  add_subdirectory (doc)\nendif (WITH_DOC)\n",
+      "byteSize": 637
+    }
+  }
+}

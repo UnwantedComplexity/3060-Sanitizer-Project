@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzOTg2ODM0OQ==",
+    "nameWithOwner": "TurboVNC/turbovnc",
+    "url": "https://github.com/TurboVNC/turbovnc",
+    "stargazerCount": 1048,
+    "pushedAt": "2026-11-11T23:59:40Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d10bf9671115b36048a96118ba42e86e4c50e0b3",
+        "tree": {
+          "oid": "3d29499a2accec1e0a4061c7f44a5cefda793e4f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "76743df49737e57a608384793e4018d8f05e5e28"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6cf3eb067dd7e71a7b8740cfa3e01c4d418c2f11"
+        },
+        {
+          "name": "BUILDING.md",
+          "type": "blob",
+          "oid": "b934a299e87964f8491439a1226dc6c4510ffbc3"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "41010dc69e2c5df462a454ebb2f49d0fbfb83a5b"
+        },
+        {
+          "name": "ChangeLog.md",
+          "type": "blob",
+          "oid": "21addea914a3113c4473fc3b70bef66e0b9858ad"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "dcf4978b17d8717e13700e4d78f8ab52fe20cf81"
+        },
+        {
+          "name": "cmakescripts",
+          "type": "tree",
+          "oid": "fb2656e5035b82d35e979a7053410779d2a62eae"
+        },
+        {
+          "name": "common",
+          "type": "tree",
+          "oid": "af18d5c54fe77fccd2c1c9f18f6a94445f96303c"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "8659453ebd4a2bdf9796790966628966add6bba0"
+        },
+        {
+          "name": "java",
+          "type": "tree",
+          "oid": "bff3232b966fa291dc4c4e00cdc2117127cb569c"
+        },
+        {
+          "name": "release",
+          "type": "tree",
+          "oid": "e6c67629504bd63d19e19f25301f75c3ff572076"
+        },
+        {
+          "name": "unix",
+          "type": "tree",
+          "oid": "9249d45b607484a61c7612ed13519cf56b94484c"
+        },
+        {
+          "name": "win",
+          "type": "tree",
+          "oid": "43a0f60cb5bc64a7d0d4df7987cb6fba8cc441dc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "9f63fbd500df63153ae2e2e7f415a3971d51e5a8",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\nenv:\n  LJT_VERSION: 3.2.1\n  LJT_GPG_KEY: https://raw.githubusercontent.com/libjpeg-turbo/repo/main/LJT-GPG-KEY\n\njobs:\n  linux:\n    if: ${{!contains(github.ref, 'refs/tags/')}}\n    runs-on: ubuntu-latest\n    steps:\n      - name: Set global environment variables\n        run: |\n          echo \"BRANCH=${GITHUB_BASE_REF:-${GITHUB_REF#refs/heads/}}\" >$GITHUB_ENV\n          echo \"LJT_URL=https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/$LJT_VERSION\" >>$GITHUB_ENV\n      - name: Check out code\n        uses: actions/checkout@v4\n      - name: Set up build\n        run: |\n          mkdir -p $HOME/src/vnc.nightly\n          docker pull dcommander/buildvnc:$BRANCH\n          git clone --depth=1 https://github.com/turbovnc/buildscripts.git -b $BRANCH $HOME/src/buildscripts\n          mkdir $HOME/libjpeg-turbo-rpm\n          pushd $HOME/libjpeg-turbo-rpm\n          wget --no-check-certificate $LJT_URL/libjpeg-turbo-official-$LJT_VERSION.x86_64.rpm $LJT_URL/libjpeg-turbo-official-$LJT_VERSION.aarch64.rpm\n          popd\n          mkdir $HOME/rpmkeys\n          wget --no-check-certificate \"$LJT_GPG_KEY\" -O $HOME/rpmkeys/LJT-GPG-KEY\n          wget --no-check-certificate http://www.virtualgl.org/key/VGLPR-GPG-KEY -O $HOME/rpmkeys/VGLPR-GPG-KEY\n      - name: Configure GPG signing\n        if: ${{github.event_name != 'pull_request'}}\n        run: |\n          sudo apt update\n          sudo apt install -y gnupg1\n          printf \"${{secrets.GPG_KEY}}\" | base64 --decode | gpg1 --batch --import -\n          chmod 600 $HOME/.gnupg/gpg.conf\n          echo \"GPG_KEY_NAME=\\\"${{secrets.GPG_KEY_NAME}}\\\"\" >$HOME/src/buildscripts/gpgsign\n          echo \"GPG_KEY_ID=${{secrets.GPG_KEY_ID}}\" >>$HOME/src/buildscripts/gpgsign\n          echo \"GPG_KEY_PASS=${{secrets.GPG_KEY_PASS}}\" >>$HOME/src/buildscripts/gpgsign\n      - name: Cache OpenJDK\n        uses: actions/cache@v4\n        with:\n          path: ~/.openjdk\n          key: openjdk-${{github.job}}-${{env.BRANCH}}\n      - name: Build\n        run: |\n          mkdir -p $HOME/.openjdk\n          docker run -v $HOME/src/vnc.nightly:/root/src/vnc.nightly -v $HOME/src/buildscripts:/root/src/buildscripts -v $GITHUB_WORKSPACE:/root/src/turbovnc -v $HOME/.gnupg:/root/.gnupg -v $HOME/libjpeg-turbo-rpm:/rpms -v $HOME/rpmkeys:/rpmkeys -v $HOME/.openjdk:/root/.openjdk -t dcommander/buildvnc:$BRANCH bash -c \"rpm --import /rpmkeys/LJT-GPG-KEY && rpm -K /rpms/*.rpm && rpm -i /rpms/*86*.rpm && pushd /opt/arm64 && rpm2cpio /rpms/*aarch64*.rpm | cpio -id && popd && rpm --import /rpmkeys/VGLPR-GPG-KEY && ~/src/buildscripts/buildvnc -d /root/src/turbovnc -v\"\n          sudo chown -R runner:runner $HOME/src/vnc.nightly\n          mv $HOME/src/vnc.nightly/latest/log-${{github.job}}.txt $HOME/src/vnc.nightly/latest/files/\n      - name: Configure AWS\n        if: ${{github.event_name != 'pull_request'}}\n        uses: aws-actions/configure-aws-credentials@v4\n        with:\n          aws-access-key-id: ${{secrets.AWS_ACCESS_KEY_ID}}\n          aws-secret-access-key: ${{secrets.AWS_SECRET_ACCESS_KEY}}\n          aws-region: ${{secrets.AWS_REGION}}\n      - name: Deploy\n        if: ${{github.event_name != 'pull_request'}}\n        run: |\n          aws s3 sync --acl public-read --delete $HOME/src/vnc.nightly/latest/files/ s3://turbovnc-pr/${{env.BRANCH}}/${{github.job}}/\n  linux-non-default-options:\n    if: ${{!contains(github.ref, 'refs/tags/')}}\n    runs-on: ubuntu-latest\n    steps:\n      - name: Set global environment variables\n        run: |\n          echo \"BRANCH=${GITHUB_BASE_REF:-${GITHUB_REF#refs/heads/}}\" >$GITHUB_ENV\n          echo \"LJT_URL=https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/$LJT_VERSION\" >>$GITHUB_ENV\n          echo \"JAVA_HOME=$JAVA_HOME_17_X64\" >>$GITHUB_ENV\n      - name: Check out code\n        uses: actions/checkout@v4\n      - name: Set up build\n        run: |\n          sudo apt update\n          sudo apt install -y libxi-dev xserver-xorg-dev\n          sudo update-java-alternatives --set $JAVA_HOME_17_X64\n          mkdir $HOME/libjpeg-turbo-deb\n          pushd $HOME/libjpeg-turbo-deb\n          wget --no-check-certificate $LJT_URL/libjpeg-turbo-official_$LJT_VERSION\\_amd64.deb $LJT_URL/libjpeg-turbo-official32_$LJT_VERSION\\_amd64.deb\n          sudo dpkg -i *.deb\n          rm *.deb\n          popd\n          rmdir $HOME/libjpeg-turbo-deb\n      - name: Build\n        run: |\n          mkdir build\n          pushd build\n          cmake -G\"Ninja\" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DTVNC_DRI3=0 -DTVNC_USEPAM=0 -DTVNC_USETLS=0 -DCMAKE_C_FLAGS=\"--std=gnu99 -Wall -Werror -Wextra -Wdouble-promotion -Wformat=2 -Wformat-overflow=2 -Wformat-signedness -Wmissing-include-dirs -Wshift-overflow=2 -Wswitch-bool -Wno-unused-parameter -Wuninitialized -Wstrict-overflow=2 -Wstringop-overflow=4 -Wstringop-truncation -Wduplicated-cond -Wdeclaration-after-statement -Wshadow -Wunsafe-loop-optimizations -Wcast-align -Wno-cast-function-type -Wno-clobbered -Wjump-misses-init -Wno-sign-compare -Waggregate-return -Wstrict-prototypes -Wold-style-definition -Wmissing-prototypes -Wmissing-declarations -Wno-missing-field-initializers -Wpacked -Wredundant-decls -Wnested-externs -Winline --param max-inline-insns-single=1000 -Wdisabled-optimization -Wno-overlength-strings\" ..\n          ninja\n          popd\n  macos:\n    if: ${{!contains(github.ref, 'refs/tags/')}}\n    runs-on: macos-15\n    steps:\n      - name: Set global environment variables\n        run: |\n          echo \"BRANCH=${GITHUB_BASE_REF:-${GITHUB_REF#refs/heads/}}\" >$GITHUB_ENV\n          echo \"LJT_URL=https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/$LJT_VERSION\" >>$GITHUB_ENV\n      - name: Check out code\n        uses: actions/checkout@v4\n      - name: Set up build\n        run: |\n          brew install md5sha1sum\n          mkdir -p $HOME/src/vnc.nightly\n          git clone --depth=1 https://github.com/turbovnc/buildscripts.git -b $BRANCH $HOME/src/buildscripts\n          mkdir $HOME/libjpeg-turbo-dmg\n          pushd $HOME/libjpeg-turbo-dmg\n          wget --no-check-certificate $LJT_URL/libjpeg-turbo-$LJT_VERSION.dmg\n          hdid libjpeg-turbo-$LJT_VERSION.dmg\n          sudo installer -pkg /Volumes/libjpeg-turbo-$LJT_VERSION/libjpeg-turbo.pkg -target /\n          hdiutil detach /Volumes/libjpeg-turbo-$LJT_VERSION\n          rm *.dmg\n          popd\n          rmdir $HOME/libjpeg-turbo-dmg\n      - name: Configure GPG signing\n        if: ${{github.event_name != 'pull_request'}}\n        run: |\n          printf \"${{secrets.GPG_KEY}}\" | base64 --decode | gpg --batch --import -\n          echo \"GPG_KEY_NAME=\\\"${{secrets.GPG_KEY_NAME}}\\\"\" >$HOME/src/buildscripts/gpgsign\n          echo \"GPG_KEY_ID=${{secrets.GPG_KEY_ID}}\" >>$HOME/src/buildscripts/gpgsign\n          echo \"GPG_KEY_PASS=${{secrets.GPG_KEY_PASS}}\" >>$HOME/src/buildscripts/gpgsign\n      - name: Cache OpenJDK\n        uses: actions/cache@v4\n        with:\n          path: ~/.openjdk\n          key: openjdk-${{github.job}}-${{env.BRANCH}}\n      - name: Build\n        run: |\n          $HOME/src/buildscripts/buildvnc -d $GITHUB_WORKSPACE -v\n          mv $HOME/src/vnc.nightly/latest/log-${{github.job}}.txt $HOME/src/vnc.nightly/latest/files/\n      - name: Configure AWS\n        if: ${{github.event_name != 'pull_request'}}\n        uses: aws-actions/configure-aws-credentials@v4\n        with:\n          aws-access-key-id: ${{secrets.AWS_ACCESS_KEY_ID}}\n          aws-secret-access-key: ${{secrets.AWS_SECRET_ACCESS_KEY}}\n          aws-region: ${{secrets.AWS_REGION}}\n      - name: Deploy\n        if: ${{github.event_name != 'pull_request'}}\n        run: |\n          aws s3 sync --acl public-read --delete $HOME/src/vnc.nightly/latest/files/ s3://turbovnc-pr/${{env.BRANCH}}/${{github.job}}/\n  windows:\n    runs-on: windows-2025\n    steps:\n      - name: Check out code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      - name: Set global environment variables\n        shell: bash\n        run: |\n          if [[ $GITHUB_REF == refs/tags/* ]]; then\n            RAWBRANCH=$(git branch -r --contains $GITHUB_REF)\n            echo \"BRANCH=${RAWBRANCH##*/}\" >$GITHUB_ENV\n          else\n            echo \"BRANCH=${GITHUB_BASE_REF:-${GITHUB_REF#refs/heads/}}\" >$GITHUB_ENV\n          fi\n          echo \"LJT_URL=https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/$LJT_VERSION\" >>$GITHUB_ENV\n      - name: Cache installers\n        uses: actions/cache@v4\n        with:\n          path: c:/installers\n          key: installers-${{github.job}}-${{env.BRANCH}}\n      - name: Cache OpenJDK\n        uses: actions/cache@v4\n        with:\n          path: ~/.openjdk\n          key: openjdk-${{github.job}}-${{env.BRANCH}}\n      - name: Set up build\n        shell: bash\n        run: |\n          set -x\n          choco install -y InnoSetup\n          mkdir -p c:/installers\n          if [ ! -f c:/installers/libjpeg-turbo-$LJT_VERSION-vc-x64.exe ]; then\n            curl -fSL -o c:/installers/libjpeg-turbo-$LJT_VERSION-vc-x64.exe $LJT_URL/libjpeg-turbo-$LJT_VERSION-vc-x64.exe\n          fi\n          c:/installers/libjpeg-turbo-$LJT_VERSION-vc-x64.exe //S\n          if [ ! -f c:/installers/libjpeg-turbo-$LJT_VERSION-vc-arm64.exe ]; then\n            curl -fSL -o c:/installers/libjpeg-turbo-$LJT_VERSION-vc-arm64.exe $LJT_URL/libjpeg-turbo-$LJT_VERSION-vc-arm64.exe\n          fi\n          7z x c:/installers/libjpeg-turbo-$LJT_VERSION-vc-arm64.exe -o\"c:/libjpeg-turbo-arm64\"\n          git clone --depth=1 https://github.com/nathan818fr/vcvars-bash.git c:/vcvars-bash\n          git clone --depth=1 https://github.com/TurboVNC/buildscripts.git -b $BRANCH c:/buildscripts\n          mkdir /opt\n      - name: Configure GPG signing\n        if: ${{github.event_name != 'pull_request'}}\n        shell: bash\n        run: |\n          printf \"${{secrets.GPG_KEY}}\" | base64 --decode | gpg --batch --import -\n          echo \"GPG_KEY_NAME=\\\"${{secrets.GPG_KEY_NAME}}\\\"\" >c:/buildscripts/gpgsign\n          echo \"GPG_KEY_ID=${{secrets.GPG_KEY_ID}}\" >>c:/buildscripts/gpgsign\n          echo \"GPG_KEY_PASS=${{secrets.GPG_KEY_PASS}}\" >>c:/buildscripts/gpgsign\n      - name: Build\n        shell: bash\n        run: |\n          export VSINSTALLDIR='C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\'\n          eval \"$(c:/vcvars-bash/vcvarsall.sh amd64)\"\n          export PATH=\"$PATH:/c/Program Files (x86)/Inno Setup 6/:/c/msys64/usr/bin/\"\n          echo INCLUDE=$INCLUDE\n          echo LIB=$LIB\n          echo PATH=$PATH\n          c:/buildscripts/buildvnc -d $GITHUB_WORKSPACE -b /c/vnc.nightly -v\n          mv /c/vnc.nightly/log-${{github.job}}.txt /c/vnc.nightly/files/\n      - name: Configure AWS\n        if: ${{github.event_name != 'pull_request' && !contains(github.ref, 'refs/tags/')}}\n        uses: aws-actions/configure-aws-credentials@v4\n        with:\n          aws-access-key-id: ${{secrets.AWS_ACCESS_KEY_ID}}\n          aws-secret-access-key: ${{secrets.AWS_SECRET_ACCESS_KEY}}\n          aws-region: ${{secrets.AWS_REGION}}\n      - name: Deploy\n        if: ${{github.event_name != 'pull_request' && !contains(github.ref, 'refs/tags/')}}\n        shell: bash\n        run: |\n          aws s3 sync --acl public-read --delete c:/vnc.nightly/files s3://turbovnc-pr/${{env.BRANCH}}/${{github.job}}/\n      - name: Upload unsigned artifact\n        if: ${{github.event_name == 'push' && contains(github.ref, 'refs/tags/')}}\n        id: upload-unsigned-artifact\n        uses: actions/upload-artifact@v4\n        with:\n          path: c:/vnc.nightly/files/TurboVNC-*.exe\n      - name: Sign artifact\n        if: ${{github.event_name == 'push' && contains(github.ref, 'refs/tags/')}}\n        uses: signpath/github-action-submit-signing-request@v1.1\n        with:\n          api-token: ${{secrets.SIGNPATH_API_TOKEN}}\n          organization-id: 616cafe1-280b-4605-ab3b-da1345d91f61\n          project-slug: turbovnc\n          signing-policy-slug: release-signing\n          github-artifact-id: ${{steps.upload-unsigned-artifact.outputs.artifact-id}}\n          wait-for-completion: true\n",
+            "byteSize": 12071
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "###############################################################################\n# SETUP\n###############################################################################\n\ncmake_minimum_required(VERSION 3.16...3.28)\n\nproject(TurboVNC NONE)\nstring(TOLOWER ${CMAKE_PROJECT_NAME} CMAKE_PROJECT_NAME_LC)\nset(VERSION 3.3.2)\nset(DOCVERSION 3.3.2)\nset(COPYRIGHT_YEAR \"1999-2026\")\nset(COPYRIGHT \"The VirtualGL Project and many others (see README.md)\")\nset(URLTEXT \"Visit http://www.TurboVNC.org for more information on TurboVNC\")\n\nmacro(boolean_number var)\n\tif(${var})\n\t\tset(${var} 1 ${ARGN})\n\telse()\n\t\tset(${var} 0 ${ARGN})\n\tendif()\nendmacro()\n\nmacro(report_option var desc)\n\tif(${var})\n\t\tmessage(STATUS \"${desc} enabled (${var} = ${${var}})\")\n\telse()\n\t\tmessage(STATUS \"${desc} disabled (${var} = ${${var}})\")\n\tendif()\nendmacro()\n\nset(DEFAULT_TVNC_BUILDVIEWER 1)\noption(TVNC_BUILDVIEWER \"Build TurboVNC Viewer\"\n\t${DEFAULT_TVNC_BUILDVIEWER})\nboolean_number(TVNC_BUILDVIEWER)\nreport_option(TVNC_BUILDVIEWER \"TurboVNC Viewer\")\n\nset(DEFAULT_TVNC_BUILDSERVER 0)\nif(UNIX AND NOT APPLE AND NOT CYGWIN AND\n\tNOT CMAKE_SYSTEM_NAME STREQUAL \"SunOS\")\n\tset(DEFAULT_TVNC_BUILDSERVER 1)\nendif()\noption(TVNC_BUILDSERVER \"Build TurboVNC server components\"\n\t${DEFAULT_TVNC_BUILDSERVER})\nboolean_number(TVNC_BUILDSERVER)\nreport_option(TVNC_BUILDSERVER \"TurboVNC Server\")\n\nif(NOT TVNC_BUILDVIEWER AND NOT TVNC_BUILDSERVER)\n\tmessage(FATAL_ERROR \"Either TVNC_BUILDVIEWER or TVNC_BUILDSERVER must be enabled.\")\nendif()\n\nenable_language(C)\n\nif(NOT CMAKE_BUILD_TYPE)\n\tset(CMAKE_BUILD_TYPE Release)\nendif()\n\nmessage(STATUS \"CMAKE_BUILD_TYPE = ${CMAKE_BUILD_TYPE}\")\n\nfunction(disable_compiler_warnings)\n\tif(CMAKE_COMPILER_IS_GNUCC OR CMAKE_C_COMPILER_ID STREQUAL \"Clang\")\n\t\tset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -w\" PARENT_SCOPE)\n\tendif()\n\tif(CMAKE_C_COMPILER_ID MATCHES SunPro)\n\t\tset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -erroff\" PARENT_SCOPE)\n\tendif()\nendfunction()\n\nset(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)\nset(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)\nset(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)\n\nstring(TIMESTAMP DEFAULT_BUILD \"%Y%m%d\")\nset(BUILD ${DEFAULT_BUILD} CACHE STRING \"Build string (default: ${DEFAULT_BUILD})\")\n\nmessage(STATUS \"VERSION = ${VERSION}, BUILD = ${BUILD}\")\n\nif(UNIX)\n\tset(CMAKE_INSTALL_DEFAULT_PREFIX /opt/${CMAKE_PROJECT_NAME})\n\tif(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)\n\t\tset(CMAKE_INSTALL_PREFIX \"${CMAKE_INSTALL_DEFAULT_PREFIX}\" CACHE PATH\n\t\t\t\"Directory into which to install ${CMAKE_PROJECT_NAME} (default: ${CMAKE_INSTALL_DEFAULT_PREFIX})\"\n\t\t\tFORCE)\n\tendif()\nendif()\nmessage(STATUS \"CMAKE_INSTALL_PREFIX = ${CMAKE_INSTALL_PREFIX}\")\n\n# When the prefix is /opt/${CMAKE_PROJECT_NAME}, we assume that an \"official\"\n# build is being created, and thus we install things into specific locations.\n\nif((UNIX AND CMAKE_INSTALL_PREFIX STREQUAL \"${CMAKE_INSTALL_DEFAULT_PREFIX}\")\n\tOR WIN32)\n\tset(CMAKE_INSTALL_DEFAULT_DATAROOTDIR \"\")\n\tset(CMAKE_INSTALL_DEFAULT_DOCDIR \"<CMAKE_INSTALL_DATAROOTDIR>/doc\")\n\tset(CMAKE_INSTALL_DEFAULT_SYSCONFDIR \"${CMAKE_INSTALL_PREFIX}/etc\")\nendif()\nif(WIN32)\n\tset(CMAKE_INSTALL_DEFAULT_BINDIR \".\")\nendif()\n\ninclude(cmakescripts/GNUInstallDirs.cmake)\n\nmacro(report_directory var)\n\tif(CMAKE_INSTALL_${var} STREQUAL CMAKE_INSTALL_FULL_${var})\n\t\tmessage(STATUS \"CMAKE_INSTALL_${var} = ${CMAKE_INSTALL_${var}}\")\n\telse()\n\t\tmessage(STATUS \"CMAKE_INSTALL_${var} = ${CMAKE_INSTALL_${var}} (${CMAKE_INSTALL_FULL_${var}})\")\n\tendif()\n\tmark_as_advanced(CLEAR CMAKE_INSTALL_${var})\nendmacro()\n\nset(DIRLIST \"BINDIR;DATAROOTDIR;DATADIR;DOCDIR\")\nif(UNIX)\n\tlist(APPEND DIRLIST \"MANDIR\")\n\tif(TVNC_BUILDSERVER)\n\t\tlist(APPEND DIRLIST \"SYSCONFDIR\")\n\tendif()\nendif()\nforeach(dir ${DIRLIST})\n\treport_directory(${dir})\nendforeach()\n\n# Detect CPU type and word size\nmath(EXPR BITS \"${CMAKE_SIZEOF_VOID_P} * 8\")\nstring(TOLOWER ${CMAKE_SYSTEM_PROCESSOR} CMAKE_SYSTEM_PROCESSOR_LC)\nset(COUNT 1)\nforeach(ARCH ${CMAKE_OSX_ARCHITECTURES})\n\tif(COUNT GREATER 1)\n\t\tmessage(FATAL_ERROR \"TurboVNC contains JNI code, so it cannot be built with multiple values in CMAKE_OSX_ARCHITECTURES.\")\n\tendif()\n\tmath(EXPR COUNT \"${COUNT}+1\")\nendforeach()\nif(CMAKE_SYSTEM_PROCESSOR_LC MATCHES \"x86_64\" OR\n\tCMAKE_SYSTEM_PROCESSOR_LC MATCHES \"amd64\" OR\n\tCMAKE_SYSTEM_PROCESSOR_LC MATCHES \"i[0-9]86\" OR\n\tCMAKE_SYSTEM_PROCESSOR_LC MATCHES \"x86\" OR\n\tCMAKE_SYSTEM_PROCESSOR_LC MATCHES \"ia32\")\n\tif(BITS EQUAL 64)\n\t\tset(CPU_TYPE x86_64)\n\telse()\n\t\tset(CPU_TYPE i386)\n\tendif()\n\tif(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL ${CPU_TYPE})\n\t\tset(CMAKE_SYSTEM_PROCESSOR ${CPU_TYPE})\n\tendif()\nelseif(CMAKE_SYSTEM_PROCESSOR_LC STREQUAL \"aarch64\" OR\n\tCMAKE_SYSTEM_PROCESSOR_LC MATCHES \"^arm\")\n\tif(BITS EQUAL 64)\n\t\tset(CPU_TYPE arm64)\n\telse()\n\t\tset(CPU_TYPE arm)\n\tendif()\nelseif(CMAKE_SYSTEM_PROCESSOR STREQUAL \"ppc64\" AND BITS EQUAL 32)\n\tset(CPU_TYPE ppc)\n\tset(CMAKE_SYSTEM_PROCESSOR ${CPU_TYPE})\nelse()\n\tset(CPU_TYPE ${CMAKE_SYSTEM_PROCESSOR_LC})\nendif()\nif(CMAKE_OSX_ARCHITECTURES MATCHES \"x86_64\" OR\n\tCMAKE_OSX_ARCHITECTURES MATCHES \"arm64\" OR\n\tCMAKE_OSX_ARCHITECTURES MATCHES \"i386\" OR\n\tCMAKE_OSX_ARCHITECTURES MATCHES \"ppc\")\n\tset(CPU_TYPE ${CMAKE_OSX_ARCHITECTURES})\nendif()\nmessage(STATUS \"${BITS}-bit build (${CPU_TYPE})\")\ninclude(cmakescripts/FindTurboJPEG.cmake)\n\n\n###############################################################################\n# BUILD\n###############################################################################\n\nif(TVNC_BUILDVIEWER)\n\tadd_subdirectory(java)\nendif()\nif(WIN32 AND TVNC_BUILDVIEWER)\n\tadd_subdirectory(win)\nendif()\nif(UNIX)\n\tadd_subdirectory(unix)\nendif()\nadd_subdirectory(doc)\n\n\n###############################################################################\n# INSTALLATION AND PACKAGING\n###############################################################################\n\ninclude(cmakescripts/BuildPackages.cmake)\n\nconfigure_file(\"${CMAKE_SOURCE_DIR}/cmakescripts/cmake_uninstall.cmake.in\"\n\t\"cmake_uninstall.cmake\" IMMEDIATE @ONLY)\n\nadd_custom_target(uninstall COMMAND ${CMAKE_COMMAND} -P cmake_uninstall.cmake)\n\nif(CMAKE_INSTALL_PREFIX STREQUAL \"${CMAKE_INSTALL_DEFAULT_PREFIX}\" OR WIN32)\n\tinstall(FILES README.md DESTINATION .)\nelse()\n\tinstall(FILES README.md DESTINATION ${CMAKE_INSTALL_FULL_DOCDIR})\nendif()\n",
+      "byteSize": 6241
+    }
+  }
+}

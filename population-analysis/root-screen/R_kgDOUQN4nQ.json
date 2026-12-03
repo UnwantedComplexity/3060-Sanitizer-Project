@@ -1,0 +1,150 @@
+{
+  "repository": {
+    "id": "R_kgDOUQN4nQ",
+    "nameWithOwner": "chrissotraidis/projectreach",
+    "url": "https://github.com/chrissotraidis/projectreach",
+    "stargazerCount": 135,
+    "pushedAt": "2026-11-09T00:31:53Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d7fd9688d55931dafa3fd511b1051c08e350fcfa",
+        "tree": {
+          "oid": "5056271c31d47889a8e9d0fb2636538015d13245"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ba8e77b76a795eec73903751986f371a96a5782a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "20cc40931edca61c2aca02476934b38d1e41bf74"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "62ee44879d4b00dc0ae310c0d765b0aea7973eec"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "1b7aa1b047a0d979df055393a02b3d799522e8f7"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "022378ea6fa010a7954e07decdade2de2b4a8fdf"
+        },
+        {
+          "name": "dependencies.lock.json",
+          "type": "blob",
+          "oid": "1274b9d57f737421ab50d09340d910cfd1f3d71c"
+        },
+        {
+          "name": "design-qa.md",
+          "type": "blob",
+          "oid": "023d0c7f3121f2a78570fcc05f96234c812e79db"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "c9d0d696964dd49eeffa89c13537842d36ff7c06"
+        },
+        {
+          "name": "padmint.json",
+          "type": "blob",
+          "oid": "a67c3dcf77db0a4120572fbc66db758d0fd92b33"
+        },
+        {
+          "name": "port",
+          "type": "tree",
+          "oid": "8bf899b9e29e3a46ac5a41f1251429ba9b446e0b"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "fae02b2660768cf47f3d865c061d023f01d1ce36"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "2c8c98ed44e898487f0a535067b5ebd71b99975c"
+        },
+        {
+          "name": "toolchains.lock.json",
+          "type": "blob",
+          "oid": "a719bba163966d1ce946f497f10d0db9919e2740"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "bbe510ff2dc40bf3784c88e56e13c1ebcdd377e7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "halopad-build.yml",
+          "type": "blob",
+          "oid": "76d13fda81709a49e44211de82d4d0e98c3709a5",
+          "object": {
+            "text": "name: HaloPad release build\non:\n  push:\n    branches: [main, codex/xbox-update-flow]\n    paths: ['port/**', 'scripts/**', 'config/**', 'tests/**', 'assets/**', 'tools/**', '.github/workflows/halopad-build.yml', '.github/workflows/halopad-testflight.yml', '.github/workflows/halopad-ipa.yml']\n  workflow_dispatch:\n    inputs:\n      engine:\n        description: Engine selection (upstream is an experimental candidate)\n        type: choice\n        options: [release, upstream]\n        default: release\n  repository_dispatch:\n    types: [opence-release]\n  schedule:\n    - cron: '17 * * * *'\npermissions:\n  contents: read\nconcurrency:\n  group: halopad-build-${{ github.ref }}\n  cancel-in-progress: false\njobs:\n  delivery-tests:\n    needs: select\n    if: needs.select.outputs.build == 'true'\n    runs-on: ubuntu-latest\n    env:\n      BUNDLE_GEMFILE: tools/testflight/Gemfile\n      FASTLANE_SKIP_UPDATE_CHECK: '1'\n      FASTLANE_OPT_OUT_USAGE: '1'\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n        with:\n          persist-credentials: false\n      - uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8\n        with:\n          ruby-version: '3.3.9'\n          bundler-cache: true\n      - run: bundle exec ruby tools/testflight/test_delivery.rb\n  select:\n    # Private candidate checks have their own opt-in, independent of delivery.\n    # Players' forks use halopad-player-build.yml.\n    if: github.repository == 'chrissotraidis/projectreach' && ((github.event_name != 'schedule' && github.event_name != 'repository_dispatch') || vars.HALOPAD_CANDIDATES_ENABLED == 'true')\n    runs-on: ubuntu-latest\n    permissions:\n      # GitHub hides draft releases from read-only tokens, defeating deduplication.\n      contents: write\n    outputs:\n      build: ${{ steps.decision.outputs.build }}\n      record: ${{ steps.engine.outputs.record }}\n      failure_key: ${{ steps.failed.outputs.cache-primary-key }}\n    env:\n      GH_TOKEN: ${{ github.token }}\n      ENGINE_CHANNEL: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'upstream' || inputs.engine || 'release' }}\n      SKIP_RETAINED: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n        with:\n          persist-credentials: false\n      - name: Validate release inputs and candidate routing\n        run: |\n          python3 scripts/xbox/prepare_release.py --version 0.3.15\n          for pattern in test_xbox_check_update.py test_xbox_build_decision.py \\\n              test_xbox_select_delivery.py test_xbox_prepare_release.py \\\n              test_xbox_candidate.py test_xbox_package_audit.py test_xbox_angle_ccache.py; do\n            python3 -m unittest discover -s tests -p \"$pattern\"\n          done\n      - name: Resolve engine once and skip completed upstream work\n        id: engine\n        run: |\n          selection=()\n          if [ \"$SKIP_RETAINED\" = true ]; then selection=(--network-change-only --skip-retained); fi\n          python3 scripts/xbox/check_update.py --channel \"$ENGINE_CHANNEL\" \\\n            --app-version 0.3.15 \"${selection[@]}\" > selection.json\n      - name: Look up an identical failed automatic build\n        id: failed\n        if: env.SKIP_RETAINED == 'true' && steps.engine.outputs.build == 'true'\n        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n        with:\n          path: generated/halopad-build-failure.txt\n          key: halopad-failure-v1-0.3.15-${{ github.sha }}-${{ fromJSON(steps.engine.outputs.record).release }}-${{ fromJSON(steps.engine.outputs.record).revision }}\n          lookup-only: true\n          enableCrossOsArchive: true\n      - name: Finalize build decision\n        id: decision\n        env:\n          FAILED_BEFORE: ${{ steps.failed.outputs.cache-hit }}\n        run: |\n          python3 - <<'PY'\n          import json, os, pathlib\n          path = pathlib.Path('selection.json')\n          result = json.loads(path.read_text())\n          if result['build'] and os.environ.get('FAILED_BEFORE') == 'true':\n              result.update(build=False, reason='previous-build-failure')\n              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:\n                  summary.write('This exact source and OpenCE release already failed its build checks. '\n                                'No Mac build started. Inspect the earlier failure, then use Run workflow '\n                                'with engine=upstream to retry. Changed source or engine is tried normally.\\n')\n          path.write_text(json.dumps(result) + '\\n')\n          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:\n              output.write('build=' + str(result['build']).lower() + '\\n')\n          PY\n      - name: Save retained candidate selection for delivery retries\n        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02\n        with:\n          name: halopad-selection-${{ github.run_number }}-${{ github.run_attempt }}\n          path: selection.json\n          retention-days: 14\n  build:\n    needs: select\n    if: needs.select.outputs.build == 'true'\n    runs-on: macos-15\n    timeout-minutes: 120\n    permissions:\n      contents: write\n    env:\n      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer\n      HALOPAD_BUILD_JOBS: '3'\n      HOMEBREW_NO_AUTO_UPDATE: '1'\n      ENGINE_RECORD: ${{ needs.select.outputs.record }}\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          persist-credentials: false\n      - name: Install build tools\n        run: |\n          xcodebuild -version\n          xcrun --sdk iphoneos --show-sdk-version\n          brew install llvm lld cmake ninja sdl3 ccache\n          echo \"/opt/homebrew/opt/llvm/bin\" >> \"$GITHUB_PATH\"\n          echo \"/opt/homebrew/opt/lld/bin\" >> \"$GITHUB_PATH\"\n      - name: Identify the ANGLE compiler cache\n        id: angle_toolchain\n        run: |\n          mkdir -p generated\n          {\n            echo \"HALOPAD_ANGLE_CCACHE=$(command -v ccache)\"\n            echo \"CCACHE_DIR=$RUNNER_TEMP/halopad-angle-ccache\"\n            echo \"CCACHE_CONFIGPATH=$GITHUB_WORKSPACE/config/xbox-angle-ccache.conf\"\n          } >> \"$GITHUB_ENV\"\n          {\n            xcodebuild -version\n            xcrun clang --version\n            shasum -a 256 \"$(xcrun --find clang)\" \"$(xcrun --find clang++)\"\n            xcrun --sdk macosx --show-sdk-build-version\n            xcrun --sdk iphoneos --show-sdk-build-version\n            cmake --version\n            ninja --version\n            ccache --version\n          } > generated/angle-cache-toolchain.txt\n          echo \"identity=$(shasum -a 256 generated/angle-cache-toolchain.txt | cut -d ' ' -f 1)\" >> \"$GITHUB_OUTPUT\"\n      - name: Reuse only ANGLE compiler results\n        id: angle_cache\n        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n        with:\n          # No OpenCE checkout, guest objects, build trees, apps or player data.\n          path: ${{ env.CCACHE_DIR }}\n          key: halopad-angle-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.angle_toolchain.outputs.identity }}-${{ hashFiles('config/xbox-angle.lock.json', 'config/xbox-angle-ccache.conf', 'scripts/xbox/angle/**', 'scripts/xbox/build-ios.sh') }}\n      - name: Start fresh cache statistics\n        run: |\n          ccache --show-config > generated/angle-cache-config.txt\n          ccache --zero-stats\n      - name: Check real keychain setup with disposable fixtures\n        run: python3 tools/testflight/smoke_keychain.py\n      - name: Build the selected engine and audit both packages\n        id: candidate_build\n        run: |\n          python3 -c 'import json,os,pathlib; pathlib.Path(\"selected-engine.json\").write_text(json.dumps(json.loads(os.environ[\"ENGINE_RECORD\"])))'\n          python3 scripts/xbox/candidate.py --app-version 0.3.15 \\\n            --first-build \"$((1000 + GITHUB_RUN_NUMBER))\" \\\n            --record selected-engine.json > candidate-result.json\n      - name: Stage installer source and app-update metadata\n        run: |\n          python3 scripts/xbox/update_source.py \\\n            --candidate generated/xbox-candidates/latest-built.json \\\n            --out generated/release-stage --tag \"halopad-0.3.15-$((1000 + GITHUB_RUN_NUMBER))\"\n      - name: Retain exact candidate privately for signing\n        # GITHUB_TOKEN cannot create a release targeting unmerged workflow changes.\n        # Drafts become available only to repository writers, never the player feed.\n        if: github.ref == 'refs/heads/main'\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          python3 scripts/xbox/draft_release.py \\\n            --candidate generated/xbox-candidates/latest-built.json \\\n            --out generated/private-handoff > private-handoff.json\n      - name: Record ANGLE compiler cache statistics\n        if: always() && steps.angle_toolchain.outcome == 'success'\n        continue-on-error: true\n        run: |\n          ccache --show-stats > generated/angle-cache-stats.txt\n          ccache --print-stats --format=json > generated/angle-cache-stats.json\n          {\n            printf '\\n### ANGLE compiler cache\\n\\n```text\\n'\n            cat generated/angle-cache-stats.txt\n            printf '```\\n'\n          } >> \"$GITHUB_STEP_SUMMARY\"\n      - name: Save build report only\n        if: always()\n        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4\n        with:\n          name: halopad-build-report-${{ github.run_number }}\n          path: |\n            candidate-result.json\n            private-handoff.json\n            generated/xbox-candidates/runs/*/result.json\n            generated/xbox-candidates/runs/*/xbox-release.json\n            generated/xbox-candidates/runs/*/*.log\n            generated/release-stage/halopad-update.json\n            generated/angle-cache-*.txt\n            generated/angle-cache-stats.json\n          if-no-files-found: warn\n          retention-days: 14\n      - name: Record a failed automatic candidate build\n        if: failure() && steps.candidate_build.conclusion == 'failure' && needs.select.outputs.failure_key != ''\n        run: |\n          mkdir -p generated\n          echo 'Build checks failed; inspect this run before manually retrying.' > generated/halopad-build-failure.txt\n      - name: Avoid rebuilding unchanged failures on every scheduled check\n        if: failure() && steps.candidate_build.conclusion == 'failure' && needs.select.outputs.failure_key != ''\n        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n        with:\n          path: generated/halopad-build-failure.txt\n          key: ${{ needs.select.outputs.failure_key }}\n          enableCrossOsArchive: true\n      # Public promotion stays off until distribution and consumer signing pass.\n      # No signing key, game disc or player data is needed by this hosted build.\n",
+            "byteSize": 10993
+          }
+        },
+        {
+          "name": "halopad-ipa.yml",
+          "type": "blob",
+          "oid": "fc7b0a1c8eaa9f1e9e400e3ce1e8968fd1f35244",
+          "object": {
+            "text": "name: HaloPad IPA delivery\non:\n  workflow_run:\n    workflows: [HaloPad release build]\n    types: [completed]\n  workflow_dispatch:\n    inputs:\n      candidate:\n        description: Existing private candidate tag (no engine rebuild)\n        required: true\n        type: string\npermissions:\n  contents: read\n  actions: read\nconcurrency:\n  group: halopad-ipa-delivery\n  cancel-in-progress: false\njobs:\n  select:\n    if: >-\n      github.ref == 'refs/heads/main' &&\n      (github.event_name == 'workflow_dispatch' ||\n       (vars.HALOPAD_IPA_PUBLISH_ENABLED == 'true' &&\n        github.event_name == 'workflow_run' &&\n        github.event.workflow_run.conclusion == 'success' &&\n        github.event.workflow_run.head_branch == 'main' &&\n        github.event.workflow_run.head_repository.full_name == github.repository))\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write  # Required to see retained drafts and unfinished uploads.\n      actions: read\n    timeout-minutes: 5\n    outputs:\n      ready: ${{ steps.candidate.outputs.ready }}\n      tag: ${{ steps.candidate.outputs.tag }}\n      commit: ${{ steps.candidate.outputs.commit }}\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n        with:\n          ref: main\n          persist-credentials: false\n      - id: candidate\n        env:\n          GH_TOKEN: ${{ github.token }}\n          CANDIDATE_TAG: ${{ inputs.candidate }}\n          RESUME_RETAINED: 'true'\n          PUBLISH_IPA: ${{ vars.HALOPAD_IPA_PUBLISH_ENABLED }}\n        run: python3 scripts/xbox/select_delivery.py\n  deliver:\n    needs: select\n    if: needs.select.outputs.ready == 'true'\n    runs-on: macos-15\n    timeout-minutes: 15\n    permissions:\n      # Private draft visibility requires push access, including for downloads.\n      contents: write\n    env:\n      GH_TOKEN: ${{ github.token }}\n      CANDIDATE_TAG: ${{ needs.select.outputs.tag }}\n      PRODUCER_COMMIT: ${{ needs.select.outputs.commit }}\n      PUBLISH_IPA: ${{ vars.HALOPAD_IPA_PUBLISH_ENABLED }}\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n        with:\n          ref: main\n          persist-credentials: false\n      - name: Retrieve the exact candidate without recompiling\n        run: |\n          python3 scripts/xbox/draft_release.py --download \"$CANDIDATE_TAG\" --out generated/ipa-input\n          python3 - <<'PY'\n          import json, os\n          record = json.load(open('generated/ipa-input/result.json'))\n          expected = os.environ.get('PRODUCER_COMMIT')\n          if expected and record['source']['commit'] != expected:\n              raise SystemExit('Retained candidate differs from the producing run')\n          PY\n      - name: Prepare verified draft or publish when explicitly enabled\n        run: |\n          mode=()\n          if [ \"$PUBLISH_IPA\" = true ]; then mode=(--publish); fi\n          python3 scripts/xbox/publish_ipa.py --candidate generated/ipa-input/result.json \\\n            --out generated/ipa-release \"${mode[@]}\"\n      - name: Save receipt only\n        if: always()\n        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02\n        with:\n          name: halopad-ipa-delivery-${{ github.run_id }}\n          path: generated/ipa-release/publication.json\n          if-no-files-found: ignore\n          retention-days: 30\n",
+            "byteSize": 3341
+          }
+        },
+        {
+          "name": "halopad-network-policy.yml",
+          "type": "blob",
+          "oid": "ac39ae41c3923d99e54f43ab8309f41e4cbffb49",
+          "object": {
+            "text": "name: HaloPad network compatibility\n# Publishes only compatibility reviewed for HaloPad itself; unknown or breaking\n# network transitions keep each engine exact. Recomputes and withdraws unsafe rows\n# (scripts/xbox/network_policy.py). Linux only; no game data, engine build or app.\non:\n  schedule:\n    - cron: '41 */3 * * *'\n  workflow_dispatch:\n    inputs:\n      mode:\n        description: follow uses locally reviewed transitions; exact withdraws every widening\n        type: choice\n        options: [follow, exact]\n        default: follow\npermissions:\n  contents: write\nconcurrency:\n  group: halopad-network-policy\n  cancel-in-progress: false\njobs:\n  policy:\n    if: github.repository == 'chrissotraidis/projectreach'\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n        with:\n          persist-credentials: false\n      - name: Test the policy tools\n        run: python3 -m unittest discover -s tests -p test_xbox_network_policy.py\n      - name: Decide, sign and publish\n        env:\n          GH_TOKEN: ${{ github.token }}\n          POLICY_KEY: ${{ secrets.HALOPAD_NETWORK_POLICY_KEY }}\n          MODE: ${{ inputs.mode || 'follow' }}\n        run: |\n          set -euo pipefail\n          umask 077\n          args=(--mode \"$MODE\" --publish --report \"$RUNNER_TEMP/report.json\")\n          if [ -n \"$POLICY_KEY\" ]; then\n            printf '%s\\n' \"$POLICY_KEY\" > \"$RUNNER_TEMP/policy-key.pem\"\n            args+=(--key \"$RUNNER_TEMP/policy-key.pem\")\n          fi\n          status=0\n          python3 scripts/xbox/network_policy.py update \"${args[@]}\" || status=$?\n          shred -u \"$RUNNER_TEMP/policy-key.pem\" 2>/dev/null || true\n          exit \"$status\"\n      - name: Summary\n        if: always()\n        run: |\n          if [ -f \"$RUNNER_TEMP/report.json\" ]; then\n            python3 scripts/xbox/network_policy.py notify \"$RUNNER_TEMP/report.json\"\n          fi\n",
+            "byteSize": 1953
+          }
+        },
+        {
+          "name": "halopad-player-build.yml",
+          "type": "blob",
+          "oid": "7c9f8651c529b775f9dd8d91b943eab759c23c76",
+          "object": {
+            "text": "name: Build HaloPad (Xbox edition)\n# Builds the Xbox-only HaloPad app on GitHub's free macOS runner for public\n# repositories, so players on Windows, Linux or any computer can make their own\n# copy: fork this repository, open Actions, choose this workflow and Run workflow.\n# It uses this release's pinned OpenCE engine (config/xbox-release.json), needs\n# no secrets, signing account or game files, and never publishes anything: the\n# app is kept as this run's artifact for 7 days. Players add their own Xbox disc\n# inside HaloPad after installing it.\non:\n  workflow_dispatch:\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: macos-15\n    timeout-minutes: 120\n    env:\n      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer\n      HOMEBREW_NO_AUTO_UPDATE: '1'\n      APP_VERSION: 0.3.15\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          persist-credentials: false\n      - name: Install build tools\n        run: |\n          xcodebuild -version\n          xcrun --sdk iphoneos --show-sdk-version\n          brew install llvm lld cmake ninja sdl3\n          echo \"/opt/homebrew/opt/llvm/bin\" >> \"$GITHUB_PATH\"\n          echo \"/opt/homebrew/opt/lld/bin\" >> \"$GITHUB_PATH\"\n      - name: Build HaloPad for iPhone and iPad\n        run: |\n          scripts/builder/build.sh --xbox-only --app-version \"$APP_VERSION\" --app-build \"$GITHUB_RUN_NUMBER\" \\\n            --out \"$RUNNER_TEMP/ios\" --ipa \"$RUNNER_TEMP/out/HaloPad-v$APP_VERSION-ios-unsigned.ipa\"\n      - name: Build HaloPad for Mac\n        run: |\n          scripts/builder/build.sh --xbox-only --mac --app-version \"$APP_VERSION\" --app-build \"$GITHUB_RUN_NUMBER\" \\\n            --out \"$RUNNER_TEMP/mac\" --zip \"$RUNNER_TEMP/out/HaloPad-v$APP_VERSION-mac.zip\"\n      - name: Checksums\n        working-directory: ${{ runner.temp }}/out\n        run: shasum -a 256 HaloPad-* | tee SHA256SUMS\n      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4\n        with:\n          name: HaloPad-v${{ env.APP_VERSION }}-xbox-${{ github.run_number }}\n          path: ${{ runner.temp }}/out/\n          retention-days: 7\n          if-no-files-found: error\n",
+            "byteSize": 2190
+          }
+        },
+        {
+          "name": "halopad-testflight.yml",
+          "type": "blob",
+          "oid": "6ed92dc073449e968506b0cb384cbbd5e8cb7ee9",
+          "object": {
+            "text": "name: HaloPad TestFlight delivery\non:\n  workflow_run:\n    workflows: [HaloPad release build]\n    types: [completed]\n  workflow_dispatch:\n    inputs:\n      candidate:\n        description: Existing private candidate tag (no rebuild)\n        required: true\n        type: string\n      resume_uploaded:\n        description: Resume this exact build already uploaded to App Store Connect\n        default: false\n        type: boolean\npermissions:\n  contents: read\n  actions: read\nconcurrency:\n  group: halopad-testflight\n  cancel-in-progress: false\njobs:\n  select:\n    # Empty/unset channel disables delivery. No PR/fork/branch can use credentials.\n    if: >-\n      (vars.HALOPAD_TESTFLIGHT_CHANNEL == 'internal' || vars.HALOPAD_TESTFLIGHT_CHANNEL == 'external') &&\n      github.ref == 'refs/heads/main' &&\n      (github.event_name == 'workflow_dispatch' ||\n       (github.event.workflow_run.conclusion == 'success' &&\n        github.event.workflow_run.head_branch == 'main' &&\n        github.event.workflow_run.head_repository.full_name == github.repository))\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    outputs:\n      ready: ${{ steps.candidate.outputs.ready }}\n      tag: ${{ steps.candidate.outputs.tag }}\n      commit: ${{ steps.candidate.outputs.commit }}\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n        with:\n          ref: main\n          persist-credentials: false\n      - name: Select a completed build or skip unchanged work\n        id: candidate\n        env:\n          GH_TOKEN: ${{ github.token }}\n          CANDIDATE_TAG: ${{ inputs.candidate }}\n        run: python3 scripts/xbox/select_delivery.py\n  deliver:\n    needs: select\n    if: needs.select.outputs.ready == 'true'\n    permissions:\n      # Draft release assets require push access even for download-only requests.\n      contents: write\n    runs-on: macos-15\n    timeout-minutes: 75\n    env:\n      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer\n      BUNDLE_GEMFILE: tools/testflight/Gemfile\n      HALOPAD_TESTFLIGHT_CHANNEL: ${{ vars.HALOPAD_TESTFLIGHT_CHANNEL }}\n      HALOPAD_TESTFLIGHT_GROUPS: ${{ vars.HALOPAD_TESTFLIGHT_GROUPS }}\n      HALOPAD_USES_NON_EXEMPT_ENCRYPTION: ${{ vars.HALOPAD_USES_NON_EXEMPT_ENCRYPTION }}\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n        with:\n          ref: main\n          persist-credentials: false\n      - uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8\n        with:\n          ruby-version: '3.3.9'\n          bundler-cache: true\n      - name: Retrieve the exact retained build\n        env:\n          GH_TOKEN: ${{ github.token }}\n          CANDIDATE_TAG: ${{ needs.select.outputs.tag }}\n          PRODUCER_COMMIT: ${{ needs.select.outputs.commit }}\n        run: |\n          python3 scripts/xbox/draft_release.py --download \"$CANDIDATE_TAG\" --out generated/testflight-input\n          python3 - <<'PY'\n          import json, os\n          result = json.load(open('generated/testflight-input/result.json'))\n          expected = os.environ.get('PRODUCER_COMMIT')\n          if expected and result['source']['commit'] != expected:\n              raise SystemExit('Retained candidate differs from the producing run')\n          PY\n      - name: Install temporary signing inputs\n        env:\n          HALOPAD_SIGNING_P12_BASE64: ${{ secrets.HALOPAD_SIGNING_P12_BASE64 }}\n          HALOPAD_SIGNING_P12_PASSWORD: ${{ secrets.HALOPAD_SIGNING_P12_PASSWORD }}\n          HALOPAD_PROFILE_BASE64: ${{ secrets.HALOPAD_PROFILE_BASE64 }}\n          HALOPAD_API_KEY_BASE64: ${{ secrets.HALOPAD_API_KEY_BASE64 }}\n        run: python3 scripts/xbox/ci_signing.py prepare\n      - name: Export, verify and submit to TestFlight\n        env:\n          HALOPAD_SIGNING_IDENTITY: ${{ secrets.HALOPAD_SIGNING_IDENTITY }}\n          HALOPAD_API_KEY_ID: ${{ secrets.HALOPAD_API_KEY_ID }}\n          HALOPAD_API_ISSUER: ${{ secrets.HALOPAD_API_ISSUER }}\n          RESUME_UPLOADED: ${{ inputs.resume_uploaded }}\n          FASTLANE_SKIP_UPDATE_CHECK: '1'\n          FASTLANE_OPT_OUT_USAGE: '1'\n        run: |\n          mode=()\n          if [ \"$RESUME_UPLOADED\" = true ]; then mode=(--resume-uploaded); fi\n          python3 scripts/xbox/testflight.py --candidate generated/testflight-input/result.json \\\n            --out generated/testflight-delivery --profile \"$HALOPAD_SIGNING_PROFILE\" \\\n            --identity \"$HALOPAD_SIGNING_IDENTITY\" \"${mode[@]}\"\n      - name: Remove temporary credentials\n        if: always()\n        run: python3 scripts/xbox/ci_signing.py cleanup\n      - name: Save delivery receipts only\n        if: always()\n        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02\n        with:\n          name: halopad-testflight-report-${{ github.run_id }}\n          path: |\n            generated/testflight-delivery/export/export-proof.json\n            generated/testflight-delivery/testflight-request.json\n            generated/testflight-delivery/testflight-submission.json\n          if-no-files-found: ignore\n          retention-days: 30\n",
+            "byteSize": 5065
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0NjEzNDYwOA==",
+    "nameWithOwner": "latchset/tang",
+    "url": "https://github.com/latchset/tang",
+    "stargazerCount": 761,
+    "pushedAt": "2026-10-29T09:57:34Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "99b3af30bfe5f90db321d8b24453cc826ec1dc80",
+        "tree": {
+          "oid": "484e0dabc5d23512064630dd076f4f25163208cd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9174314b9a6d7d2564018582b4ae5a4d6f89b2fe"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "cf41a84c8f16de7fbd3da43f3981b4b3674ae6f6"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0106a698614a8e1f96f0ee4e8df6b01eebff47fe"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "9292f0b0574d77d9a91fc24d28571cb2846474fe"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "74ac72428ebb3bf4047361f485f0f563762bf0e0"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "9b1f7c675a9179e9086a81508c0424ac061ca127"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d68def06f933775426ab72ef8b51e682f20d259b"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "c342160980d99ee3cef8f910d5ce6b6225bc3198"
+        },
+        {
+          "name": "units",
+          "type": "tree",
+          "oid": "03754ab5a0e8030f1eae649a4ebb19be9f9c2d32"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "2d9d65565a5302b38717c9ce730cd870b5b9d0c0",
+          "object": {
+            "text": "---\nname: build\n\non:\n  push:\n    paths-ignore:\n      - '**.md'\n  pull_request:\n    paths-ignore:\n      - '**.md'\n\njobs:\n  build:\n    runs-on: ubuntu-22.04\n    continue-on-error: ${{ ! matrix.stable }}\n    strategy:\n      matrix:\n        os:\n          - fedora:latest\n          - quay.io/centos/centos:stream10\n          - quay.io/centos/centos:stream9\n          - debian:testing\n          - debian:latest\n          - ubuntu:latest\n          - ubuntu:rolling\n          - ubuntu:noble\n          - ubuntu:jammy\n          - ubuntu:focal\n        stable: [true]\n        include:\n          - os: quay.io/fedora/fedora:rawhide\n            stable: false\n          - os: ubuntu:devel\n            stable: false\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Show OS information\n        run: cat /etc/os-release 2>/dev/null || \\\n          echo /etc/os-release not available\n\n      - name: Install build dependencies\n        run: bash .github/workflows/install-dependencies\n\n      - name: Build tang\n        run: |\n          mkdir -p build && cd build\n          export ninja=$(command -v ninja)\n          [ -z \"${ninja}\" ] && export ninja=$(command -v ninja-build)\n          meson setup .. || cat meson-logs/meson-log.txt >&2\n          ${ninja}\n\n      - name: Run tests\n        run: |\n          cd build\n          if ! meson test ; then\n              cat meson-logs/testlog.txt >&2\n              exit -1\n          fi\n\n      - name: Show full test logs\n        run: |\n          if [ -r build/meson-logs/testlog.txt ]; then\n            cat build/meson-logs/testlog.txt >&2\n          else\n            echo \"No test log available\" >&2\n          fi\n\n    container:\n      image: ${{matrix.os}}\n      env:\n        DISTRO: ${{matrix.os}}\n\n# vim:set ts=2 sw=2 et:\n",
+            "byteSize": 1755
+          }
+        },
+        {
+          "name": "coverage.yml",
+          "type": "blob",
+          "oid": "1d0fda85fdaba5ecd52e56ee72c5e749765b5b67",
+          "object": {
+            "text": "---\nname: coverage\n\non:\n  push:\n    paths-ignore:\n      - '**.md'\n  pull_request:\n    paths-ignore:\n      - '**.md'\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        os:\n          - ubuntu:latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Show OS information\n        run: cat /etc/os-release 2>/dev/null || echo /etc/os-release not available\n\n      - name: Install build dependencies\n        run: bash .github/workflows/install-dependencies\n\n      - name: Build tang\n        run: |\n          mkdir -p build && cd build\n          export ninja=$(command -v ninja)\n          [ -z \"${ninja}\" ] && export ninja=$(command -v ninja-build)\n          meson .. -Db_coverage=true || cat meson-logs/meson-log.txt >&2\n          ${ninja}\n\n      - name: Run tests\n        run: |\n          cd build\n          meson test || cat meson-logs/testlog.txt >&2\n\n      - name: Show full test logs\n        run: |\n          if [ -r build/meson-logs/testlog.txt ]; then\n            cat build/meson-logs/testlog.txt >&2\n          else\n            echo \"No test log available\" >&2\n          fi\n\n      - name: Create coverage report\n        run: |\n          cd build\n          export ninja=$(command -v ninja)\n          [ -z \"${ninja}\" ] && export ninja=$(command -v ninja-build)\n          gcovr -r .. -f ../src -f src/ -e ../tests -e tests -x coverage.xml\n\n      - uses: codecov/codecov-action@v5\n        with:\n          files: build/coverage.xml\n          fail_ci_if_error: true # optional (default = false)\n          verbose: true # optional (default = false)\n          token: ${{ secrets.CODECOV_TOKEN_20250228 }}\n\n    container:\n      image: ${{matrix.os}}\n      env:\n        DISTRO: ${{matrix.os}}\n\n# vim:set ts=2 sw=2 et:\n",
+            "byteSize": 1744
+          }
+        },
+        {
+          "name": "install-dependencies",
+          "type": "blob",
+          "oid": "c8729ac5a3bcafef0e2898e0517a30aac038ed39",
+          "object": {
+            "text": "#!/bin/sh -ex\n\ncase \"${DISTRO}\" in\nubuntu:focal)\n    export DEBIAN_FRONTEND=noninteractive\n    apt clean\n    apt update\n    apt -y install gcc pkg-config libjose-dev jose libhttp-parser-dev \\\n                   systemd gcovr curl socat iproute2 asciidoc git python3-pip ninja-build \n    apt remove -y meson\n    pip3 install --upgrade meson\n    ;;\n\ndebian:*|ubuntu:*)\n    export DEBIAN_FRONTEND=noninteractive\n    apt clean\n    apt update\n    apt -y install gcc meson pkg-config libjose-dev jose libhttp-parser-dev \\\n                   systemd gcovr curl socat iproute2 asciidoc git\n    ;;\n\n*fedora:*)\n    echo 'max_parallel_downloads=10' >> /etc/dnf/dnf.conf\n    dnf -y clean all\n    dnf -y --setopt=deltarpm=0 update\n    dnf -y install gcc meson pkgconfig libjose-devel jose llhttp-devel \\\n                   systemd gcovr curl socat iproute asciidoc git\n    ;;\n\ncentos:7)\n    yum -y clean all\n    yum -y --setopt=deltarpm=0 update\n    yum install -y yum-utils epel-release\n    yum config-manager -y --set-enabled PowerTools \\\n        || yum config-manager -y --set-enabled powertools || :\n    yum -y install meson socat iproute asciidoc git\n    yum-builddep -y tang\n    ;;\n\n*centos:stream*)\n    dnf -y clean all\n    dnf -y --setopt=deltarpm=0 update\n    dnf install -y dnf-plugins-core epel-release\n    dnf config-manager -y --set-enabled powertools \\\n        || dnf config-manager -y --set-enabled crb || :\n    dnf -y install meson socat iproute git\n    dnf builddep -y tang --allowerasing --skip-broken --nobest\n    ;;\nesac\n# vim: set ts=8 shiftwidth=4 softtabstop=4 expandtab smarttab colorcolumn=80:\n",
+            "byteSize": 1606
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

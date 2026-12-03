@@ -1,0 +1,99 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNDM4MjU2NjI=",
+    "nameWithOwner": "ps2homebrew/PMAP",
+    "url": "https://github.com/ps2homebrew/PMAP",
+    "stargazerCount": 134,
+    "pushedAt": "2026-10-09T10:03:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "61f15e25a4187e3244459e246551327bf251347a",
+        "tree": {
+          "oid": "127dd21d74c5b567b8e9e29e52e93ccd6a061ed7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "e376c2104a166269b80f637ff17813db2b45dcbd"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "6b82b7674236fce5c82b5db4a9db16d50c46703a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4342ea26351963205ed316c6b570cafa139dc182"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "fc71d71dbeb23b8d6aba93c8348bf4afd59f3a17"
+        },
+        {
+          "name": "Changelog.txt",
+          "type": "blob",
+          "oid": "75634a17f3c112b0817bbd965316914db48228e3"
+        },
+        {
+          "name": "PMAP-unix",
+          "type": "tree",
+          "oid": "d756a38fecadb88809aee72d6897b31474bf83bf"
+        },
+        {
+          "name": "PMAP-wincli",
+          "type": "tree",
+          "oid": "749eacd94018b9a5195e951fb74d1b5e25e8a491"
+        },
+        {
+          "name": "PMAP-wingui",
+          "type": "tree",
+          "oid": "f59a069e83b3ff83c3427fef1e40736495ef80d5"
+        },
+        {
+          "name": "PMAP.sln",
+          "type": "blob",
+          "oid": "fb84f9399927772ccf2a52b529593fcdd9d53472"
+        },
+        {
+          "name": "README.txt",
+          "type": "blob",
+          "oid": "873bac477fab30acb52beeea8f4e315b20be1a4e"
+        },
+        {
+          "name": "base",
+          "type": "tree",
+          "oid": "cb7f0a91be6b6876fc8af71a1085dd2968ee60d0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compilation.yml",
+          "type": "blob",
+          "oid": "a2554c37050408cddaa723e3ee4d2295eee73360",
+          "object": {
+            "text": "name: CI-compile\n\non:\n  push:\n  pull_request:\n\njobs:\n  build-win:\n    name: PMAP windows compilation\n    runs-on: windows-latest\n\n    steps:\n      - name: Checkout Repository\n        uses: actions/checkout@v4\n\n      - name: Setup msbuild\n        uses: microsoft/setup-msbuild@v2\n\n      - name: Build\n        run: msbuild /p:PlatformToolset=v142 /p:Configuration=Release\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: PMAP-wincli\n          path: Release/PMAP.exe\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: PMAP-wingui\n          path: Release/PMAP-win.exe\n\n  build-macos:\n    name: PMAP macos compilation\n    runs-on: macos-latest\n\n    steps:\n      - name: Checkout Repository\n        uses: actions/checkout@v4\n\n      - name: Build\n        run: |\n          cd PMAP-unix\n          make\n          tar -zcvf PMAP-macos.tar.gz pmap\n\n      - name: Build id\n        run: |\n          cd PMAP-unix\n          make clean\n          make ID_MANAGEMENT=1\n          tar -zcvf PMAP-macos-id.tar.gz pmap\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: PMAP-macos\n          path: PMAP-unix/PMAP-macos.tar.gz\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: PMAP-macos-id\n          path: PMAP-unix/PMAP-macos-id.tar.gz\n\n  build-linux:\n    name: PMAP linux compilation\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout Repository\n        uses: actions/checkout@v4\n\n      - name: Build\n        run: |\n          cd PMAP-unix\n          make\n          tar -zcvf PMAP-linux.tar.gz pmap\n\n      - name: Build id\n        run: |\n          cd PMAP-unix\n          make clean\n          make ID_MANAGEMENT=1\n          tar -zcvf PMAP-linux-id.tar.gz pmap\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: PMAP-linux\n          path: PMAP-unix/PMAP-linux.tar.gz\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: PMAP-linux-id\n          path: PMAP-unix/PMAP-linux-id.tar.gz\n\n  create-release:\n    name: Create release\n    runs-on: ubuntu-latest\n    needs: [build-win, build-macos, build-linux]\n    steps:\n      - uses: actions/download-artifact@v4\n      - name: Display structure of downloaded files\n        run: ls -R\n\n      - name: Create release for master/main\n        if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'\n        uses: marvinpinto/action-automatic-releases@latest\n        with:\n          repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n          automatic_release_tag: \"latest\"\n          title: \"Latest development build\"\n          files: |\n            ./PMAP-wincli/PMAP.exe\n            ./PMAP-wingui/PMAP-win.exe\n            ./PMAP-macos/PMAP-macos.tar.gz\n            ./PMAP-macos-id/PMAP-macos-id.tar.gz\n            ./PMAP-linux/PMAP-linux.tar.gz\n            ./PMAP-linux-id/PMAP-linux-id.tar.gz\n\n      - name: Create release for tagged versions\n        if: startsWith(github.ref, 'refs/tags/v')\n        uses: marvinpinto/action-automatic-releases@latest\n        with:\n          repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n          prerelease: \"${{ contains(github.ref, '-rc') }}\"\n          title: PMAP-${{ github.ref }}\n          files: |\n            ./release/win/PMAP.exe\n            ./release/win/PMAP-win.exe\n            ./release/macos/PMAP-macos.tar.gz\n            ./release/macos/PMAP-macos-id.tar.gz\n            ./release/linux/PMAP-linux.tar.gz\n            ./release/linux/PMAP-linux-id.tar.gz\n",
+            "byteSize": 3460
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

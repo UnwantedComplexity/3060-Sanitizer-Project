@@ -1,0 +1,157 @@
+{
+  "repository": {
+    "id": "R_kgDOPW6FVw",
+    "nameWithOwner": "tspader/sp",
+    "url": "https://github.com/tspader/sp",
+    "stargazerCount": 253,
+    "pushedAt": "2026-11-06T06:21:19Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "72b131b7f4296e0ec9eadd8bf9cc0fc6ea47eba5",
+        "tree": {
+          "oid": "9e7f164577b2628b2c538004a606515fcb6d0f4e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "54a31ba6906ac5a1e57fc5c9fb1908bc270288fb"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "d141bc2475ab00c7b2447aa36099eff80678d169"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "eba876a43b3aadfc7a2149132064ad25a7d28b4f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8c3b0442cb1a5cf28c1c8f1a84f21ec03cb795ed"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "4ef1de0335e78f103cfbe5cc7e2373955ec26a21"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "25c2a8af1de84cca737aa97640d9d24444bb7810"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "634ef68a5da42f5cd5e4cb769839570cd1a48636"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "d56d6ece3923bc0cf743f63262231817f84c0162"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "29bf87193829b612f168975e719bf88482127bc7"
+        },
+        {
+          "name": "example",
+          "type": "tree",
+          "oid": "201086a8253c2951614b1115e70157c5f64580a4"
+        },
+        {
+          "name": "sp.h",
+          "type": "blob",
+          "oid": "64ed5ad810c35f56ccbc95e5dc3bc5391916e523"
+        },
+        {
+          "name": "sp",
+          "type": "tree",
+          "oid": "ea06bbd4af4a0885a4c8ab79ce7ca6596490e54f"
+        },
+        {
+          "name": "spn.toml",
+          "type": "blob",
+          "oid": "b00f8d950968fa27ebb894cfb4f85f727d244dc8"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "39d352e9c6ea0bf66d76b24f1d65d560146e7100"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "184d152537fe6957a37a7d3a528708a9dc1a6ad5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "ebd5d59978a593cd1a2c3682f603c75b5979f942",
+          "object": {
+            "text": "name: ci\n\non:\n  workflow_dispatch:\n  pull_request:\n  push:\n    branches: [main]\n    tags: ['v*']\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\npermissions: {}\n\njobs:\n  zig:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { id: x86_64-linux,  os: ubuntu-latest,    triples: x86_64-linux-none x86_64-linux-gnu x86_64-linux-musl }\n          - { id: aarch64-linux, os: ubuntu-24.04-arm, triples: aarch64-linux-none aarch64-linux-gnu aarch64-linux-musl }\n          - { id: macos,         os: macos-14,         triples: aarch64-macos }\n          - { id: windows,       os: windows-latest,   triples: x86_64-windows-gnu }\n          - { id: wasm,          os: ubuntu-latest,    triples: wasm32-wasi wasm32-freestanding }\n    name: ${{ matrix.id }}\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v4\n      - uses: mlugg/setup-zig@v2\n        with:\n          version: 0.16.0\n      - if: runner.os == 'Windows'\n        run: choco install make --no-progress\n      - if: contains(matrix.triples, 'wasm32')\n        uses: bytecodealliance/actions/wasmtime/setup@v1\n      - shell: bash\n        run: |\n          for triple in ${{ matrix.triples }}; do\n            make ci TRIPLE=$triple\n          done\n\n  gcc:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: make ci CC=gcc\n\n  msvc:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: microsoft/setup-msbuild@v2\n      - run: msbuild tools\\windows\\sp\\sp.sln /p:Configuration=Release /p:Platform=x64 /m\n      - shell: bash\n        run: |\n          for t in tools/windows/sp/build/vs/Release/bin/*.exe tools/windows/sp/build/vs/Release/bin/spn/*.exe; do\n            echo \"=== $t ===\"\n            \"$t\" || exit 1\n          done\n\n  release:\n    if: startsWith(github.ref, 'refs/tags/v')\n    needs: [zig, gcc, msvc]\n    runs-on: ubuntu-latest\n    permissions: { contents: write }\n    steps:\n      - uses: actions/checkout@v4\n      - run: |\n          tag=${GITHUB_REF_NAME}\n          mkdir -p release \"$tag/sp\"\n          cp sp.h LICENSE \"$tag/\"\n          cp sp/*.h \"$tag/sp/\"\n          tar -czf \"release/sp-$tag.tar.gz\" \"$tag\"\n          cp sp.h release/sp.h\n      - uses: softprops/action-gh-release@v2\n        with:\n          files: |\n            release/sp.h\n            release/sp-*.tar.gz\n          generate_release_notes: true\n",
+            "byteSize": 2429
+          }
+        },
+        {
+          "name": "vouch-check-issue.yml",
+          "type": "blob",
+          "oid": "f3d3c409b2b1032c6e55dd537d1630b6770f57d8",
+          "object": {
+            "text": "on:\n  issues:\n    types: [opened, reopened]\n\nname: \"Vouch - Check Issue\"\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1\n        id: app-token\n        with:\n          app-id: ${{ secrets.VOUCH_APP_ID }}\n          private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}\n\n      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2\n        with:\n          sparse-checkout: .github/asset/vouch/unvouched-issue\n\n      - uses: mitchellh/vouch/action/check-issue@c6d80ead49839655b61b422700b7a3bc9d0804a9 # v1.4.2\n        with:\n          issue-number: ${{ github.event.issue.number }}\n          auto-close: true\n          template-file: .github/asset/vouch/unvouched-issue\n        env:\n          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}\n",
+            "byteSize": 857
+          }
+        },
+        {
+          "name": "vouch-check-pr.yml",
+          "type": "blob",
+          "oid": "ecea4504fdab4cc1276c0b4dce6a1ab97ac83efa",
+          "object": {
+            "text": "on:\n  pull_request_target:\n    types: [opened, reopened]\n\nname: \"Vouch - Check PR\"\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1\n        id: app-token\n        with:\n          app-id: ${{ secrets.VOUCH_APP_ID }}\n          private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}\n\n      - uses: mitchellh/vouch/action/check-pr@c6d80ead49839655b61b422700b7a3bc9d0804a9 # v1.4.2\n        with:\n          pr-number: ${{ github.event.pull_request.number }}\n          auto-close: true\n        env:\n          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}\n",
+            "byteSize": 648
+          }
+        },
+        {
+          "name": "vouch-manage-by-discussion.yml",
+          "type": "blob",
+          "oid": "75c2948d63b3da7065f57bd87e3f82619aaa81f6",
+          "object": {
+            "text": "on:\n  discussion_comment:\n    types: [created]\n\nname: \"Vouch - Manage by Discussion\"\n\nconcurrency:\n  group: vouch-manage\n  cancel-in-progress: false\n\njobs:\n  manage:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1\n        id: app-token\n        with:\n          app-id: ${{ secrets.VOUCH_APP_ID }}\n          private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}\n\n      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2\n        with:\n          token: ${{ steps.app-token.outputs.token }}\n\n      - uses: mitchellh/vouch/action/manage-by-discussion@c6d80ead49839655b61b422700b7a3bc9d0804a9 # v1.4.2\n        with:\n          discussion-number: ${{ github.event.discussion.number }}\n          comment-node-id: ${{ github.event.comment.node_id }}\n          vouch-keyword: \"!vouch\"\n          denounce-keyword: \"!denounce\"\n          unvouch-keyword: \"!unvouch\"\n          pull-request: \"true\"\n          merge-immediately: \"true\"\n        env:\n          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}\n",
+            "byteSize": 1098
+          }
+        },
+        {
+          "name": "vouch-manage-by-issue.yml",
+          "type": "blob",
+          "oid": "dbf748441158929cf17acd7c2e0c8be6b199ccdd",
+          "object": {
+            "text": "on:\n  issue_comment:\n    types: [created]\n\nname: \"Vouch - Manage by Issue\"\n\nconcurrency:\n  group: vouch-manage\n  cancel-in-progress: false\n\njobs:\n  manage:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1\n        id: app-token\n        with:\n          app-id: ${{ secrets.VOUCH_APP_ID }}\n          private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}\n\n      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2\n        with:\n          token: ${{ steps.app-token.outputs.token }}\n\n      - uses: mitchellh/vouch/action/manage-by-issue@c6d80ead49839655b61b422700b7a3bc9d0804a9 # v1.4.2\n        with:\n          repo: ${{ github.repository }}\n          issue-id: ${{ github.event.issue.number }}\n          comment-id: ${{ github.event.comment.id }}\n          vouch-keyword: \"!vouch\"\n          denounce-keyword: \"!denounce\"\n          unvouch-keyword: \"!unvouch\"\n          pull-request: \"true\"\n          merge-immediately: \"true\"\n        env:\n          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}\n",
+            "byteSize": 1100
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

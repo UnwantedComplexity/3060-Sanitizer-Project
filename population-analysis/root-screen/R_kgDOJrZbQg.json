@@ -1,0 +1,100 @@
+{
+  "repository": {
+    "id": "R_kgDOJrZbQg",
+    "nameWithOwner": "lxin/quic",
+    "url": "https://github.com/lxin/quic",
+    "stargazerCount": 301,
+    "pushedAt": "2026-11-12T02:34:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "6ed6e1b1dd78509fe2bdfab78e0a77f4255c3ecd",
+        "tree": {
+          "oid": "9a4cf5ad319a9dc2ff776a0d1ca1798ff1ef29a4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c242bf13db2e15a96bce0bdce6cc989df9f84ce6"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "ace100b5ba1b084f21d69108d354878ab2f1204f"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "afab216267fa50f0aa14f701ef9ca99f0b0b0329"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b941979cd7d3e9bab529d31136ef702b649d1a21"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "2df467dbe152dbe18eabcdec576f6b9fa2aad324"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "e748935195f07dece731fdbc5cfa7edba001e834"
+        },
+        {
+          "name": "libquic",
+          "type": "tree",
+          "oid": "337bfb43102ccce09a3d5092c8b1536aa40576c3"
+        },
+        {
+          "name": "modules",
+          "type": "tree",
+          "oid": "b7b3528da3e2ca0f213eb0df13d8536b59879f82"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "9404dfa2942be5985aef9e5c82935f4d9590a570"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "check.yml",
+          "type": "blob",
+          "oid": "070e95bf15239f493f1981c259136f4df411fbc3",
+          "object": {
+            "text": "name: check\n\non: [ push, pull_request, workflow_dispatch ]\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps:\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get -y install make autoconf automake libtool pkg-config \\\n               gnutls-dev libglib2.0-dev libnl-genl-3-dev keyutils libkeyutils-dev \\\n               linux-headers-$(uname -r)\n\n      - name: Checkout linuxquic\n        uses: actions/checkout@v5\n      - name: Install quic module and libquic from linuxquic\n        run: |\n          ./autogen.sh\n          ./configure --prefix=/usr\n          make\n          sudo make install\n\n      # nghttp3\n      - name: Checkout nghttp3\n        uses: actions/checkout@v5\n        with:\n          repository: ngtcp2/nghttp3\n          submodules: recursive\n          path: nghttp3\n      - name: Install nghttp3\n        run: |\n          cd nghttp3\n          autoreconf -i\n          ./configure --prefix=/usr/\n          make\n          sudo make install\n          cd ../\n\n      # ktls-utils\n      - name: Checkout ktls-utils\n        uses: actions/checkout@v5\n        with:\n          repository: oracle/ktls-utils\n          path: ktls-utils\n      - name: Install ktls-utils\n        run: |\n          cd ktls-utils\n          ./autogen.sh\n          ./configure --with-systemd --sysconfdir=/etc\n          make\n          sudo make install\n          cd ../\n      - name: Start tlshd from ktls-utils\n        run: |\n          echo \"[debug]\" | sudo tee /etc/tlshd/config\n          echo \"loglevel=0\" | sudo tee -a /etc/tlshd/config\n          echo \"tls=0\" | sudo tee -a /etc/tlshd/config\n          echo \"nl=0\" | sudo tee -a /etc/tlshd/config\n          echo \"\" | sudo tee -a /etc/tlshd/config\n          echo \"[authenticate]\" | sudo tee -a /etc/tlshd/config\n          echo \"keyrings=quic\" | sudo tee -a /etc/tlshd/config\n          echo \"\" | sudo tee -a /etc/tlshd/config\n          echo \"[authenticate.client]\" | sudo tee -a /etc/tlshd/config\n          echo \"x509.truststore= $(pwd)/tests/keys/ca-cert.pem\" | sudo tee -a /etc/tlshd/config\n          echo \"x509.certificate=$(pwd)/tests/keys/client-cert.pem\" | sudo tee -a /etc/tlshd/config\n          echo \"x509.private_key=$(pwd)/tests/keys/client-key.pem\" | sudo tee -a /etc/tlshd/config\n          echo \"\" | sudo tee -a /etc/tlshd/config\n          echo \"[authenticate.server]\" | sudo tee -a /etc/tlshd/config\n          echo \"x509.truststore= $(pwd)/tests/keys/ca-cert.pem\" | sudo tee -a /etc/tlshd/config\n          echo \"x509.certificate=$(pwd)/tests/keys/server-cert.pem\" | sudo tee -a /etc/tlshd/config\n          echo \"x509.private_key=$(pwd)/tests/keys/server-key.pem\" | sudo tee -a /etc/tlshd/config\n          sudo systemctl enable --now tlshd\n\n      - name: Run selftests from linuxquic\n        run: |\n          sudo ip link set lo mtu 1500\n          sudo make check\n",
+            "byteSize": 2879
+          }
+        },
+        {
+          "name": "interop.yml",
+          "type": "blob",
+          "oid": "5e82e557fac3d50b293b9ecebc5c01a964397965",
+          "object": {
+            "text": "name: interop\n\non:\n  push:\n    branches:\n      - main\n  workflow_dispatch:\n    inputs:\n      impls:\n        description: \"QUIC Implementations\"\n        required: true\n        default: '[\"linuxquic\", \"aioquic\", \"msquic\", \"neqo\", \"ngtcp2\", \"picoquic\", \"quiche\", \"quic-go\"]'\n\njobs:\n  interop:\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n    strategy:\n      fail-fast: false\n      matrix:\n        impl: ${{ fromJSON(github.event.inputs.impls || '[\"linuxquic\", \"aioquic\", \"msquic\", \"neqo\", \"ngtcp2\", \"picoquic\", \"quiche\", \"quic-go\"]') }}\n\n    steps:\n      - name: Install tshark\n        run: |\n          sudo add-apt-repository ppa:wireshark-dev/nightly\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends tshark\n\n      - name: Setup docker\n        uses: docker/setup-docker-action@v4\n        with:\n          version: version=v28.3.0\n\n      - name: Checkout linuxquic\n        uses: actions/checkout@v5\n\n      - name: Install Linux QUIC module\n        run: |\n          sed -i '/LIBGNUTLS/d' configure.ac\n          ./autogen.sh && ./configure --prefix=/usr\n          sudo make -C modules install\n\n      - name: Checkout quic-interop-runner\n        uses: actions/checkout@v5\n        with:\n          repository: quic-interop/quic-interop-runner\n          path: quic-interop-runner\n\n      - name: Run interop tests\n        run: |\n          cd quic-interop-runner\n          pip install -U pip\n          pip install -r requirements.txt\n\n          # Ensure linuxquic entry exists\n          jq '.linuxquic //= {\"image\": \"quay.io/lxin/linuxquic-interop:latest\", \"url\": \"https://github.com/lxin/quic\", \"role\": \"both\"}' implementations_quic.json > temp.json\n          mv -f temp.json implementations_quic.json\n\n          max=3\n          [ ${{ matrix.impl }} = \"quiche\" ] && max=5 # rebind-addr and rebind-port fail because the path changes during the handshake with quiche\n\n          python3 run.py -t onlyTests -c linuxquic -s ${{ matrix.impl }} | tee output.log # linuxquic -> impl\n          awk -v max=\"$max\" -F',' '/\u2715\\(/ { match($0, /\u2715\\((.*)\\)/, a); if(split(a[1],b,\",\")>max) exit 1 }' output.log || exit 1 # Fail if failures > max\n\n          [ \"${{ matrix.impl }}\" = \"linuxquic\" ] && exit 0 # Skip the reverse test if both server and client are linuxquic\n\n          python3 run.py -t onlyTests -c ${{ matrix.impl }} -s linuxquic | tee output.log # impl -> linuxquic\n          awk -v max=\"$max\" -F',' '/\u2715\\(/ { match($0, /\u2715\\((.*)\\)/, a); if(split(a[1],b,\",\")>max) exit 1 }' output.log || exit 1\n",
+            "byteSize": 2532
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

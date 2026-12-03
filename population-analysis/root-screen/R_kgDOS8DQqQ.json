@@ -1,0 +1,81 @@
+{
+  "repository": {
+    "id": "R_kgDOS8DQqQ",
+    "nameWithOwner": "Admirepowered/selinux_hook",
+    "url": "https://github.com/Admirepowered/selinux_hook",
+    "stargazerCount": 131,
+    "pushedAt": "2026-10-12T16:07:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "8ad91d00b9abd0fb3191d968b74fdc502126f8ca",
+        "tree": {
+          "oid": "683100bfea1a0f153bbbbf36c3dc93c439ba725b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "79b45723fb7fd2c0aa7af71448a3e66e10d5cdd6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "475240bc485c65374faa13466c95d5b86e03bf99"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "2207134c5a4cb0242cac31078a2498429239a542"
+        },
+        {
+          "name": "KernelPatch",
+          "type": "commit",
+          "oid": "0ceeeb968bef86b48af68640af8b135215dc3399"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "module.json",
+          "type": "blob",
+          "oid": "767b039367dd3f0652fe0b738d3542b1c0e3398f"
+        },
+        {
+          "name": "selinux_hook",
+          "type": "tree",
+          "oid": "8cf94814ed203784ac85637d17be9e4657a730d7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-kpm.yml",
+          "type": "blob",
+          "oid": "6bfff610069487394e9906b7d256a3b097de69a8",
+          "object": {
+            "text": "name: Build CI\n\non:\n  push:\n    paths:\n      - \".github/workflows/build-kpm.yml\"\n      - \"**.c\"\n\n  workflow_dispatch:\n    inputs:\n      release:\n        description: 'Push a new release'\n        required: false\n        default: 'false'\n      version:\n        description: 'release version'\n        required: false\n        default: '2024051900'\n\njobs:\n  Build-on-Ubuntu:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    env:\n      TZ: UTC-8\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          submodules: 'recursive'\n          fetch-depth: 1\n\n      - name: Update system and install dependencies\n        run: |\n          sudo apt update -y\n\n      - name: Install Compiler\n        run: |\n          curl -o arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz https://armkeil.blob.core.windows.net/developer/Files/downloads/gnu/12.2.rel1/binrel/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz\n          tar -Jxf arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz\n\n      - name: Build kpm\n        env:\n          TARGET_COMPILE: ${{ github.workspace }}/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf/bin/aarch64-none-elf-\n        run: |\n          mkdir target\n\n          for dir in $(ls -d */ | grep -v '^KernelPatch/$\\|^target/$\\|^arm-gnu-toolchain'); do\n            make -C ${dir}\n            mv ${dir}*.kpm target\n          done\n\n      - name: Upload artifact\n        if: success()\n        uses: lzghzr/upload-artifact@405e6269d5b1feb22bf2a044deb7950596bed6da\n        with:\n          path: \"target/*.kpm\"\n          artifact-per-file: true\n          artifact-name-rule: ${name}\n\n      - name: Upload release\n        if: github.event.inputs.release == 'true' && success() && !cancelled()\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          name: ${{ github.event.inputs.version }}\n          tag: ${{ github.event.inputs.version }}\n          body: This release is built by github-action.\n          artifacts: \"target/*.kpm\"\n          allowUpdates: true\n          makeLatest: true\n          omitBodyDuringUpdate: true\n          replacesArtifacts: true",
+            "byteSize": 2200
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

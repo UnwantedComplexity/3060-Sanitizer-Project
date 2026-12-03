@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MzIyNzQ5",
+    "nameWithOwner": "buserror/simavr",
+    "url": "https://github.com/buserror/simavr",
+    "stargazerCount": 1802,
+    "pushedAt": "2026-11-02T07:46:52Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "cb4aa607634469a6c1e1170fae30ece0672d4405",
+        "tree": {
+          "oid": "8e09a1db52975b95685c3e6b6a57247d8c55ec53"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "17e91eeba5614c10de574d6199b5d36b34a4a249"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5495538cfd372af323c4e3242e649236fc46ba30"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "9500c0f31c452fe894953e7c39a2c731a68859cf"
+        },
+        {
+          "name": "Makefile.common",
+          "type": "blob",
+          "oid": "4fb582d1fd83b19e3eaf66ff69465d98ad7214c3"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "aae7870d797855b6fa16fef2386efa85ab175f8f"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "0792b60ec0975ef3766bb22cb7c6b646fb73af74"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "62921d64917272cbb1e874298f087b781fc98fc6"
+        },
+        {
+          "name": "simavr",
+          "type": "tree",
+          "oid": "9d75656bb8baeda8548eb324f97f61cba923d831"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "319d707b39aac050d54775ec066cab3bbeb17237"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "7390fbb842c3cfd92d2f81cde6fa704bd40560d8",
+          "object": {
+            "text": "name: Build Binaries\non: [push, pull_request, workflow_dispatch]\n\njobs:\n  build-win64:\n    runs-on: windows-latest\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          repository: buserror/simavr\n          ref: master\n\n      - name: Set up MSYS2 (UCRT64)\n        uses: msys2/setup-msys2@v2\n        with:\n          msystem: UCRT64\n          update: true\n          install: >\n            base-devel\n            mingw-w64-ucrt-x86_64-gcc\n            mingw-w64-ucrt-x86_64-make\n            mingw-w64-ucrt-x86_64-libelf\n            mingw-w64-ucrt-x86_64-libdwarf\n            mingw-w64-ucrt-x86_64-pkgconf\n            mingw-w64-ucrt-x86_64-avr-toolchain\n            mingw-w64-ucrt-x86_64-freeglut\n\n      - name: Build libsimavr\n        run: |\n          make\n          mkdir simavr_installed\n          make -k install-all DESTDIR=$(pwd)/simavr_installed/ || true\n          mv simavr_installed/bin/simavr simavr_installed/bin/simavr.exe\n          file simavr_installed/bin/*\n          ldd simavr_installed/bin/simavr.exe\n          ldd simavr_installed/examples/charlcd.elf\n          cp /ucrt64/bin/libwinpthread-1.dll simavr_installed/examples\n          cp /ucrt64/bin/libfreeglut.dll simavr_installed/examples\n      - name: Tests\n        run: |\n          which avr-gcc | true\n          cd tests\n          make run_tests\n      - uses: actions/upload-artifact@v6\n        with:\n          name: Windows 64-bit\n          path: simavr_installed\n\n  build-lin64:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          repository: buserror/simavr\n          ref: master\n      - name: Install Dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y build-essential make gcc-avr avr-libc libelf-dev freeglut3-dev patchelf\n      - name: CI-Build\n        run: |\n          make  V=1 RELEASE=1 || true\n          mkdir simavr_installed\n          make  install RELEASE=1 DESTDIR=$(pwd)/simavr_installed/\n          file simavr_installed/bin/*\n          patchelf --remove-needed ./libsimavr.so.1 simavr_installed/bin/simavr || true\n          patchelf --add-needed libsimavr.so.1 simavr_installed/bin/simavr\n          patchelf --set-rpath '$ORIGIN/../lib/' simavr_installed/bin/simavr\n          ldd simavr_installed/bin/*\n          simavr_installed/bin/simavr --list-cores || true\n      - name: Tests\n        run: |\n          cd tests\n          make run_tests\n      - name: Tar files\n        run: tar -cvf simavr.tar.gz -C simavr_installed .\n      - uses: actions/upload-artifact@v6\n        with:\n          name: Linux 64-bit\n          path: simavr.tar.gz\n  build-lin32:\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          repository: buserror/simavr\n          ref: master\n      - name: Install Dependencies\n        run: | \n          sudo dpkg --add-architecture i386\n          sudo apt-get update\n          sudo apt-get install -y libstdc++6:i386 libgcc1:i386 zlib1g:i386 libncurses5:i386 gcc-9:i386 binutils:i386 cpp-9:i386 libelf-dev:i386 freeglut3-dev:i386 gcc-avr avr-libc patchelf\n          ls -l /usr/bin/*gcc*\n          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-9 10\n          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-9 20\n          sudo update-alternatives --install /usr/bin/cc cc /usr/bin/gcc 30\n          sudo update-alternatives --set cc /usr/bin/gcc\n          # Adding the i386 architecture above makes apt remove 206 amd64\n          # packages, pkgconf among them. Without pkg-config, Makefile.common\n          # does not find libelf, HAVE_LIBELF stays undefined, and the binary\n          # cannot load any firmware.\n          sudo apt-get install -y pkg-config\n      - name: CI-Build\n        run: |\n          # libelf-dev:i386 puts libelf.pc under /usr/lib/i386-linux-gnu,\n          # where pkg-config does not look by default. Without this,\n          # HAVE_LIBELF stays undefined and the 32 bit binary answers\n          # \"ELF format is not supported by this build\" for every firmware.\n          export PKG_CONFIG_PATH=/usr/lib/i386-linux-gnu/pkgconfig\n          make  V=1 RELEASE=1\n          mkdir simavr_installed\n          make  install RELEASE=1 DESTDIR=$(pwd)/simavr_installed/\n          file simavr_installed/bin\n          patchelf --remove-needed ./libsimavr.so.1 simavr_installed/bin/simavr || true\n          patchelf --add-needed libsimavr.so.1 simavr_installed/bin/simavr\n          patchelf --set-rpath '$ORIGIN/../lib/' simavr_installed/bin/simavr\n          ldd simavr_installed/bin/*\n          simavr_installed/bin/simavr --list-cores || true\n      - name: Tests\n        run: |\n          cd tests\n          make run_tests\n      - name: Tar files\n        run: tar -cvf simavr.tar.gz -C simavr_installed .\n      - uses: actions/upload-artifact@v6\n        with:\n          name: Linux 32-bit\n          path: simavr.tar.gz\n  build-armv7l:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          repository: buserror/simavr\n          ref: master\n      - uses: gatk555/arm-runner-action@v2\n        id: build_image\n        with:\n          cpu: cortex-a7\n          base_image: raspios_lite:latest\n          copy_artifact_path: simavr.tar.gz\n          image_additional_mb: 1024\n          commands: |\n            df -h /\n            sudo apt-get update\n            sudo apt-get install -y build-essential make gcc-avr avr-libc libelf-dev libdwarf-dev freeglut3-dev patchelf file\n            make build-simavr build-tests  V=1 RELEASE=1\n            mkdir simavr_installed\n            make -j4 install RELEASE=1 DESTDIR=$(pwd)/simavr_installed/\n            file simavr_installed/bin/*\n            patchelf --remove-needed ./libsimavr.so.1 simavr_installed/bin/simavr || true\n            patchelf --add-needed libsimavr.so.1 simavr_installed/bin/simavr\n            patchelf --set-rpath '$ORIGIN/../lib/' simavr_installed/bin/simavr\n            ldd simavr_installed/bin/*\n            simavr_installed/bin/simavr --list-cores || true\n            tar -cvf simavr.tar.gz -C simavr_installed .\n            cd tests\n            make run_tests\n      - uses: actions/upload-artifact@v6\n        with:\n          name: Linux ARMv7l\n          path: simavr.tar.gz\n  build-armv6l:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          repository: buserror/simavr\n          ref: master\n      - uses: gatk555/arm-runner-action@v2\n        id: build_image\n        with:\n          cpu: arm1176\n          base_image: raspios_lite:latest\n          copy_artifact_path: simavr.tar.gz\n          image_additional_mb: 1024\n          commands: |\n            df -h /\n            sudo apt-get update\n            sudo apt-get install -y build-essential make gcc-avr avr-libc libelf-dev libdwarf-dev freeglut3-dev patchelf file\n            make  V=1 RELEASE=1\n            mkdir simavr_installed\n            make install RELEASE=1 DESTDIR=$(pwd)/simavr_installed/\n            file simavr_installed/bin/*\n            patchelf --remove-needed ./libsimavr.so.1 simavr_installed/bin/simavr || true\n            patchelf --add-needed libsimavr.so.1 simavr_installed/bin/simavr\n            patchelf --set-rpath '$ORIGIN/../lib/' simavr_installed/bin/simavr\n            ldd simavr_installed/bin/*\n            simavr_installed/bin/simavr --list-cores || true\n            tar -cvf simavr.tar.gz -C simavr_installed .\n            cd tests\n            make run_tests\n      - uses: actions/upload-artifact@v6\n        with:\n          name: Linux ARMv6l\n          path: simavr.tar.gz\n  build-aarch64:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          repository: buserror/simavr\n          ref: master\n      - uses: pguyot/arm-runner-action@v2\n        id: build_image\n        with:\n          cpu: cortex-a53\n          base_image: raspios_lite_arm64:latest\n          copy_artifact_path: simavr.tar.gz\n          image_additional_mb: 1024\n          commands: |\n            df -h /\n            sudo apt-get install -y build-essential make gcc-avr avr-libc libelf-dev libdwarf-dev freeglut3-dev patchelf file\n            make  build-simavr build-tests V=1 RELEASE=1\n            mkdir simavr_installed\n            make -j4 install RELEASE=1 DESTDIR=$(pwd)/simavr_installed/\n            file simavr_installed/bin/*\n            patchelf --remove-needed ./libsimavr.so.1 simavr_installed/bin/simavr || true\n            patchelf --add-needed libsimavr.so.1 simavr_installed/bin/simavr\n            patchelf --set-rpath '$ORIGIN/../lib/' simavr_installed/bin/simavr\n            ldd simavr_installed/bin/*\n            simavr_installed/bin/simavr --list-cores || true\n            tar -cvf simavr.tar.gz -C simavr_installed .\n            cd tests\n            make run_tests\n      - uses: actions/upload-artifact@v6\n        with:\n          name: Linux AArch64\n          path: simavr.tar.gz\n  build-darwin-x64:\n    # macos-latest is an ARM architecture runner, you need to use the suffix -intel\n    runs-on: macos-15-intel\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          repository: buserror/simavr\n          ref: master\n      - name: Install Dependencies\n        run: | \n          HOMEBREW_NO_INSTALL_FROM_API=1 brew install make libelf freeglut patchelf \n          HOMEBREW_NO_INSTALL_FROM_API=1 brew tap osx-cross/avr\n      - name: CI-Build\n        run: |\n          avr-gcc --version || true\n          clang --version\n          export CFLAGS=\"-DGL_SILENCE_DEPRECATION\"\n          make -j4 build-simavr V=1 RELEASE=1\n          mkdir simavr_installed\n          make -k -j4 install RELEASE=1 DESTDIR=$(pwd)/simavr_installed/ || true\n          file simavr_installed/bin/*\n          otool -L simavr_installed/bin/*\n          simavr_installed/bin/simavr --list-cores || true\n      - name: Tar files\n        run: tar -cvf simavr.tar.gz -C simavr_installed .\n      - uses: actions/upload-artifact@v6\n        with:\n          name: Mac OS Intel 64-bit\n          path: simavr.tar.gz\n  build-darwin-arm64:\n    runs-on: macos-15\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          repository: buserror/simavr\n          ref: master\n      - name: Install Dependencies\n        run: | \n          HOMEBREW_NO_INSTALL_FROM_API=1 brew install make libelf freeglut patchelf \n          brew trust osx-cross/avr\n          HOMEBREW_NO_INSTALL_FROM_API=1 brew tap osx-cross/avr\n          HOMEBREW_NO_INSTALL_FROM_API=1 brew install avr-gcc@9 avr-binutils\n          export PATH=\"/usr/local/opt/avr-gcc@9/bin:$PATH\"\n      - name: CI-Build\n        run: |\n          avr-gcc --version || true\n          clang --version\n          export CFLAGS=\"-DGL_SILENCE_DEPRECATION\"\n          make V=1 RELEASE=1\n          mkdir simavr_installed\n          make -k -j4 install RELEASE=1 DESTDIR=$(pwd)/simavr_installed/ || true\n          file simavr_installed/bin/*\n          otool -L simavr_installed/bin/*\n          simavr_installed/bin/simavr --list-cores || true\n      - name: Tests\n        run: |\n          cd tests\n          make run_tests\n      - name: Tar files\n        run: tar -cvf simavr.tar.gz -C simavr_installed .\n      - uses: actions/upload-artifact@v6\n        with:\n          name: Mac OS ARM 64-bit\n          path: simavr.tar.gz\n",
+            "byteSize": 11359
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

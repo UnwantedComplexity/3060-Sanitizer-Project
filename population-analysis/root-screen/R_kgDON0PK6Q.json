@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "R_kgDON0PK6Q",
+    "nameWithOwner": "acsandmann/aerospace-swipe",
+    "url": "https://github.com/acsandmann/aerospace-swipe",
+    "stargazerCount": 151,
+    "pushedAt": "2026-09-16T21:07:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "7e06fe41e0deff786a643bf4d56963104c459c12",
+        "tree": {
+          "oid": "9e60e8dde4bc919e009009d3819e56f35ba084a0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "3acc8d17d8614ad22427711e421fa5a6917ed53f"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f6d700dc0881bb591f6e7431c0fb50905d867897"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6548eb4c6e024d156150f0c5919b0a8ccfafcb27"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "9cf106272ac3b56b0c4c80218e8fc10a664ca5f4"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f5a813e8f88c8975fac604e6c42f107afe55c9ad"
+        },
+        {
+          "name": "accessibility.entitlements",
+          "type": "blob",
+          "oid": "1579c1326ca569ef2cf2dd964d61675534763066"
+        },
+        {
+          "name": "com.acsandmann.swipe.plist.in",
+          "type": "blob",
+          "oid": "1a698a78a9d38c7f8749d5624a4992e90a7a5170"
+        },
+        {
+          "name": "config.md",
+          "type": "blob",
+          "oid": "12d3506e8ae52e372e13390f5fc09172f8dd1e52"
+        },
+        {
+          "name": "install.sh",
+          "type": "blob",
+          "oid": "2c7ca420610dfe9198af8a3cf24ab569aa5924f7"
+        },
+        {
+          "name": "makefile",
+          "type": "blob",
+          "oid": "26c1b5696f6b563852f0c54200e8d652fbf295f2"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "99cf32784577a56600a3d6acbd310b12f19385a9"
+        },
+        {
+          "name": "uninstall.sh",
+          "type": "blob",
+          "oid": "7d4588a8557b46ae87ebfbbe99f3074f1e113ead"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "4f412f60aaf2be0730f388bfc05e85a99c1b29af",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - \"v*\"\n\njobs:\n  build:\n    runs-on: macos-latest\n    permissions:\n      contents: write\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Set up Xcode\n        uses: maxim-lobanov/setup-xcode@v1\n        with:\n          xcode-version: latest-stable\n\n      - name: Build application\n        run: |\n          make bundle\n\n      - name: Verify build output\n        run: |\n          if [ ! -d \"AerospaceSwipe.app\" ]; then\n            echo \"Error: AerospaceSwipe.app not found after build\"\n            ls -la\n            exit 1\n          fi\n          echo \"Build verification successful\"\n\n      - name: Remove quarantine attributes\n        run: |\n          echo \"Removing quarantine attributes from the app...\"\n          xattr -cr AerospaceSwipe.app\n          echo \"Quarantine attributes removed\"\n\n      - name: Create release packages\n        run: |\n          VERSION=${GITHUB_REF#refs/tags/v}\n          echo \"Creating packages for version: $VERSION\"\n          mkdir -p release\n\n          # Create ZIP package (for Homebrew and direct download)\n          cd release\n          ditto -c -k --sequesterRsrc --keepParent ../AerospaceSwipe.app \"AerospaceSwipe-${VERSION}.zip\"\n          echo \"ZIP package created: AerospaceSwipe-${VERSION}.zip\"\n\n          # Create DMG package with proper setup\n          cd ..\n          mkdir -p dmg-staging\n          cp -R AerospaceSwipe.app dmg-staging/\n\n          # Remove quarantine attributes from the staged app\n          xattr -cr dmg-staging/AerospaceSwipe.app\n\n          # Create Applications symlink for easy installation\n          ln -s /Applications dmg-staging/Applications\n\n          # Create a temporary DMG\n          hdiutil create -volname \"AerospaceSwipe ${VERSION}\" \\\n            -srcfolder dmg-staging \\\n            -ov -format UDRW \\\n            -size 100m \\\n            \"temp-AerospaceSwipe-${VERSION}.dmg\"\n\n          # Mount the DMG to customize it\n          MOUNT_DIR=$(mktemp -d)\n          hdiutil attach \"temp-AerospaceSwipe-${VERSION}.dmg\" -mountpoint \"$MOUNT_DIR\" -nobrowse\n\n          # Remove quarantine attributes from mounted contents\n          xattr -cr \"$MOUNT_DIR/AerospaceSwipe.app\" 2>/dev/null || true\n\n          # Unmount the DMG\n          hdiutil detach \"$MOUNT_DIR\"\n\n          # Convert to final compressed DMG\n          hdiutil convert \"temp-AerospaceSwipe-${VERSION}.dmg\" \\\n            -format UDZO \\\n            -o \"release/AerospaceSwipe-${VERSION}.dmg\"\n\n          # Clean up\n          rm \"temp-AerospaceSwipe-${VERSION}.dmg\"\n          rm -rf dmg-staging\n\n          echo \"DMG package created: AerospaceSwipe-${VERSION}.dmg\"\n\n          cd release\n          ls -la\n\n      - name: Calculate checksums\n        id: checksums\n        run: |\n          cd release\n\n          # Calculate SHA256 for ZIP\n          ZIP_FILE=$(ls AerospaceSwipe-*.zip | head -1)\n          if [ -z \"$ZIP_FILE\" ]; then\n            echo \"Error: No zip file found\"\n            exit 1\n          fi\n          ZIP_SHA256=$(shasum -a 256 \"$ZIP_FILE\" | cut -d' ' -f1)\n          echo \"ZIP SHA256: $ZIP_SHA256\"\n          echo \"zip_sha256=$ZIP_SHA256\" >> $GITHUB_OUTPUT\n          echo \"zip_file=$ZIP_FILE\" >> $GITHUB_OUTPUT\n\n          # Calculate SHA256 for DMG\n          DMG_FILE=$(ls AerospaceSwipe-*.dmg | head -1)\n          if [ -z \"$DMG_FILE\" ]; then\n            echo \"Error: No dmg file found\"\n            exit 1\n          fi\n          DMG_SHA256=$(shasum -a 256 \"$DMG_FILE\" | cut -d' ' -f1)\n          echo \"DMG SHA256: $DMG_SHA256\"\n          echo \"dmg_sha256=$DMG_SHA256\" >> $GITHUB_OUTPUT\n          echo \"dmg_file=$DMG_FILE\" >> $GITHUB_OUTPUT\n\n      - name: Get version\n        id: version\n        run: |\n          VERSION=${GITHUB_REF#refs/tags/v}\n          echo \"version=$VERSION\" >> $GITHUB_OUTPUT\n          echo \"Version: $VERSION\"\n\n      - name: Create Release\n        uses: softprops/action-gh-release@v2\n        with:\n          files: |\n            release/AerospaceSwipe-*.zip\n            release/AerospaceSwipe-*.dmg\n          generate_release_notes: true\n          draft: false\n          prerelease: false\n          body: |\n            ## Installation Options\n\n            ### Option 1: Homebrew (Recommended)\n            ```bash\n            brew tap acsandmann/tap\n            brew install --cask aerospace-swipe\n            ```\n\n            ### Option 2: Direct Download\n            - **DMG**: Download `AerospaceSwipe-${{ steps.version.outputs.version }}.dmg` and drag to Applications\n            - **ZIP**: Download `AerospaceSwipe-${{ steps.version.outputs.version }}.zip` for manual installation\n\n            ### Installation Notes\n            If you see a security warning when opening the app:\n            1. Right-click the app and select \"Open\"\n            2. Or go to System Preferences \u2192 Security & Privacy \u2192 General and click \"Open Anyway\"\n            3. Or run: `xattr -d com.apple.quarantine /Applications/AerospaceSwipe.app`\n\n            ### Checksums\n            - DMG SHA256: `${{ steps.checksums.outputs.dmg_sha256 }}`\n            - ZIP SHA256: `${{ steps.checksums.outputs.zip_sha256 }}`\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Update Homebrew Cask\n        env:\n          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}\n        run: |\n          VERSION=${{ steps.version.outputs.version }}\n          ZIP_SHA256=${{ steps.checksums.outputs.zip_sha256 }}\n\n          echo \"Updating Homebrew cask for version $VERSION with SHA256 $ZIP_SHA256\"\n\n          # Clone the homebrew tap repository with token authentication\n          git clone https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/acsandmann/homebrew-tap.git tap\n          cd tap\n\n          # Configure git\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n\n          # Create Casks directory if it doesn't exist\n          mkdir -p Casks\n\n          # Create the cask file (keep using ZIP for Homebrew as it's more common)\n          cat > Casks/aerospace-swipe.rb << 'CASK_EOF'\n          cask \"aerospace-swipe\" do\n            version \"VERSION_PLACEHOLDER\"\n            sha256 \"SHA256_PLACEHOLDER\"\n\n            url \"https://github.com/acsandmann/aerospace-swipe/releases/download/v#{version}/AerospaceSwipe-#{version}.zip\"\n            name \"Aerospace Swipe\"\n            desc \"Trackpad gesture support for AeroSpace window manager\"\n            homepage \"https://github.com/acsandmann/aerospace-swipe\"\n\n            app \"AerospaceSwipe.app\"\n\n            postflight do\n              launch_agent_plist = \"#{Dir.home}/Library/LaunchAgents/com.acsandmann.swipe.plist\"\n\n              plist_content = <<~EOS\n                <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n                <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n                <plist version=\"1.0\">\n                <dict>\n                  <key>Label</key>\n                  <string>com.acsandmann.swipe</string>\n                  <key>ProgramArguments</key>\n                  <array>\n                    <string>/Applications/AerospaceSwipe.app/Contents/MacOS/AerospaceSwipe</string>\n                  </array>\n                  <key>RunAtLoad</key>\n                  <true/>\n                  <key>KeepAlive</key>\n                  <true/>\n                </dict>\n                </plist>\n          EOS\n\n              File.write(launch_agent_plist, plist_content)\n              system \"launchctl\", \"load\", launch_agent_plist\n            end\n\n            uninstall_preflight do\n              launch_agent_plist = \"#{Dir.home}/Library/LaunchAgents/com.acsandmann.swipe.plist\"\n              if File.exist?(launch_agent_plist)\n                system \"launchctl\", \"unload\", launch_agent_plist\n                File.delete(launch_agent_plist)\n              end\n            end\n\n            zap trash: [\n              \"~/Library/LaunchAgents/com.acsandmann.swipe.plist\",\n            ]\n          end\n          CASK_EOF\n\n          # Replace placeholders with actual values\n          sed -i '' \"s/VERSION_PLACEHOLDER/$VERSION/g\" Casks/aerospace-swipe.rb\n          sed -i '' \"s/SHA256_PLACEHOLDER/$ZIP_SHA256/g\" Casks/aerospace-swipe.rb\n\n          # Show the changes\n          echo \"Updated cask file:\"\n          cat Casks/aerospace-swipe.rb\n\n          # Commit and push changes\n          git add Casks/aerospace-swipe.rb\n          if git diff --staged --quiet; then\n            echo \"No changes to commit\"\n          else\n            git commit -m \"Update aerospace-swipe to $VERSION\"\n            git push origin main\n            echo \"Successfully updated Homebrew cask\"\n          fi\n",
+            "byteSize": 8690
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

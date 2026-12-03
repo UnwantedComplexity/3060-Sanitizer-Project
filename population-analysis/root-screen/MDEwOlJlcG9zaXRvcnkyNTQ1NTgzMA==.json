@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNTQ1NTgzMA==",
+    "nameWithOwner": "keirf/flashfloppy",
+    "url": "https://github.com/keirf/flashfloppy",
+    "stargazerCount": 1633,
+    "pushedAt": "2026-10-30T09:02:03Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "db6d03b90611237bd578c43aaf84ad45fc839a76",
+        "tree": {
+          "oid": "2f8129d5b85ff71d6ba9ccb4d246fbb8f5963d4d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5a5c852ac7ff659155aa57a6c3ccb1274dc43776"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bec2ced6f01cb91ee58d9d51aa7da7fe4af63566"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "05bbb58d6744a6a7c0b7e72bb60a14ce1ebec0b9"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "051d279050f986195bfb80ebf009dbd5d665a58a"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "ba527716f98b57a74124f7b0ac94c4d518583284"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d9534dea9a6330a2802a2b4f4fde1f5280758435"
+        },
+        {
+          "name": "RELEASE_NOTES",
+          "type": "blob",
+          "oid": "a65287b15260433a03b57e74e5ee832c16bf5cab"
+        },
+        {
+          "name": "Rules.mk",
+          "type": "blob",
+          "oid": "919864df1f97e7f76840011b2e57000a8e82ccf8"
+        },
+        {
+          "name": "attic",
+          "type": "tree",
+          "oid": "674791df6447e9f0c2be06a9e02edbdc0958e3fc"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "624e8bd86187f3d86153cfca458df76245694672"
+        },
+        {
+          "name": "ffemu",
+          "type": "tree",
+          "oid": "5ba3ea5f2afe8fc9c9ee7ce6fc1cce03b742349a"
+        },
+        {
+          "name": "fonts",
+          "type": "tree",
+          "oid": "acfc61d62f8e339044d5034f4d443966c72cfe78"
+        },
+        {
+          "name": "inc",
+          "type": "tree",
+          "oid": "1370ab91d8151fefc822571feafe267af75bd696"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "66f7de726b9442c9e8704757a32d386fca5de2d6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "82d57ccc2452399a563d8d957cf255250c52bb6f"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "9c88b408549aded37160536a5c1f1f8b87400cc3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "e84993ce6482524b96e7edea9cb9481b3b2fff0c",
+          "object": {
+            "text": "name: CI\non: [push, pull_request]\njobs:\n  build:\n    runs-on: ubuntu-26.04\n    steps:\n\n    - uses: actions/checkout@v6\n\n    - name: Set environment variables\n      id: vars\n      run: |\n        echo \"sha_short=$(git rev-parse --short HEAD)\" >> $GITHUB_OUTPUT\n\n    - name: Dependency packages (apt)\n      run: |\n        sudo apt update\n        sudo apt -y install git gcc-arm-none-eabi python3-pip srecord stm32flash zip unzip wget libncurses-dev\n\n    - name: Dependency packages (pip)\n      run: python3 -m pip install --user crcmod intelhex\n\n    - name: Tests\n      run: make -j4 tests\n\n    - name: Build dist\n      run: |\n        export VER=${{ steps.vars.outputs.sha_short }}\n        make -j4 dist VER=$VER\n        mkdir -p _cidist\n        mv out/flashfloppy-$VER .\n        rm flashfloppy-$VER/RELEASE_NOTES\n        git rev-parse HEAD >flashfloppy-$VER/COMMIT\n        zip -r flashfloppy-$VER.zip flashfloppy-$VER\n        mv flashfloppy-$VER.zip _cidist/\n\n    - name: Build debug dist\n      run: |\n        export VER=${{ steps.vars.outputs.sha_short }}-debug\n        make -j4 dist VER=$VER level=debug\n        mv out/flashfloppy-$VER .\n        rm flashfloppy-$VER/RELEASE_NOTES\n        git rev-parse HEAD >flashfloppy-$VER/COMMIT\n        echo debug >>flashfloppy-$VER/COMMIT\n        zip -r flashfloppy-$VER.zip flashfloppy-$VER\n        mv flashfloppy-$VER.zip _cidist/\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v6\n      with:\n        name: flashfloppy-ci-${{ steps.vars.outputs.sha_short }}\n        path: _cidist\n\n  build-windows:\n    runs-on: windows-2025\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n\n    - name: Keep LF line endings in checkout\n      shell: pwsh\n      run: git config --global core.autocrlf false\n\n    - uses: actions/checkout@v6\n\n    - name: Dependency packages (MSYS2)\n      uses: msys2/setup-msys2@v2\n      with:\n        msystem: MSYS\n        install: git gcc make ncurses-devel python mintty\n\n    - name: Set environment variables\n      id: vars\n      run: |\n        echo \"sha_short=$(git rev-parse --short HEAD)\" >> \"$GITHUB_OUTPUT\"\n\n    - name: Tests\n      run: make -j4 tests\n\n    - name: Build Windows pack\n      run: |\n        export VER=${{ steps.vars.outputs.sha_short }}\n        mkdir -p _cidist\n        ffemu/win/mk_dist.sh out _cidist/ffemu-win64-$VER\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v6\n      with:\n        name: ffemu-win64-ci-${{ steps.vars.outputs.sha_short }}\n        path: _cidist\n",
+            "byteSize": 2496
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "19f0728ad2cc04c2a4d26e1b0f7ff8f57dfd15f0",
+          "object": {
+            "text": "on:\n  push:\n    tags:\n    - 'v*.*'\n\nname: Release\n\njobs:\n  build:\n    runs-on: ubuntu-26.04\n    steps:\n\n    - uses: actions/checkout@v6\n\n    - name: Set environment variables\n      id: vars\n      run: |\n        echo \"ver=$(echo ${{ github.ref }} | sed -e's#.*/v##')\" >> $GITHUB_OUTPUT\n\n    - name: Dependency packages (apt)\n      run: |\n        sudo apt update\n        sudo apt -y install git gcc-arm-none-eabi python3-pip srecord stm32flash zip unzip wget libncurses-dev\n\n    - name: Dependency packages (pip)\n      run: python3 -m pip install --user crcmod intelhex\n\n    - name: Build release\n      run: |\n        export VER=${{ steps.vars.outputs.ver }}\n        make -j4 dist VER=$VER\n        mv out/flashfloppy-$VER.zip .\n\n    - name: Create Release\n      id: create_release\n      uses: ncipollo/release-action@v1\n      with:\n        tag: ${{ github.ref }}\n        token: ${{ secrets.GITHUB_TOKEN }}\n        name: FlashFloppy ${{ steps.vars.outputs.ver }}\n        body: \"[**Release Notes:**](https://github.com/keirf/flashfloppy/blob/master/RELEASE_NOTES)\"\n        draft: false\n        prerelease: false\n        artifacts: flashfloppy-${{ steps.vars.outputs.ver }}.zip\n        artifactContentType: application/zip\n",
+            "byteSize": 1218
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

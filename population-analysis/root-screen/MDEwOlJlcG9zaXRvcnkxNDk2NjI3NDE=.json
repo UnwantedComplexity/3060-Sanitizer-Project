@@ -1,0 +1,137 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDk2NjI3NDE=",
+    "nameWithOwner": "Konamiman/Nextor",
+    "url": "https://github.com/Konamiman/Nextor",
+    "stargazerCount": 231,
+    "pushedAt": "2026-11-11T08:10:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "0b7e3cd63f778a91870f85bc01144b7fc275f990",
+        "tree": {
+          "oid": "23398c30e72d21e672c6feb17651557ff2cfcb18"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "c0c331c24d4eb97fdcf825283572305c2349f7ed"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "6a7f581adbe6971c0bef0a55e96c3aeee50c81e4"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a7d54672eb6379235a501f80bcd23909c9058d0a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a9aaa18a8a57346592eff7b832bd0c4ad4bf2657"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "2d4c4abb4942a647fb447c9cee74e56c8050d457"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "cf2e8f29d3d5f8e6a7654292b295ec72d10d4dff"
+        },
+        {
+          "name": "buildtools",
+          "type": "tree",
+          "oid": "63f0eeaab6cd1ac76d6128673990da015a06bb77"
+        },
+        {
+          "name": "docker",
+          "type": "tree",
+          "oid": "7aaaa04fcf194b1f0af1f051ef4f272b63f40982"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "85ab9d7e0ef809e499ba4ee0fe7383db4c1e9996"
+        },
+        {
+          "name": "sdk",
+          "type": "tree",
+          "oid": "24c8e731ab37cafa539e888245644c0a9ba808e8"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "4d0675e5f992bcf3f5ebe4ba1467faca37359483"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yaml",
+          "type": "blob",
+          "oid": "e97ee1593c2ff609eb87ed12b53bc6e425a257b0",
+          "object": {
+            "text": "name: CI\n\non:\n  pull_request:\n    paths:\n      - 'source/**'\n      - 'sdk/**'\n      - 'buildtools/**'\n      - '.github/workflows/**'\n      - '.github/actions/**'\n      - 'docker/Dockerfile'   # defines the Nestor80 tool versions this job installs\n  push:\n    paths:\n      - 'source/**'\n      - 'sdk/**'\n      - 'buildtools/**'\n      - '.github/workflows/**'\n      - '.github/actions/**'\n      - 'docker/Dockerfile'   # defines the Nestor80 tool versions this job installs\n    branches:\n      - 'v**'\n    tags:\n      - 'v**'\n\njobs:\n  build:\n    name: Build\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      # Shared with the dev build workflow\n      - name: Set up the build toolchain\n        uses: ./.github/actions/setup-toolchain\n      - name: Make all\n        run: make -C source\n      - name: Build tools disk\n        run: make -C source tools-disk\n      - name: Build tools zip\n        run: make -C source tools-zip\n      - name: Verify sdk/nextor-kernel-version.txt is in sync\n        run: |\n          rm -f sdk/nextor-kernel-version.txt\n          make -C source/kernel ../../sdk/nextor-kernel-version.txt\n          git diff --exit-code -- sdk/nextor-kernel-version.txt\n",
+            "byteSize": 1204
+          }
+        },
+        {
+          "name": "dev-build.yaml",
+          "type": "blob",
+          "oid": "df1bf54c907cca7e25ec5a3e6b9ff76019e6dbf4",
+          "object": {
+            "text": "name: Dev build\n\n# Manually-triggered build of the development code of the master branch,\n# published as the \"dev-build\" release so that new features and fixes can be\n# tested before they get into an official release (Actions > Dev build > Run\n# workflow). The release contains the kernel base files, the standalone ROMs,\n# the example RAM driver, the tools disk image and the tools zip file, and\n# its description lists the changes (pull requests, and commits pushed\n# without a pull request) that aren't included in any official release yet.\n#\n# .github/dev-build/dev-build.py decides what to do, see the comments there\n# for the details:\n#\n# - If there are unreleased changes, builds the head of master and publishes\n#   it as the dev build.\n# - If there are none (everything is included in official releases), deletes\n#   the dev build release and its tag, so that it doesn't offer older code\n#   than the official releases do. Nothing does this automatically: run this\n#   workflow after publishing an official release.\n#\n# The dev build is a single rolling release with the tag \"dev-build\", updated\n# in place: the tag is moved to the newly built commit and the assets are\n# replaced. It's a prerelease and is never marked as \"Latest\", and the\n# categorized releases page ignores it (.github/categorized-releases/config.yaml).\n# Since it's published with GITHUB_TOKEN it doesn't raise release events that\n# would run other workflows (the releases page workflow in particular).\n#\n# The built kernel shows \"Dev build <date> (<commit>)\" when booting (see\n# DEV_BUILD in source/kernel/Makefile), and the asset names contain\n# \"dev-<date>\", <date> being the date of the built commit.\n#\n# Tick \"dry run\" to build without publishing or deleting anything (the assets\n# and the release notes are attached to the run as an artifact instead). A\n# dry run can be started from any branch (and in forks), other runs only\n# from master.\n#\n# To generate the same files locally, without publishing anything, run\n# .github/dev-build/build.sh. Keep its build commands in sync with the\n# \"Build\" step below.\n\non:\n  workflow_dispatch:\n    inputs:\n      dry_run:\n        description: \"Dry run: build, but don't publish (the assets and the release notes are attached to the run instead)\"\n        type: boolean\n        default: false\n\npermissions:\n  contents: write   # To create, update and delete the release and its tag\n\nconcurrency:\n  group: dev-build\n  cancel-in-progress: false\n\nenv:\n  DEV_TAG: dev-build\n  BASE_BRANCH: master\n\njobs:\n  dev-build:\n    name: Dev build\n    # Publishing only in the main repository, not in forks\n    if: github.repository == 'Konamiman/Nextor' || inputs.dry_run\n    runs-on: ubuntu-latest\n    env:\n      GH_TOKEN: ${{ github.token }}\n      DRY_RUN: ${{ inputs.dry_run }}\n    steps:\n      # Where dev-build.py leaves the release notes and the assets list, and\n      # where the assets are collected (the runner context isn't available\n      # in the job env).\n      - name: Set the work directory\n        run: echo \"PLAN_DIR=$RUNNER_TEMP/dev-build-plan\" >> \"$GITHUB_ENV\"\n\n      - name: Check the branch\n        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/master' }}\n        run: |\n          echo \"::error::The dev build can only be published from master (this run is for ${GITHUB_REF#refs/heads/}). Tick 'dry run' to build from another branch.\" >&2\n          exit 1\n\n      # The full history and the tags are needed to find out which changes are\n      # included in which releases.\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Decide what to do\n        id: plan\n        run: |\n          python3 -I .github/dev-build/dev-build.py --repo \"$GITHUB_REPOSITORY\" --base \"$BASE_BRANCH\" \\\n            --head HEAD --tag \"$DEV_TAG\" --out-dir \"$PLAN_DIR\"\n\n      - name: Set up the build toolchain\n        if: steps.plan.outputs.action == 'build'\n        uses: ./.github/actions/setup-toolchain\n\n      - name: Build\n        if: steps.plan.outputs.action == 'build'\n        env:\n          BUILD_ID: ${{ steps.plan.outputs.build_id }}\n        run: |\n          set -eu\n          # Both kernel variants and both standalone ROMs of each, NEXTOR.SYS,\n          # COMMAND3.COM, the MSX-DOS 1 files and all the tools\n          make -C source everything DEV_BUILD=\"$BUILD_ID\"\n          # The example RAM driver is not built by \"everything\"\n          make -C source/drivers ram-example\n          # The tools disk image and zip file\n          make -C source tools-all\n\n      - name: Collect the assets\n        if: steps.plan.outputs.action == 'build'\n        run: |\n          set -eu\n          mkdir -p \"$PLAN_DIR/assets\"\n          count=0\n          while IFS=$'\\t' read -r src name; do\n            if [ ! -f \"$src\" ]; then\n              echo \"::error::Expected build output not found: $src\" >&2\n              exit 1\n            fi\n            cp \"$src\" \"$PLAN_DIR/assets/$name\"\n            count=$((count + 1))\n          done < \"$PLAN_DIR/assets.tsv\"\n          echo \"Collected $count assets:\"\n          ls -l \"$PLAN_DIR/assets\"\n\n      - name: Publish the dev build release\n        if: steps.plan.outputs.action == 'build' && env.DRY_RUN != 'true'\n        env:\n          TARGET: ${{ steps.plan.outputs.target }}\n          TITLE: ${{ steps.plan.outputs.title }}\n        run: |\n          set -eu\n          notes=\"$PLAN_DIR/notes.md\"\n          assets=(\"$PLAN_DIR\"/assets/*)\n\n          create_release() {\n            # A tag left behind without its release would make the release\n            # point to the old commit (--target only applies to new tags).\n            gh api -X DELETE \"repos/$GITHUB_REPOSITORY/git/refs/tags/$DEV_TAG\" >/dev/null 2>&1 || true\n            gh release create \"$DEV_TAG\" \"${assets[@]}\" --target \"$TARGET\" \\\n              --title \"$TITLE\" --notes-file \"$notes\" --prerelease --latest=false\n          }\n\n          if ! gh release view \"$DEV_TAG\" >/dev/null 2>&1; then\n            create_release\n          elif gh api -X PATCH \"repos/$GITHUB_REPOSITORY/git/refs/tags/$DEV_TAG\" \\\n                 -f sha=\"$TARGET\" -F force=true >/dev/null; then\n            # Update the existing release in place: watchers aren't notified\n            # again, and the release URL stays the same.\n            gh release upload \"$DEV_TAG\" \"${assets[@]}\" --clobber\n            for name in $(gh release view \"$DEV_TAG\" --json assets --jq '.assets[].name'); do\n              if [ ! -f \"$PLAN_DIR/assets/$name\" ]; then\n                gh release delete-asset \"$DEV_TAG\" \"$name\" --yes\n              fi\n            done\n            gh release edit \"$DEV_TAG\" --title \"$TITLE\" --notes-file \"$notes\" --prerelease --latest=false\n          else\n            # GitHub can refuse to move the tag (e.g. GITHUB_TOKEN may not\n            # update refs to commits that change workflow files): start over.\n            echo \"::warning::Could not move the $DEV_TAG tag, re-creating the release instead.\"\n            gh release delete \"$DEV_TAG\" --yes\n            create_release\n          fi\n\n      - name: Delete the dev build release\n        if: steps.plan.outputs.action == 'delete' && env.DRY_RUN != 'true'\n        run: |\n          set -eu\n          gh release delete \"$DEV_TAG\" --cleanup-tag --yes\n          gh api -X DELETE \"repos/$GITHUB_REPOSITORY/git/refs/tags/$DEV_TAG\" >/dev/null 2>&1 || true\n\n      - name: Attach the dry run results to the run\n        if: steps.plan.outputs.action == 'build' && env.DRY_RUN == 'true'\n        uses: actions/upload-artifact@v4\n        with:\n          name: dev-build-dry-run\n          path: |\n            ${{ env.PLAN_DIR }}/assets\n            ${{ env.PLAN_DIR }}/notes.md\n\n      - name: Summary\n        if: always() && steps.plan.outcome == 'success'\n        env:\n          ACTION: ${{ steps.plan.outputs.action }}\n          REASON: ${{ steps.plan.outputs.reason }}\n          TITLE: ${{ steps.plan.outputs.title }}\n        run: |\n          {\n            case \"$ACTION\" in\n              build)  what=\"Built **$TITLE**\" ;;\n              delete) what=\"Deleted the dev build release\" ;;\n              *)      what=\"Nothing to do\" ;;\n            esac\n            if [ \"$DRY_RUN\" = \"true\" ]; then what=\"$what (DRY RUN: nothing was published or deleted)\"; fi\n            echo \"### $what\"\n            echo\n            echo \"Reason: $REASON\"\n            if [ \"$ACTION\" = \"build\" ]; then\n              echo\n              echo \"---\"\n              echo\n              cat \"$PLAN_DIR/notes.md\"\n            fi\n          } >> \"$GITHUB_STEP_SUMMARY\"\n",
+            "byteSize": 8504
+          }
+        },
+        {
+          "name": "image-ci.yaml",
+          "type": "blob",
+          "oid": "f7852ec9811648555417c7bb4fda6348e9180cbd",
+          "object": {
+            "text": "name: Image CI\n\n# Build the Nextor dev image and run the acceptance suite (docker/test.sh) on\n# every pull request - and on pushes to the development branches - that touches\n# an input of the image. It NEVER pushes anything: this is the pre-merge proof\n# that the image builds and the 14 checks pass. Publishing is the separate,\n# manually-triggered publish.yaml.\n#\n# Paths cover the image's actual build inputs: the Dockerfile and helper scripts\n# (docker/), the kernel/tools/driver sources (source/), the SDK baked in (sdk/),\n# and mknexrom's source (buildtools/).\n\non:\n  pull_request:\n    paths:\n      - 'docker/**'\n      - 'source/**'\n      - 'sdk/**'\n      - 'buildtools/**'\n      - '.github/workflows/image-ci.yaml'\n  push:\n    branches:\n      - 'v**'\n    paths:\n      - 'docker/**'\n      - 'source/**'\n      - 'sdk/**'\n      - 'buildtools/**'\n      - '.github/workflows/image-ci.yaml'\n\npermissions:\n  contents: read\n\n# A new commit on the same ref supersedes an in-flight run (the build is ~minutes).\nconcurrency:\n  group: image-ci-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build-and-test:\n    name: Build and test image\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build image\n        run: docker/build.sh -t nextor-dev\n\n      - name: Acceptance test (does not push)\n        run: docker/test.sh nextor-dev\n",
+            "byteSize": 1368
+          }
+        },
+        {
+          "name": "publish.yaml",
+          "type": "blob",
+          "oid": "375e95744ed42fe6ef83fa017e1345a651c5ad95",
+          "object": {
+            "text": "name: Publish image\n\n# Manually-triggered publish of the Nextor development image to GHCR.\n#\n#   Guard (don't clobber an existing revision) -> build (docker/build.sh)\n#   -> acceptance test (docker/test.sh) -> push.\n#\n# The version comes from sdk/nextor-kernel-version.txt (the authoritative kernel\n# version); you supply the image build revision (rN). Tags are derived from the\n# version: the exact version and a pinned <version>-<rev> are always pushed, and\n# a STABLE (non-prerelease) version additionally moves major.minor / major /\n# latest. A prerelease such as 3.0.0-beta1 publishes only its exact tags.\n#\n# The pinned <version>-<rev> tag is meant to be immutable: if it already exists\n# the run fails unless you tick \"overwrite\". The moving tags (latest, major.minor,\n# exact version) are expected to advance on every publish and are not guarded.\n#\n# Tick \"test\" for a throwaway publish (e.g. trying a toolchain bump from a\n# branch before committing to a real revision): the ONLY tag pushed is\n# <version>-<rev>-test, nothing moves, the immutability guard is skipped so a\n# re-run simply overwrites the previous test image, and the baked-in image\n# revision reads \"<rev>-test\" so the image identifies itself as a test build.\n#\n# Multi-arch: builds and tests linux/amd64 and linux/arm64 (arm64 via QEMU on\n# the amd64 runner), then pushes a single manifest list.\n\non:\n  workflow_dispatch:\n    inputs:\n      revision:\n        description: \"Image build revision (rN) - bump when republishing the same kernel with updated tools\"\n        required: true\n        default: \"r1\"\n      overwrite:\n        description: \"Overwrite if this revision (<version>-<rev>) is already published\"\n        type: boolean\n        default: false\n      test:\n        description: \"Test publish: push only <version>-<rev>-test (no moving tags, always overwrites; 'overwrite' is ignored)\"\n        type: boolean\n        default: false\n\npermissions:\n  contents: read\n  packages: write\n\n# Serialize publishes that share a revision, so two simultaneous runs can't both\n# pass the overwrite guard and race to corrupt the immutable <version>-<rev> tag.\n# Test publishes push a different tag, so they get their own group.\nconcurrency:\n  group: publish-${{ github.repository }}-${{ inputs.revision }}${{ inputs.test && '-test' || '' }}\n  cancel-in-progress: false\n\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Compute image name, version and tags\n        id: meta\n        env:\n          OWNER: ${{ github.repository_owner }}\n          REV: ${{ inputs.revision }}\n          TEST: ${{ inputs.test }}\n        run: |\n          set -eu\n          if ! [[ \"$REV\" =~ ^r[0-9]+$ ]]; then\n            echo \"revision must look like r1, r2, ... (got '$REV')\" >&2; exit 1\n          fi\n\n          owner=\"$(printf '%s' \"$OWNER\" | tr 'A-Z' 'a-z')\"   # GHCR requires lowercase\n          image=\"ghcr.io/$owner/nextor-dev\"\n          ver=\"$(cat sdk/nextor-kernel-version.txt)\"\n\n          if [ \"$TEST\" = \"true\" ]; then\n            # Test publish: a single, freely overwritable tag; the image's own\n            # revision says \"-test\" too (manifest.json / labels).\n            imagerev=\"$REV-test\"\n            pinned=\"$ver-$imagerev\"\n            tags=\"$pinned\"\n          else\n            imagerev=\"$REV\"\n            pinned=\"$ver-$imagerev\"\n            # Always: the exact version, plus the pinned <version>-<rev>.\n            tags=\"$ver $pinned\"\n            # Moving tags only for a stable version. A prerelease carries a suffix\n            # (e.g. 3.0.0-beta1) and must not move latest / major.minor / major.\n            case \"$ver\" in\n              *-*) : ;;\n              *)\n                major=\"${ver%%.*}\"; rest=\"${ver#*.}\"; minor=\"${rest%%.*}\"\n                tags=\"$tags $major.$minor $major latest\"\n                ;;\n            esac\n          fi\n\n          {\n            echo \"image=$image\"\n            echo \"version=$ver\"\n            echo \"imagerev=$imagerev\"\n            echo \"pinned=$pinned\"\n            echo \"tags=$tags\"\n          } >> \"$GITHUB_OUTPUT\"\n          echo \"Image:   $image\"\n          echo \"Version: $ver (revision $imagerev)\"\n          echo \"Tags:    $tags\"\n\n      - name: Log in to GHCR\n        uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      # Fail fast (before the long build) if this exact revision is already\n      # published and \"overwrite\" was not ticked. Only the immutable pinned tag\n      # is checked; the moving tags are meant to advance. Test publishes skip\n      # this entirely: their tag is meant to be overwritten.\n      - name: Guard against overwriting an existing revision\n        if: ${{ !inputs.test }}\n        env:\n          IMAGE: ${{ steps.meta.outputs.image }}\n          PINNED: ${{ steps.meta.outputs.pinned }}\n          OVERWRITE: ${{ inputs.overwrite }}\n        run: |\n          set -eu\n          if docker buildx imagetools inspect \"$IMAGE:$PINNED\" >/dev/null 2>&1; then\n            if [ \"$OVERWRITE\" != \"true\" ]; then\n              echo \"::error::$IMAGE:$PINNED is already published. Bump the revision, or re-run with 'overwrite' ticked.\" >&2\n              exit 1\n            fi\n            echo \"::warning::$IMAGE:$PINNED already exists - overwriting (overwrite=true).\"\n          else\n            echo \"$IMAGE:$PINNED is not published yet - OK to publish.\"\n          fi\n\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@v3\n\n      - name: Set up Buildx\n        uses: docker/setup-buildx-action@v3\n\n      # Gate: build each arch, load it, and run the acceptance suite. The kernel\n      # base files are built once (the kernelbuild stage is pinned to the runner\n      # arch and shared); arm64's tools/runtime and the test run under QEMU.\n      # Nothing is pushed here.\n      - name: Build and test each architecture\n        env:\n          VER: ${{ steps.meta.outputs.version }}\n          REV: ${{ steps.meta.outputs.imagerev }}\n        run: |\n          set -eu\n          for arch in amd64 arm64; do\n            echo \"::group::build + test linux/$arch\"\n            docker buildx build --platform \"linux/$arch\" --load \\\n              -f docker/Dockerfile \\\n              --build-arg NEXTOR_VERSION=\"$VER\" \\\n              --build-arg NEXTOR_IMAGE_REVISION=\"$REV\" \\\n              -t \"nextor-dev:$arch\" .\n            docker/test.sh \"nextor-dev:$arch\"\n            echo \"::endgroup::\"\n          done\n\n      # Both arches passed: build the multi-arch manifest and push it. Layers are\n      # reused from the per-arch builds above (same buildx builder/cache).\n      - name: Build and push multi-arch manifest\n        env:\n          VER: ${{ steps.meta.outputs.version }}\n          REV: ${{ steps.meta.outputs.imagerev }}\n          IMAGE: ${{ steps.meta.outputs.image }}\n          TAGS: ${{ steps.meta.outputs.tags }}\n          TEST: ${{ inputs.test }}\n        run: |\n          set -eu\n          tagargs=\"\"\n          for t in $TAGS; do tagargs=\"$tagargs -t $IMAGE:$t\"; done\n          # shellcheck disable=SC2086\n          docker buildx build --platform linux/amd64,linux/arm64 --push \\\n            -f docker/Dockerfile \\\n            --build-arg NEXTOR_VERSION=\"$VER\" \\\n            --build-arg NEXTOR_IMAGE_REVISION=\"$REV\" \\\n            $tagargs .\n          {\n            if [ \"$TEST\" = \"true\" ]; then\n              echo \"### TEST publish of \\`$IMAGE\\` (linux/amd64, linux/arm64) - overwritable, not for general use\"\n            else\n              echo \"### Published \\`$IMAGE\\` (linux/amd64, linux/arm64)\"\n            fi\n            for t in $TAGS; do echo \"- \\`$IMAGE:$t\\`\"; done\n          } >> \"$GITHUB_STEP_SUMMARY\"\n",
+            "byteSize": 7712
+          }
+        },
+        {
+          "name": "releases-page.yaml",
+          "type": "blob",
+          "oid": "10ade34063770ea3ef911524e367884ca24d5c27",
+          "object": {
+            "text": "name: Releases page\n\n# Regenerates the categorized releases page (docs/releases) whenever a release\n# is published, edited, unpublished or deleted, and commits it to the branch\n# GitHub Pages publishes from (master, folder /docs). The commit itself is what\n# republishes the site: Pages keeps building the docs directory with Jekyll\n# exactly as for any other push, this workflow only keeps docs/releases fresh.\n# It can also be run by hand (Actions > Releases page > Run workflow), e.g.\n# after changing .github/categorized-releases/config.yaml or MAIN.md.\n#\n# The page is built with the github-categorized-releases action, pinned to the\n# same version as tool_ref in .github/categorized-releases/generate.sh (the\n# script for regenerating the page locally): keep both in sync.\n#\n# A release event runs the version of this file that is present in the commit\n# the release tag points to, so releases whose tag predates this workflow don't\n# trigger it (editing one of them needs a manual run). Asset uploads and\n# deletions don't raise release events either: run the workflow by hand if the\n# assets of a release change after it's published.\n#\n# The generator stamps a \"Last update\" time in the page, so the output differs\n# on every run; a run whose only change is that timestamp (e.g. a Nextor 2\n# release was edited) commits nothing.\n\non:\n  release:\n    types: [published, unpublished, edited, deleted]\n  workflow_dispatch:\n\npermissions:\n  contents: write   # To push the regenerated page\n\n# Releases are typically published several at a time: serialize the runs so\n# that they don't race to push. A pending run is replaced by a newer one, which\n# is fine since every run regenerates the page from all the current releases.\nconcurrency:\n  group: releases-page\n  cancel-in-progress: false\n\nenv:\n  PAGES_BRANCH: master   # The branch GitHub Pages publishes the docs directory from\n\njobs:\n  update:\n    name: Update releases page\n    if: github.repository == 'Konamiman/Nextor'   # Not in forks\n    runs-on: ubuntu-latest\n    steps:\n      # Release events check out the tagged commit by default, but the page\n      # must be committed on top of the current Pages branch.\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ env.PAGES_BRANCH }}\n\n      # The generator doesn't remove files that it no longer produces.\n      - name: Remove the current page\n        run: rm -rf docs/releases\n\n      - name: Generate releases page\n        uses: Konamiman/github-categorized-releases@v1.1.0   # Same as tool_ref in generate.sh\n        with:\n          config: .github/categorized-releases/config.yaml\n          output: docs/releases\n\n      - name: Commit and push\n        env:\n          EVENT: ${{ github.event_name }}\n          ACTION: ${{ github.event.action }}\n          TAG: ${{ github.event.release.tag_name }}\n        run: |\n          set -eu\n          git add -A docs/releases\n          if git diff --cached --quiet -I 'class=\"last-update\"' -- docs/releases; then\n            echo \"The releases page hasn't changed (other than its timestamp), nothing to commit.\"\n            exit 0\n          fi\n\n          if [ \"$EVENT\" = \"release\" ]; then\n            reason=\"release $TAG $ACTION\"\n          else\n            reason=\"manual run\"\n          fi\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n          git commit --quiet -m \"Update the categorized releases page ($reason)\"\n\n          # Someone may have pushed to the branch while the page was being\n          # generated: rebase on top of it and retry.\n          for attempt in 1 2 3; do\n            if git push origin \"HEAD:$PAGES_BRANCH\"; then\n              echo \"### Releases page updated ($reason)\" >> \"$GITHUB_STEP_SUMMARY\"\n              exit 0\n            fi\n            echo \"Push failed (attempt $attempt), rebasing on the current $PAGES_BRANCH...\"\n            sleep 5\n            git pull --quiet --rebase origin \"$PAGES_BRANCH\"\n          done\n          echo \"::error::Could not push the regenerated releases page to $PAGES_BRANCH\" >&2\n          exit 1\n",
+            "byteSize": 4117
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0NzE4NjM5Mg==",
+    "nameWithOwner": "HOST-Oman/libraqm",
+    "url": "https://github.com/HOST-Oman/libraqm",
+    "stargazerCount": 340,
+    "pushedAt": "2026-07-23T10:13:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "08ee1537e63f93bf926498e12b12ed15ee383216",
+        "tree": {
+          "oid": "be209176b118e78b57ec62914f71ee68b8cef8dd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d83e7fd472ae3632c8a95e3e59719ede274a37f7"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "bd5c3ac6b6a29d63b05b2e9192887143d9e8abb5"
+        },
+        {
+          "name": "CODING.md",
+          "type": "blob",
+          "oid": "73dec935d14e00cd913598f2504c22a8fb41d2e2"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "994684796377e3a2ed4624a05694d01e8d6a0f01"
+        },
+        {
+          "name": "NEWS",
+          "type": "blob",
+          "oid": "8be10bf718ca5f67dfd25418b26455019f16c85f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a24c73c57c3495cba5a0c7d9939338cb44d3a67a"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "1c9cefacdce0a89a403a1557314b7e6d4a00045d"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "697e5a488e8e1c45e607c416bc27176826c846d4"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "00c7e10a8f773ebae5fee940b45ae7c5a09d0ee1"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "4f08a3f98c4dafcf7d7671d273ec65305c3791ec"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "6e6b98eb0ea7f6a3bf0240778da66d2c2300216b"
+        },
+        {
+          "name": "subprojects",
+          "type": "tree",
+          "oid": "4f9cee07e754280e2165f69f3565a5dfe791f759"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "221119b19fbfc27a22656e118d7a64a333d8d67e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "fad25da0ec1baf7095da4bac142b8b7572d254f2",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches: [ main ]\n    tags: [ \"*\" ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  build:\n\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-latest]\n    env:\n      MATRIX_OS: ${{ matrix.os }}\n\n    steps:\n    - uses: actions/checkout@v7\n    - uses: actions/setup-python@v6\n      with:\n        python-version: '3.10'\n    - name: Install Python Dependencies\n      run: pip install --upgrade meson ninja\n    - if: matrix.os == 'ubuntu-latest'\n      name: Install dependencies on Ubuntu\n      run: |\n        sudo apt-get update || true\n        sudo apt-get install -y gtk-doc-tools\n    - name: MSVC Setup\n      if: matrix.os == 'windows-latest'\n      uses: ilammy/msvc-dev-cmd@v1\n      with:\n        arch: x64\n    - name: Meson Setup\n      run: meson setup build $(test $MATRIX_OS = \"ubuntu-latest\" && echo \"-Ddocs=true\")\n    - name: Build\n      run: ninja -C build\n    - name: Test\n      run: ninja -C build test\n    - name: Upload documentation\n      if: matrix.os == 'ubuntu-latest' && github.ref_type == 'tag'\n      uses: actions/upload-pages-artifact@v5\n      with:\n        path: build/docs/html\n    - name: Create dist tarball\n      if: matrix.os == 'ubuntu-latest' && github.ref_type == 'tag'\n      run: meson dist -C build --no-tests\n    - name: Upload dist tarball\n      if: matrix.os == 'ubuntu-latest' && github.ref_type == 'tag'\n      uses: actions/upload-artifact@v7\n      with:\n        name: dist\n        path: build/meson-dist/raqm-*.tar.xz\n\n  deploy-docs:\n    if: github.ref_type == 'tag'\n    needs: build\n    runs-on: ubuntu-latest\n    permissions:\n      pages: write\n      id-token: write\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n    - name: Deploy to GitHub Pages\n      id: deployment\n      uses: actions/deploy-pages@v5\n\n  release:\n    if: github.ref_type == 'tag'\n    needs: [build, build-sheenbidi]\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n    - uses: actions/download-artifact@v8\n      with:\n        name: dist\n    - name: Create release\n      env:\n        GH_TOKEN: ${{ github.token }}\n      run: >\n        gh release create ${{ github.ref_name }}\n        raqm-*.tar.xz\n        --repo ${{ github.repository }}\n        --generate-notes\n        --title \"Version ${GITHUB_REF_NAME#v}\"\n\n  build-sheenbidi:\n\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-latest]\n\n    steps:\n    - uses: actions/checkout@v7\n    - uses: actions/setup-python@v6\n      with:\n        python-version: '3.10'\n    - name: Install Python Dependencies\n      run: pip install --upgrade meson ninja\n    - name: MSVC Setup\n      if: matrix.os == 'windows-latest'\n      uses: ilammy/msvc-dev-cmd@v1\n      with:\n        arch: x64\n    - name: Meson Setup\n      run: meson -Dsheenbidi=true build\n    - name: Build\n      run: ninja -C build\n    - name: Test\n      run: ninja -C build test\n",
+            "byteSize": 3065
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

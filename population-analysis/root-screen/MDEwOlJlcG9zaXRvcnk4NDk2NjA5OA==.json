@@ -1,0 +1,81 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4NDk2NjA5OA==",
+    "nameWithOwner": "NoMoreFood/putty-cac",
+    "url": "https://github.com/NoMoreFood/putty-cac",
+    "stargazerCount": 584,
+    "pushedAt": "2026-10-16T12:29:08Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e950433d66e91875fccb122e2fc2f97daf662128",
+        "tree": {
+          "oid": "71acf67dce9d8a12e271949722615db79291df28"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ddbb722c7a98a459a88839a712081dfb741e2146"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e6701c30a80cb7de1fcd0597b7bad9b3152ccaf3"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "2312efef4fbd2105f10a0401056498cdfea296c0"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5301230726f8b89ea8034fbfac0a32444a8a6333"
+        },
+        {
+          "name": "code",
+          "type": "tree",
+          "oid": "b96b3cc198a0c9b71fd4dfe06fe93bae11d7458f"
+        },
+        {
+          "name": "packager",
+          "type": "tree",
+          "oid": "8350d7634d42209fdc060d058b558d6eabdf7311"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "218c65a585380499090a1be36b3f4437dece526e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "publish-releases-to-winget-pkgs.yml",
+          "type": "blob",
+          "oid": "3f0dd09495bcc0f62db53ea4df7662bb3fc68d4b",
+          "object": {
+            "text": "name: Publish releases to WinGet and Chocolatey\non:\n  release:\n    types: [released]\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: Release tag to publish\n        required: true\n        type: string\npermissions:\n  contents: read\njobs:\n  get-version:\n    runs-on: windows-latest\n    outputs:\n      version: ${{ steps.get-version.outputs.version }}\n      tag: ${{ steps.get-version.outputs.tag }}\n      skip: ${{ steps.get-version.outputs.skip }}\n    steps:\n      - name: Get version\n        id: get-version\n        run: |\n          $tag = \"${{ inputs.tag || github.ref_name }}\"\n          if ($tag -imatch '^(\\d+\\.\\d+)u(\\d+)$')\n          {\n              $version = \"$($Matches[1]).$($Matches[2]).0\"\n              \"version=$version\" >> $env:GITHUB_OUTPUT\n              \"tag=$tag\" >> $env:GITHUB_OUTPUT\n              \"skip=false\" >> $env:GITHUB_OUTPUT\n          }\n          elseif ($tag -imatch '^\\d+\\.\\d+$')\n          {\n              $version = \"$tag.0.0\"\n              \"version=$version\" >> $env:GITHUB_OUTPUT\n              \"tag=$tag\" >> $env:GITHUB_OUTPUT\n              \"skip=false\" >> $env:GITHUB_OUTPUT\n          }\n          else\n          {\n              \"skip=true\" >> $env:GITHUB_OUTPUT\n          }\n        shell: pwsh\n\n  publish-winget:\n    needs: get-version\n    if: ${{ needs.get-version.outputs.skip != 'true' }}\n    runs-on: windows-latest\n    steps:\n      - name: Submit to WinGet\n        env:\n          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}\n        run: |\n          $wc = \"$env:TEMP\\wingetcreate.exe\"\n          Invoke-WebRequest -Uri \"https://github.com/microsoft/winget-create/releases/latest/download/wingetcreate.exe\" -OutFile $wc -UseBasicParsing\n          $tag = \"${{ needs.get-version.outputs.tag }}\"\n          $version = \"${{ needs.get-version.outputs.version }}\"\n          $base = \"https://github.com/NoMoreFood/putty-cac/releases/download/$tag\"\n          & $wc update NoMoreFood.PuTTY-CAC `\n            --version $version `\n            --urls \"$base/puttycac-$tag-x64.msi|x64\" \"$base/puttycac-$tag-x86.msi|x86\" \"$base/puttycac-$tag-arm64.msi|arm64\" `\n            --token $env:WINGET_TOKEN `\n            --submit\n        shell: pwsh\n\n  publish-chocolatey:\n    needs: get-version\n    if: ${{ needs.get-version.outputs.skip != 'true' }}\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ needs.get-version.outputs.tag }}\n      - name: Update package files\n        run: |\n          $tag = \"${{ needs.get-version.outputs.tag }}\"\n          $version = \"${{ needs.get-version.outputs.version }}\"\n          $base = \"https://github.com/NoMoreFood/putty-cac/releases/download/$tag\"\n          $x86Url = \"$base/puttycac-$tag-x86.msi\"\n          $x64Url = \"$base/puttycac-$tag-x64.msi\"\n\n          Invoke-WebRequest -Uri $x86Url -OutFile \"$env:TEMP\\x86.msi\" -UseBasicParsing\n          Invoke-WebRequest -Uri $x64Url -OutFile \"$env:TEMP\\x64.msi\" -UseBasicParsing\n          $x86Hash = (Get-FileHash \"$env:TEMP\\x86.msi\" -Algorithm SHA256).Hash\n          $x64Hash = (Get-FileHash \"$env:TEMP\\x64.msi\" -Algorithm SHA256).Hash\n\n          $installPath = \"packager\\chocolatey\\tools\\chocolateyinstall.ps1\"\n          $content = Get-Content -LiteralPath $installPath -Raw\n          $content = [regex]::Replace($content, \"(?m)^(\\`$url\\s*=\\s*')[^']+(')\",   '${1}' + $x86Url + '${2}')\n          $content = [regex]::Replace($content, \"(?m)^(\\`$url64\\s*=\\s*')[^']+(')\", '${1}' + $x64Url + '${2}')\n          $content = [regex]::Replace($content, \"(\\bchecksum\\s*=\\s*')[0-9A-Fa-f]+'\",   '${1}' + $x86Hash + \"'\")\n          $content = [regex]::Replace($content, \"(\\bchecksum64\\s*=\\s*')[0-9A-Fa-f]+'\", '${1}' + $x64Hash + \"'\")\n          Set-Content -LiteralPath $installPath -Value $content -NoNewline\n\n          $nuspecPath = \"packager\\chocolatey\\putty cac.nuspec\"\n          [xml]$nuspec = Get-Content -LiteralPath $nuspecPath\n          $nuspec.package.metadata.version = $version\n          $nuspec.Save((Resolve-Path $nuspecPath).Path)\n        shell: pwsh\n      - name: Build Chocolatey package\n        run: |\n          $version = \"${{ needs.get-version.outputs.version }}\"\n          [xml]$nuspec = Get-Content -LiteralPath \"packager\\chocolatey\\putty cac.nuspec\"\n          if ($nuspec.package.metadata.version -ne $version)\n          {\n              throw \"Chocolatey package version '$($nuspec.package.metadata.version)' does not match release version '$version'.\"\n          }\n          Remove-Item -Path *.nupkg -Force -ErrorAction SilentlyContinue\n          choco pack \"packager\\chocolatey\\putty cac.nuspec\"\n        shell: pwsh\n      - name: Push Chocolatey package\n        env:\n          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOAPIKEY }}\n        run: |\n          $package = Get-ChildItem -Filter *.nupkg | Select-Object -First 1 -ExpandProperty FullName\n          if (-not $package) { throw \"No .nupkg file found.\" }\n          choco push $package --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY\n        shell: pwsh\n",
+            "byteSize": 5000
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

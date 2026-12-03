@@ -1,0 +1,118 @@
+{
+  "repository": {
+    "id": "R_kgDOHVIKIQ",
+    "nameWithOwner": "rgl-epfl/cholespy",
+    "url": "https://github.com/rgl-epfl/cholespy",
+    "stargazerCount": 268,
+    "pushedAt": "2026-10-30T09:32:40Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "1b93dc910dd296cc5422b213069bbc0bf4a46e13",
+        "tree": {
+          "oid": "66ed37c036fea8faee14c6a7b856fa851d6e04c1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "313dc77f3e65faabafb6c17c20ae1ee6a7c31bf8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0cd150412df76a89586bbbb7370976481d81d8d6"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "451002e6cf3224c558e1879ca78edef7dc88212c"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "cf9c2c47cb89b00d477119ce43b5b49de96c6250"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "34690adda88cd7a4c72e165df8ee279ed8780fcd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "cbe00ba791310249e9db30a26c81f8f4d7b929b0"
+        },
+        {
+          "name": "ext",
+          "type": "tree",
+          "oid": "f19607f666089688cc5b19429281fb18b2f5410b"
+        },
+        {
+          "name": "kernels",
+          "type": "tree",
+          "oid": "55d7adac0e607808a19db02a3e50d33e988c997b"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "1ec45d4217506a340a81c9915802415ae3f13962"
+        },
+        {
+          "name": "pytest.ini",
+          "type": "blob",
+          "oid": "6df308df74d571a022209782bd1bd14f0ab59756"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e988c7baaa811962eed5afddde94010f59c5b308"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "b506e331d80c78f9f1d4f8befc6de6f0193be152"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "pip.yml",
+          "type": "blob",
+          "oid": "1ec6a54f9182e01827b827c35fb57e426ba83526",
+          "object": {
+            "text": "name: Pip\n\non:\n  workflow_dispatch:\n  pull_request:\n  push:\n    branches:\n      - main\n\njobs:\n  build:\n    name: Build with Pip\n    runs-on: ${{ matrix.platform }}\n    strategy:\n      fail-fast: false\n      matrix:\n        platform: [windows-latest, macos-latest, ubuntu-latest]\n        python-version: [\"3.11\", \"3.13\"]\n\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n\n    - uses: actions/setup-python@v5\n      with:\n        python-version: ${{ matrix.python-version }}\n\n    - name: Install BLAS and LAPACK\n      if: runner.os == 'Linux'\n      run: sudo apt-get update && sudo apt-get install -y liblapack-dev\n\n    - name: Set min macOS version\n      if: runner.os == 'macOS'\n      run: |\n        echo \"MACOS_DEPLOYMENT_TARGET=10.14\" >> $GITHUB_ENV\n\n    - name: Build and install Cholespy\n      run: python -m pip install .\n\n    - name: Install test dependencies\n      run: python -m pip install pytest numpy scipy\n\n    - name: Test\n      run: python -m pytest tests\n",
+            "byteSize": 1000
+          }
+        },
+        {
+          "name": "wheels.yml",
+          "type": "blob",
+          "oid": "ab2a25a055d6f53d27d11f6d68e62aa9fc322abb",
+          "object": {
+            "text": "name: Wheels\n\non:\n  workflow_dispatch:\n  release:\n    types:\n      - published\n\nenv:\n  CIBW_TEST_COMMAND: pytest {project}/tests\n  CIBW_TEST_REQUIRES: pytest numpy scipy\n  CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28\n  CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28\n  CIBW_SKIP: \"*-win32 *_i686 pp* *-musllinux* cp38-*\" # Skip PyPy, 32-bit builds, musl linux, Python 3.8\n  CIBW_BEFORE_ALL_LINUX: \"yum install -y lapack-devel\"\n  CIBW_ARCHS_WINDOWS: auto64\n  CIBW_ARCHS_LINUX: auto64\n  CIBW_ARCHS_MACOS: x86_64 arm64\n  CIBW_ENVIRONMENT_MACOS: MACOSX_DEPLOYMENT_TARGET=10.14\n\njobs:\n  build_sdist:\n    name: Build SDist\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v2\n      with:\n        submodules: true\n\n    - name: Build SDist\n      run: pipx run build --sdist\n\n    - name: Check metadata\n      run: pipx run twine check dist/*\n\n    - uses: actions/upload-artifact@v4\n      with:\n        name: sdist\n        path: dist/*.tar.gz\n\n  build_wheels:\n    name: Wheels on ${{ matrix.os }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-latest]\n\n    steps:\n    - uses: actions/checkout@v2\n      with:\n        submodules: true\n\n    - uses: pypa/cibuildwheel@v4.1.0\n\n    - name: Verify clean directory\n      run: git diff --exit-code\n      shell: bash\n\n    - name: Check metadata\n      run: pipx run twine check wheelhouse/*\n\n    - name: Upload wheels\n      uses: actions/upload-artifact@v4\n      with:\n        name: wheels-${{ matrix.os }}\n        path: wheelhouse/*.whl\n\n  upload_all:\n    name: Upload if release\n    needs: [build_wheels, build_sdist]\n    runs-on: ubuntu-latest\n    if: github.event_name == 'release' && github.event.action == 'published'\n\n    steps:\n    - uses: actions/setup-python@v2\n\n    - uses: actions/download-artifact@v5\n      with:\n        path: dist\n        merge-multiple: true\n\n    - uses: pypa/gh-action-pypi-publish@v1.13.0\n      with:\n        user: __token__\n        password: ${{ secrets.pypi_password }}\n",
+            "byteSize": 2032
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.18...3.22)\n\nproject(cholespy LANGUAGES CXX C VERSION \"2.2.2\")\n\n# Nanobind setup from https://github.com/wjakob/nanobind_example/blob/master/CMakeLists.txt\nif (NOT SKBUILD)\n  message(WARNING \"\\\n  This CMake file is meant to be executed using 'scikit-build'. Running\n  it directly will almost certainly not produce the desired result. If\n  you are a user trying to install this package, please use the command\n  below, which will install all necessary build dependencies, compile\n  the package in an isolated environment, and then install it.\n  =====================================================================\n   $ pip install .\n  =====================================================================\n  If you are a software developer, and this is your own package, then\n  it is usually much more efficient to install the build dependencies\n  in your environment once and use the following command that avoids\n  a costly creation of a new virtual environment at every compilation:\n  =====================================================================\n   $ pip install nanobind scikit-build-core[pyproject]\n   $ pip install --no-build-isolation -ve .\n  =====================================================================\n  You may optionally add -Ceditable.rebuild=true to auto-rebuild when\n  the package is imported. Otherwise, you need to re-run the above\n  after editing C++ files.\")\nendif()\n\n#  Check if submodules have been checked out, or fail early\nif (NOT IS_DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}/ext/suitesparse-metis-for-windows/cmake\")\n  message(FATAL_ERROR \"The dependencies are missing! \"\n    \"You probably did not clone the project with --recursive. It is possible to recover \"\n    \"by invoking\\n$ git submodule update --init --recursive\")\nendif()\n\nif (SKBUILD)\n  # Constrain FindPython to find the Python version used by scikit-build\n  set(Python_VERSION \"${PYTHON_VERSION_STRING}\")\n  set(Python_EXECUTABLE \"${PYTHON_EXECUTABLE}\")\n  set(Python_INCLUDE_DIR \"${PYTHON_INCLUDE_DIR}\")\n  set(Python_LIBRARIES \"${PYTHON_LIBRARY}\")\nelseif (MSVC)\n  # MSVC needs a little extra help finding the Python library\n  find_package(PythonInterp)\n  find_package(Python)\nendif()\n\n# Determine the Development component based on OS\nif (UNIX AND NOT APPLE)\n  set(_Python_Development_COMPONENT Development.Module)\nelse()\n  set(_Python_Development_COMPONENT Development)\nendif()\n\n# Include SABIModule for stable ABI support when available (set by scikit-build-core)\nif (SKBUILD_SABI_COMPONENT)\n  find_package(Python COMPONENTS Interpreter ${_Python_Development_COMPONENT} ${SKBUILD_SABI_COMPONENT} REQUIRED)\nelse()\n  find_package(Python COMPONENTS Interpreter ${_Python_Development_COMPONENT} REQUIRED)\nendif()\n\n# Run `nanobind.cmake_dir()` from Python to detect install location\nexecute_process(\n  COMMAND\n  \"${PYTHON_EXECUTABLE}\" -c \"import nanobind; print(nanobind.cmake_dir())\"\n  OUTPUT_VARIABLE _tmp_dir\n  OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ECHO STDOUT)\nlist(APPEND CMAKE_PREFIX_PATH \"${_tmp_dir}\")\n\n# Now import nanobind from CMake\nfind_package(nanobind CONFIG REQUIRED)\n\n# CHOLMOD package\nadd_subdirectory(ext/suitesparse-metis-for-windows)\ninclude_directories(\"${suitesparseconfig_SOURCE_DIR}\")\ninclude_directories(\"${CHOLMOD_SOURCE_DIR}/Include\")\n\nnanobind_add_module(\n    _cholespy_core\n\n    STABLE_ABI\n\n    NB_STATIC\n\n    kernels/kernels.h\n    src/cuda_driver.h          src/cuda_driver.cpp\n    src/cholesky_solver.h      src/cholesky_solver.cpp\n    src/docstr.h               src/main.cpp)\n\nset_property(TARGET _cholespy_core PROPERTY POSITION_INDEPENDENT_CODE ON)\nset_property(TARGET metis PROPERTY POSITION_INDEPENDENT_CODE ON)\ntarget_compile_features(_cholespy_core PRIVATE cxx_std_17)\ntarget_link_libraries(_cholespy_core PUBLIC cholmod)\n\ntarget_compile_definitions(_cholespy_core PRIVATE VERSION_INFO=${PROJECT_VERSION})\n\ninstall(TARGETS _cholespy_core LIBRARY DESTINATION cholespy)\n\nif (WIN32)\n  file(GLOB SUITESPARSE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/ext/suitesparse-metis-for-windows/lapack_windows/x64/*.dll)\n  message(STATUS ${SUITESPARSE_FILES})\n  install(FILES ${SUITESPARSE_FILES} DESTINATION cholespy)\nendif()\n",
+      "byteSize": 4174
+    }
+  }
+}

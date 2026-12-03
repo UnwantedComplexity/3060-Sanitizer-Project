@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyOTgxMDc5Mjc=",
+    "nameWithOwner": "IO500/io500",
+    "url": "https://github.com/IO500/io500",
+    "stargazerCount": 140,
+    "pushedAt": "2026-10-28T16:06:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "5c2237df56ceca7157fd041ea8ff53b744203a9c",
+        "tree": {
+          "oid": "95f3aeb2ce81bd093af0e25e8e07a134e2658740"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ca92eae3f7ea0cdc714884101fc69777e0c26c5c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4cf0011ac7ef4e6d918055c153886bc13c4c42f8"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "8af3f795a078e73e7f5d09d0108bd8a88239df18"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "7dbd6f0f57e7151e72527c3e4e595d919168a87f"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "8fb6fb338bb1c59b86f02e213dcad8323d1a0398"
+        },
+        {
+          "name": "README-sc20.txt",
+          "type": "blob",
+          "oid": "c9f9cbf4c302a8627d4cad5fee78f7f2c7d404e5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "828e061396ba3f0e2a09c39b01d1c5fb3df178ce"
+        },
+        {
+          "name": "config-debug-run.ini",
+          "type": "blob",
+          "oid": "2750988592759f3617bae41beee0ffd0fc7cfbe2"
+        },
+        {
+          "name": "config-minimal.ini",
+          "type": "blob",
+          "oid": "8ce4e57a0d16b67798b6a426c251ca5de6b8a1c0"
+        },
+        {
+          "name": "config-sample-all.ini",
+          "type": "blob",
+          "oid": "79d63f41345e019aebae0a8be3b90296ae2f3d11"
+        },
+        {
+          "name": "config-scc.ini",
+          "type": "blob",
+          "oid": "703cbb1c85fa5f7175f8bfffadf0453640a1dfab"
+        },
+        {
+          "name": "contrib",
+          "type": "tree",
+          "oid": "c7f5fbe76647774918fb02721aa41ade8bbb9389"
+        },
+        {
+          "name": "find",
+          "type": "tree",
+          "oid": "87fdea87beadb07ac866bc364bd979e86cf1b344"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "bf2089e9096fdfe688a122b5488b33803196e9e8"
+        },
+        {
+          "name": "io500.sh",
+          "type": "blob",
+          "oid": "fda7a22afee6f62c84f408e9c6e4f2af64f7c888"
+        },
+        {
+          "name": "prepare.sh",
+          "type": "blob",
+          "oid": "165b2fedaf770d7288437392be042eec91ec4465"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "142c907817247a13ab9d75d4edcb1eaa5073d84c"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "8f0e7e2aeafe7c3f0e49436fefca86befe189a7c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "43da70952f873b27726436f7a663183159af037a",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n  build-and-test:\n    name: build-and-test (${{ matrix.mpi }})\n    runs-on: ubuntu-latest\n    container: ${{ matrix.image }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - mpi: mpich\n            image: ubuntu:22.04\n          - mpi: openmpi\n            image: ubuntu:24.04\n    env:\n      OMPI_ALLOW_RUN_AS_ROOT: 1\n      OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: 1\n\n    steps:\n      - name: Install system dependencies\n        run: |\n          apt-get update\n          apt-get install -y \\\n            build-essential autoconf automake libtool pkg-config git ca-certificates electric-fence\n          if [ \"${{ matrix.mpi }}\" = \"mpich\" ]; then\n            apt-get install -y mpich\n          else\n            apt-get install -y libopenmpi-dev openmpi-bin\n          fi\n          git config --global --add safe.directory '*'\n\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Restore build cache\n        uses: actions/cache@v4\n        with:\n          path: |\n            build\n            schema-tools\n          key: ${{ runner.os }}-${{ matrix.mpi }}-deps-${{ hashFiles('prepare.sh') }}\n          restore-keys: |\n            ${{ runner.os }}-${{ matrix.mpi }}-deps-\n\n      - name: Prepare dependencies (IOR, pfind, schema-tools)\n        run: ./prepare.sh\n\n      - name: Build\n        run: make\n\n      - name: MPI sanity check\n        run: |\n          echo \"mpiexec: $(command -v mpiexec) -> $(readlink -f \"$(command -v mpiexec)\")\"\n          mpiexec --version | head -2\n          echo \"--- ldd io500 ---\"; ldd ./io500 | grep -iE 'mpi|pmi' || true\n          echo \"--- PMI/OMPI env seen by each rank ---\"\n          mpiexec -np 2 sh -c 'echo \"rank PMI=${PMI_RANK:-unset}/${PMI_SIZE:-unset} OMPI=${OMPI_COMM_WORLD_RANK:-unset}/${OMPI_COMM_WORLD_SIZE:-unset}\"'\n\n      - name: Run benchmark (debug config)\n        run: ./io500.sh config-debug-run.ini\n\n      - name: Verify result\n        run: |\n          result=$(find . -name result.txt | head -n1)\n          echo \"Verifying: $result\"\n          ./io500 config-debug-run.ini --verify \"$result\" | tee verify.out\n          grep -qF '[OK]' verify.out && ! grep -qF 'ERROR' verify.out\n",
+            "byteSize": 2230
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

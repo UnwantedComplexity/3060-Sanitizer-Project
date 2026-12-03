@@ -1,0 +1,163 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMTU4NzY3MQ==",
+    "nameWithOwner": "devernay/cminpack",
+    "url": "https://github.com/devernay/cminpack",
+    "stargazerCount": 166,
+    "pushedAt": "2026-11-10T16:41:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "64c5635addd72fb54f44db8546c191feeb70e338",
+        "tree": {
+          "oid": "7a445417dea88b73058d2d9eb9393f5a32aa6c97"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "c6a5e927d787c38c878349955e1e1b7fbe07595a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c8f0ea6e0fec2a30dc3bc7656982df7c71510108"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8926e42fa062ca157df8392c99e8c56744f7cbad"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e9319536dead7e94179640961031000a16b9c4cd"
+        },
+        {
+          "name": "CopyrightMINPACK.txt",
+          "type": "blob",
+          "oid": "ae7984daec98f7311b0a4e288583e24c9cd6a7bc"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "36810fcc469d02fa074a7a4526600f7b46885691"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a9d6140ecfd75af991e78b215d10582035d95313"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "61192a9342ca2cb433afa2049ddba4e9054bd7c0"
+        },
+        {
+          "name": "cuda",
+          "type": "tree",
+          "oid": "d1a01be71146fb0439d70b9cf355291f77469430"
+        },
+        {
+          "name": "dist-exclude",
+          "type": "blob",
+          "oid": "0216cc59f2baadda7f3447371044ddad0ef917c9"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "32b717e290f6170413dee95657b089140f771639"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "1c9a42bce0b5c35d5302dc1b619b5346ae3c1496"
+        },
+        {
+          "name": "fortran",
+          "type": "tree",
+          "oid": "b2efe182092702f591b491bfccec4d9a61a4d517"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "60fc4500b79c887f89e661edbc9c0bc4abbf4048"
+        },
+        {
+          "name": "readme.txt",
+          "type": "blob",
+          "oid": "fef98bf1907d7f53b05596e57b6c3fe34b74d058"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "335bcdf941f5efe8e6b95d31e7a739a43747a3c5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cuda-cminpack.yaml",
+          "type": "blob",
+          "oid": "2ceaf5b619184832999581b54e15a2f65c12940a",
+          "object": {
+            "text": "name: Build cminpack for CUDA\n\non: [push, pull_request]\n\njobs:\n  cminpack-cuda:\n    name: cminpack (CUDA ${{ matrix.CUDA }}, ${{ matrix.OS }})\n    runs-on: ${{ matrix.OS }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { OS: 'ubuntu-24.04', REPO: 'ubuntu2404', CUDA: '13.0' }\n          - { OS: 'ubuntu-22.04', REPO: 'ubuntu2204', CUDA: '12.4' }\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install the CUDA compiler\n        run: |\n          wget -q https://developer.download.nvidia.com/compute/cuda/repos/${{ matrix.REPO }}/x86_64/cuda-keyring_1.1-1_all.deb\n          sudo dpkg -i cuda-keyring_1.1-1_all.deb\n          sudo apt-get update\n          V=$(echo ${{ matrix.CUDA }} | tr . -)\n          sudo apt-get install -y cuda-nvcc-$V cuda-cudart-dev-$V\n          echo \"/usr/local/cuda-${{ matrix.CUDA }}/bin\" >> $GITHUB_PATH\n\n      # The runners have no GPU: the library and the examples are only built,\n      # with warnings as errors.\n      - name: Build the CUDA library and examples\n        run: |\n          nvcc --version\n          make -C cuda CC=\"nvcc -Werror all-warnings -Xcompiler -Werror\"\n          make -C cuda/examples cudatest CC=\"nvcc -Werror all-warnings -Xcompiler -Werror\"\n",
+            "byteSize": 1241
+          }
+        },
+        {
+          "name": "macos-cminpack.yaml",
+          "type": "blob",
+          "oid": "860d67bd34250056b02acb2b947d442284b2d27c",
+          "object": {
+            "text": "name: Build cminpack on macOS through CMake\nrun-name: Build and test cminpack on macOS through CMake\non: [push, pull_request]\n\njobs:\n  cminpack-macos:\n    name: cminpack (macOS, BLAS + LAPACK)\n    runs-on: macos-latest\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      - name: Build and test with Apple clang, warnings as errors\n        run: |\n          cmake -DUSE_BLAS=ON -DUSE_LAPACK=ON -DCMAKE_C_FLAGS=-Werror -S . -B $RUNNER_TEMP/build-clang\n          cmake --build $RUNNER_TEMP/build-clang -j4\n          ctest --test-dir $RUNNER_TEMP/build-clang -j4 --no-tests=error --output-on-failure\n\n      - name: Build and test with Homebrew GCC\n        run: |\n          CC=$(ls $(brew --prefix)/bin/gcc-[0-9]* | sort -t- -k2 -n | tail -1)\n          cmake -DCMAKE_C_COMPILER=$CC -DUSE_BLAS=ON -DUSE_LAPACK=ON \"-DCMAKE_C_FLAGS=-Wall -Werror\" -S . -B $RUNNER_TEMP/build-gcc\n          cmake --build $RUNNER_TEMP/build-gcc -j4\n          ctest --test-dir $RUNNER_TEMP/build-gcc -j4 --no-tests=error --output-on-failure\n",
+            "byteSize": 1045
+          }
+        },
+        {
+          "name": "msys2-cminpack-install.yaml",
+          "type": "blob",
+          "oid": "85a151b771b903d02bffad3265219e69b7d9b38b",
+          "object": {
+            "text": "name: MSYS2 - Install cminpack on Windows through CMake\nrun-name: MSYS2 - Build, test and install cminpack on Windows through CMake\non: [push, pull_request]\n\njobs:\n  cminpack-MSYS2:\n    name: cminpack (MSYS2 toolchains + CMake)\n    runs-on: windows-latest\n    \n    defaults:\n      run:\n        shell: cmd\n    \n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # ucrt64 static, optimized, pkg-config\n          - { CMINPACK_BUILD_SHARED_LIBS: 'OFF', CMINPACK_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'd', MSYS2_CONFIG: { sys: ucrt64, env: ucrt-x86_64 } }\n          # clang64 DLL, unoptimized\n          - { CMINPACK_BUILD_SHARED_LIBS: 'ON', CMINPACK_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'd', MSYS2_CONFIG: { sys: clang64, env: clang-x86_64 } }\n    \n    env:\n      CMINPACK_BUILD_DIR: >-\n        %RUNNER_TEMP%\\cminpack-build-shared-libs-${{ matrix.CMINPACK_BUILD_SHARED_LIBS }}-build-type-${{ matrix.CMINPACK_BUILD_TYPE }}-precision-${{ matrix.CMINPACK_PRECISION }}\n      CMINPACK_INSTALL_DIR: >-\n        %RUNNER_TEMP%\\cminpack-install-shared-libs-${{ matrix.CMINPACK_BUILD_SHARED_LIBS }}-build-type-${{ matrix.CMINPACK_BUILD_TYPE }}-precision-${{ matrix.CMINPACK_PRECISION }}\n    \n      MSYS2_PACKAGES_TO_INSTALL: \"mingw-w64-${{ matrix.MSYS2_CONFIG.env }}-cc mingw-w64-${{ matrix.MSYS2_CONFIG.env }}-make mingw-w64-${{ matrix.MSYS2_CONFIG.env }}-pkgconf\"\n\n    steps:\n      - name: Checkout repository to cminpack directory\n        uses: actions/checkout@v4\n        with:\n          path: cminpack\n\n      # Installing tools from MSYS2 could fail\n      # on a high number of concurrent jobs.\n      # So, we keep retrying it for a few times\n      - name: Install C compiler + GNU Make from MSYS2\n        shell: pwsh\n        run: |\n          $install_succeeded = $false;\n          $max_tries = 10;\n          $tries = 0;\n          while ((-not $install_succeeded) -and ($tries -lt $max_tries))\n          {\n            try\n            {\n              & C:\\msys64\\usr\\bin\\bash.exe -lc \"pacman -S ${{ env.MSYS2_PACKAGES_TO_INSTALL }} --noconfirm\"\n              $install_succeeded = $true;\n            }\n            catch\n            {\n              $tries++;\n            }\n          }\n\n          if (-not $install_succeeded)\n          {\n            Write-Host \"Failed to install MSYS2 packages: ${{ env.MSYS2_PACKAGES_TO_INSTALL }}\";\n            exit 1;\n          }\n\n      - name: Place MSYS2 tools in front of system environment PATH variable\n        run: echo C:\\msys64\\${{ matrix.MSYS2_CONFIG.sys }}\\bin;%PATH% >> %GITHUB_PATH%\n\n      - name: Configure cminpack build\n        run: cmake -G \"MinGW Makefiles\" -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} -DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }} -DUSE_BLAS=OFF --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}\n      \n      - name: Build cminpack\n        run: cmake --build ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }}\n      \n      - name: Test cminpack\n        run: ctest --test-dir ${{ env.CMINPACK_BUILD_DIR }} --build-config ${{ matrix.CMINPACK_BUILD_TYPE }} --no-tests=error\n      \n      - name: Install cminpack\n        run: cmake --install ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }}\n      \n      - name: Build and run a program with the installed pkg-config file\n        if: ${{ matrix.CMINPACK_BUILD_SHARED_LIBS == 'OFF' }}\n        run: |\n          set PKG_CONFIG_PATH=${{ env.CMINPACK_INSTALL_DIR }}\\lib\\pkgconfig\n          for /f \"delims=\" %%i in ('pkg-config --cflags --libs cminpack') do set PC_FLAGS=%%i\n          cc cminpack\\examples\\tlmderc.c %PC_FLAGS% -o tlmderc.exe || exit /b 1\n          tlmderc.exe\n      \n      - name: Delete checkout directory\n        run: rmdir /S /Q cminpack\n      \n      - name: Delete build directory\n        run: rmdir /S /Q ${{ env.CMINPACK_BUILD_DIR }}\n      \n      - name: Delete install directory\n        run: rmdir /S /Q ${{ env.CMINPACK_INSTALL_DIR }}\n",
+            "byteSize": 4059
+          }
+        },
+        {
+          "name": "ubuntu-cminpack-install.yaml",
+          "type": "blob",
+          "oid": "e5d4480a7227b477d0b8141aeab4da246375f479",
+          "object": {
+            "text": "name: Install cminpack on Ubuntu through CMake\nrun-name: Build, test and install cminpack on Ubuntu through CMake\non: [push, pull_request]\n\njobs:\n  cminpack-ubuntu:\n    name: cminpack (GCC toolchain + CMake)\n    runs-on: ubuntu-latest\n\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # shared, optimized, FORTRAN examples\n          - { BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'd', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'ON', CMAKE_UNITY_BUILD: 'OFF' }\n          # static, unoptimized, unity build, tests all precisions\n          - { BUILD_SHARED_LIBS: 'OFF', CMAKE_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'all', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'ON' }\n          # single precision only (no double library), optimized\n          - { BUILD_SHARED_LIBS: 'OFF', CMAKE_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 's', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF' }\n          # BLAS + LAPACK, pkg-config\n          - { BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'RelWithDebInfo', CMINPACK_PRECISION: 'd', USE_BLAS: 'ON', USE_LAPACK: 'ON', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF' }\n    \n    env:\n      CMINPACK_BUILD_DIR: $RUNNER_TEMP/cminpack-build-shared-libs-${{ matrix.BUILD_SHARED_LIBS }}-build-type-${{ matrix.CMAKE_BUILD_TYPE }}-precision-${{ matrix.CMINPACK_PRECISION }}\n      CMINPACK_INSTALL_DIR: $RUNNER_TEMP/cminpack-install-shared-libs-${{ matrix.BUILD_SHARED_LIBS }}-build-type-${{ matrix.CMAKE_BUILD_TYPE }}-precision-${{ matrix.CMINPACK_PRECISION }}\n    \n    steps:\n      - name: Install BLAS\n        run: sudo apt-get install -y libopenblas-dev\n        if: ${{ matrix.USE_BLAS == 'ON' }}\n      \n      - name: Install LAPACK\n        run: sudo apt-get install -y liblapack-dev\n        if: ${{ matrix.USE_LAPACK == 'ON' }}\n      \n      - name: Install FORTRAN compiler\n        run: sudo apt-get install -y gfortran\n        if: ${{ matrix.BUILD_EXAMPLES_FORTRAN == 'ON' }}\n      \n      - name: Checkout repository to cminpack directory\n        uses: actions/checkout@v4\n        with:\n          path: cminpack\n      \n      - name: Check that an invalid CMINPACK_PRECISION is rejected\n        run: \"! cmake -DCMINPACK_PRECISION=double -S cminpack -B $RUNNER_TEMP/bad-precision 2> err.txt && grep 'must be one of' err.txt\"\n      \n      - name: Configure cminpack build\n        run: cmake -G \"Unix Makefiles\" -DBUILD_SHARED_LIBS=${{ matrix.BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMAKE_BUILD_TYPE }} -DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }} -DUSE_BLAS=${{ matrix.USE_BLAS }} -DUSE_LAPACK=${{ matrix.USE_LAPACK }} -DCMAKE_C_FLAGS=${{ matrix.USE_LAPACK == 'ON' && '-Werror=comment' || '' }} -DBUILD_EXAMPLES_FORTRAN=${{ matrix.BUILD_EXAMPLES_FORTRAN }} -DCMAKE_UNITY_BUILD=${{ matrix.CMAKE_UNITY_BUILD || 'OFF' }} --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}\n      \n      - name: Check that an empty CMAKE_BUILD_TYPE is accepted\n        run: cmake -DCMAKE_BUILD_TYPE= -S cminpack -B $RUNNER_TEMP/empty-build-type\n      \n      - name: Check that the library builds when the project asks for C90\n        run: cmake -DCMAKE_C_STANDARD=90 -DCMAKE_C_EXTENSIONS=OFF -DBUILD_EXAMPLES=OFF -S cminpack -B $RUNNER_TEMP/c90 && cmake --build $RUNNER_TEMP/c90\n      \n      - name: Build cminpack\n        run: cmake --build ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMAKE_BUILD_TYPE }}\n      \n      - name: Check that make clean removes the object files\n        run: make -C cminpack/examples ssqfcn.o && make -C cminpack/examples clean && ! ls cminpack/examples/*.o\n      \n      - name: Test cminpack\n        run: ctest --test-dir ${{ env.CMINPACK_BUILD_DIR }} --build-config ${{ matrix.CMAKE_BUILD_TYPE }} --no-tests=error --output-on-failure\n      \n      - name: Install cminpack\n        run: cmake --install ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMAKE_BUILD_TYPE }}\n      \n      - name: Build and run a program with the installed pkg-config file\n        if: ${{ matrix.USE_LAPACK == 'ON' }}\n        run: |\n          export PKG_CONFIG_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib/pkgconfig\n          cc cminpack/examples/tlmderc.c $(pkg-config --cflags --libs cminpack) -o tlmderc\n          LD_LIBRARY_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib ./tlmderc\n\n      - name: Build and run a program with the pkg-config file of an install moved with --prefix\n        if: ${{ matrix.USE_LAPACK == 'ON' }}\n        run: |\n          rm -rf ${{ env.CMINPACK_INSTALL_DIR }}\n          cmake --install ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMAKE_BUILD_TYPE }} --prefix $RUNNER_TEMP/elsewhere\n          export PKG_CONFIG_PATH=$RUNNER_TEMP/elsewhere/lib/pkgconfig\n          cc cminpack/examples/tlmderc.c $(pkg-config --cflags --libs cminpack) -o tlmderc\n          LD_LIBRARY_PATH=$RUNNER_TEMP/elsewhere/lib ./tlmderc\n\n      - name: Delete checkout directory\n        run: rm -rf $RUNNER_TEMP/cminpack\n      \n      - name: Delete build directory\n        run: rm -rf ${{ env.CMINPACK_BUILD_DIR }}\n      \n      - name: Delete install directory\n        run: rm -rf ${{ env.CMINPACK_INSTALL_DIR }}\n",
+            "byteSize": 5265
+          }
+        },
+        {
+          "name": "windows-visual-studio-cminpack-install.yaml",
+          "type": "blob",
+          "oid": "22f4fa52565fad0ca0c0bf2b5f033ca045db9059",
+          "object": {
+            "text": "name: MSVC - Install cminpack on Windows through CMake\nrun-name: MSVC - Build, test and install cminpack on Windows through CMake\non: [push, pull_request]\n\njobs:\n  cminpack-visual-studio:\n    name: cminpack (MSVC toolchain + CMake)\n    runs-on: windows-latest\n    \n    defaults:\n      run:\n        shell: cmd\n    \n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # 64-bit DLL, optimized\n          - { ARCH: 'x64', CMINPACK_BUILD_SHARED_LIBS: 'ON', CMINPACK_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'd' }\n          # 32-bit static, unoptimized\n          - { ARCH: 'Win32', CMINPACK_BUILD_SHARED_LIBS: 'OFF', CMINPACK_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'd' }\n    \n    env:\n      CMINPACK_BUILD_DIR: >-\n        %RUNNER_TEMP%\\cminpack-build-arch-${{ matrix.ARCH }}-shared-libs-${{ matrix.CMINPACK_BUILD_SHARED_LIBS }}-build-type-${{ matrix.CMINPACK_BUILD_TYPE }}-precision-${{ matrix.CMINPACK_PRECISION }}\n      CMINPACK_INSTALL_DIR: >-\n        %RUNNER_TEMP%\\cminpack-install-arch-${{ matrix.ARCH }}-shared-libs-${{ matrix.CMINPACK_BUILD_SHARED_LIBS }}-build-type-${{ matrix.CMINPACK_BUILD_TYPE }}-precision-${{ matrix.CMINPACK_PRECISION }}\n    \n    steps:\n      - name: Checkout repository to cminpack directory\n        uses: actions/checkout@v4\n        with:\n          path: cminpack\n      \n      - name: Configure cminpack build\n        run: cmake -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} -DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }} -DUSE_BLAS=OFF -A ${{ matrix.ARCH }} --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}\n      \n      - name: Build cminpack\n        run: cmake --build ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }}\n      \n      - name: Test cminpack\n        run: ctest --test-dir ${{ env.CMINPACK_BUILD_DIR }} --build-config ${{ matrix.CMINPACK_BUILD_TYPE }} --no-tests=error\n      \n      - name: Install cminpack\n        run: cmake --install ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }}\n      \n      - name: Delete checkout directory\n        run: rmdir /S /Q cminpack\n      \n      - name: Delete build directory\n        run: rmdir /S /Q ${{ env.CMINPACK_BUILD_DIR }}\n      \n      - name: Delete install directory\n        run: rmdir /S /Q ${{ env.CMINPACK_INSTALL_DIR }}\n",
+            "byteSize": 2403
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# The name of our project is \"CMINPACK\". CMakeLists files in this project can\n# refer to the root source directory of the project as ${CMINPACK_SOURCE_DIR} and\n# to the root binary directory of the project as ${CMINPACK_BINARY_DIR}.\ncmake_minimum_required (VERSION 3.14)\n\n# FORCE replaces an empty cache entry (-DCMAKE_BUILD_TYPE=).\nif (NOT CMAKE_BUILD_TYPE)\n  set (CMAKE_BUILD_TYPE Release CACHE STRING \"Build type\" FORCE)\nendif ()\n\nproject (CMINPACK C)\nstring (TOLOWER ${PROJECT_NAME} PROJECT_NAME_LOWER)\n\nlist (APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)\n\ninclude (${PROJECT_SOURCE_DIR}/cmake/cminpack_utils.cmake)\n# Set version and OS-specific settings\nset (CMINPACK_VERSION 1.3.15)\nset (CMINPACK_SOVERSION 1) # CMinpack ABI version\nDISSECT_VERSION ()\nGET_OS_INFO ()\n\n# Add an \"uninstall\" target\nconfigure_file (\"${PROJECT_SOURCE_DIR}/cmake/uninstall_target.cmake.in\"\n  \"${PROJECT_BINARY_DIR}/uninstall_target.cmake\" IMMEDIATE @ONLY)\nadd_custom_target (uninstall \"${CMAKE_COMMAND}\" -P\n  \"${PROJECT_BINARY_DIR}/uninstall_target.cmake\")\n\nenable_testing ()\n\noption (BUILD_SHARED_LIBS \"Build shared libraries instead of static.\" OFF)\noption (USE_BLAS \"Compile cminpack using Fortran BLAS library if possible\" OFF)\noption (USE_LAPACK \"Compile cminpack using LAPACK for the QR factorization (qrfac) if possible\" OFF)\nset (CMINPACK_PRECISION \"all\" CACHE STRING \"Precision variants to build ('s', 'd', 'ld', 'all')\")\n\n#set (CMAKE_INSTALL_PREFIX ${PROJECT_SOURCE_DIR}/../build)\n\nif (NOT \"${CMAKE_PREFIX_PATH}\" STREQUAL \"\")\n  include_directories (${CMAKE_PREFIX_PATH}/include)\nendif ()\n\nset (cminpack_srcs\n  include/cminpack.h src/cminpackP.h\n  src/chkder.c  src/enorm.c   src/hybrd1.c  src/hybrj.c   src/lmdif1.c  src/lmstr1.c  src/qrfac.c   src/r1updt.c\n  src/dogleg.c  src/fdjac1.c  src/hybrd.c   src/lmder1.c  src/lmdif.c   src/lmstr.c   src/qrsolv.c  src/rwupdt.c\n  src/dpmpar.c  src/fdjac2.c  src/hybrj1.c  src/lmder.c   src/lmpar.c   src/qform.c   src/r1mpyq.c  src/covar.c src/covar1.c\n  include/minpack.h src/minpackP.h\n  src/f2c/chkder_.c src/f2c/enorm_.c  src/f2c/hybrd1_.c src/f2c/hybrj_.c  src/f2c/lmdif1_.c src/f2c/lmstr1_.c src/f2c/qrfac_.c  src/f2c/r1updt_.c\n  src/f2c/dogleg_.c src/f2c/fdjac1_.c src/f2c/hybrd_.c  src/f2c/lmder1_.c src/f2c/lmdif_.c  src/f2c/lmstr_.c  src/f2c/qrsolv_.c src/f2c/rwupdt_.c\n  src/f2c/dpmpar_.c src/f2c/fdjac2_.c src/f2c/hybrj1_.c src/f2c/lmder_.c  src/f2c/lmpar_.c  src/f2c/qform_.c  src/f2c/r1mpyq_.c src/f2c/covar_.c\n  )\nset (cminpack_hdrs\n  include/cminpack.h include/cminpackcpp.hpp include/minpack.h)\n\ninclude (CheckTypeSize)\ncheck_type_size (\"double\" SIZEOF_DOUBLE)\ncheck_type_size (\"long double\" SIZEOF_LONG_DOUBLE)\n\nif (\"${CMINPACK_PRECISION}\" STREQUAL \"s\")\n  message (STATUS \"Building for single precision (float).\")\n  set (cminpack_libs cminpacks)\nelseif (\"${CMINPACK_PRECISION}\" STREQUAL \"d\")\n  message (STATUS \"Building for double precision (double).\")\n  set (cminpack_libs cminpack)\nelseif (\"${CMINPACK_PRECISION}\" STREQUAL \"ld\")\n  if (${SIZEOF_LONG_DOUBLE} GREATER ${SIZEOF_DOUBLE})\n    message (STATUS \"Building for extended precision (long double).\")\n    set (cminpack_libs cminpackld)\n  else ()\n    # Microsoft Visual C++ for x86 makes long double a synonym for double\n    message (FATAL_ERROR \"Compiler does not support long double, or long double is a synonym of double\")\n  endif ()\nelseif (\"${CMINPACK_PRECISION}\" STREQUAL \"all\")\n  if (${SIZEOF_LONG_DOUBLE} GREATER ${SIZEOF_DOUBLE})\n    message (STATUS \"Building for single precision (float), double precision (double) and extended precision (long double).\")\n    set (cminpack_libs cminpacks;cminpack;cminpackld)\n  else ()\n    message (STATUS \"Building for single precision (float) and double precision (double).\")\n    set (cminpack_libs cminpacks;cminpack)\n  endif ()\nelse ()\n  message (FATAL_ERROR \"CMINPACK_PRECISION must be one of s, d, ld, all (got '${CMINPACK_PRECISION}')\")\nendif ()\n\nif (BUILD_SHARED_LIBS)\n  message (STATUS \"Building shared libraries.\")\n  if (NOT DEFINED CMAKE_DEBUG_POSTFIX)\n    set (CMAKE_DEBUG_POSTFIX _d)\n  endif ()\nelse ()\n  message (STATUS \"Building static libraries.\")\n  if (NOT DEFINED CMAKE_RELEASE_POSTFIX)\n    set (CMAKE_RELEASE_POSTFIX _s)\n  endif ()\n  if (NOT DEFINED CMAKE_RELWITHDEBINFO_POSTFIX)\n    set (CMAKE_RELWITHDEBINFO_POSTFIX _s)\n  endif ()\n  if (NOT DEFINED CMAKE_DEBUG_POSTFIX)\n    set (CMAKE_DEBUG_POSTFIX _s_d)\n  endif ()\n  if (NOT DEFINED CMAKE_MINSIZEREL_POSTFIX)\n    set (CMAKE_MINSIZEREL_POSTFIX _s)\n  endif ()\nendif ()\nstring (TOUPPER \"${CMAKE_BUILD_TYPE}\" _CMAKE_BUILD_TYPE_UPPER)\nset(cminpack_suffix \"${CMAKE_${_CMAKE_BUILD_TYPE_UPPER}_POSTFIX}\")\n\nif (USE_BLAS)\n  find_package(BLAS REQUIRED)\n  # cminpack calls the C (CBLAS) interface (cblas_dnrm2, cblas_dtrsv, ...).\n  # find_package(BLAS) locates a BLAS that may only provide the Fortran\n  # interface, so the cblas_* symbols would be missing at link time\n  # (undefined reference to `cblas_dnrm2', see issue #12). Detect whether the\n  # located BLAS already provides CBLAS, and otherwise add a CBLAS library.\n  include (CheckFunctionExists)\n  set (CMAKE_REQUIRED_LIBRARIES ${BLAS_LIBRARIES})\n  check_function_exists (cblas_dnrm2 CMINPACK_BLAS_HAS_CBLAS)\n  unset (CMAKE_REQUIRED_LIBRARIES)\n  if (NOT CMINPACK_BLAS_HAS_CBLAS)\n    find_library (CBLAS_LIBRARY NAMES cblas openblas blis)\n    if (CBLAS_LIBRARY)\n      list (APPEND BLAS_LIBRARIES ${CBLAS_LIBRARY})\n    else ()\n      message (SEND_ERROR\n        \"USE_BLAS is ON but the BLAS found does not provide the CBLAS \"\n        \"interface (cblas_dnrm2). Install a CBLAS library (e.g. libcblas or \"\n        \"OpenBLAS) or point CBLAS_LIBRARY at one.\")\n    endif ()\n  endif ()\nendif ()\n\nif (USE_LAPACK)\n  find_package(LAPACK REQUIRED)\nendif ()\n\nforeach (cminpack_lib ${cminpack_libs})\n  add_library (${cminpack_lib} ${cminpack_srcs})\n  # the sources use C99 (// comments, sqrtf/sqrtl); the headers stay C89\n  target_compile_features (${cminpack_lib} PRIVATE c_std_99)\n  \n  if (OS_WIN AND BUILD_SHARED_LIBS)\n    add_custom_command(\n      TARGET ${cminpack_lib} POST_BUILD\n      COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${cminpack_lib}>  ${CMAKE_CURRENT_BINARY_DIR}/examples\n    )\n  endif ()\n\n  set(PC_CMINPACK_CFLAGS)\n  if (${cminpack_lib} STREQUAL \"cminpacks\")\n    target_compile_definitions (cminpacks PUBLIC __cminpack_float__)\n    set(PC_CMINPACK_CFLAGS \"-D__cminpack_float__\")\n  elseif (${cminpack_lib} STREQUAL \"cminpackld\")\n    target_compile_definitions (cminpackld PUBLIC __cminpack_long_double__)\n    set(PC_CMINPACK_CFLAGS \"-D__cminpack_long_double__\")\n  endif ()\n\n  if (BUILD_SHARED_LIBS)\n    target_compile_definitions (${cminpack_lib} PRIVATE CMINPACK_DLL_EXPORTS)\n  else ()\n    target_compile_definitions (${cminpack_lib} PUBLIC CMINPACK_NO_DLL)\n    string (APPEND PC_CMINPACK_CFLAGS \" -DCMINPACK_NO_DLL\")\n  endif ()\n\n  target_include_directories (${cminpack_lib}\n    PUBLIC\n      $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>\n      $<INSTALL_INTERFACE:${CMINPACK_INCLUDE_INSTALL_DIR}/>\n    PRIVATE\n      ${PROJECT_SOURCE_DIR}/src)\n\n  if (${CMAKE_SYSTEM_NAME} STREQUAL \"FreeBSD\")\n    target_link_libraries (${cminpack_lib} PUBLIC m)\n  endif ()\n\n  include (CheckLibraryExists)\n  include (CheckFunctionExists)\n  check_function_exists (sqrt HAVE_SQRT_NO_LIBM)\n  if (NOT HAVE_SQRT_NO_LIBM)\n    check_library_exists (\"m\" sqrt \"\" HAVE_LIBM)\n    if (HAVE_LIBM)\n      target_link_libraries (${cminpack_lib} PUBLIC m)\n    endif ()\n  endif ()\n\n  # Link with BLAS library if requested\n  if (USE_BLAS)\n    if (${cminpack_lib} STREQUAL cminpackld)\n      message (SEND_ERROR \"BLAS cannot be used for the extended precision version\")\n    endif ()\n    target_link_libraries (${cminpack_lib} PUBLIC ${BLAS_LIBRARIES})\n    set_target_properties (${cminpack_lib} PROPERTIES LINK_FLAGS \"${BLAS_LINKER_FLAGS}\")\n    target_compile_definitions (${cminpack_lib} PRIVATE USE_BLAS)\n  endif ()\n\n  # Link with LAPACK library if requested (used by qrfac)\n  if (USE_LAPACK)\n    if (${cminpack_lib} STREQUAL cminpackld)\n      message (SEND_ERROR \"LAPACK cannot be used for the extended precision version\")\n    endif ()\n    target_link_libraries (${cminpack_lib} PUBLIC ${LAPACK_LIBRARIES})\n    target_compile_definitions (${cminpack_lib} PRIVATE USE_LAPACK)\n  endif ()\n\n  install (TARGETS ${cminpack_lib} EXPORT CMinpackConfig\n    LIBRARY DESTINATION ${CMINPACK_LIB_INSTALL_DIR} COMPONENT library\n    ARCHIVE DESTINATION ${CMINPACK_LIB_INSTALL_DIR} COMPONENT library\n    RUNTIME DESTINATION bin COMPONENT library)\n  install (FILES ${cminpack_hdrs} DESTINATION ${CMINPACK_INCLUDE_INSTALL_DIR}\n    COMPONENT cminpack_hdrs)\n\n  set_target_properties (${cminpack_lib} PROPERTIES\n    POSITION_INDEPENDENT_CODE ON\n    VERSION ${CMINPACK_VERSION}\n    SOVERSION ${CMINPACK_SOVERSION}\n    )\n\n  set (pkg_conf_file ${CMAKE_CURRENT_BINARY_DIR}/${cminpack_lib}.pc)\n  if (HAVE_LIBM)\n    set (PC_CMINPACK_LIBM \"-lm\")\n  endif ()\n  # CMake gives full paths, frameworks, linker flags or bare library names.\n  set (pc_libs ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES})\n  list (REMOVE_DUPLICATES pc_libs)\n  set (PC_CMINPACK_LIBBLAS \"\")\n  foreach (lib ${pc_libs})\n    if (lib MATCHES \"([^/]+)\\\\.framework/?$\")\n      string (APPEND PC_CMINPACK_LIBBLAS \" -framework ${CMAKE_MATCH_1}\")\n    elseif (lib MATCHES \"^-\" OR IS_ABSOLUTE \"${lib}\")\n      string (APPEND PC_CMINPACK_LIBBLAS \" ${lib}\")\n    else ()\n      string (APPEND PC_CMINPACK_LIBBLAS \" -l${lib}\")\n    endif ()\n  endforeach ()\n  set (PC_CMINPACK_LDFLAGS \"${BLAS_LINKER_FLAGS} ${LAPACK_LINKER_FLAGS}\")\n  # Make the .pc file relocatable: prefix is relative to its own directory.\n  if (IS_ABSOLUTE \"${CMINPACK_LIB_INSTALL_DIR}\")\n    set (PC_CMINPACK_PREFIX \"${CMAKE_INSTALL_PREFIX}\")\n    set (PC_CMINPACK_LIBDIR \"${CMINPACK_LIB_INSTALL_DIR}\")\n  else ()\n    file (RELATIVE_PATH pc_to_prefix\n      \"${CMAKE_INSTALL_PREFIX}/${CMINPACK_LIB_INSTALL_DIR}/pkgconfig\" \"${CMAKE_INSTALL_PREFIX}\")\n    string (REGEX REPLACE \"/$\" \"\" pc_to_prefix \"${pc_to_prefix}\")\n    set (PC_CMINPACK_PREFIX \"\\${pcfiledir}/${pc_to_prefix}\")\n    set (PC_CMINPACK_LIBDIR \"\\${prefix}/${CMINPACK_LIB_INSTALL_DIR}\")\n  endif ()\n  configure_file (cmake/cminpack.pc.in ${pkg_conf_file} @ONLY)\n  install (FILES ${pkg_conf_file}\n    DESTINATION ${CMINPACK_LIB_INSTALL_DIR}/pkgconfig/ COMPONENT pkgconfig)\n\nendforeach ()\n\ninstall (EXPORT CMinpackConfig DESTINATION share/cminpack NAMESPACE cminpack::)\n\nadd_subdirectory (examples)\n",
+      "byteSize": 10389
+    }
+  }
+}

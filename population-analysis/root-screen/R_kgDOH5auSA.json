@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "R_kgDOH5auSA",
+    "nameWithOwner": "polpo/picogus",
+    "url": "https://github.com/polpo/picogus",
+    "stargazerCount": 806,
+    "pushedAt": "2026-11-06T20:12:34Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d3f4df66d6f748809fd3ba2c7fb48419a46d59cf",
+        "tree": {
+          "oid": "0488c5f9cc88fad4b811b1b7e3397d7375d50a98"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6c5ead8354ad49d89e0fd06fa181bab40146d0d0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ee565cfe0e2258ac6f57f3bcf6ecb6fd7c8f6fc3"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "b396ddc5d45453f4f10897d06fa580b6db182ad7"
+        },
+        {
+          "name": "FUNDING.yml",
+          "type": "blob",
+          "oid": "fe0f52dcb8b2ec2a4819bd3972d09a6668bb7c96"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fe7d0a9dd0cd4e1e7dc79c00162f328343226c48"
+        },
+        {
+          "name": "common",
+          "type": "tree",
+          "oid": "0e2f8cd703ea124c88d7b9c65636e59d3c8cd4ee"
+        },
+        {
+          "name": "hw-chipdown",
+          "type": "tree",
+          "oid": "f34206555dae1a631e9b49cb89cb68cef1b37d3f"
+        },
+        {
+          "name": "hw-common",
+          "type": "tree",
+          "oid": "11e71510070d1e0dd4d3e315a2dcbb9dfeaf6244"
+        },
+        {
+          "name": "hw-hand386",
+          "type": "tree",
+          "oid": "62ad6e592a99d8cceb0b3e263c005f083117bcce"
+        },
+        {
+          "name": "hw",
+          "type": "tree",
+          "oid": "bc6b2addb4e3ace44e8166bd9decf7d7f7b1bbb1"
+        },
+        {
+          "name": "isa-hand386 adapter",
+          "type": "tree",
+          "oid": "e2bd142fdc893115b33ce0631924ea96448a42f8"
+        },
+        {
+          "name": "pgusinit",
+          "type": "tree",
+          "oid": "feb200430920a1437f2cb06bed83b15dfaa20c10"
+        },
+        {
+          "name": "picogus-logo.svg",
+          "type": "blob",
+          "oid": "3825b32965144f72c13d4fd22d06082e52a5e7d4"
+        },
+        {
+          "name": "sw",
+          "type": "tree",
+          "oid": "d0ea237796377ff39d8dd5dda06224def4b4ff6a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "c7ceb8e07c8511fcd1bf695f3b8d868ae5e363ee",
+          "object": {
+            "text": "name: Build\non: [push, pull_request]\njobs:\n    build-firmware:\n      runs-on: ubuntu-22.04\n      env: \n        BUILD_TYPE: \"Release\"\n        PICOSDK_VER: \"2.3.1\"\n        PICOEXTRA_VER: \"sdk-2.3.1\"\n        # The Pico-SDK will listen to these environment vars\n        PICOTOOL_FETCH_FROM_GIT_PATH: ${{github.workspace}}/pico/picotool\n        PICO_SDK_PATH: ${{github.workspace}}/pico/pico-sdk\n        PICO_EXTRAS_PATH: ${{github.workspace}}/pico/pico-extras\n        OUTPUT_DIR: ${{github.workspace}}/binaries\n      steps:\n      # Act is a utility for testing github actions locally. Only run when in act.\n      - name: Install Act dependencies\n        if: ${{ env.ACT }}\n        run: apt-get update && sudo apt-get install curl build-essential cmake -y\n\n      - name: Checkout repo with submodules\n        uses: actions/checkout@v7\n        with:\n            submodules: recursive\n\n      - name: Set up Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: '3.15'\n          cache: 'pip' # caching pip dependencies\n\n      - name: Install Python dependencies\n        run: pip install sympy scipy more-itertools\n\n      - name: Install Arm GNU Toolchain (arm-none-eabi-gcc)\n        uses: carlosperate/arm-none-eabi-gcc-action@v1\n        with:\n          release: '15.3.Rel2'\n\n      # Since we reference stable versions of Pico-SDK and pico-extras, we can cache their downloads.\n      # If this were to reference changing branches (like \"master\"), this caching step must be removed!!!\n      - name: Cache Pico-SDK and Extras \n        id: cache-sdk\n        uses: actions/cache@v6\n        with:\n          path: ${{github.workspace}}/pico/\n          key: ${{ env.PICOSDK_VER }}-${{ env.PICOEXTRA_VER }}          \n\n      # If we did not find stuff in the cache, download it fresh.\n      # Use method recommended by Pico SDK docs: not a full recursive clone\n      - name: Clone Pico-SDK\n        if: steps.cache-sdk.outputs.cache-hit != 'true'\n        run: |\n          git clone -b \"$PICOSDK_VER\" --depth 1 https://github.com/raspberrypi/pico-sdk.git $PICO_SDK_PATH\n          cd $PICO_SDK_PATH\n          git submodule update --init --depth 1\n      - name: Clone Pico-Extras\n        if: steps.cache-sdk.outputs.cache-hit != 'true'\n        run: |\n          git clone -b \"$PICOEXTRA_VER\" --depth 1 https://github.com/raspberrypi/pico-extras.git $PICO_EXTRAS_PATH\n          cd $PICO_EXTRAS_PATH\n          git submodule update --init --depth 1\n\n      - name: Create Build Environment\n        run: cmake -E make_directory ${{github.workspace}}/build\n\n      # - name: Patch Pico SDK to allow LTO\n      #   run: sed -i 's/WRAPPER_FUNC(x) __wrap_/WRAPPER_FUNC(x) __attribute__((used)) __wrap_/' ${{env.PICO_SDK_PATH}}/src/rp2_common/pico_platform_compiler/include/pico/platform/compiler.h\n\n      - name: Build Mega Firmware\n        shell: bash\n        working-directory: ${{github.workspace}}/build\n        run: |\n          mkdir -p $OUTPUT_DIR\n          cmake $GITHUB_WORKSPACE/sw -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DPROJECT_TYPE=\"MULTIFW\" #-DUSE_LTO=1\n          cmake --build . --config $BUILD_TYPE --parallel $(nproc)\n          cp picogus.uf2 $OUTPUT_DIR/picogus.uf2\n\n      - name: Build NE2000 Firmware\n        shell: bash\n        working-directory: ${{github.workspace}}/build\n        run: |\n          mkdir -p $OUTPUT_DIR\n          cmake $GITHUB_WORKSPACE/sw -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DPROJECT_TYPE=\"NE2K\" -DPICO_BOARD=picow_fast #-DUSE_LTO=1\n          cmake --build . --config $BUILD_TYPE --parallel $(nproc)\n          cp pg-ne2k.uf2 $OUTPUT_DIR/pg-ne2k.uf2\n\n      # will generate PicoGUS Firmwares.zip as downloadable artifact with all .uf2 files\n      - name: Upload All Firmwares\n        uses: actions/upload-artifact@v7\n        with:\n          name: PicoGUS Firmwares\n          path: ${{env.OUTPUT_DIR}}\n\n    build-pgusinit:\n      runs-on: ubuntu-22.04\n      env: \n        BUILD_TYPE: \"Release\"\n        OUTPUT_DIR: ${{github.workspace}}/binaries\n      steps:\n      - name: Checkout repo with submodules\n        uses: actions/checkout@v7\n        with:\n            submodules: recursive\n\n      - name: Install OpenWatcom 2.0\n        uses: open-watcom/setup-watcom@v1\n        with:\n          version: \"2.0-64\"\n          tag: \"2025-07-01-Build\"\n\n      - name: Build pgusinit\n        working-directory: ${{github.workspace}}/pgusinit\n        run: |\n          mkdir -p $OUTPUT_DIR\n          make INCLUDE=\"$WATCOM\"/h\n          cp pgusinit.exe $OUTPUT_DIR\n\n      # will generate pgusinit.zip as downloadable artifact with pgusinit.exe\n      - name: Upload pgusinit\n        uses: actions/upload-artifact@v7\n        with:\n          name: pgusinit\n          path: ${{env.OUTPUT_DIR}}/pgusinit.exe\n\n    create-release:\n      if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')\n      runs-on: ubuntu-22.04\n      needs: [build-firmware, build-pgusinit]\n      env: \n        STAGING_DIR: ${{github.workspace}}/release-staging-dir\n      steps:\n      - name: Checkout repo\n        uses: actions/checkout@v7\n      - name: Copy README\n        run: |\n          mkdir -p $STAGING_DIR\n          cp pgusinit/README.md $STAGING_DIR/README.md\n      - name: Classify release\n        id: relinfo\n        shell: bash\n        run: |\n          VERSION=\"${GITHUB_REF_NAME#v}\"\n          echo \"version=$VERSION\" >> \"$GITHUB_OUTPUT\"\n          if [[ \"$VERSION\" == *-* ]]; then\n            echo \"prerelease=true\" >> \"$GITHUB_OUTPUT\"\n            echo \"base_version=${VERSION%%-*}\" >> \"$GITHUB_OUTPUT\"\n          else\n            echo \"prerelease=false\" >> \"$GITHUB_OUTPUT\"\n            echo \"base_version=$VERSION\" >> \"$GITHUB_OUTPUT\"\n          fi\n      - name: Generate release body\n        shell: bash\n        run: |\n          VERSION=\"${{ steps.relinfo.outputs.version }}\"\n          BASE=\"${{ steps.relinfo.outputs.base_version }}\"\n          awk -v ver=\"$VERSION\" '$0 ~ \"^# v\" ver \"$\" {a=1;next} /^# /{a=0} a' sw/CHANGELOG.md > release-body.md\n          if [ ! -s release-body.md ] && [ \"$VERSION\" != \"$BASE\" ]; then\n            awk -v ver=\"$BASE\" '$0 ~ \"^# v\" ver \"$\" {a=1;next} /^# /{a=0} a' sw/CHANGELOG.md > release-body.md\n          fi\n      - name: Download firmware artifact\n        uses: actions/download-artifact@v8\n        with:\n          name: PicoGUS Firmwares\n          path: ${{env.STAGING_DIR}}\n      - name: Download pgusinit artifact\n        uses: actions/download-artifact@v8\n        with:\n          name: pgusinit\n          path: ${{env.STAGING_DIR}}\n      - name: Install zip\n        uses: montudor/action-zip@v1\n      - name: Zip release\n        run: |\n          zip -9 -r ../picogus-v${{ steps.relinfo.outputs.version }}.zip .\n        working-directory: ${{env.STAGING_DIR}}\n      - name: Release\n        uses: softprops/action-gh-release@v3\n        with:\n          body_path: release-body.md\n          files: picogus-v${{ steps.relinfo.outputs.version }}.zip\n          draft: true\n          prerelease: ${{ steps.relinfo.outputs.prerelease }}\n",
+            "byteSize": 6963
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

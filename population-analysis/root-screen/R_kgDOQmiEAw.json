@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "R_kgDOQmiEAw",
+    "nameWithOwner": "reinauer/xSysInfo",
+    "url": "https://github.com/reinauer/xSysInfo",
+    "stargazerCount": 146,
+    "pushedAt": "2026-11-10T06:01:33Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "f8b50b5b025afcf8a6f6751cde7d39c09809d1be",
+        "tree": {
+          "oid": "5592469371b62bc8a31f40d23c5dc80f5f4bcbdf"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "f0365d31581f213ce4063bd4e13f121bbf0b53a1"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6097a33701881f3b521c5bce22453f0c4229b74d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2f36974ce2322fa2b949975a9aa88410e8e100d1"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "e12cb1a2a649cd34869e29d5cd90a758288b3714"
+        },
+        {
+          "name": "3rdparty",
+          "type": "tree",
+          "oid": "9a4062bf12c7465e584596158ffa495f976c11f3"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "98843c11deb0d0ad37af3fc171f6094547b88c02"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "0cddfdb35642dbb2a87eb7b33af45a84cc8454fc"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5f9eec6ce0c6cf60c2cfd4ff4dc5055298d665b9"
+        },
+        {
+          "name": "Startup-Sequence",
+          "type": "blob",
+          "oid": "4413e79c7be28d46ab47e92128c61f0622658747"
+        },
+        {
+          "name": "catalogs",
+          "type": "tree",
+          "oid": "2f109032ae1273774bead586b187d3dc3fe0be7a"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "93dd05a470e3ffb935692aad494afd04206d9a70"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "13d7e05e8995cb5152b937fd2ad886010f4d3cc2"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "ea88bcc582c7db337ca57e2bd5b4edef47f3341e"
+        },
+        {
+          "name": "util",
+          "type": "tree",
+          "oid": "0a34afe1957a7b3d7eddd26f2af417e0bbcd72ce"
+        },
+        {
+          "name": "xSysInfo.readme",
+          "type": "blob",
+          "oid": "8218ded66fcf6be5186b53107651f13c95974239"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "aminet-release.yml",
+          "type": "blob",
+          "oid": "6833f5f35d22cae282bf8d9170941e374cc72750",
+          "object": {
+            "text": "name: Publish Aminet release\n\non:\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    name: Build Aminet upload\n    if: ${{ !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v') }}\n    runs-on: ubuntu-latest\n    container: stefanreinauer/amiga-gcc:gcc-v13.4\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.release.tag_name }}\n          submodules: true\n          fetch-depth: 0\n\n      - name: Mark git directory as safe\n        run: git config --global --add safe.directory '*'\n\n      - name: Install native packer build dependencies\n        run: apt-get update && apt-get install -y cmake\n\n      - name: Build all artifacts\n        run: make all\n\n      - name: Prepare Aminet upload files\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          mkdir -p dist\n\n          mapfile -t lha_files < <(\n            find . -maxdepth 1 -type f -name 'xsysinfo-*.lha' -printf '%f\\n' | sort\n          )\n\n          if [ \"${#lha_files[@]}\" -ne 1 ]; then\n            echo \"::error::Expected one xsysinfo-*.lha archive, found ${#lha_files[@]}\"\n            printf '%s\\n' \"${lha_files[@]}\"\n            exit 1\n          fi\n\n          cp \"${lha_files[0]}\" dist/xSysInfo.lha\n          cp xSysInfo.readme dist/xSysInfo.readme\n\n      - name: Upload Aminet artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: aminet-upload\n          path: |\n            dist/xSysInfo.lha\n            dist/xSysInfo.readme\n          if-no-files-found: error\n\n  publish:\n    name: Upload to Aminet\n    needs: build\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n\n    steps:\n      - name: Download Aminet artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: aminet-upload\n          path: dist\n\n      - name: Upload to Aminet\n        id: aminet\n        uses: sidick/aminet-release-action@v1\n        with:\n          filename: dist/xSysInfo.lha\n          readme: dist/xSysInfo.readme\n          category: util/moni\n          inject-version: true\n",
+            "byteSize": 2133
+          }
+        },
+        {
+          "name": "ci-build.yml",
+          "type": "blob",
+          "oid": "68ad7dcbc040df61bbd121b4f32a111af38474f6",
+          "object": {
+            "text": "name: xsysinfo software CI\n\non:\n  push:\n    branches: [ \"main\" ]\n  pull_request:\n    branches: [ \"main\" ]\n\njobs:\n  build:\n\n    runs-on: ubuntu-latest\n    container: stefanreinauer/amiga-gcc:gcc-v13.4\n\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n        fetch-depth: 0\n\n    - name: Mark git directory as safe\n      run: git config --global --add safe.directory '*'\n\n    - name: Install native packer build dependencies\n      run: apt-get update && apt-get install -y cmake\n\n    - name: Building all targets\n      run: make all identify-release\n\n    - name: Check incremental frontend selection\n      run: |\n        make MUI=0 xSysInfo\n        make MUI=1 xSysInfo\n\n    - name: Archive CI artifacts\n      uses: actions/upload-artifact@v4\n      with:\n          name: Xsysinfo Program\n          path: ${{ github.workspace }}/xSysInfo\n\n    - name: Find ADF filename\n      id: adf\n      run: echo \"filename=$(ls xsysinfo-*.adf)\" >> $GITHUB_OUTPUT\n\n    - name: Find LHA filename\n      id: lha\n      run: echo \"filename=$(ls xsysinfo-*.lha)\" >> $GITHUB_OUTPUT\n\n    - name: Archive CI artifacts (ADF)\n      uses: actions/upload-artifact@v4\n      with:\n          name: ${{ steps.adf.outputs.filename }}\n          path: ${{ github.workspace }}/${{ steps.adf.outputs.filename }}\n\n    - name: Archive CI artifacts (LHA)\n      uses: actions/upload-artifact@v4\n      with:\n          name: ${{ steps.lha.outputs.filename }}\n          path: ${{ github.workspace }}/${{ steps.lha.outputs.filename }}\n\n    - name: Archive CI artifacts (Identify)\n      uses: actions/upload-artifact@v4\n      with:\n          name: Identify\n          path: build/identify-release/release/Identify*.lha\n          if-no-files-found: error\n",
+            "byteSize": 1734
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "8db61b4517d427049a48dd14e9fdaef13956cf39",
+          "object": {
+            "text": "name: xSysInfo Draft Release\n\non:\n  push:\n    tags:\n      - \"v*\"\n  workflow_dispatch:\n\npermissions:\n  contents: write  # needed for creating GitHub releases\n\njobs:\n  build:\n    name: Build release artifacts\n    runs-on: ubuntu-latest\n    container: stefanreinauer/amiga-gcc:gcc-v13.4\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          submodules: true\n          fetch-depth: 0\n\n      - name: Mark git directory as safe\n        run: git config --global --add safe.directory '*'\n\n      - name: Install native packer build dependencies\n        run: apt-get update && apt-get install -y cmake\n\n      - name: Build all artifacts\n        run: make all identify-release\n\n      - name: Upload release artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: release-artifacts\n          path: |\n            xSysInfo\n            xsysinfo-*.adf\n            xsysinfo-*.lha\n            build/identify-release/release/Identify*.lha\n          if-no-files-found: error\n\n  release:\n    name: Create GitHub Draft Release\n    runs-on: ubuntu-latest\n    needs: build\n    steps:\n      - name: Checkout (required by gh-release)\n        uses: actions/checkout@v4\n\n      - name: Mark git directory as safe\n        run: git config --global --add safe.directory '*'\n\n      - name: Download build artifacts\n        uses: actions/download-artifact@v4\n        with:\n          name: release-artifacts\n          path: artifacts\n\n      - name: Create draft release\n        uses: softprops/action-gh-release@v1\n        with:\n          draft: true\n          files: |\n            artifacts/xSysInfo\n            artifacts/xsysinfo-*.adf\n            artifacts/xsysinfo-*.lha\n            artifacts/build/identify-release/release/Identify*.lha\n",
+            "byteSize": 1782
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

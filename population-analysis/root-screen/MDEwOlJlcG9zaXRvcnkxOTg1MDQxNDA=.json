@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxOTg1MDQxNDA=",
+    "nameWithOwner": "BossHobby/QUICKSILVER",
+    "url": "https://github.com/BossHobby/QUICKSILVER",
+    "stargazerCount": 229,
+    "pushedAt": "2026-11-11T14:46:06Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d75b85d9d7cbfc92be0a6bad7784834454e84c41",
+        "tree": {
+          "oid": "69d10ec581b3b634318f6dd1a408ebb395dee7d2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "4ca57f98f963e09dd4968221e6f3eecd65707b45"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "bdb0cabc87cf50106df6e15097dff816c8c3eb34"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9c7adaa5af6ed93ebbce297c6a6319ba005821c5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c9db93f04119e8f4556947ec8664aa11f8ed7e8c"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "e5236ffb1fb4584c6dbf82e6b6bcdccebcd8ddd0"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "0b18fb50ee731ff6a4ea7d4bc8049db84bee12a0"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "2ae066503996b099659176e76ad5f1d01cf460c5"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "7b11c37328d76dc13e8f325d82a433692d0a1648"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "76e3af7f804807aa3f9eb6451b9ee29f6376c43e"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "0ec25f7505c14bad77f34453b2730417ab431293"
+        },
+        {
+          "name": "boards",
+          "type": "tree",
+          "oid": "30b4be105617e66ea176c541c77309e93a668b3a"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "dc749472e1506b650f41c28209f62699acacba4f"
+        },
+        {
+          "name": "misc",
+          "type": "tree",
+          "oid": "e767b5a5d6be4c9eb9b9a5f8c6d9e8e0d7e8b487"
+        },
+        {
+          "name": "platformio.ini",
+          "type": "blob",
+          "oid": "4e0620cf5e23baf1e75f2178378958fc70c8e50f"
+        },
+        {
+          "name": "script",
+          "type": "tree",
+          "oid": "4c8422b1603b17b6e796fd95fd799ce7f10d4ef5"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "150130c6fa3cf0e7dd956d2f0992122dc57f13a7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "079e4d99f73e750707720e6baba1061561ef9def",
+          "object": {
+            "text": "name: build\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  targets:\n    runs-on: ubuntu-latest\n    outputs:\n      targets: ${{ steps.set-targets.outputs.targets }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n      - id: set-targets\n        run: echo \"targets=[$(grep '\\[env:' platformio.ini | sed 's/.*:\\(.*\\)].*/\"\\1\"/' | grep -v simulator | tr '\\n' ',')]\" >> $GITHUB_OUTPUT\n\n  build:\n    needs: targets\n    runs-on: ubuntu-latest\n    env:\n      SKIP_TARGETS_CHECKOUT: \"1\"\n    strategy:\n      matrix:\n        target: ${{fromJSON(needs.targets.outputs.targets)}}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          submodules: 'true'\n\n      - name: Cache pip\n        uses: actions/cache@v5\n        with:\n          path: ~/.cache/pip\n          key: ${{ runner.os }}-${{ matrix.target }}-pip\n\n      - name: Cache platformio\n        uses: actions/cache@v5\n        with:\n          path: ~/.platformio\n          key: ${{ runner.os }}-${{ matrix.target }}-platformio\n\n      - name: Setup python\n        uses: actions/setup-python@v6\n        with:\n          python-version: '3.11'\n\n      - name: Install platformio\n        run: |\n          python -m pip install --upgrade pip\n          pip install --upgrade platformio\n\n      - name: Build ${{ matrix.target }}\n        run: |\n          pio run -e ${{ matrix.target }}\n          cp .pio/build/${{ matrix.target }}/firmware.hex  .pio/build/quicksilver.${{ matrix.target }}.hex\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ matrix.target }}\n          path: .pio/build/quicksilver.${{ matrix.target }}.hex\n\n  upload:\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          path: output\n\n      - name: Prepare release notes\n        if: startsWith(github.ref, 'refs/tags/')\n        run: |\n          awk '\n            $0 == \"## \" tag { in_section = 1; next }\n            in_section && /^## / { exit }\n            in_section && !seen_content && $0 == \"\" { next }\n            in_section { seen_content = 1 }\n            in_section { print }\n          ' tag=\"${{ github.ref_name }}\" CHANGELOG.md > RELEASE.md\n\n      - name: Release\n        uses: softprops/action-gh-release@v1\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          body_path: RELEASE.md\n          files: output/*/quicksilver*.hex\n",
+            "byteSize": 2540
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5NDU1MTY0Nw==",
+    "nameWithOwner": "GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator",
+    "url": "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator",
+    "stargazerCount": 3543,
+    "pushedAt": "2026-10-26T03:03:32Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "0f1a757da579831283413295cc7f3b47eb521c77",
+        "tree": {
+          "oid": "a1094f7a018610faa29a4319b8d9fb8156f1687b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-tidy",
+          "type": "blob",
+          "oid": "be6409cc8a5555d4c63ffb31ae14a10011caee89"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f6388dc17eee45421d4e149fbd49031dcb9a4d32"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a98a838ef37955c24ed3f675570233e21096b601"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "8c7fcd7bec1a74c80d70883c07f95bd9bbd9adaa"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "571c5b9e6bb8acd30df9f0897c02a4af6b633050"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "7113a8934d1fe3937b466c672d0be7c14bddd7b8"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "6b166da8d4a1ff532efce1cd545bd48ce5be49c5"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "be95175d6a296d066ed17617c094422d27174ad5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ae18ccdf8c92ce2cf8f01dda136dcebe23ec252b"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "c9e8a4979ab22edbfecf77a6fc357f6a1dd295d7"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "079b03a928c4ae606ea0889431f4c435b8d5e4d8"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "abfa61a39d110165eb02afc683b34666a91dad2d"
+        },
+        {
+          "name": "media",
+          "type": "tree",
+          "oid": "60911b47d82d9774c48572c01d7c6fb41a0f62cd"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "1d02e02ae63d84ea8bc7ad0f51f1b41755fa21d2"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "ed7e6f3339aa0f0daadff2a20bf08917fead6c16"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "linux.yaml",
+          "type": "blob",
+          "oid": "5294032d4558fc2e7381e248fce3407abe868834",
+          "object": {
+            "text": "name: Build code\n\non:\n  push:\n  pull_request:\n    types: [opened, synchronize, reopened]\n\njobs:\n  linux:\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        cxx: [g++-12, clang++-15]\n        build_type: [Debug, Release]\n        include:\n          - cxx: g++-12\n            install: sudo apt install g++-12\n          - cxx: clang++-15\n            cxxflags: -stdlib=libc++\n            install: sudo apt install clang-15 libc++-15-dev libc++abi-15-dev\n\n    steps:\n    - uses: actions/checkout@v4\n\n    - name: Set Vulkan SDK Version\n      id: set-version\n      run: echo \"VULKAN_SDK_VERSION=1.4.357.0\" >> $GITHUB_ENV\n\n    - name: Create Build Environment\n      run: |\n        sudo apt update\n        ${{matrix.install}}\n        cmake -E make_directory ${{runner.workspace}}/build\n\n    - name: Check for Vulkan SDK Cache\n      id: cache-vulkan\n      uses: actions/cache@v4\n      with:\n        path: vulkan_sdk\n        key: vulkan-sdk-${{env.VULKAN_SDK_VERSION}}\n\n    - name: Download Vulkan SDK\n      if: steps.cache-vulkan.outputs.cache-hit != 'true'\n      run: |\n        curl -LS -o vulkansdk.tar.xz https://sdk.lunarg.com/sdk/download/${{env.VULKAN_SDK_VERSION}}/linux/vulkansdk-linux-x86_64-${{env.VULKAN_SDK_VERSION}}.tar.xz\n        mkdir -p vulkan_sdk\n        tar xf vulkansdk.tar.xz -C vulkan_sdk\n\n    - name: Set environment variables\n      run: |\n        source \"$GITHUB_WORKSPACE/vulkan_sdk/${{env.VULKAN_SDK_VERSION}}/setup-env.sh\"\n        echo \"VULKAN_SDK=$VULKAN_SDK\" >> $GITHUB_ENV\n        echo \"$VULKAN_SDK/bin\" >> $GITHUB_PATH\n        echo \"LD_LIBRARY_PATH=$LD_LIBRARY_PATH\" >> $GITHUB_ENV\n        echo \"VK_ADD_LAYER_PATH=$VK_ADD_LAYER_PATH\" >> $GITHUB_ENV\n        echo \"PKG_CONFIG_PATH=$PKG_CONFIG_PATH\" >> $GITHUB_ENV\n        echo \"CMAKE_PREFIX_PATH=$CMAKE_PREFIX_PATH\" >> $GITHUB_ENV\n\n    - name: Configure\n      working-directory: ${{runner.workspace}}/build\n      env:\n        CXX: ${{matrix.cxx}}\n        CXXFLAGS: ${{matrix.cxxflags}}\n      run: |\n        cmake -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \\\n          -DVMA_BUILD_SAMPLES=YES \\\n          -DCMAKE_CXX_FLAGS=\"$CXXFLAGS \\\n              -Wall \\\n              -Wextra \\\n              -Wpedantic \\\n              -Wconversion \\\n              -Wsign-conversion \\\n              -Wshadow \\\n              -Wnull-dereference \\\n              -Wdouble-promotion \\\n              -Wformat=2 \\\n              -Wimplicit-fallthrough \\\n              -Wundef \\\n              -Wcast-align \\\n              -Woverloaded-virtual \\\n              -Wnon-virtual-dtor \\\n              -Wstrict-overflow=5 \\\n              -Wuseless-cast \\\n              -Wduplicated-cond \\\n              -Wduplicated-branches \\\n              -Wlogical-op \\\n              -Wredundant-decls \\\n              -Wstrict-null-sentinel \\\n              -Wold-style-cast\" \\\n              -Wcast-qual \\\n              -Wconversion-extra \\\n              -Wstack-usage=2048 \\\n              -Wsuggest-final-types \\\n              -Wsuggest-final-methods \\\n              -Wsuggest-override \\\n              -Wvector-operation-performance \\\n              -Wzero-as-null-pointer-constant \\\n              -Wextra-semi \\\n              -Wmissing-declarations \\\n              -Wmissing-include-dirs \\\n              -Winit-self \\\n              -Wuninitialized \\\n              -Wunused \\\n              -Wunused-parameter \\\n              -Wshadow=local \\\n          $GITHUB_WORKSPACE\n\n    - name: Build\n      working-directory: ${{runner.workspace}}/build\n      run: |\n        threads=`nproc`\n        cmake --build . --config ${{matrix.build_type}} --parallel $threads\n",
+            "byteSize": 3608
+          }
+        },
+        {
+          "name": "static_code_analysis.yaml",
+          "type": "blob",
+          "oid": "a2d4264b10452d1343ac75e7ef7e32c40a59995f",
+          "object": {
+            "text": "name: Static code analysis\n\non:\n  push:\n  pull_request:\n    types: [opened, synchronize, reopened]\n\njobs:\n  clang-tidy:\n    runs-on: ubuntu-24.04\n\n    steps:\n    - uses: actions/checkout@v4\n\n    - name: Set Vulkan SDK Version\n      id: set-version\n      run: echo \"VULKAN_SDK_VERSION=1.4.357.0\" >> $GITHUB_ENV\n\n    - name: Install system dependencies\n      run: |\n        sudo apt update\n        sudo apt install -y clang-15 clang-tidy-15 cmake parallel libc++-15-dev libc++abi-15-dev\n\n    - name: Check for Vulkan SDK Cache\n      id: cache-vulkan\n      uses: actions/cache@v4\n      with:\n        path: vulkan_sdk\n        key: vulkan-sdk-${{env.VULKAN_SDK_VERSION}}\n\n    - name: Download Vulkan SDK\n      if: steps.cache-vulkan.outputs.cache-hit != 'true'\n      run: |\n        curl -LS -o vulkansdk.tar.xz https://sdk.lunarg.com/sdk/download/${{env.VULKAN_SDK_VERSION}}/linux/vulkansdk-linux-x86_64-${{env.VULKAN_SDK_VERSION}}.tar.xz\n        mkdir -p vulkan_sdk\n        tar xf vulkansdk.tar.xz -C vulkan_sdk\n\n    - name: Set environment variables\n      run: |\n        source \"$GITHUB_WORKSPACE/vulkan_sdk/${{env.VULKAN_SDK_VERSION}}/setup-env.sh\"\n        echo \"CLANG_TIDY=clang-tidy-15\" >> $GITHUB_ENV\n        echo \"VULKAN_SDK=$VULKAN_SDK\" >> $GITHUB_ENV\n        echo \"$VULKAN_SDK/bin\" >> $GITHUB_PATH\n        echo \"LD_LIBRARY_PATH=$LD_LIBRARY_PATH\" >> $GITHUB_ENV\n        echo \"VK_ADD_LAYER_PATH=$VK_ADD_LAYER_PATH\" >> $GITHUB_ENV\n        echo \"PKG_CONFIG_PATH=$PKG_CONFIG_PATH\" >> $GITHUB_ENV\n        echo \"CMAKE_PREFIX_PATH=$CMAKE_PREFIX_PATH\" >> $GITHUB_ENV\n\n    - name: Configure with CMake\n      run: |\n        cmake -S . -B build \\\n          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \\\n          -DCMAKE_CXX_COMPILER=clang++-15 \\\n          -DCMAKE_C_COMPILER=clang-15 \\\n          -DVMA_BUILD_SAMPLES=YES\n\n    - name: Check the files found for clang-tidy\n      run: |\n        find src include \\\n          -path '*/_deps/*' -prune -o \\\n          -path '*/build/*' -prune -o \\\n          \\( -name '*.cpp' -o -name '*.hpp' \\) -print\n\n    - name: Run clang-tidy\n      run: |\n        find src include \\\n          -path '*/_deps/*' -prune -o \\\n          -path '*/build/*' -prune -o \\\n          \\( -name '*.cpp' -o -name '*.hpp' \\) -print0 |\n          parallel -0 \"$CLANG_TIDY\" -p build {} |\n          tee output || true\n\n    - name: Summarize clang-tidy warnings\n      run: |\n        grep -hEo '\\[[a-z0-9]+-[a-z0-9-]+\\]' output \\\n          | sort | uniq -c | sort -nr \\\n          | sed 's/[][]//g' || true\n",
+            "byteSize": 2498
+          }
+        },
+        {
+          "name": "windows.yaml",
+          "type": "blob",
+          "oid": "cb64939a0bed7fee8196189d0ff2227e81d80587",
+          "object": {
+            "text": "name: Build code\n\non:\n  push:\n  pull_request:\n    types: [opened, synchronize, reopened]\n\nenv:\n  VMA_VULKAN_VERSION: \"1.4.357.0\"\n  VMA_VULKAN_SDK_PATH: ${{ github.workspace }}/vulkan_sdk\n\njobs:\n  windows:\n    name: ${{ matrix.config.name }}\n    runs-on: windows-2022\n    strategy:\n      fail-fast: false\n      matrix:\n        config:\n          - {\n            name: \"Windows MSVC (Debug)\",\n            compiler: \"msvc\",\n            cc: \"cl\", cxx: \"cl\",\n            cmake_configure_options: '-G \"Visual Studio 17 2022\" -A x64',\n            build_type: \"Debug\",\n          }\n          - {\n            name: \"Windows MSVC (Release)\",\n            compiler: \"msvc\",\n            cc: \"cl\", cxx: \"cl\",\n            cmake_configure_options: '-G \"Visual Studio 17 2022\" -A x64',\n            build_type: \"Release\",\n          }\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Check for Vulkan SDK Cache\n        id: cache-vulkan\n        uses: actions/cache@v4\n        with:\n          path: ${{ env.VMA_VULKAN_SDK_PATH }}\n          key: vulkan-sdk-${{ env.VMA_VULKAN_VERSION }}-installed\n\n      - name: Install Vulkan SDK\n        if: steps.cache-vulkan.outputs.cache-hit != 'true'\n        shell: pwsh\n        run: |\n          Write-Host \"Vulkan SDK not found in cache. Installing...\"\n          curl -LS -o vulkansdk.exe https://sdk.lunarg.com/sdk/download/${{ env.VMA_VULKAN_VERSION }}/windows/vulkansdk-windows-X64-${{ env.VMA_VULKAN_VERSION }}.exe\n          .\\vulkansdk.exe --root \"${{ env.VMA_VULKAN_SDK_PATH }}\" --accept-licenses --default-answer --confirm-command install copy_only=1\n\n      - name: Configure CMake\n        shell: pwsh\n        run: |\n          $env:CC=\"${{ matrix.config.cc }}\"\n          $env:CXX=\"${{ matrix.config.cxx }}\"\n          $env:Path += \";${{ env.VMA_VULKAN_SDK_PATH }}\\Bin\\\"\n          $env:VULKAN_SDK=\"${{ env.VMA_VULKAN_SDK_PATH }}\"\n          cmake . `\n            -Bbuild `\n            -DCMAKE_BUILD_TYPE=${{ matrix.config.build_type }} `\n            -DVMA_BUILD_SAMPLES=ON `\n            ${{ matrix.config.cmake_configure_options }}\n\n      - name: Build\n        shell: pwsh\n        run: |\n          cmake --build build --config ${{ matrix.config.build_type }}\n",
+            "byteSize": 2191
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "#\n# Copyright (c) 2017-2026 Advanced Micro Devices, Inc. All rights reserved.\n#\n# Permission is hereby granted, free of charge, to any person obtaining a copy\n# of this software and associated documentation files (the \"Software\"), to deal\n# in the Software without restriction, including without limitation the rights\n# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n# copies of the Software, and to permit persons to whom the Software is\n# furnished to do so, subject to the following conditions:\n#\n# The above copyright notice and this permission notice shall be included in\n# all copies or substantial portions of the Software.\n#\n# THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE\n# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\n# THE SOFTWARE.\n#\n\ncmake_minimum_required(VERSION 3.15...3.26)\n\nproject(VMA VERSION 3.5.0 LANGUAGES CXX)\n\nadd_library(VulkanMemoryAllocator INTERFACE)\nadd_library(GPUOpen::VulkanMemoryAllocator ALIAS VulkanMemoryAllocator)\nadd_library(VulkanMemoryAllocator::Headers ALIAS VulkanMemoryAllocator)\n\ntarget_include_directories(VulkanMemoryAllocator INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)\n\nif (CMAKE_VERSION VERSION_LESS \"3.21\")\n    # https://cmake.org/cmake/help/latest/variable/PROJECT_IS_TOP_LEVEL.html\n    string(COMPARE EQUAL ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR} PROJECT_IS_TOP_LEVEL)\nendif()\n\noption(VMA_ENABLE_INSTALL \"Install VulkanMemoryAllocator\" ${PROJECT_IS_TOP_LEVEL})\nif (VMA_ENABLE_INSTALL)\n    include(GNUInstallDirs)\n    include(CMakePackageConfigHelpers)\n\n    install(DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}/include/\" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})\n    install(TARGETS VulkanMemoryAllocator EXPORT VulkanMemoryAllocatorConfig INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})\n    install(EXPORT VulkanMemoryAllocatorConfig NAMESPACE \"GPUOpen::\" DESTINATION \"share/cmake/VulkanMemoryAllocator\")\n\n    write_basic_package_version_file(VulkanMemoryAllocatorConfigVersion.cmake COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)\n    install(FILES \"${CMAKE_CURRENT_BINARY_DIR}/VulkanMemoryAllocatorConfigVersion.cmake\" DESTINATION \"share/cmake/VulkanMemoryAllocator\")\n\n    option(VMA_BUILD_DOCUMENTATION \"Create and install the HTML based API documentation\")\n    if(VMA_BUILD_DOCUMENTATION)\n        find_package(Doxygen REQUIRED)\n        # set input and output files\n        set(DOXYGEN_IN ${CMAKE_CURRENT_SOURCE_DIR}/Doxyfile)\n        set(DOXYGEN_OUT ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile)\n        # request to configure the file\n        configure_file(${DOXYGEN_IN} ${DOXYGEN_OUT} @ONLY)\n        # note the option ALL which allows to build the docs together with the application\n        add_custom_target(doc_doxygen ALL\n            COMMAND ${DOXYGEN_EXECUTABLE} ${DOXYGEN_OUT}\n            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}\n            COMMENT \"Generating API documentation with Doxygen\"\n            VERBATIM\n        )\n        install(DIRECTORY docs/ DESTINATION \"${CMAKE_INSTALL_DATADIR}/doc/VulkanMemoryAllocator\" PATTERN \".nojekyll\" EXCLUDE)\n    endif()\n\n    option(VMA_BUILD_SAMPLES \"Build samples\")\n    if (VMA_BUILD_SAMPLES)\n        add_subdirectory(src)\n    endif()\nendif()\n",
+      "byteSize": 3566
+    }
+  }
+}

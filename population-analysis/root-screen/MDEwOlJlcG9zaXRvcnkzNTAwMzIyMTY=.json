@@ -1,0 +1,94 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNTAwMzIyMTY=",
+    "nameWithOwner": "nowrep/obs-vkcapture",
+    "url": "https://github.com/nowrep/obs-vkcapture",
+    "stargazerCount": 831,
+    "pushedAt": "2026-08-28T15:14:25Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8a2c43295fae2ede8ffd382a1581281ceb6153c0",
+        "tree": {
+          "oid": "ff3f90a4d2983bf26483baa7db1f7a6d69b7eb59"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "69f6c52c1a597d4d467410650ff0dca580bfe4f4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "378eac25d311703f3f2cd456d8036da525cd0366"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "81a8309d327ab628c8ca66d04afd23eca4f13950"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "1b8a5cdd20283d6673d4fcc0c0cbbce7eb919d8d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "59f99a17086dd33d90571955c0c53f0d80988edb"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "b79278a36a8b2276c173f1fc3f21c8a00e31ee7a"
+        },
+        {
+          "name": "dist",
+          "type": "tree",
+          "oid": "143f4041270a6ce0649c6f5c66c0794e45ca3772"
+        },
+        {
+          "name": "plugin-macros.h.in",
+          "type": "blob",
+          "oid": "e7beaf5f05d7e0b349b09d16cca247326369a992"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "5893238acd2e5a9349c17c9fdbe82bd044e4cdc6"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "e1c3fe0ef80781c5a086ccdfe5d6900fcbd18985",
+          "object": {
+            "text": "name: Main\n\non:\n  push:\n    branches: [ \"master\" ]\n  pull_request:\n    branches: [ \"master\" ]\n\nenv:\n  BUILD_TYPE: Release\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v3\n\n    - name: Dependencies\n      run: |\n        sudo add-apt-repository ppa:obsproject/obs-studio\n        sudo apt update\n        sudo apt install libvulkan-dev obs-studio libgl-dev libegl-dev libx11-dev libxcb1-dev libxcb-xfixes0-dev libwayland-dev libwayland-bin libsimde-dev\n\n    - name: Configure\n      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}\n\n    - name: Build\n      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}\n\n    - name: Install\n      run: sudo cmake --install ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}\n",
+            "byteSize": 807
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\n\nproject(obs-vkcapture\n   LANGUAGES C\n   VERSION 1.5.6)\n\ninclude(GNUInstallDirs)\nfind_package(Vulkan REQUIRED)\nset(OpenGL_GL_PREFERENCE LEGACY)\nfind_package(OpenGL REQUIRED)\nfind_package(PkgConfig)\npkg_check_modules(EGL egl IMPORTED_TARGET)\npkg_check_modules(X11 x11 IMPORTED_TARGET)\npkg_check_modules(XCB xcb IMPORTED_TARGET)\npkg_check_modules(XCB_XFIXES xcb-xfixes IMPORTED_TARGET)\npkg_check_modules(WAYLAND_CLIENT wayland-client IMPORTED_TARGET)\npkg_get_variable(WAYLAND_SCANNER wayland-scanner wayland_scanner)\n\nif (VULKAN_FOUND AND NOT TARGET Vulkan::Vulkan)\n    add_library(Vulkan::Vulkan UNKNOWN IMPORTED)\n    set_target_properties(Vulkan::Vulkan PROPERTIES\n        IMPORTED_LOCATION \"${VULKAN_LIBRARIES}\"\n        INTERFACE_INCLUDE_DIRECTORIES \"${VULKAN_INCLUDE_DIRS}\")\nendif()\nif (NOT Vulkan_VERSION)\n    set(Vulkan_VERSION \"1.3.221\")\nendif()\n\nif (X11_FOUND)\n    set(HAVE_X11_XLIB TRUE)\nendif()\nif (XCB_FOUND AND XCB_XFIXES_FOUND)\n    set(HAVE_X11_XCB TRUE)\nendif()\nif (WAYLAND_CLIENT_FOUND AND WAYLAND_SCANNER)\n    set(HAVE_WAYLAND TRUE)\nendif()\n\noption(BUILD_PLUGIN \"Build OBS plugin\" ON)\n\nif (${CMAKE_SIZEOF_VOID_P} EQUAL 4)\n    set(LAYER_SUFFIX \"_32\")\nelse()\n    set(LAYER_SUFFIX \"_64\")\nendif()\n\nset(CMAKE_C_STANDARD 11)\n\nif (BUILD_PLUGIN)\n    if (NOT TARGET OBS::libobs)\n        find_package(libobs QUIET)\n    endif()\n    if (NOT TARGET libobs)\n        find_package(LibObs QUIET)\n    endif()\n    if (TARGET OBS::libobs)\n        set(PLUGIN_LIBS OBS::libobs)\n    elseif (TARGET libobs)\n        set(PLUGIN_LIBS libobs)\n    else()\n        pkg_check_modules(LIBOBS libobs IMPORTED_TARGET REQUIRED)\n        set(PLUGIN_LIBS PkgConfig::LIBOBS)\n        if (HAVE_WAYLAND)\n            add_definitions(-DENABLE_WAYLAND=1)\n        endif()\n    endif()\n\n    set(PLUGIN_SOURCES src/vkcapture.c)\n    set(PLUGIN_LIBS ${PLUGIN_LIBS} obs-frontend-api PkgConfig::EGL)\n    if (HAVE_X11_XCB)\n        set(PLUGIN_SOURCES ${PLUGIN_SOURCES} src/xcursor-xcb.c)\n        set(PLUGIN_LIBS ${PLUGIN_LIBS} PkgConfig::XCB PkgConfig::XCB_XFIXES)\n    endif()\n    if (HAVE_WAYLAND)\n        set(screencopy_protocol \"${CMAKE_CURRENT_SOURCE_DIR}/src/ext-screencopy-v1.xml\")\n        set(screencopy_header \"${CMAKE_CURRENT_BINARY_DIR}/screencopy_unstable_v1.h\")\n        set(screencopy_source \"${CMAKE_CURRENT_BINARY_DIR}/screencopy_unstable_v1.c\")\n        add_custom_command(OUTPUT ${screencopy_header}\n            COMMAND ${WAYLAND_SCANNER} client-header ${screencopy_protocol} ${screencopy_header}\n            DEPENDS ${screencopy_protocol})\n        add_custom_command(OUTPUT ${screencopy_source}\n            COMMAND ${WAYLAND_SCANNER} private-code ${screencopy_protocol} ${screencopy_source}\n            DEPENDS ${screencopy_protocol})\n        set(PLUGIN_SOURCES ${PLUGIN_SOURCES} src/wlcursor.c ${screencopy_header} ${screencopy_source})\n        set(PLUGIN_LIBS ${PLUGIN_LIBS} PkgConfig::WAYLAND_CLIENT)\n    endif()\n    add_library(linux-vkcapture MODULE ${PLUGIN_SOURCES})\n    target_link_libraries(linux-vkcapture ${PLUGIN_LIBS})\n    set_target_properties(linux-vkcapture PROPERTIES PREFIX \"\")\n    target_include_directories(linux-vkcapture PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>)\n\n    if (COMMAND install_obs_plugin_with_data)\n        install_obs_plugin_with_data(linux-vkcapture data)\n    else()\n        install(TARGETS linux-vkcapture\n            LIBRARY DESTINATION \"${CMAKE_INSTALL_FULL_LIBDIR}/obs-plugins\")\n        file(GLOB locale_files data/locale/*.ini)\n        install(FILES ${locale_files}\n            DESTINATION \"${CMAKE_INSTALL_FULL_DATAROOTDIR}/obs/obs-plugins/linux-vkcapture/locale\")\n    endif()\nendif()\n\nset(LAYER_SOURCES src/vklayer.c src/capture.c)\nadd_library(VkLayer_obs_vkcapture MODULE ${LAYER_SOURCES})\nset_target_properties(VkLayer_obs_vkcapture PROPERTIES LINK_FLAGS \"-Wl,--version-script=\\\"${CMAKE_CURRENT_SOURCE_DIR}/src/vklayer.version\\\"\")\ntarget_link_libraries(VkLayer_obs_vkcapture Vulkan::Vulkan)\ntarget_include_directories(VkLayer_obs_vkcapture PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>)\nif (HAVE_X11_XLIB)\n    target_include_directories(VkLayer_obs_vkcapture PRIVATE $<TARGET_PROPERTY:PkgConfig::X11,INTERFACE_INCLUDE_DIRECTORIES>)\nendif()\nif (HAVE_X11_XCB)\n    target_include_directories(VkLayer_obs_vkcapture PRIVATE\n        $<TARGET_PROPERTY:PkgConfig::XCB,INTERFACE_INCLUDE_DIRECTORIES>\n        $<TARGET_PROPERTY:PkgConfig::XCB_XFIXES,INTERFACE_INCLUDE_DIRECTORIES>\n    )\nendif()\n\nset(GL_SOURCES src/dlsym.c src/elfhacks.c src/glinject.c src/capture.c)\nadd_library(obs_glcapture MODULE ${GL_SOURCES})\nset_target_properties(obs_glcapture PROPERTIES LINK_FLAGS \"-Wl,--version-script=\\\"${CMAKE_CURRENT_SOURCE_DIR}/src/glinject.version\\\"\")\ntarget_link_libraries(obs_glcapture ${CMAKE_DL_LIBS} OpenGL::GL)\ntarget_include_directories(obs_glcapture PRIVATE\n    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>\n    $<TARGET_PROPERTY:Vulkan::Vulkan,INTERFACE_INCLUDE_DIRECTORIES>\n)\n\nconfigure_file(plugin-macros.h.in ${CMAKE_CURRENT_BINARY_DIR}/plugin-macros.h @ONLY)\nconfigure_file(src/obs_vkcapture.json.in ${CMAKE_CURRENT_BINARY_DIR}/obs_vkcapture${LAYER_SUFFIX}.json @ONLY)\nconfigure_file(src/obs-gamecapture.in ${CMAKE_CURRENT_BINARY_DIR}/obs-gamecapture @ONLY)\n\ninstall(TARGETS VkLayer_obs_vkcapture\n    LIBRARY DESTINATION \"${CMAKE_INSTALL_FULL_LIBDIR}\")\n\ninstall(TARGETS obs_glcapture\n    LIBRARY DESTINATION \"${CMAKE_INSTALL_FULL_LIBDIR}/obs_glcapture\")\n\ninstall(FILES ${CMAKE_CURRENT_BINARY_DIR}/obs_vkcapture${LAYER_SUFFIX}.json\n    DESTINATION \"${CMAKE_INSTALL_FULL_DATAROOTDIR}/vulkan/implicit_layer.d\")\n\ninstall(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/obs-gamecapture\n    src/obs-vkcapture src/obs-glcapture\n    DESTINATION \"${CMAKE_INSTALL_FULL_BINDIR}\")\n",
+      "byteSize": 5738
+    }
+  }
+}

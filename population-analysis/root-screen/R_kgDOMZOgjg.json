@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "R_kgDOMZOgjg",
+    "nameWithOwner": "Waujito/youtubeUnblock",
+    "url": "https://github.com/Waujito/youtubeUnblock",
+    "stargazerCount": 1599,
+    "pushedAt": "2026-08-30T21:53:57Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "4a223b03508e564dace57c1a7f3fc6bc2636b8cd",
+        "tree": {
+          "oid": "bd042c302a282c61891ea9612f9ba7b3a6e1fe12"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "8df5edd323fd34c482be294960c54af14f3642d9"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "15d702d2945daeca87cb334b8f1b5099243b84f7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "45490127bf9c1ce4143fbb269028da48abe0102d"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "c700c9c42450a5dbfeb3c78e33efe6ceb4b4d878"
+        },
+        {
+          "name": "Kbuild",
+          "type": "blob",
+          "oid": "86fd32642c45ffcf651f41b6fc07b88b4d7241f0"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "88ae15f02ea0db23424402cfdb87587951c6f9fb"
+        },
+        {
+          "name": "Padavan.md",
+          "type": "blob",
+          "oid": "a89bdf3ee8f1ba8af8cff26ce8ad9733b8f9cdb2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1cc9ad9ded2331ce98b06da8f4d288fb80fab72a"
+        },
+        {
+          "name": "deps",
+          "type": "tree",
+          "oid": "1c4185fb276089eed76627377658b898a6f84a2d"
+        },
+        {
+          "name": "kmake.mk",
+          "type": "blob",
+          "oid": "1bca02790cd8237a346c745d088a3c2d35efabdd"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "bd18fc7f99ca58fc0fe167294c406bdab704f7ee"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "2006b11cf83f2e9a8ad9f564b24cb879ff4aa3c9"
+        },
+        {
+          "name": "uspace.mk",
+          "type": "blob",
+          "oid": "8e24e0a2ee06d897896660c924cc92ecd399f043"
+        },
+        {
+          "name": "youtubeUnblock.pem",
+          "type": "blob",
+          "oid": "8aa16e2138e63c06126baf66d8c9ea90c9238546"
+        },
+        {
+          "name": "youtubeUnblock.service",
+          "type": "blob",
+          "oid": "062a10b785f93e6f7e56ee785f0513d7e985135b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-ci.yml",
+          "type": "blob",
+          "oid": "ea23d6c25c5d09bd4846575aa9feb70442962037",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches:\n      - main\n    paths-ignore:\n      - '.editorconfig'\n      - '.gitignore'\n      - 'LICENSE'\n      - 'README.md'\n  workflow_dispatch:\n  pull_request:\n\njobs:\n  prepare:\n    runs-on: ubuntu-latest\n    outputs:\n      version: ${{ steps.gh.outputs.version }}\n      release: ${{ steps.gh.outputs.release }}\n      sha: ${{ steps.gh.outputs.sha }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: GH\n        id: gh\n        env:\n          REPO: ${{ github.repository }}\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        shell: bash\n        run: |\n          echo \"version=$(cat Makefile | grep \"PKG_VERSION :=\" | sed 's/PKG_VERSION := //')\" >> $GITHUB_OUTPUT\n          echo \"release=$(cat Makefile | grep \"PKG_RELEASE :=\" | sed 's/PKG_RELEASE := //')\" >> $GITHUB_OUTPUT\n\n          if [ \"$GITHUB_EVENT_NAME\" == \"pull_request\" ]; then\n            GITHUB_SHA=$(cat $GITHUB_EVENT_PATH | jq -r .pull_request.head.sha)\n          fi\n          echo \"sha=$(echo ${GITHUB_SHA::7})\" >> $GITHUB_OUTPUT\n          cat $GITHUB_OUTPUT\n\n  build-static:\n    needs: prepare\n    name: build ${{ matrix.arch }}\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        arch: [x86_64, x86, aarch64, armhf, armv7]\n        branch: [latest-stable]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Set up ccache\n        uses: actions/cache@v5\n        with:\n          path: ${{ github.workspace }}/.ccache\n          key: ccache-${{ matrix.arch }}-${{ github.run_id }}\n          restore-keys: ccache-${{ matrix.arch }}-\n\n      - name: Set up Alpine Linux for ${{ matrix.arch }}\n        uses: jirutka/setup-alpine@v1\n        with:\n          arch: ${{ matrix.arch }}\n          branch: ${{ matrix.branch }}\n          packages: >\n            bash build-base ccache coreutils findutils gawk git grep tar wget xz\n            autoconf automake libtool pkgconf linux-headers\n          shell-name: alpine.sh\n\n      - name: Build inside chroot\n        id: build\n        env:\n          ARCH: ${{ matrix.arch }}\n          CCACHE_DIR: ${{ github.workspace }}/.ccache\n          VERSION: ${{ needs.prepare.outputs.version }}\n          RELEASE: ${{ needs.prepare.outputs.release }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        shell: alpine.sh {0}\n        run: |\n          case $ARCH in\n            x86_64)  PLATFORM=x86-64 ;;\n            x86)     PLATFORM=x86 ;;\n            aarch64) PLATFORM=arm64 ;;\n            armhf)   PLATFORM=arm ;;\n            *)       PLATFORM=$ARCH ;;\n          esac\n          make -j$(nproc) CC=\"ccache gcc -static-libgcc -static\" || exit 1\n          strip -s build/youtubeUnblock\n          cp -va build/youtubeUnblock .\n          tar -czvf youtubeUnblock-$VERSION-$RELEASE-$SHA-$PLATFORM-static.tar.gz youtubeUnblock youtubeUnblock.service README.md\n          ccache --show-stats\n\n      - name: Upload artifacts\n        if: steps.build.outcome == 'success'\n        uses: actions/upload-artifact@v6\n        with:\n          name: youtubeUnblock-static-${{ matrix.arch }}\n          path: ./**/youtubeUnblock*.tar.gz\n\n  build-static-cross:\n    needs: prepare\n    name: build ${{ matrix.arch }}\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        include:\n          - arch: mips64el\n            tool: mips64el-unknown-linux-musl\n          - arch: mips64\n            tool: mips64-unknown-linux-musl\n          - arch: mipsel\n            tool: mipsel-unknown-linux-musl\n          - arch: mipselsf\n            tool: mipsel-unknown-linux-muslsf\n          - arch: mips\n            tool: mips-unknown-linux-musl\n          - arch: mipssf\n            tool: mips-unknown-linux-muslsf\n          - arch: armv7sf\n            tool: armv7-unknown-linux-musleabi\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Set up build tools\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          REPO: 'musl-cross/musl-cross'\n          TOOL: ${{ matrix.tool }}\n        run: |\n          mkdir -p $HOME/tools\n          gh api repos/$REPO/releases/latest --jq '.tag_name' |\\\n            xargs -I{} wget -qO- https://github.com/$REPO/releases/download/{}/$TOOL.tar.xz | tar -C $HOME/tools -xJ || exit 1\n          [ -d \"$HOME/tools/$TOOL/bin\" ] && echo \"$HOME/tools/$TOOL/bin\" >> $GITHUB_PATH\n\n      - name: Build\n        id: build\n        env:\n          ARCH: ${{ matrix.arch }}\n          TOOL: ${{ matrix.tool }}\n          VERSION: ${{ needs.prepare.outputs.version }}\n          RELEASE: ${{ needs.prepare.outputs.release }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        run: |\n          make -j$(nproc) \\\n            CC=\"$TOOL-gcc -static-libgcc -static\" \\\n            LD=$TOOL-ld \\\n            AR=$TOOL-ar \\\n            NM=$TOOL-nm \\\n            STRIP=$TOOL-strip \\\n            CROSS_COMPILE_PLATFORM=$TOOL || exit 1\n          $TOOL-strip -s build/youtubeUnblock\n          cp -va build/youtubeUnblock .\n          tar -czvf youtubeUnblock-$VERSION-$RELEASE-$SHA-$ARCH-static.tar.gz youtubeUnblock youtubeUnblock.service README.md\n\n      - name: Upload artifacts\n        if: steps.build.outcome == 'success'\n        uses: actions/upload-artifact@v6\n        with:\n          name: youtubeUnblock-static-${{ matrix.arch }}\n          path: ./**/youtubeUnblock*.tar.gz\n\n  build-openwrt:\n    needs: prepare\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        branch:\n          - openwrt-24.10\n          - openwrt-25.12\n        include:\n          - branch: openwrt-25.12\n            package_extension: apk\n          - branch: openwrt-24.10\n            package_extension: ipk\n        arch:\n          - aarch64_cortex-a53\n          - aarch64_cortex-a72\n          - aarch64_generic\n          - arm_arm1176jzf-s_vfp\n          - arm_arm926ej-s\n          - arm_cortex-a15_neon-vfpv4\n          - arm_cortex-a5_vfpv4\n          - arm_cortex-a7\n          - arm_cortex-a7_neon-vfpv4\n          - arm_cortex-a7_vfpv4\n          - arm_cortex-a8_vfpv3\n          - arm_cortex-a9\n          - arm_cortex-a9_neon\n          - arm_cortex-a9_vfpv3-d16\n          - arm_fa526\n          - arm_xscale\n          - mips64_octeonplus\n          - mips_24kc\n          - mips_4kec\n          - mips_mips32\n          - mipsel_24kc\n          - mipsel_24kc_24kf\n          - mipsel_74kc\n          - mipsel_mips32\n          - x86_64\n        exclude:\n          - branch: openwrt-25.12\n            arch: mips_4kec\n    container:\n      image: openwrt/sdk:${{ matrix.arch }}-${{ matrix.branch }}\n      options: --user root\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          ref: 'openwrt'\n\n      - name: Prepare build\n        env:\n          VERSION: ${{ needs.prepare.outputs.version }}\n          RELEASE: ${{ needs.prepare.outputs.release }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        run: |\n          sed -i \"s/PKG_REV:=.*$/PKG_REV:=$SHA/;s/PKG_VERSION:=.*$/PKG_VERSION:=$VERSION/;s/PKG_RELEASE:=.*$/PKG_RELEASE:=$RELEASE/;\" youtubeUnblock/Makefile\n\n\n      - name: Initilalize SDK\n        id: init_sdk\n        env:\n          VERSION: ${{ needs.prepare.outputs.version }}\n          RELEASE: ${{ needs.prepare.outputs.release }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        working-directory: /builder\n        run: |\n          HOME=/builder ./setup.sh\n\n      - name: Add signing key\n        if: matrix.package_extension == 'apk'\n        id: signing_key\n        env:\n          SIGNING_KEY: ${{ secrets.EC_PRIVATE_KEY }}\n        working-directory: /builder\n        run: |\n          ([ -n \"$SIGNING_KEY\" ] && echo \"$SIGNING_KEY\" > private-key.pem) || true\n\n      - name: Build packages\n        id: build\n        env:\n          VERSION: ${{ needs.prepare.outputs.version }}\n          RELEASE: ${{ needs.prepare.outputs.release }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        working-directory: /builder\n        run: |\n          echo \"src-link youtubeUnblock $GITHUB_WORKSPACE\" >> feeds.conf\n          cat feeds.conf\n          ./scripts/feeds update youtubeUnblock\n          ./scripts/feeds install -a -p youtubeUnblock\n          make defconfig\n          make package/youtubeUnblock/compile V=s\n          mv $(find ./bin -type f -name \"youtubeUnblock*.${{ matrix.package_extension }}\") ./youtubeUnblock-$VERSION-$RELEASE-$SHA-${{ matrix.arch }}-${{ matrix.branch }}.${{ matrix.package_extension }}\n\n      - name: Upload packages\n        if: steps.build.outcome == 'success'\n        uses: actions/upload-artifact@v6\n        with:\n          name: youtubeUnblock-${{ matrix.branch }}-${{ matrix.arch }}\n          path: /builder/youtubeUnblock*.${{ matrix.package_extension }}\n          if-no-files-found: error\n\n  build-openwrt-luci:\n    needs: prepare\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        branch:\n          - openwrt-24.10\n          - openwrt-25.12\n        arch:\n          - x86_64\n        include:\n          - branch: openwrt-25.12\n            package_extension: apk\n          - branch: openwrt-24.10\n            package_extension: ipk\n    container:\n      image: openwrt/sdk:${{ matrix.arch }}-${{ matrix.branch }}\n      options: --user root\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          ref: 'openwrt'\n\n      - name: Initilalize SDK\n        id: init_sdk\n        env:\n          VERSION: ${{ needs.prepare.outputs.version }}\n          RELEASE: ${{ needs.prepare.outputs.release }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        working-directory: /builder\n        run: |\n          HOME=/builder ./setup.sh\n\n      - name: Add signing key\n        if: matrix.package_extension == 'apk'\n        id: signing_key\n        env:\n          SIGNING_KEY: ${{ secrets.EC_PRIVATE_KEY }}\n        working-directory: /builder\n        run: |\n          ([ -n \"$SIGNING_KEY\" ] && echo \"$SIGNING_KEY\" > private-key.pem) || true\n\n      - name: Build packages\n        id: build\n        env:\n          VERSION: ${{ needs.prepare.outputs.version }}\n          RELEASE: ${{ needs.prepare.outputs.release }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        working-directory: /builder\n        run: |\n          echo \"src-link youtubeUnblock $GITHUB_WORKSPACE\" >> feeds.conf\n          cat feeds.conf\n          ./scripts/feeds update youtubeUnblock\n          ./scripts/feeds install -a -p youtubeUnblock\n          make defconfig\n          make package/luci-app-youtubeUnblock/compile V=s\n          mv $(find ./bin -type f -name 'luci-app-youtubeUnblock*.${{ matrix.package_extension }}') ./luci-app-youtubeUnblock-$VERSION-$RELEASE-$SHA.${{ matrix.package_extension }}\n\n      - name: Upload packages\n        if: steps.build.outcome == 'success'\n        uses: actions/upload-artifact@v6\n        with:\n          name: luci-app-youtubeUnblock-${{ matrix.branch }}\n          path: /builder/luci-app-youtubeUnblock*.${{ matrix.package_extension }}\n          if-no-files-found: error\n\n  build-entware:\n    needs: prepare\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        arch:\n          - aarch64-3.10\n          - armv7-3.2\n          - mips-3.4\n          - mipsel-3.4\n          - x64-3.2\n          - x86-2.6\n          - armv7-2.6\n    container:\n      image: waujito/entware_builder:${{ matrix.arch }}\n      options: --user root\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          ref: 'openwrt'\n\n      - name: Prepare build\n        env:\n          VERSION: ${{ needs.prepare.outputs.version }}\n          RELEASE: ${{ needs.prepare.outputs.release }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        run: |\n          sed -i \"s/PKG_REV:=.*$/PKG_REV:=$SHA/;s/PKG_VERSION:=.*$/PKG_VERSION:=$VERSION/;s/PKG_RELEASE:=.*$/PKG_RELEASE:=$RELEASE/;\" youtubeUnblockEntware/Makefile\n\n      - name: Build packages\n        id: build\n        working-directory: /home/me/Entware\n        env:\n          VERSION: ${{ needs.prepare.outputs.version }}\n          RELEASE: ${{ needs.prepare.outputs.release }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        run: |\n          echo \"src-link youtubeUnblock $GITHUB_WORKSPACE\" >> feeds.conf\n          cat feeds.conf\n          ./scripts/feeds update youtubeUnblock\n          ./scripts/feeds install -a -p youtubeUnblock\n          echo \"CONFIG_PACKAGE_youtubeUnblockEntware=m\" | tee -a .config\n          make package/youtubeUnblockEntware/compile V=s\n\n          mv $(find ./bin -type f -name 'youtubeUnblockEntware*.ipk') ./youtubeUnblock-$VERSION-$RELEASE-$SHA-entware-${{ matrix.arch }}.ipk\n\n      - name: Upload packages\n        if: steps.build.outcome == 'success'\n        uses: actions/upload-artifact@v6\n        with:\n          name: youtubeUnblock-entware-${{ matrix.arch }}\n          path: /home/me/Entware/youtubeUnblock*.ipk\n          if-no-files-found: error\n\n  pre-release:\n    if: github.event_name != 'pull_request' && github.ref_name == 'main'\n    needs: [build-static, build-static-cross, build-openwrt, build-entware, build-openwrt-luci]\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@v6\n\n      - name: Upload assets\n        uses: slord399/action-automatic-releases@v1.0.1\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          automatic_release_tag: 'continuous'\n          prerelease: true\n          draft: true\n          title: 'Development build'\n          files: |\n            ./**/youtubeUnblock*.ipk\n            ./**/youtubeUnblock*.apk\n            ./**/youtubeUnblock*.tar.gz\n            ./**/luci-app-youtubeUnblock*.ipk\n            ./**/luci-app-youtubeUnblock*.apk\n",
+            "byteSize": 13626
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "65ce0ca730c0893e6f6645cf277bcdaf948da81f",
+          "object": {
+            "text": "name: \"youtubeUnblock build test\"\n\non:\n  push:\n    branches: \n      - main\n    paths-ignore:\n      - '.editorconfig'\n      - '.gitignore'\n      - 'LICENSE'\n      - 'README.md'\n  workflow_dispatch:\n  pull_request:\n\njobs:\n  prepare:\n    runs-on: ubuntu-latest\n    outputs:\n      version: ${{ steps.gh.outputs.version }}\n      sha: ${{ steps.gh.outputs.sha }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          ref: 'openwrt'\n\n      - name: GH\n        id: gh\n        env:\n          REPO: ${{ github.repository }}\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        shell: bash\n        run: |\n          echo \"version=$(cat youtubeUnblock/Makefile | grep PKG_VERSION | sed 's/PKG_VERSION:=//')\" >> $GITHUB_OUTPUT\n          if [[ \"${{ github.event_name }}\" != \"pull_request\" ]]; then\n            echo \"sha=$(echo ${GITHUB_SHA::7})\" >> $GITHUB_OUTPUT\n          else\n            echo \"sha=$(gh api repos/$REPO/commits/main --jq '.sha[:7]')\" >> $GITHUB_OUTPUT\n          fi\n\n  build-static:\n    needs: prepare\n    name: build-static ${{ matrix.arch }}\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        arch: [x86_64]\n        branch: [latest-stable]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Build \n        id: build\n        env:\n          ARCH: ${{ matrix.arch }}\n          VERSION: ${{ needs.prepare.outputs.version }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        shell: bash\n        run: |\n          make -j$(nproc)\n          strip -s build/youtubeUnblock\n          cp -va build/youtubeUnblock .\n          tar -czvf static-youtubeUnblock-$VERSION-$SHA-$PLATFORM.tar.gz youtubeUnblock youtubeUnblock.service README.md\n\n      - name: Upload artifacts\n        if: steps.build.outcome == 'success'\n        uses: actions/upload-artifact@v4\n        with:\n          name: static-youtubeUnblock-${{ matrix.arch }}\n          path: ./**/static-youtubeUnblock*.tar.gz\n\n  test:\n    needs: prepare\n    name: test\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        arch: [x86_64]\n        branch: [latest-stable]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Build \n        id: build\n        shell: bash\n        run: |\n          make build_test -j$(nproc)\n\n      - name: Test\n        id: test\n        run:\n          ./build/testYoutubeUnblock\n\n  build-kmod:\n    needs: prepare\n    name: build-kmod ${{ matrix.kernel_version }}\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        kernel_version:\n          - 6.6.52\n          - 5.15.167\n          - 5.4.284\n          - 4.19.322\n          - 4.4.302\n          - 3.10.108\n          - 3.0.101\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Build kernel module\n        id: build\n        env:\n          VERSION: ${{ needs.prepare.outputs.version }}\n          SHA: ${{ needs.prepare.outputs.sha }}\n        shell: bash\n        run: |\n          docker run --rm -v ./:/youtubeUnblock -w /youtubeUnblock waujito/kernel-bins:${{ matrix.kernel_version }} make kmake KERNEL_BUILDER_MAKEDIR:=/linux\n          tar -czvf kmod-youtubeUnblock-$VERSION-$SHA-linux-${{ matrix.kernel_version }}.tar.gz kyoutubeUnblock.ko\n\n      - name: Upload artifacts\n        if: steps.build.outcome == 'success'\n        uses: actions/upload-artifact@v4\n        with:\n          name: kmod-youtubeUnblock-linux-${{ matrix.kernel_version }}\n          path: ./**/kmod-youtubeUnblock*.tar.gz\n\n",
+            "byteSize": 3483
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

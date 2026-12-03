@@ -1,0 +1,115 @@
+{
+  "repository": {
+    "id": "R_kgDOOFNuUQ",
+    "nameWithOwner": "davidesantangelo/krep",
+    "url": "https://github.com/davidesantangelo/krep",
+    "stargazerCount": 533,
+    "pushedAt": "2026-09-16T08:42:21Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "6ae32cc506e50d25982155e691cac1de6aef3f45",
+        "tree": {
+          "oid": "9687bc88a8776a7105c63f198b28a48d62e72d55"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8f7f279cb27485ea36fbb4d9bcd47ff6f34ae418"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a75fc9b412303fd16a8a89fc595c8561822c17dc"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "5817d4b35eed745b58e66ef99fda288549c729f6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "325400e47be699cfe6792f7af209eba98c3a3866"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "16ccb9739d83f1e52d01e1ee9e71ee6da081c691"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5cd2e850feab32b4da17921cd06f571c188f63ac"
+        },
+        {
+          "name": "aho_corasick.c",
+          "type": "blob",
+          "oid": "fcc4995e293653a5b39841745d1567ee34103b42"
+        },
+        {
+          "name": "aho_corasick.h",
+          "type": "blob",
+          "oid": "ae499f93b3326ea0a69f584978e449856853302e"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "8cfe83f1d27b95ea05d5f4d35d828cb7681f685a"
+        },
+        {
+          "name": "krep.c",
+          "type": "blob",
+          "oid": "900eba9f2f427e17616fa678c1e0f0bdefa626c3"
+        },
+        {
+          "name": "krep.h",
+          "type": "blob",
+          "oid": "66e2e6be3112b0f6264694f2612188eea94febeb"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "d2369d393f57091dae2be44251129f0e19b7186d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "09c13e1d161d0e6590e9276ce61752bba1dc00cc",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-latest\n            portable: 0\n          - os: ubuntu-latest\n            portable: 1\n          - os: macos-latest\n            portable: 0\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd\n      - name: Show toolchain\n        run: cc --version\n      - name: Build and run all tests\n        run: make -j2 PORTABLE=${{ matrix.portable }} ci\n      - name: Offline benchmark smoke test\n        run: python3 test/benchmark_release.py --runs 1 --size-mib 2 --output-lines 128\n      - name: Test AVX2 when supported by the runner\n        if: matrix.os == 'ubuntu-latest' && matrix.portable == 0\n        shell: bash\n        run: |\n          if grep -qw avx2 /proc/cpuinfo; then\n            make clean\n            make -j2 ci CFLAGS='-Wall -Wextra -O3 -std=c11 -pthread -D_GNU_SOURCE -D_DEFAULT_SOURCE -mavx2' LDFLAGS='-pthread'\n          fi\n\n  sanitizers:\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest]\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd\n      - name: AddressSanitizer and UndefinedBehaviorSanitizer\n        env:\n          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1\n        run: make sanitize\n",
+            "byteSize": 1454
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "5159918f3b299f3730df7d9cfe212810cbe8619a",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - 'v*'\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-latest\n            arch: x86_64\n            artifact: krep-linux-x86_64\n          - os: macos-latest\n            arch: arm64\n            artifact: krep-macos-arm64\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd\n\n      - name: Build portable binaries and run all tests\n        run: make -j2 PORTABLE=1 ci\n\n      - name: Offline benchmark smoke test\n        run: python3 test/benchmark_release.py --runs 1 --size-mib 2 --output-lines 128\n\n      - name: Package binary\n        run: |\n          mkdir -p dist\n          cp krep LICENSE README.md CHANGELOG.md dist/\n          cd dist\n          tar czf ${{ matrix.artifact }}.tar.gz krep LICENSE README.md CHANGELOG.md\n          shasum -a 256 ${{ matrix.artifact }}.tar.gz > ${{ matrix.artifact }}.tar.gz.sha256\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.artifact }}\n          path: dist/${{ matrix.artifact }}.tar.gz*\n\n  release:\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd\n\n      - name: Download all artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: artifacts\n\n      - name: Create GitHub Release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          python3 - <<'PYNOTES' > release-notes.md\n          from pathlib import Path\n          import os\n          version = os.environ['GITHUB_REF_NAME'].removeprefix('v')\n          changelog = Path('CHANGELOG.md').read_text()\n          section = changelog.split(f'## [{version}]', 1)[1].split('\\n## [', 1)[0]\n          print(section.split('\\n', 1)[1].strip())\n          PYNOTES\n          mapfile -t files < <(find artifacts -type f \\( -name '*.tar.gz' -o -name '*.sha256' \\) | sort)\n          if gh release view \"${{ github.ref_name }}\" >/dev/null 2>&1; then\n            gh release upload \"${{ github.ref_name }}\" \"${files[@]}\" --clobber\n          else\n            gh release create \"${{ github.ref_name }}\" \\\n              --verify-tag --title \"krep ${{ github.ref_name }}\" \\\n              --notes-file release-notes.md \"${files[@]}\"\n          fi\n",
+            "byteSize": 2403
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

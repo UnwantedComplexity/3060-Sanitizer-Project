@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "R_kgDOJgPTnQ",
+    "nameWithOwner": "cgg-bern/quadwild-bimdf",
+    "url": "https://github.com/cgg-bern/quadwild-bimdf",
+    "stargazerCount": 146,
+    "pushedAt": "2026-08-03T17:39:49Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e722c7e961982cf61db7c10812329dd0fc7d60df",
+        "tree": {
+          "oid": "907791b1fd2c78dfcf36632e4a0d2daf1f46a90d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "2f63fe2e70f0baeb00980e0348ec243a3b392381"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "58e335df7df29ac7eb13452db459319b2520b7e4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "adafaf8bc8a266f00486c9b9a450f2dfbd5d03b9"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "f0f994def92a96122952656fd4b62d93fd9b6870"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "c4d50ab4691633a1b9e52e2168fb12cabbfce07f"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "0ac5abc775fd9125c0399044500e9b8a2f635878"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fdb6800f2465836984262100de48ea8120ba7965"
+        },
+        {
+          "name": "README_orig.md",
+          "type": "blob",
+          "oid": "713e08ed0cb6dd45e46c9139e17e864fb4692330"
+        },
+        {
+          "name": "README_release.md",
+          "type": "blob",
+          "oid": "7f3f2c5eaf0208b9e886df267dc93b91328c944d"
+        },
+        {
+          "name": "build_docker.sh",
+          "type": "blob",
+          "oid": "c066185e9b1d283500760d3d18d4be5342947e93"
+        },
+        {
+          "name": "cmake-library",
+          "type": "commit",
+          "oid": "12377901769280afe687eb3e98e0a02850fabc52"
+        },
+        {
+          "name": "components",
+          "type": "tree",
+          "oid": "2ef3328abac14614b448a60414c400a609ddcc25"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "807775cfd41d152fea30eec9161bba11e24e68cf"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "6b5379a87fb73f20ed136917b00fb73281a6ec99"
+        },
+        {
+          "name": "quadwild",
+          "type": "tree",
+          "oid": "c8a899f4fb9422812b56bebdee5bfbb600b56d5d"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "8f7f49e45a0c9cd3386f6b7a5df417bcfe85b529"
+        },
+        {
+          "name": "teaser.jpg",
+          "type": "blob",
+          "oid": "74f05dce5363b36a61e8c1761804766ea29227ae"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "550b721013061f52b9e786a576d090d6d58d2906",
+          "object": {
+            "text": "name: Build\n\non: [workflow_dispatch]\n\nenv:\n  # CMake build directory:\n  build: '${{ github.workspace }}/build'\n  build_type: 'Release'\n\n\njobs:\n  build-linux:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v3\n        with:\n          submodules: recursive\n\n      - name: install prerequisites\n        run: sudo apt-get install -y ninja-build\n\n      - name: print versions\n        run: |\n          ninja --version\n          cmake --version\n\n      - name: compile\n        run: |\n          cmake --version\n          cmake . -GNinja -B ${{ env.build }} -DCMAKE_BUILD_TYPE=${{env.build_type}} -DSATSUMA_ENABLE_BLOSSOM5=0 -DCMAKE_EXE_LINKER_FLAGS=\"-static\" -DBLA_STATIC=1 -D CMAKE_INTERPROCEDURAL_OPTIMIZATION=ON\n          cmake --build ${{env.build}}\n\n      - name: collect release\n        run: |\n          cmake -E make_directory release\n          cmake -E copy ${{env.build}}/Build/bin/quadwild release\n          cmake -E copy ${{env.build}}/Build/bin/quad_from_patches release\n          cmake -E copy_directory config release/config\n          cmake -E copy README_release.md release\n\n      - name: Upload results\n        uses: actions/upload-artifact@v3\n        with:\n          name: linux-binaries\n          path: |\n            release/*\n\n\n  build-windows:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v3\n        with:\n          submodules: recursive\n\n      - name: compile\n        run: |\n          cmake --version\n          cmake . -B ${{ env.build }} -T \"ClangCl\"  -DSATSUMA_ENABLE_BLOSSOM5=0 -D CMAKE_INTERPROCEDURAL_OPTIMIZATION=ON\n          cmake --build build --config ${{env.build_type}}\n\n      - name: collect release\n        run: |\n          cmake -E make_directory release\n          cmake -E copy_directory build\\Build\\bin\\${{env.build_type}} release\n          cmake -E copy_directory config release\\config\n          cmake -E copy README_release.md release\n\n      - name: Upload results\n        uses: actions/upload-artifact@v3\n        with:\n          name: windows-binaries\n          path: |\n            release/*\n\n  build-macos:\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v3\n        with:\n          submodules: recursive\n\n      - name: install prerequisites\n        run: brew install ninja\n\n      - name: compile\n        run: |\n          cmake --version\n          cmake . -GNinja -B ${{ env.build }} -DCMAKE_BUILD_TYPE=${{env.build_type}}  -DSATSUMA_ENABLE_BLOSSOM5=0 -D CMAKE_INTERPROCEDURAL_OPTIMIZATION=ON -DCMAKE_OSX_ARCHITECTURES=\"x86_64;arm64\"\n          cmake --build ${{env.build}}\n\n      - name: collect release\n        run: |\n          cmake -E make_directory release\n          cmake -E copy ${{env.build}}/Build/bin/quadwild release\n          cmake -E copy ${{env.build}}/Build/bin/quad_from_patches release\n          cmake -E copy_directory config release/config\n          cmake -E copy README_release.md release\n\n      - name: Upload results\n        uses: actions/upload-artifact@v3\n        with:\n          name: macos-binaries\n          path: |\n            release/*\n\n",
+            "byteSize": 3062
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required (VERSION 3.9)\ncmake_policy(SET CMP0069 NEW) # honor INTERPROCEDURAL_OPTIMIZATION\n\nproject (Quadwild\n    VERSION 0.0.2\n    LANGUAGES C CXX # OpenMesh cmake does not work without C enabled\n    )\n\nlist (APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake-library/finders)\nset(CMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY ON)\n\nset(CMAKE_CXX_STANDARD 20)\nset(CMAKE_CXX_STANDARD_REQUIRED TRUE)\nset(CMAKE_CXX_EXTENSIONS FALSE)\nset(CMAKE_RUNTIME_OUTPUT_DIRECTORY \"${CMAKE_CURRENT_BINARY_DIR}/Build/bin\")\nset(CMAKE_LIBRARY_OUTPUT_DIRECTORY \"${CMAKE_CURRENT_BINARY_DIR}/Build/lib\")\nset(CMAKE_ARCHIVE_OUTPUT_DIRECTORY \"${CMAKE_CURRENT_BINARY_DIR}/Build/lib\")\n\ninclude(CheckIPOSupported)\ncheck_ipo_supported()\n\nset(BUILD_SHARED_LIBS OFF) # static libs make distribution easier\nif(WIN32)\n    add_definitions(/D_USE_MATH_DEFINES /DNOMINMAX)\n    #vcglib has some broken debug code enabled with _DEBUG\n    #add_compile_options(/U_DEBUG)\n    # XXX: hacky workaround, seems i cannot undefine _DEBUG even in a release build?!\n    add_definitions(/DHETYPE=auto)\n    set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)\nendif()\n\ninclude(FetchContent)\nset(FETCHCONTENT_QUIET OFF)\nset(FETCHCONTENT_UPDATES_DISCONNECTED TRUE)\n\nfind_package(Threads)\nfind_package(Gurobi QUIET)\n\nadd_library(Eigen3::Eigen INTERFACE IMPORTED)\ntarget_include_directories(Eigen3::Eigen INTERFACE \"libs/eigen\")\n\nfind_package(GMM QUIET)\n\nif (NOT TARGET GMM::GMM)\n    FetchContent_Declare(gmm\n        DOWNLOAD_EXTRACT_TIMESTAMP TRUE\n        URL http://download-mirror.savannah.gnu.org/releases/getfem/stable/gmm-5.4.2.tar.gz\n        URL_HASH SHA224=8f4951901a55a1d1987d8199ed0e0b36ff2da26c870a4c3d55694a14\n        SOURCE_DIR \"libs/gmm\"\n    )\n    FetchContent_MakeAvailable(gmm)\n\n    message(\"Downloaded GMM to ${gmm_SOURCE_DIR}\")\n    set(GMM_INCLUDE_DIR \"${gmm_SOURCE_DIR}/include\")\n    find_package(GMM REQUIRED)\nendif()\n\noption(SATSUMA_ENABLE_BLOSSOM5 \"Enable Blossom-V (non-free license)\" OFF)\n\nadd_subdirectory(\"libs/lemon\")\nif(SATSUMA_ENABLE_BLOSSOM5)\n    add_subdirectory(\"libs/blossom5-cmake\")\nendif()\nadd_subdirectory(\"libs/satsuma\")\nadd_subdirectory(\"libs/timekeeper/src\")\nadd_subdirectory(\"libs/json\")\nset(OPENMESH_BUILD_SHARED OFF) # required on windows\nadd_subdirectory(\"libs/OpenMesh\")\nif(WIN32)\n    add_library( OpenMesh::Core ALIAS OpenMeshCore)\nelse()\n    add_library( OpenMesh::Core ALIAS OpenMeshCoreStatic)\nendif()\nadd_subdirectory(\"libs/lpsolve\")\n\n\nset(COMISO_ENABLE_DEFAULT   OFF CACHE BOOL \"\" FORCE)\nset(COMISO_ENABLE_GMM   ON CACHE BOOL \"\" FORCE)\nadd_subdirectory(\"libs/CoMISo\")\n#add_subdirectory(\"libs/AntTweakBar\") # vcglib wrapper is not compiled with vcglib's cmake :(\n\n#find_package(LPSolve)\n\nadd_library(libigl INTERFACE IMPORTED) # \"libs/libigl/include/igl/principal_curvature.cpp\")\ntarget_include_directories(libigl INTERFACE \"libs/libigl/include\")\ntarget_link_libraries(libigl INTERFACE Eigen3::Eigen)\ntarget_link_libraries(libigl INTERFACE Threads::Threads)\nadd_library(libigl::libigl ALIAS libigl)\n\nadd_library(vcglib \"libs/vcglib/wrap/ply/plylib.cpp\")\ntarget_include_directories(vcglib PUBLIC \"libs/vcglib\")\ntarget_link_libraries(vcglib PUBLIC Eigen3::Eigen)\ntarget_link_libraries(vcglib PUBLIC libigl::libigl)\nadd_library(vcglib::vcglib ALIAS vcglib)\n\nadd_subdirectory(\"libs/quadretopology\")\n#add_subdirectory(\"libs/vcglib\") \nadd_library(quadwild::xfield_tracer INTERFACE IMPORTED)\ntarget_include_directories(quadwild::xfield_tracer INTERFACE \"libs/xfield_tracer\")\ntarget_link_libraries(quadwild::xfield_tracer INTERFACE vcglib::vcglib)\ntarget_link_libraries(quadwild::xfield_tracer INTERFACE vcglib::vcglib)\n#add_subdirectory(\"components/field_tracing\")\nadd_subdirectory(\"components/quad_from_patches\")\nadd_subdirectory(\"components/field_computation\")\nadd_subdirectory(\"components/viz_mesh_results\")\n\n\n\nadd_subdirectory(quadwild)\n",
+      "byteSize": 3835
+    }
+  }
+}

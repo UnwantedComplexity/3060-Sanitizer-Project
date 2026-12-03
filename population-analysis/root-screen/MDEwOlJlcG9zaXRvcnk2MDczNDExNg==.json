@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2MDczNDExNg==",
+    "nameWithOwner": "latchset/jose",
+    "url": "https://github.com/latchset/jose",
+    "stargazerCount": 219,
+    "pushedAt": "2026-07-23T09:09:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "41176df01b679cbd577d2bfa99c211cce145e3d2",
+        "tree": {
+          "oid": "c419f3ab9596bafa8f52656fdc72cb0ba9014293"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5de8697fd01398b8956c94a77208d99489d7587c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a7807191c56126aa3b50af4b7213f9efaf43d754"
+        },
+        {
+          "name": ".packit.yaml",
+          "type": "blob",
+          "oid": "274b49f078255af73dd2a5fcb0773071eb6fcad5"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "67db8588217f266eb561f75fae738656325deac9"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "2a5dda0c3463aad39d0b1086c3afec86a3176b07"
+        },
+        {
+          "name": "cmd",
+          "type": "tree",
+          "oid": "1a1e102156d5a8f54e6d09c9fcc30f6fa23c644a"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "d23cc2500f0e60adb856b533c2fe946168dd7377"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "942945a0846ee6732bc27b89c8e62006fefd9b81"
+        },
+        {
+          "name": "jose.spec",
+          "type": "blob",
+          "oid": "d0c1c505f9e097f40d43259267abccc0c2699d83"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "e24514ddf456870b3f5b55fee69e437c9ff53de4"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "98d4d744af333f4b7434626c33fee6ce918093d4"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "dd44146d7c4d889be968ee8e5c5bb2059095b88c"
+        },
+        {
+          "name": "slides.pdf",
+          "type": "blob",
+          "oid": "b9cdc69b52857994e61843709bf4a9f18870b2ea"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "10d17a6520e29721024d936d224d7bae64247e45"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "249ded1f69101ed83063441473151e2a7c2b5f76",
+          "object": {
+            "text": "---\nname: build\n\non:\n  push:\n    paths-ignore:\n      - '**.md'\n  pull_request:\n    paths-ignore:\n      - '**.md'\n\njobs:\n  linux:\n    runs-on: ubuntu-latest\n    continue-on-error: ${{ ! matrix.stable }}\n    strategy:\n      matrix:\n        compiler:\n          - gcc\n          - clang\n        os:\n          - fedora:latest\n          - quay.io/centos/centos:stream10\n          - quay.io/centos/centos:stream9\n          - debian:testing\n          - debian:latest\n          - ubuntu:rolling\n          - ubuntu:jammy\n          - ubuntu:focal\n        stable:: [true]\n        include:\n          - compiler: gcc\n            os: quay.io/fedora/fedora:rawhide\n            stable: false\n          - compiler: clang\n            os: quay.io/fedora/fedora:rawhide\n            stable: false\n          - compiler: gcc\n            os: ubuntu:devel\n            stable: false\n          - compiler: clang\n            os: ubuntu:devel\n            stable: false\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Show OS information\n        run: |\n          cat /etc/os-release 2>/dev/null || echo /etc/os-release not available\n\n      - name: Install build dependencies\n        run: bash .github/workflows/install-dependencies\n\n      - name: Build jose\n        run: |\n          mkdir -p build && cd build\n          export ninja=$(command -v ninja)\n          [ -z \"${ninja}\" ] && export ninja=$(command -v ninja-build)\n          meson setup .. || cat meson-logs/meson-log.txt >&2\n          ${ninja}\n\n      - name: Run tests\n        run: |\n          cd build\n          if ! meson test; then\n            cat meson-logs/testlog.txt >&2\n            exit -1\n          fi\n\n      - name: Show full test logs\n        run: |\n          if [ -r build/meson-logs/testlog.txt ]; then\n            cat build/meson-logs/testlog.txt >&2\n          else\n            echo \"No test log available\" >&2\n          fi\n          cat build/meson-private/jose.pc\n\n    container:\n      image: ${{matrix.os}}\n      env:\n        DISTRO: ${{matrix.os}}\n        CC: ${{ matrix.compiler }}\n\n  osx:\n    runs-on: macos-latest\n    strategy:\n      matrix:\n        compiler:\n          - gcc\n          - clang\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Show OS information\n        run: |\n          cat /etc/os-release 2>/dev/null || echo /etc/os-release not available\n\n      - name: Install build dependencies\n        run: bash .github/workflows/install-dependencies\n\n      - name: Build jose\n        run: |\n          mkdir -p build && cd build\n          export ninja=$(command -v ninja)\n          [ -z \"${ninja}\" ] && export ninja=$(command -v ninja-build)\n          CFLAGS=-I$(brew --prefix openssl)/include LDFLAGS=-L$(brew --prefix openssl)/lib PKG_CONFIG_PATH=$(brew --prefix openssl)/lib/pkgconfig meson setup .. || cat meson-logs/meson-log.txt >&2\n          ${ninja}\n\n      - name: Run tests\n        run: |\n          cd build\n          if ! meson test; then\n            cat meson-logs/testlog.txt >&2\n            exit -1\n          fi\n\n      - name: Show full test logs\n        run: |\n          if [ -r build/meson-logs/testlog.txt ]; then\n            cat build/meson-logs/testlog.txt >&2\n          else\n            echo \"No test log available\" >&2\n          fi\n          cat build/meson-private/jose.pc\n\n    env:\n      DISTRO: osx:macos-latest\n      CC: ${{ matrix.compiler }}\n\n# vim:set ts=2 sw=2 et:\n",
+            "byteSize": 3370
+          }
+        },
+        {
+          "name": "install-dependencies",
+          "type": "blob",
+          "oid": "19efb63d3ac975a85f14bfaf870c3a0f99afe322",
+          "object": {
+            "text": "#!/bin/sh -ex\n\nCOMMON=\"meson curl git file bzip2 asciidoc jq ${CC}\"\n\ncase \"${DISTRO}\" in\nosx:*)\n    brew update\n    for pkg in pkg-config jansson openssl zlib meson; do\n        brew ls --versions \"${pkg}\" || brew install \"${pkg}\"\n        brew outdated \"${pkg}\" || brew upgrade \"${pkg}\" || true\n    done\n    ;;\n\ndebian:*|ubuntu:*)\n    export DEBIAN_FRONTEND=noninteractive\n    apt clean\n    apt update\n    # We get some errors once in a while, so let's try a few times.\n    for i in 1 2 3; do\n        apt -y install build-essential pkg-config libssl-dev zlib1g-dev \\\n                       libjansson-dev ${COMMON} && break\n        sleep 5\n    done\n    ;;\n\n*fedora:*)\n    echo 'max_parallel_downloads=10' >> /etc/dnf/dnf.conf\n    dnf -y clean all\n    dnf -y --setopt=deltarpm=0 update\n    dnf -y install ${COMMON} pkgconfig openssl-devel zlib-devel jansson-devel\n    ;;\n\ncentos:7)\n    yum -y clean all\n    yum -y --setopt=deltarpm=0 update\n    yum install -y yum-utils epel-release centos-release-scl llvm-toolset-7\n    yum -y install ${COMMON}\n    yum-builddep -y jose\n    ;;\n\n*centos:stream*)\n    dnf -y clean all\n    dnf -y --allowerasing --setopt=deltarpm=0 update\n    dnf config-manager -y --set-enabled crb \\\n        || dnf config-manager -y --set-enabled powertools || :\n    dnf install -y --allowerasing yum-utils epel-release ${COMMON}\n    dnf builddep -y jose\n    ;;\nesac\n# vim: set ts=8 shiftwidth=4 softtabstop=4 expandtab smarttab colorcolumn=80:\n",
+            "byteSize": 1459
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

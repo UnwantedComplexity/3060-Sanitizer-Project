@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMDQxNjgxMzg=",
+    "nameWithOwner": "intel/ipu6-drivers",
+    "url": "https://github.com/intel/ipu6-drivers",
+    "stargazerCount": 254,
+    "pushedAt": "2026-11-06T08:39:32Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e52f5e8f1da6aac7063358ec85514d603e51e44e",
+        "tree": {
+          "oid": "8f3b62fa07c3b4f76ab991a17b3d09658c29127e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b1479b182aa51ed80a5c33eee14e4ecb11318ac9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "10828e06eca80e104cf90bc3fb8f6a4f3c6b2ae8"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "60e819cbb608bb3f11be33c809854c96640db47f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f38835e38679f0b556795c6c697747dea5f0b7a8"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "373608b6a61adc3a98d0eb55f883d9d5685c3e28"
+        },
+        {
+          "name": "dkms.conf",
+          "type": "blob",
+          "oid": "d9667cb104a6a0a8f53b3c5e88c66a7327fc7352"
+        },
+        {
+          "name": "drivers",
+          "type": "tree",
+          "oid": "aa20dbdc5eb82fbc1fbb0af42c292562f4047a8c"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "8f7389dcf0715240e0d68a8e341608a485d8f2ba"
+        },
+        {
+          "name": "patch",
+          "type": "tree",
+          "oid": "b0861637bb8a77848b2e4f142e77e633a1c99aa5"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "0da8caef332c17694d4c40f748db39ac8cf2a55a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "bb74d0907db2bf0210bcc075c05032bedd7e815e",
+          "object": {
+            "text": "name: test\non:\n        push:\n        pull_request:\n        schedule:\n                - cron: '30 1 * * *' #every day at 1:30am\n\npermissions: {}\n\njobs:\n        Ubuntu-2204-dkms:\n                runs-on: ubuntu-latest\n                container: ubuntu:22.04\n                steps:\n                        - name: Checkout\n                          uses: actions/checkout@v4\n\n                        - name: Checkout ivsc-driver repo\n                          uses: actions/checkout@v4\n                          with:\n                            repository: intel/ivsc-driver\n                            path: ivsc-driver\n\n                        - name: Merge with ivsc-driver\n                          shell: bash\n                          run: |\n                                  cp -r ivsc-driver/backport-include ivsc-driver/drivers ivsc-driver/include .\n                                  rm -rf ivsc-driver\n\n                        - name: Prepare environment\n                          shell: bash\n                          run: |\n                                  apt-get update --quiet;\n                                  apt-get install --yes --no-install-recommends dkms gpg-agent kmod software-properties-common sudo\n\n                        - name: Download header files\n                          shell: bash\n                          run: |\n                                  # Add unstable kernel ppa\n                                  add-apt-repository ppa:canonical-kernel-team/unstable\n                                  apt-get update --quiet;\n                                  # latest generic kernel headers\n                                  apt-get install --yes linux-headers-generic linux-headers-generic-hwe-22.04-edge\n                                  # latest oem kernel\n                                  apt-get install --yes linux-headers-oem-20.04 linux-headers-oem-22.04 linux-headers-oem-22.04b linux-headers-oem-22.04c\n\n                        - name: Register with dkms\n                          shell: bash\n                          run: |\n                                  dkms add .\n\n                        - name: Compile driver\n                          shell: bash\n                          run: |\n                                  # run dkms build and all available kernel headers\n                                  failed=\"\"\n                                  succeeded=\"\"\n                                  for kver in /lib/modules/*/build; do\n                                        # skip the kernel headers from the azure kernel. These kernel headers\n                                        # are preinstalled and of no interest\n                                        if [[ \"$kver\" == *\"azure\"* ]]; then\n                                                echo \"Skipping $kver - This is the kernel of the github runner.\";\n                                                continue;\n                                        fi;\n                                        test -d $kver || continue\n                                        kver=${kver%/build}\n                                        kver=${kver##*/}\n                                        echo \"=== Testing ${kver} ===\";\n                                        echo \"running: dkms build -m ipu6-drivers/0.0.0 -k ${kver}\";\n                                        ret=$(sudo dkms build -m ipu6-drivers/0.0.0 -k ${kver} >&2; echo $?);\n                                        if [ ${ret} -eq 0 ]; then\n                                                succeeded=\"${succeeded} ${kver}\"\n                                        else\n                                                echo \"#### Skipped unexpected failure ${kver}\";\n                                                failed=\"${failed} ${kver}\";\n                                        fi;\n                                  done\n                                  if [ \"x${failed}\" != \"x\" ]; then\n                                        echo \"#### Failed kernels: ${failed}\";\n                                        exit 1\n                                  fi\n                                  echo \"#### Successful builds for kernels: ${succeeded}\";\n        Ubuntu-2404-dkms:\n                runs-on: ubuntu-latest\n                container: ubuntu:24.04\n                steps:\n                        - name: Checkout\n                          uses: actions/checkout@v4\n\n                        - name: Prepare environment\n                          shell: bash\n                          run: |\n                                  sed -i 's/noble noble-updates noble-backports/noble noble-updates noble-backports noble-proposed/' /etc/apt/sources.list.d/ubuntu.sources\n                                  apt-get update --quiet;\n                                  apt-get install --yes --no-install-recommends dkms gpg-agent kmod software-properties-common sudo\n\n                        - name: Download header files\n                          shell: bash\n                          run: |\n                                  # latest generic kernel headers\n                                  apt-get install --yes linux-headers-generic linux-headers-generic-hwe-24.04-edge\n                                  # latest oem kernel\n                                  apt-get install --yes linux-headers-oem-24.04 linux-headers-oem-24.04a linux-headers-oem-24.04b\n\n                        - name: Register with dkms\n                          shell: bash\n                          run: |\n                                  dkms add .\n\n                        - name: Compile driver\n                          shell: bash\n                          run: |\n                                  # run dkms build and all available kernel headers\n                                  failed=\"\"\n                                  succeeded=\"\"\n                                  for kver in /lib/modules/*/build; do\n                                        # skip the kernel headers from the azure kernel. These kernel headers\n                                        # are preinstalled and of no interest\n                                        if [[ \"$kver\" == *\"azure\"* ]]; then\n                                                echo \"Skipping $kver - This is the kernel of the github runner.\";\n                                                continue;\n                                        fi;\n                                        test -d $kver || continue\n                                        kver=${kver%/build}\n                                        kver=${kver##*/}\n                                        echo \"=== Testing ${kver} ===\";\n                                        echo \"running: dkms build -m ipu6-drivers/0.0.0 -k ${kver}\";\n                                        ret=$(sudo dkms build -m ipu6-drivers/0.0.0 -k ${kver} >&2; echo $?);\n                                        if [ ${ret} -eq 0 ]; then\n                                                succeeded=\"${succeeded} ${kver}\"\n                                        else\n                                                echo \"#### Skipped unexpected failure ${kver}\";\n                                                failed=\"${failed} ${kver}\";\n                                        fi;\n                                  done\n                                  if [ \"x${failed}\" != \"x\" ]; then\n                                        echo \"#### Failed kernels: ${failed}\";\n                                        exit 1\n                                  fi\n                                  echo \"#### Successful builds for kernels: ${succeeded}\";\n\n        Ubuntu-rolling-dkms:\n                runs-on: ubuntu-latest\n                container: ubuntu:rolling\n                steps:\n                        - name: Checkout\n                          uses: actions/checkout@v4\n\n                        - name: Checkout ivsc-driver repo\n                          uses: actions/checkout@v4\n                          with:\n                            repository: intel/ivsc-driver\n                            path: ivsc-driver\n\n                        - name: Merge with ivsc-driver\n                          shell: bash\n                          run: |\n                                  cp -r ivsc-driver/backport-include ivsc-driver/drivers ivsc-driver/include .\n                                  rm -rf ivsc-driver\n\n                        - name: Prepare environment\n                          shell: bash\n                          run: |\n                                  sed -i -e 's/stonking\\-backports/stonking\\-backports resolute\\-updates/g' /etc/apt/sources.list.d/ubuntu.sources\n                                  apt-get update --quiet;\n                                  apt-get install --yes --no-install-recommends dkms gpg-agent kmod software-properties-common sudo\n\n                        - name: Download header files\n                          shell: bash\n                          run: |\n                                  # Add unstable kernel ppa\n                                  add-apt-repository ppa:canonical-kernel-team/unstable\n                                  apt-get update --quiet;\n                                  # latest generic kernel headers\n                                  apt-get install --yes linux-headers-generic\n                                  # latest oem kernel\n                                  apt-get install --yes linux-headers-oem-24.04 linux-headers-oem-24.04a\n\n                        - name: Register with dkms\n                          shell: bash\n                          run: |\n                                  dkms add .\n\n                        - name: Compile driver\n                          shell: bash\n                          run: |\n                                  # run dkms build and all available kernel headers\n                                  failed=\"\"\n                                  succeeded=\"\"\n                                  for kver in /lib/modules/*/build; do\n                                        # skip the kernel headers from the azure kernel. These kernel headers\n                                        # are preinstalled and of no interest\n                                        if [[ \"$kver\" == *\"azure\"* ]]; then\n                                                echo \"Skipping $kver - This is the kernel of the github runner.\";\n                                                continue;\n                                        fi;\n                                        test -d $kver || continue\n                                        kver=${kver%/build}\n                                        kver=${kver##*/}\n                                        echo \"=== Testing ${kver} ===\";\n                                        echo \"running: dkms build -m ipu6-drivers/0.0.0 -k ${kver}\";\n                                        ret=$(sudo dkms build -m ipu6-drivers/0.0.0 -k ${kver} >&2; echo $?);\n                                        if [ ${ret} -eq 0 ]; then\n                                                succeeded=\"${succeeded} ${kver}\"\n                                        else\n                                                echo \"#### Skipped unexpected failure ${kver}\";\n                                                failed=\"${failed} ${kver}\";\n                                        fi;\n                                  done\n                                  if [ \"x${failed}\" != \"x\" ]; then\n                                        echo \"#### Failed kernels: ${failed}\";\n                                        exit 1\n                                  fi\n                                  echo \"#### Successful builds for kernels: ${succeeded}\";\n        Debian-sid-dkms:\n                runs-on: ubuntu-latest\n                container: debian:sid\n                steps:\n                        - name: Checkout\n                          uses: actions/checkout@v4\n\n                        - name: Prepare environment\n                          shell: bash\n                          run: |\n                                  apt-get update --quiet;\n                                  apt-get install --yes --no-install-recommends dkms gpg-agent kmod software-properties-common sudo pahole\n\n                        - name: Download header files\n                          shell: bash\n                          run: |\n                                  apt-get update --quiet;\n                                  # latest kernel\n                                  apt-get install --yes linux-headers-amd64\n\n                        - name: Register with dkms\n                          shell: bash\n                          run: |\n                                  dkms add .\n\n                        - name: Compile driver\n                          shell: bash\n                          run: |\n                                  # run dkms build and all available kernel headers\n                                  failed=\"\"\n                                  succeeded=\"\"\n                                  for kver in /lib/modules/*/build; do\n                                        # skip the kernel headers from the azure kernel. These kernel headers\n                                        # are preinstalled and of no interest\n                                        if [[ \"$kver\" == *\"azure\"* ]]; then\n                                                echo \"Skipping $kver - This is the kernel of the github runner.\";\n                                                continue;\n                                        fi;\n                                        test -d $kver || continue\n                                        kver=${kver%/build}\n                                        kver=${kver##*/}\n                                        echo \"=== Testing ${kver} ===\";\n                                        echo \"running: dkms build -m ipu6-drivers/0.0.0 -k ${kver}\";\n                                        ret=$(sudo dkms build -m ipu6-drivers/0.0.0 -k ${kver} >&2; echo $?);\n                                        if [ ${ret} -eq 0 ]; then\n                                                succeeded=\"${succeeded} ${kver}\"\n                                        elif [ ${ret} -eq 77 ]; then\n                                                echo \"#### Config of ${kver} doesn't support\";\n                                        else\n                                                echo \"#### Skipped unexpected failure ${kver}\";\n                                                failed=\"${failed} ${kver}\";\n                                        fi;\n                                  done\n                                  if [ \"x${failed}\" != \"x\" ]; then\n                                        echo \"#### Failed kernels: ${failed}\";\n                                        exit 1\n                                  fi\n                                  echo \"#### Successful builds for kernels: ${succeeded}\";\n",
+            "byteSize": 15005
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

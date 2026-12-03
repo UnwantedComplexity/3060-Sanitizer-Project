@@ -1,0 +1,99 @@
+{
+  "repository": {
+    "id": "R_kgDOGUK2nw",
+    "nameWithOwner": "ClemensElflein/xESC",
+    "url": "https://github.com/ClemensElflein/xESC",
+    "stargazerCount": 378,
+    "pushedAt": "2026-08-25T13:18:06Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "09d183c1e4c1a6615d529db469284021d1371d67",
+        "tree": {
+          "oid": "809810a52f650da0d28a0320c4a20700899fd3fd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6acaa0c49ee320994ac8d91f9cde79830eb40049"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "9b17b54ab0314aa7160abf9c24fac99fcd7fbb36"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "7cdbe0b482f604a06a0988dad8877ae8d9257f7d"
+        },
+        {
+          "name": "PCB",
+          "type": "tree",
+          "oid": "cbe5b0551c7d3e86df0a1d4cd5672d28b404edb7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7a2bcd444e984aa9d7316805fdd9284aae3e847b"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "827bfcaa117efab4a0b737e6039ae2f9e758b08b"
+        },
+        {
+          "name": "xESC2_test_firmware",
+          "type": "tree",
+          "oid": "dc408b5b8606257647d44bf733cdff2b4e2cda00"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "kibot-commit-check.yaml",
+          "type": "blob",
+          "oid": "4f911bfd5e45c44cc606c3545ae87d5760ab5d18",
+          "object": {
+            "text": "name: CI\n\non: [push, pull_request]\n\npermissions:\n  contents: read\n\njobs:\n  kibot:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - uses: INTI-CMNB/KiBot@v2_k10\n        with:\n          config: PCB/xESC2.kibot.yaml\n          board: PCB/xESC2.kicad_pcb\n          schema: PCB/xESC2.kicad_sch\n          verbose: 1\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: kibot-outputs\n          path: release/\n\n      - name: Prepare BOM diff\n        if: github.event_name == 'pull_request'\n        run: |\n          mkdir -p diff diff/sch diff/pcb diff/pcb_no_fills\n          find release/default -name \"*.csv\" ! -name \"*cpl*\" | head -1 | xargs -I{} cp {} diff/bom_current.csv\n          git worktree add main-worktree origin/main\n\n      - name: Generate BOM for main branch\n        if: github.event_name == 'pull_request'\n        uses: INTI-CMNB/KiBot@v2_k10\n        with:\n          config: PCB/xESC2-bom-for-diff.kibot.yaml\n          board: main-worktree/PCB/xESC2.kicad_pcb\n          schema: main-worktree/PCB/xESC2.kicad_sch\n          verbose: 1\n\n      - name: Compute BOM diff\n        if: github.event_name == 'pull_request'\n        run: |\n          find main-bom -name \"bom.csv\" | head -1 | xargs -I{} cp {} diff/bom_main.csv\n          python3 - <<'EOF'\n          import csv, re\n\n          def natural_key(s):\n              return [int(c) if c.isdigit() else c.lower() for c in re.split(r'(\\d+)', s)]\n\n          def expand_and_sort(path):\n              with open(path, newline='') as f:\n                  rows = list(csv.reader(f))\n              header, body = rows[0], rows[1:]\n              # kibom prepends a sequential row-number column \u2014 strip it if present\n              if body and body[0][0].strip().isdigit():\n                  header, body = header[1:], [r[1:] for r in body]\n              # Find the Designator column\n              des_col = next((i for i, h in enumerate(header)\n                              if 'designator' in h.lower() or 'reference' in h.lower()), 1)\n              # Expand each group row into one row per designator\n              expanded = []\n              for row in body:\n                  for ref in [r.strip() for r in row[des_col].split(',')]:\n                      expanded.append(row[:des_col] + [ref] + row[des_col+1:])\n              expanded.sort(key=lambda r: natural_key(r[des_col]))\n              return header, expanded\n\n          def write(path, header, body):\n              with open(path, 'w', newline='') as f:\n                  w = csv.writer(f)\n                  w.writerow(header)\n                  w.writerows(body)\n\n          h, b = expand_and_sort('diff/bom_main.csv')\n          write('diff/bom_main_sorted.csv', h, b)\n          h, b = expand_and_sort('diff/bom_current.csv')\n          write('diff/bom_current_sorted.csv', h, b)\n          EOF\n          diff -u diff/bom_main_sorted.csv diff/bom_current_sorted.csv > diff/bom_diff.txt || true\n\n      - name: Generate diffs vs main\n        if: github.event_name == 'pull_request'\n        uses: INTI-CMNB/KiBot@v2_k10\n        with:\n          config: PCB/xESC2-diff.kibot.yaml\n          board: PCB/xESC2.kicad_pcb\n          schema: PCB/xESC2.kicad_sch\n          verbose: 1\n\n      - name: Convert PDF diffs to PNG\n        if: github.event_name == 'pull_request'\n        run: |\n          sudo apt-get install -y poppler-utils -qq\n          find diff -name \"*.pdf\" | while IFS= read -r pdf; do\n            pdftoppm -r 150 -png \"$pdf\" \"${pdf%.pdf}\"\n          done\n\n      - name: Upload diffs\n        if: github.event_name == 'pull_request'\n        uses: actions/upload-artifact@v4\n        with:\n          name: kibot-diffs\n          path: diff/\n          if-no-files-found: warn\n\n      - name: Save PR number for comment workflow\n        if: github.event_name == 'pull_request'\n        run: echo ${{ github.event.pull_request.number }} > diff/pr-number.txt\n\n      - name: Upload PR number\n        if: github.event_name == 'pull_request'\n        uses: actions/upload-artifact@v4\n        with:\n          name: pr-number\n          path: diff/pr-number.txt\n",
+            "byteSize": 4140
+          }
+        },
+        {
+          "name": "kibot-pr-comment.yaml",
+          "type": "blob",
+          "oid": "6fcfd3b984a465530d9d131e533e8d58839304ea",
+          "object": {
+            "text": "name: Post PR Comment\n\non:\n  workflow_run:\n    workflows: [CI]\n    types: [completed]\n\npermissions:\n  pull-requests: write\n  issues: write\n  contents: write\n\njobs:\n  comment:\n    runs-on: ubuntu-latest\n    if: github.event.workflow_run.event == 'pull_request'\n\n    steps:\n      - name: Download PR number\n        uses: actions/download-artifact@v4\n        with:\n          name: pr-number\n          run-id: ${{ github.event.workflow_run.id }}\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n          path: pr-meta\n\n      - name: Download diffs\n        uses: actions/download-artifact@v4\n        with:\n          name: kibot-diffs\n          run-id: ${{ github.event.workflow_run.id }}\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n          path: diffs\n\n      - name: Download kibot outputs\n        uses: actions/download-artifact@v4\n        with:\n          name: kibot-outputs\n          run-id: ${{ github.event.workflow_run.id }}\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n          path: kibot-outputs\n\n      - name: Read PR number\n        id: pr\n        run: |\n          PR_NUM=$(cat pr-meta/pr-number.txt | tr -d '[:space:]')\n          [[ \"$PR_NUM\" =~ ^[0-9]+$ ]] || exit 1\n          echo \"number=$PR_NUM\" >> $GITHUB_OUTPUT\n\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          fetch-depth: 0\n          path: repo\n\n      - name: Push diff images to gh-pages\n        run: |\n          cd repo\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n\n          PR=\"${{ steps.pr.outputs.number }}\"\n\n          if git ls-remote --exit-code --heads origin gh-pages > /dev/null 2>&1; then\n            git fetch origin gh-pages\n            git checkout gh-pages\n          else\n            git checkout --orphan gh-pages\n            git rm -rf . || true\n          fi\n\n          mkdir -p \"ci-diffs/pr-${PR}/sch\" \"ci-diffs/pr-${PR}/pcb\" \"ci-diffs/pr-${PR}/pcb_no_fills\" \"ci-diffs/pr-${PR}/renders\"\n          cp \"${{ github.workspace }}/diffs/sch/\"*.png          \"ci-diffs/pr-${PR}/sch/\"         2>/dev/null || true\n          cp \"${{ github.workspace }}/diffs/pcb/\"*.png          \"ci-diffs/pr-${PR}/pcb/\"         2>/dev/null || true\n          cp \"${{ github.workspace }}/diffs/pcb_no_fills/\"*.png \"ci-diffs/pr-${PR}/pcb_no_fills/\" 2>/dev/null || true\n          cp \"${{ github.workspace }}/kibot-outputs/xESC2-3D_top.png\"  \"ci-diffs/pr-${PR}/renders/\" 2>/dev/null || true\n          cp \"${{ github.workspace }}/kibot-outputs/xESC2-top.svg\"     \"ci-diffs/pr-${PR}/renders/\" 2>/dev/null || true\n          cp \"${{ github.workspace }}/kibot-outputs/xESC2-bottom.svg\"  \"ci-diffs/pr-${PR}/renders/\" 2>/dev/null || true\n\n          git add \"ci-diffs/pr-${PR}/\"\n          git diff --cached --quiet || git commit -m \"CI: diff images for PR ${PR}\"\n          git push origin gh-pages\n\n      - name: Post diff comment on PR\n        uses: actions/github-script@v7\n        env:\n          DIFFS_PATH: ${{ github.workspace }}/diffs\n          RENDERS_PATH: ${{ github.workspace }}/kibot-outputs\n          PR_NUMBER: ${{ steps.pr.outputs.number }}\n          RUN_ID: ${{ github.event.workflow_run.id }}\n        with:\n          script: |\n            const fs   = require('fs');\n            const path = require('path');\n\n            const prNumber   = parseInt(process.env.PR_NUMBER, 10);\n            const diffsPath  = process.env.DIFFS_PATH;\n            const rendersPath = process.env.RENDERS_PATH;\n            const runId      = process.env.RUN_ID;\n            const owner      = context.repo.owner;\n            const repo       = context.repo.repo;\n            const baseUrl    = `https://${owner}.github.io/${repo}/ci-diffs/pr-${prNumber}`;\n            const runUrl     = `https://github.com/${owner}/${repo}/actions/runs/${runId}`;\n\n            function imageList(subdir, title) {\n              const dir = path.join(diffsPath, subdir);\n              const noChanges = `<details>\\n<summary>${title}</summary>\\n\\n_No changes._\\n\\n</details>`;\n              if (!fs.existsSync(dir)) return noChanges;\n              const pngs = fs.readdirSync(dir).filter(f => f.endsWith('.png')).sort();\n              if (pngs.length === 0) return noChanges;\n              const images = pngs.map(f => `![${f}](${baseUrl}/${subdir}/${encodeURIComponent(f)})`).join('\\n\\n');\n              return `<details>\\n<summary>${title}</summary>\\n\\n${images}\\n\\n</details>`;\n            }\n\n            // Artifact download links\n            let diffsLink   = runUrl;\n            let outputsLink = runUrl;\n            try {\n              const { data: { artifacts } } = await github.rest.actions.listWorkflowRunArtifacts({\n                owner, repo, run_id: parseInt(runId, 10),\n              });\n              const da = artifacts.find(a => a.name === 'kibot-diffs');\n              const oa = artifacts.find(a => a.name === 'kibot-outputs');\n              if (da) diffsLink   = `https://github.com/${owner}/${repo}/actions/runs/${runId}/artifacts/${da.id}`;\n              if (oa) outputsLink = `https://github.com/${owner}/${repo}/actions/runs/${runId}/artifacts/${oa.id}`;\n            } catch (e) {}\n\n            // Renderings section\n            const rendersBase = `${baseUrl}/renders`;\n            const renderLines = [];\n            if (fs.existsSync(path.join(rendersPath, 'xESC2-3D_top.png'))) {\n              renderLines.push(`![3D top](${rendersBase}/xESC2-3D_top.png)`);\n            }\n            const svgLinks = [];\n            for (const [file, label] of [['xESC2-top.svg', 'Top'], ['xESC2-bottom.svg', 'Bottom']]) {\n              if (fs.existsSync(path.join(rendersPath, file))) {\n                svgLinks.push(`[PCB ${label}](${rendersBase}/${file})`);\n              }\n            }\n            if (svgLinks.length) renderLines.push(svgLinks.join(' | '));\n            const rendersSection = renderLines.length ? renderLines.join('\\n\\n') : '_No renders available._';\n\n            let bomSection = '_No BOM changes._';\n            try {\n              const bomDiff = fs.readFileSync(path.join(diffsPath, 'bom_diff.txt'), 'utf8').trim();\n              if (bomDiff) {\n                bomSection = `<details>\\n<summary>Show BOM diff</summary>\\n\\n\\`\\`\\`diff\\n${bomDiff}\\n\\`\\`\\`\\n</details>`;\n              }\n            } catch (e) {}\n\n            const marker = '<!-- kibot-diff-comment -->';\n            const body = [\n              marker,\n              '## KiBot Diff vs `main`',\n              '',\n              '### Renderings',\n              rendersSection,\n              '',\n              '### Schematic diff',\n              imageList('sch', 'Show schematic diff'),\n              '',\n              '### PCB diff (with copper fills)',\n              imageList('pcb', 'Show PCB diff (with copper fills)'),\n              '',\n              '### PCB diff (without copper fills)',\n              imageList('pcb_no_fills', 'Show PCB diff (without copper fills)'),\n              '',\n              '---',\n              '',\n              '### BOM',\n              bomSection,\n              '',\n              '---',\n              '',\n              `\ud83d\udce6 [Download diffs](${diffsLink}) | [Download build outputs](${outputsLink})`,\n            ].join('\\n');\n\n            const { data: comments } = await github.rest.issues.listComments({\n              owner,\n              repo,\n              issue_number: prNumber,\n            });\n            const existing = comments.find(c => c.body.includes(marker));\n            if (existing) {\n              await github.rest.issues.updateComment({\n                owner,\n                repo,\n                comment_id: existing.id,\n                body,\n              });\n            } else {\n              await github.rest.issues.createComment({\n                owner,\n                repo,\n                issue_number: prNumber,\n                body,\n              });\n            }\n",
+            "byteSize": 7966
+          }
+        },
+        {
+          "name": "kibot-release-from-tag.yaml",
+          "type": "blob",
+          "oid": "9d5370395b37ca910d492dc29e97de4c21ec63f9",
+          "object": {
+            "text": "name: tagged-release\n\non:\n  push:\n    tags:\n      - \"v*\"\nenv:\n  BOARD_NAME: \"xESC\"\n\njobs:\n  tagged-release:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v3\n        with:\n          fetch-depth: 0\n      - uses: INTI-CMNB/KiBot@v2_k10\n        with:\n          config: PCB/xESC2.kibot.yaml\n          board: PCB/xESC2.kicad_pcb\n      - name: 'Fix permissions on release/'\n        run: sudo chmod 0777 release\n      # Zip the release directory and include the tag (version) in the filename\n      - name: Compress release directory into a versioned ZIP file\n        run: zip -r \"release-${{ env.BOARD_NAME }}-${GITHUB_REF_NAME}.zip\" release/*\n      - uses: actions/upload-artifact@v4\n        with:\n          name: \"release-${{ env.BOARD_NAME }}-${{ github.ref_name }}\"  # Use the tag as the artifact name\n          path: release\n\n      - uses: \"marvinpinto/action-automatic-releases@latest\"\n        with:\n          repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n          prerelease: false\n          files: \"release-${{ env.BOARD_NAME }}-${{ github.ref_name }}.zip\"\n\n      - name: Deploy release\n        uses: peaceiris/actions-gh-pages@v3\n        with:\n          github_token: ${{ secrets.GITHUB_TOKEN }}\n          publish_dir: release\n          destination_dir: release\n\n      - name: Deploy release_navigator\n        uses: peaceiris/actions-gh-pages@v3\n        with:\n          github_token: ${{ secrets.GITHUB_TOKEN }}\n          publish_dir: release_navigator\n          destination_dir: release_navigator\n          keep_files: true\n\n      - name: Deploy release_navigator index\n        uses: peaceiris/actions-gh-pages@v3\n        with:\n          github_token: ${{ secrets.GITHUB_TOKEN }}\n          publish_dir: release_navigator\n          keep_files: true\n",
+            "byteSize": 1771
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

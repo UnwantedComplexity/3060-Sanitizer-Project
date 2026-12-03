@@ -1,0 +1,130 @@
+{
+  "repository": {
+    "id": "R_kgDOQw14sA",
+    "nameWithOwner": "KernelSU-Next/KPatch-Next",
+    "url": "https://github.com/KernelSU-Next/KPatch-Next",
+    "stargazerCount": 174,
+    "pushedAt": "2026-08-30T03:51:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "456744b29efb9989445463ab29e368fa59a103c4",
+        "tree": {
+          "oid": "1830af6437f74036b0dba107148275d344e9a647"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "b3dd3de7b2fd02fd0cbee829a3909fb43b518de0"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6ea9191dfd11190790c683271d1d12d87b7d9e03"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b6ce2b6566f72f8338914b4943dc026b65131354"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "aa10a77c9fc7065a30e4dd6ab0c33210ec7ae09b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "aef2080701543c98baa1024ad2197189500a6862"
+        },
+        {
+          "name": "banner",
+          "type": "blob",
+          "oid": "c769bfb634f3608561c1553e04e1aad6db74cf2b"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "da87d425839be55019a0e087bf3394bcbc2c5a25"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "73033266a3d49475d2a82f66cf82d3de63262497"
+        },
+        {
+          "name": "doxyfile",
+          "type": "blob",
+          "oid": "f7487af7612da016f3ff1f9b9606d761c15bcbc4"
+        },
+        {
+          "name": "kernel",
+          "type": "tree",
+          "oid": "5acd8319decdf64d3b0788eccffa2f7d557e52de"
+        },
+        {
+          "name": "kpms",
+          "type": "tree",
+          "oid": "2a323074cd2d4a535b76a64281dfe7d63e6ac409"
+        },
+        {
+          "name": "revision",
+          "type": "blob",
+          "oid": "caf787946937af0d0fd6c7960c58657b9fe04868"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "68c9eb92de3feaa5c6f8c29c7d8fdfb9deb3546c"
+        },
+        {
+          "name": "user",
+          "type": "tree",
+          "oid": "961e48b4882c3f2a1a2dca07f2da0fa365f2896d"
+        },
+        {
+          "name": "version",
+          "type": "blob",
+          "oid": "60939dfb6fcb99f18e242747cd15c4fd1071b9d7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "b528dd7a7fc11070e9c17b0ef0eb190cc0aa5714",
+          "object": {
+            "text": "name: Build CI\n\non:\n  workflow_call:\n  workflow_dispatch:\n\njobs:\n  Build-kpimg:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n        with:\n          submodules: \"recursive\"\n          fetch-depth: 0\n      - name: Generate version\n        id: parse_version\n        run: |\n          MAJOR=$(grep '#define MAJOR' version | awk '{print $3}')\n          MINOR=$(grep '#define MINOR' version | awk '{print $3}')\n          PATCH=$(grep '#define PATCH' version | awk '{print $3}')\n          REVISION=$(grep '#define REVISION' revision | awk '{print $3}' | tr -d '\\r')\n\n          if [ \"$REVISION\" = \"0\" ]; then\n            VERSION=\"$MAJOR.$MINOR.$PATCH\"\n          else\n            VERSION=\"$MAJOR.$MINOR.$PATCH-$REVISION\"\n          fi\n\n          echo \"Generated Version: $VERSION\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Install Compiler\n        run: |\n          curl -o arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz https://armkeil.blob.core.windows.net/developer/Files/downloads/gnu/12.2.rel1/binrel/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz\n          tar -Jxf arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz\n      - name: Build kpimg\n        run: |\n          export TARGET_COMPILE=`pwd`/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf/bin/aarch64-none-elf-\n          cd kernel\n\n          make\n          mv kpimg kpimg-linux\n          mv kpimg.elf kpimg.elf-linux\n          make clean\n\n          cd ..\n          cd kpms\n\n          cd demo-hello\n          make\n          mv hello.kpm demo-hello.kpm\n\n          cd ../demo-inlinehook\n          make\n          mv inlinehook.kpm demo-inlinehook.kpm\n\n          cd ../demo-syscallhook\n          make\n          mv syscallhook.kpm demo-syscallhook.kpm\n\n      - name: Upload elf\n        uses: actions/upload-artifact@v4\n        with:\n          path: |\n            kernel/kpimg.elf-linux\n          name: kpimg.elf\n\n      - name: Release\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: ${{ steps.parse_version.outputs.VERSION }}\n          artifacts: |\n            kernel/kpimg-linux\n            kpms/demo-hello/demo-hello.kpm\n            kpms/demo-inlinehook/demo-inlinehook.kpm\n            kpms/demo-syscallhook/demo-syscallhook.kpm\n          generateReleaseNotes: true\n          allowUpdates: true\n          replacesArtifacts: true\n\n  Release-user-lib:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n      - name: Generate version\n        id: parse_version\n        run: |\n          MAJOR=$(grep '#define MAJOR' version | awk '{print $3}')\n          MINOR=$(grep '#define MINOR' version | awk '{print $3}')\n          PATCH=$(grep '#define PATCH' version | awk '{print $3}')\n          REVISION=$(grep '#define REVISION' revision | awk '{print $3}' | tr -d '\\r')\n\n          if [ \"$REVISION\" = \"0\" ]; then\n            VERSION=\"$MAJOR.$MINOR.$PATCH\"\n          else\n            VERSION=\"$MAJOR.$MINOR.$PATCH-$REVISION\"\n          fi\n\n          echo \"Generated Version: $VERSION\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Zip-lib\n        run: |\n          export TARGET_COMPILE=placeholder\n          cd kernel\n          make hdr\n          cd ..\n          zip -r kpuser.zip user\n\n      - name: Release\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: ${{ steps.parse_version.outputs.VERSION }}\n          artifacts: |\n            kpuser.zip\n          allowUpdates: true\n          replacesArtifacts: true\n\n  Build-android-kptools:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n        with:\n          submodules: \"recursive\"\n          fetch-depth: 0\n      - name: Generate version\n        id: parse_version\n        run: |\n          MAJOR=$(grep '#define MAJOR' version | awk '{print $3}')\n          MINOR=$(grep '#define MINOR' version | awk '{print $3}')\n          PATCH=$(grep '#define PATCH' version | awk '{print $3}')\n          REVISION=$(grep '#define REVISION' revision | awk '{print $3}' | tr -d '\\r')\n\n          if [ \"$REVISION\" = \"0\" ]; then\n            VERSION=\"$MAJOR.$MINOR.$PATCH\"\n          else\n            VERSION=\"$MAJOR.$MINOR.$PATCH-$REVISION\"\n          fi\n\n          echo \"Generated Version: $VERSION\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Setup Android NDK\n        uses: nttld/setup-ndk@v1\n        id: setup-ndk\n        with:\n          ndk-version: r26b\n          add-to-path: true\n\n      - name: Make hdr\n        run: |\n          export TARGET_COMPILE=placeholder\n          cd kernel\n          make hdr\n\n      - name: Build kptools-android\n        run: |\n          cd tools\n          mkdir -p build/android && cd build/android\n          echo ${{ steps.setup-ndk.outputs.ndk-path }}\n          cmake \\\n            -DCMAKE_TOOLCHAIN_FILE=${{ steps.setup-ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DANDROID_PLATFORM=android-33 \\\n            -DANDROID_ABI=arm64-v8a ../..\n          cmake --build .\n          mv kptools kptools-android\n\n      - name: Release\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: ${{ steps.parse_version.outputs.VERSION }}\n          artifacts: |\n            tools/build/android/kptools-android\n          allowUpdates: true\n          replacesArtifacts: true\n\n  Build-kptools-linux:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n      - name: Generate version\n        id: parse_version\n        run: |\n          MAJOR=$(grep '#define MAJOR' version | awk '{print $3}')\n          MINOR=$(grep '#define MINOR' version | awk '{print $3}')\n          PATCH=$(grep '#define PATCH' version | awk '{print $3}')\n          REVISION=$(grep '#define REVISION' revision | awk '{print $3}' | tr -d '\\r')\n\n          if [ \"$REVISION\" = \"0\" ]; then\n            VERSION=\"$MAJOR.$MINOR.$PATCH\"\n          else\n            VERSION=\"$MAJOR.$MINOR.$PATCH-$REVISION\"\n          fi\n\n          echo \"Generated Version: $VERSION\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Make hdr\n        run: |\n          export TARGET_COMPILE=placeholder\n          cd kernel\n          make hdr\n\n      - name: Build kptools\n        run: |\n          cd tools\n          mkdir -p build && cd build\n          cmake ..\n          make\n          mv kptools kptools-linux\n\n      - name: Release\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: ${{ steps.parse_version.outputs.VERSION }}\n          artifacts: |\n            tools/build/kptools-linux\n          allowUpdates: true\n          replacesArtifacts: true\n\n  Build-android-kpatch:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n        with:\n          submodules: \"recursive\"\n          fetch-depth: 0\n      - name: Generate version\n        id: parse_version\n        run: |\n          MAJOR=$(grep '#define MAJOR' version | awk '{print $3}')\n          MINOR=$(grep '#define MINOR' version | awk '{print $3}')\n          PATCH=$(grep '#define PATCH' version | awk '{print $3}')\n          REVISION=$(grep '#define REVISION' revision | awk '{print $3}' | tr -d '\\r')\n\n          if [ \"$REVISION\" = \"0\" ]; then\n            VERSION=\"$MAJOR.$MINOR.$PATCH\"\n          else\n            VERSION=\"$MAJOR.$MINOR.$PATCH-$REVISION\"\n          fi\n\n          echo \"Generated Version: $VERSION\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Setup Android NDK\n        uses: nttld/setup-ndk@v1\n        id: setup-ndk\n        with:\n          ndk-version: r26b\n          add-to-path: true\n\n      - name: Make hdr\n        run: |\n          export TARGET_COMPILE=placeholder\n          cd kernel\n          make hdr\n\n      - name: Build kpatch-android\n        run: |\n          cd user\n          mkdir -p build/android && cd build/android\n          echo ${{ steps.setup-ndk.outputs.ndk-path }}\n          cmake \\\n            -DCMAKE_TOOLCHAIN_FILE=${{ steps.setup-ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DANDROID_PLATFORM=android-33 \\\n            -DANDROID_ABI=arm64-v8a ../..\n          cmake --build .\n          mv kpatch kpatch-android\n\n      - name: Release\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: ${{ steps.parse_version.outputs.VERSION }}\n          artifacts: |\n            user/build/android/kpatch-android\n          allowUpdates: true\n          replacesArtifacts: true\n",
+            "byteSize": 9045
+          }
+        },
+        {
+          "name": "build_dev.yml",
+          "type": "blob",
+          "oid": "d589b49bd7ebc981696f04e6760e6fb075f0969a",
+          "object": {
+            "text": "name: Build DEV CI\n\non:\n  push:\n    branches: [\"dev\"]\n    paths:\n      - \".github/workflows/build_dev.yml\"\n      - \"kernel/**\"\n      - \"user/**\"\n      - \"tools/**\"\n      - \"version\"\n  pull_request:\n    branches: [\"dev\"]\n    paths:\n      - \".github/workflows/build_dev.yml\"\n      - \"kernel/**\"\n      - \"user/**\"\n      - \"tools/**\"\n      - \"version\"\n  workflow_call:\n  workflow_dispatch:\n\njobs:\n  Build-kpimg:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n        with:\n          submodules: \"recursive\"\n          fetch-depth: 0\n      - name: Generate version\n        id: parse_version\n        run: |\n          MAJOR=$(grep '#define MAJOR' version | awk '{print $3}')\n          MINOR=$(grep '#define MINOR' version | awk '{print $3}')\n          PATCH=$(grep '#define PATCH' version | awk '{print $3}')\n          REVISION=$(grep '#define REVISION' revision | awk '{print $3}' | tr -d '\\r')\n\n          if [ \"$REVISION\" = \"0\" ]; then\n            VERSION=\"$MAJOR.$MINOR.$PATCH\"\n          else\n            VERSION=\"$MAJOR.$MINOR.$PATCH-$REVISION\"\n          fi\n\n          echo \"Generated Version: $VERSION\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Install Compiler\n        run: |\n          curl -o arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz https://armkeil.blob.core.windows.net/developer/Files/downloads/gnu/12.2.rel1/binrel/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz\n          tar -Jxf arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz\n      - name: Build kpimg\n        run: |\n          export TARGET_COMPILE=`pwd`/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf/bin/aarch64-none-elf-\n          cd kernel\n\n          make\n          mv kpimg kpimg-linux\n          mv kpimg.elf kpimg.elf-linux\n          make clean\n\n          cd ..\n          cd kpms\n\n          cd demo-hello\n          make\n          mv hello.kpm demo-hello.kpm\n\n          cd ../demo-inlinehook\n          make\n          mv inlinehook.kpm demo-inlinehook.kpm\n\n          cd ../demo-syscallhook\n          make\n          mv syscallhook.kpm demo-syscallhook.kpm\n\n      - name: Upload elf\n        uses: actions/upload-artifact@v4\n        with:\n          path: |\n            kernel/kpimg.elf-linux\n          name: kpimg.elf\n\n      - name: Release\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: ${{ steps.parse_version.outputs.VERSION }}\n          artifacts: |\n            kernel/kpimg-linux\n            kpms/demo-hello/demo-hello.kpm\n            kpms/demo-inlinehook/demo-inlinehook.kpm\n            kpms/demo-syscallhook/demo-syscallhook.kpm\n          generateReleaseNotes: true\n          allowUpdates: true\n          replacesArtifacts: true\n\n  Release-user-lib:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n      - name: Generate version\n        id: parse_version\n        run: |\n          MAJOR=$(grep '#define MAJOR' version | awk '{print $3}')\n          MINOR=$(grep '#define MINOR' version | awk '{print $3}')\n          PATCH=$(grep '#define PATCH' version | awk '{print $3}')\n          REVISION=$(grep '#define REVISION' revision | awk '{print $3}' | tr -d '\\r')\n\n          if [ \"$REVISION\" = \"0\" ]; then\n            VERSION=\"$MAJOR.$MINOR.$PATCH\"\n          else\n            VERSION=\"$MAJOR.$MINOR.$PATCH-$REVISION\"\n          fi\n\n          echo \"Generated Version: $VERSION\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Zip-lib\n        run: |\n          export TARGET_COMPILE=placeholder\n          cd kernel\n          make hdr\n          cd ..\n          zip -r kpuser.zip user\n\n      - name: Release\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: ${{ steps.parse_version.outputs.VERSION }}-dev\n          artifacts: |\n            kpuser.zip\n          allowUpdates: true\n          replacesArtifacts: true\n          prerelease: true\n\n  Build-android-kptools:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n        with:\n          submodules: \"recursive\"\n          fetch-depth: 0\n      - name: Generate version\n        id: parse_version\n        run: |\n          MAJOR=$(grep '#define MAJOR' version | awk '{print $3}')\n          MINOR=$(grep '#define MINOR' version | awk '{print $3}')\n          PATCH=$(grep '#define PATCH' version | awk '{print $3}')\n          REVISION=$(grep '#define REVISION' revision | awk '{print $3}' | tr -d '\\r')\n\n          if [ \"$REVISION\" = \"0\" ]; then\n            VERSION=\"$MAJOR.$MINOR.$PATCH\"\n          else\n            VERSION=\"$MAJOR.$MINOR.$PATCH-$REVISION\"\n          fi\n\n          echo \"Generated Version: $VERSION\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Setup Android NDK\n        uses: nttld/setup-ndk@v1\n        id: setup-ndk\n        with:\n          ndk-version: r26b\n          add-to-path: true\n\n      - name: Make hdr\n        run: |\n          export TARGET_COMPILE=placeholder\n          cd kernel\n          make hdr\n\n      - name: Build kptools-android\n        run: |\n          cd tools\n          mkdir -p build/android && cd build/android\n          echo ${{ steps.setup-ndk.outputs.ndk-path }}\n          cmake \\\n            -DCMAKE_TOOLCHAIN_FILE=${{ steps.setup-ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DANDROID_PLATFORM=android-33 \\\n            -DANDROID_ABI=arm64-v8a ../..\n          cmake --build .\n          mv kptools kptools-android\n\n      - name: Release\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: ${{ steps.parse_version.outputs.VERSION }}-dev\n          artifacts: |\n            tools/build/android/kptools-android\n          allowUpdates: true\n          replacesArtifacts: true\n          prerelease: true\n\n  Build-kptools-linux:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n      - name: Generate version\n        id: parse_version\n        run: |\n          MAJOR=$(grep '#define MAJOR' version | awk '{print $3}')\n          MINOR=$(grep '#define MINOR' version | awk '{print $3}')\n          PATCH=$(grep '#define PATCH' version | awk '{print $3}')\n          REVISION=$(grep '#define REVISION' revision | awk '{print $3}' | tr -d '\\r')\n\n          if [ \"$REVISION\" = \"0\" ]; then\n            VERSION=\"$MAJOR.$MINOR.$PATCH\"\n          else\n            VERSION=\"$MAJOR.$MINOR.$PATCH-$REVISION\"\n          fi\n\n          echo \"Generated Version: $VERSION\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Make hdr\n        run: |\n          export TARGET_COMPILE=placeholder\n          cd kernel\n          make hdr\n\n      - name: Build kptools\n        run: |\n          cd tools\n          mkdir -p build && cd build\n          cmake ..\n          make\n          mv kptools kptools-linux\n\n      - name: Release\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: ${{ steps.parse_version.outputs.VERSION }}-dev\n          artifacts: |\n            tools/build/kptools-linux\n          allowUpdates: true\n          replacesArtifacts: true\n          prerelease: true\n\n  Build-android-kpatch:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n        with:\n          submodules: \"recursive\"\n          fetch-depth: 0\n      - name: Generate version\n        id: parse_version\n        run: |\n          MAJOR=$(grep '#define MAJOR' version | awk '{print $3}')\n          MINOR=$(grep '#define MINOR' version | awk '{print $3}')\n          PATCH=$(grep '#define PATCH' version | awk '{print $3}')\n          REVISION=$(grep '#define REVISION' revision | awk '{print $3}' | tr -d '\\r')\n\n          if [ \"$REVISION\" = \"0\" ]; then\n            VERSION=\"$MAJOR.$MINOR.$PATCH\"\n          else\n            VERSION=\"$MAJOR.$MINOR.$PATCH-$REVISION\"\n          fi\n\n          echo \"Generated Version: $VERSION\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Setup Android NDK\n        uses: nttld/setup-ndk@v1\n        id: setup-ndk\n        with:\n          ndk-version: r26b\n          add-to-path: true\n\n      - name: Make hdr\n        run: |\n          export TARGET_COMPILE=placeholder\n          cd kernel\n          make hdr\n\n      - name: Build kpatch-android\n        run: |\n          cd user\n          mkdir -p build/android && cd build/android\n          echo ${{ steps.setup-ndk.outputs.ndk-path }}\n          cmake \\\n            -DCMAKE_TOOLCHAIN_FILE=${{ steps.setup-ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DANDROID_PLATFORM=android-33 \\\n            -DANDROID_ABI=arm64-v8a ../..\n          cmake --build .\n          mv kpatch kpatch-android\n\n      - name: Release\n        uses: ncipollo/release-action@v1.14.0\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: ${{ steps.parse_version.outputs.VERSION }}-dev\n          artifacts: |\n            user/build/android/kpatch-android\n          allowUpdates: true\n          replacesArtifacts: true\n          prerelease: true\n",
+            "byteSize": 9497
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

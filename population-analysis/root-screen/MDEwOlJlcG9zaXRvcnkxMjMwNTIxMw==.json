@@ -1,0 +1,130 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMjMwNTIxMw==",
+    "nameWithOwner": "xroche/coffeecatch",
+    "url": "https://github.com/xroche/coffeecatch",
+    "stargazerCount": 695,
+    "pushedAt": "2026-10-13T16:45:19Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b14cdb0e76a26f92bf6d097c88e6bc2ea9a747ef",
+        "tree": {
+          "oid": "945adb5795ab747f6b67ff75c192fff0ca3218a3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "908612e0ca23346d67707bd923d2ca2802446773"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d940d820e47ef2d877438b425c17cde1b5e20292"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "fad16cdc43e9efab20228d3e4c761640ad48538c"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "d34d1b7f2cc93648defe7018a274d683568d244a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "1a44ae19c7765968ee3c9971cdd6e3113b68d30d"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "6b3f2be3f452865f8665d404a916355ac305d8c2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1b87babfed7e85c1d7656b5af0d0416451db6d06"
+        },
+        {
+          "name": "coffeecatch.c",
+          "type": "blob",
+          "oid": "37e1118ee620de24e0be9ae1d1849874f4cd0116"
+        },
+        {
+          "name": "coffeecatch.h",
+          "type": "blob",
+          "oid": "68b93ac51667a299a6ba494655056cbc000df694"
+        },
+        {
+          "name": "coffeejni.c",
+          "type": "blob",
+          "oid": "d8bf6c7aa8d56e072948a59a76aec6ad88d421b7"
+        },
+        {
+          "name": "coffeejni.h",
+          "type": "blob",
+          "oid": "78a171e70d625e91e74f40683cfdbbf141ac0822"
+        },
+        {
+          "name": "sample.c",
+          "type": "blob",
+          "oid": "31463abaa8ab03c380858083ce89ccd8996f580e"
+        },
+        {
+          "name": "tests.c",
+          "type": "blob",
+          "oid": "0fd880d198e9c88ce8b490cbd34a51868df31f47"
+        },
+        {
+          "name": "tests_cxx.cpp",
+          "type": "blob",
+          "oid": "132b5fe4526c217ed59198e80818a38c2f7aa4a1"
+        },
+        {
+          "name": "tests_jni.c",
+          "type": "blob",
+          "oid": "0457c0a5685bbadad341b32aa25ef2255641a6e5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "26786c50febce7a368ecf10e8de399535d16a5a4",
+          "object": {
+            "text": "# Build and test CoffeeCatch across compilers, architectures, macOS, UBSan and TSan.\n# The library ships as a hand-written Makefile, so CI drives it directly: that\n# is exactly what rotted unnoticed before (transposed calloc args and a stale\n# link order broke `make` on modern toolchains, with no CI to catch it).\nname: CI\n\non:\n  push:\n    branches: [master]\n  pull_request:\n  workflow_dispatch:\n\n# Least privilege: the workflow only needs to read the repo.\npermissions:\n  contents: read\n\n# Cancel superseded runs on the same branch or PR.\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    name: build+test (${{ matrix.arch }}, ${{ matrix.cc }})\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { arch: x86-64, runner: ubuntu-24.04,     cc: gcc,   cxx: g++ }\n          - { arch: x86-64, runner: ubuntu-24.04,     cc: clang, cxx: clang++ }\n          - { arch: arm64,  runner: ubuntu-24.04-arm, cc: gcc,   cxx: g++ }\n          - { arch: arm64,  runner: ubuntu-24.04-arm, cc: clang, cxx: clang++ }\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install toolchain\n        run: |\n          set -euo pipefail\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends build-essential clang\n\n      # `make all` builds the static lib, shared lib, tests, and sample under\n      # the chosen compiler; `make check` runs the test suite. CC/CXX are set as\n      # a matching pair so the C++ suite is not silently built with the default.\n      - name: Build and test\n        run: make all check CC=${{ matrix.cc }} CXX=${{ matrix.cxx }}\n\n  unwind:\n    name: build+test (x86-64, gcc, USE_UNWIND)\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install toolchain\n        run: |\n          set -euo pipefail\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends build-essential\n\n      # USE_UNWIND is normally Android-only, so the _Unwind_Backtrace path and\n      # its nested-fault guard never reach the legs above. Forcing it on here\n      # is the only coverage this code gets outside an NDK build.\n      - name: Build and test with USE_UNWIND\n        run: make all check CPPFLAGS=-DUSE_UNWIND CFLAGS=\"-O2 -g -funwind-tables\"\n\n      # The JNI layer only builds a Java stack trace when a backtrace exists,\n      # so its test runs here. It needs the runner's JDK headers but no JVM.\n      - name: Test the JNI layer with USE_UNWIND\n        run: |\n          set -euo pipefail\n          test -r \"$JAVA_HOME/include/jni.h\"\n          make check-jni CPPFLAGS=-DUSE_UNWIND CFLAGS=\"-O2 -g -funwind-tables\"\n\n  ubsan:\n    name: sanitizer (ubsan, gcc)\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install toolchain\n        run: |\n          set -euo pipefail\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends build-essential\n\n      # UBSan, but no ASan: coffeecatch installs its own SIGSEGV/SIGABRT/...\n      # handlers and a per-thread alternate signal stack, which ASan's own\n      # signal handling and altstack cannot coexist with (every intentional\n      # crash then dies uncaught). UBSan installs no signal handlers, so it\n      # runs the suite as-is and still checks the C for alignment, integer\n      # overflow, shift, and other UB. Flags ride in via CFLAGS/LDFLAGS, which\n      # the Makefile appends its mandatory flags onto; every finding aborts.\n      - name: Build and run under UBSan\n        env:\n          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1\n        run: |\n          set -euo pipefail\n          make check \\\n            CFLAGS=\"-O1 -g -fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer\" \\\n            CXXFLAGS=\"-O1 -g -fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer\" \\\n            LDFLAGS=\"-fsanitize=undefined\"\n\n  tsan:\n    name: sanitizer (tsan, clang)\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install toolchain\n        run: |\n          set -euo pipefail\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends build-essential clang\n\n      # TSan checks the refcount and alarm flag shared with the signal handler.\n      - name: Build and run under TSan\n        env:\n          TSAN_OPTIONS: halt_on_error=1\n        run: |\n          set -euo pipefail\n          make check CC=clang CXX=clang++ \\\n            CFLAGS=\"-O1 -g -fsanitize=thread\" \\\n            CXXFLAGS=\"-O1 -g -fsanitize=thread\" \\\n            LDFLAGS=\"-fsanitize=thread\"\n\n  macos:\n    name: build+test (macOS ${{ matrix.arch }}, clang)\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # macos defaults to Apple Silicon; macos-26-intel will be the last Intel image.\n          - { arch: arm64,  runner: macos-latest }\n          - { arch: x86-64, runner: macos-26-intel }\n    steps:\n      - uses: actions/checkout@v7\n\n      # The Makefile is portable (it switches to a .dylib link on Darwin), and\n      # the tests link the static archive, so macOS runs the same\n      # `make all check` on a second libc/kernel and on Apple clang.\n      - name: Build and test\n        run: make all check\n",
+            "byteSize": 5336
+          }
+        },
+        {
+          "name": "dependabot-automerge.yml",
+          "type": "blob",
+          "oid": "8b39ee8bc57058d2b4710bcbd4156444d8708505",
+          "object": {
+            "text": "# CI already validates every pin dependabot bumps here, so auto-merge only saves the manual click.\nname: Dependabot auto-merge\n\n# pull_request_target, because a dependabot pull_request gets a read-only token.\n# Nothing from the PR is checked out or run, so the writable token stays safe.\non: pull_request_target\n\nconcurrency:\n  # github.ref is the base branch on pull_request_target, so one group would hold every PR.\n  group: dependabot-automerge-${{ github.event.pull_request.number }}\n  cancel-in-progress: true\n\npermissions:\n  # Both writes are what enabling auto-merge costs: the API call needs the pull\n  # request scope, and the merge it queues needs the contents one.\n  contents: write\n  pull-requests: write\n\njobs:\n  automerge:\n    name: Arm auto-merge\n    # github.actor on a synchronize is whoever pushed, so the guard reads the PR's author.\n    # The head-repo clause adds nothing today, and it keeps fork PRs out if that check loosens.\n    if: >-\n      github.repository == 'xroche/coffeecatch'\n      && github.event.pull_request.user.login == 'dependabot[bot]'\n      && github.event.pull_request.head.repo.full_name == github.repository\n    runs-on: ubuntu-24.04\n    steps:\n      # Dependabot's body is a release-notes dump, so give the squash commit a body of its own.\n      - name: Enable auto-merge\n        run: gh pr merge --auto --squash --subject \"$PR_TITLE (#$PR_NUMBER)\" --body \"\" \"$PR_URL\"\n        env:\n          PR_URL: ${{ github.event.pull_request.html_url }}\n          PR_TITLE: ${{ github.event.pull_request.title }}\n          PR_NUMBER: ${{ github.event.pull_request.number }}\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 1654
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

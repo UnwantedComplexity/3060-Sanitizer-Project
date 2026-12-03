@@ -1,0 +1,165 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNzU3MzgyMjE=",
+    "nameWithOwner": "hihkm/DanmakuFactory",
+    "url": "https://github.com/hihkm/DanmakuFactory",
+    "stargazerCount": 879,
+    "pushedAt": "2026-07-27T15:51:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "3813e93b13b087e95901d1822baf9c3540e3f3f6",
+        "tree": {
+          "oid": "4d7a709c161b2a296b179cb4e4afe386afcb6133"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "8f00e90becf847b68b04a505a2420aeb841b54ff"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3b738eac009307c582a8bb58581e9a6442fdbad1"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "907bacab2a8fddd0bbb5cd4300cb146a999a9d49"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "e0a8b8b17c72bb390a068571d0093bee16fff93e"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "588127ff135c5cea356793faa4b84a97dca20e45"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "b136182b73d0ccd8d2b1caf66956adf64aec1768"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f28e1779b8a83e245624960c830c8451b28fbf2f"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "7d23dd89fdb5b1b94ac9aab3240b5c15229965b5"
+        },
+        {
+          "name": "gui",
+          "type": "tree",
+          "oid": "ea95344af9db3d60862ea9bd9aefee9a2c710e47"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "cb1b2074b0f1a11ddfa928cf51c47c5fb9bb8b4f"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "f9b082f4dc199f7c9fc6e42b3953952a6745e1a1"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "4c32fda4ad93f7013fc4b89da856d35c5b4dbf31"
+        },
+        {
+          "name": "xmake.lua",
+          "type": "blob",
+          "oid": "63c6070cf45155e2371d3ead6858b1073c0f1de4"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-release.yml",
+          "type": "blob",
+          "oid": "87bd49fae186c0b10e7a5890c50252c4237c94a9",
+          "object": {
+            "text": "name: \"Build & Release\"\n\non:\n  pull_request:\n    branches: [master]\n    paths:\n      - \"src/**/*.c\"\n      - \"src/**/*.h\"\n      - \"**/*.lua\"\n    types: [opened, synchronize, reopened, ready_for_review]\n  push:\n    branches: [master]\n    paths:\n      - \"src/**/*.c\"\n      - \"src/**/*.h\"\n      - \"**/*.lua\"\n  workflow_dispatch:\n\nconcurrency:\n  group: \"build-release\"\n  cancel-in-progress: false\n\njobs:\n  build:\n    name: Build on ${{ matrix.platform }} (${{ matrix.arch }})\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 60\n\n    env:\n      PROJECT_NAME: ${{ github.event.repository.name }}\n\n    strategy:\n      matrix:\n        include:\n          - os: ubuntu-latest\n            platform: Linux\n            arch: x64\n\n          - os: ubuntu-24.04-arm\n            platform: Linux\n            arch: arm64\n\n          - os: macos-15-intel\n            platform: macOS\n            arch: Intel\n\n          - os: macos-latest\n            platform: macOS\n            arch: arm64\n\n          - os: windows-latest\n            platform: Windows\n            arch: x64\n\n          - os: windows-11-arm\n            platform: Windows\n            arch: arm64\n\n    steps:\n      - name: Checkout Git Repository\n        uses: actions/checkout@v5\n\n      - name: Setup Xmake\n        uses: xmake-io/github-action-setup-xmake@v1\n        with:\n          xmake-version: ~3\n          actions-cache-folder: \".xmake-cache\"\n          build-cache-key: \"${{ matrix.platform }}_${{ matrix.arch }}\"\n          build-cache: true\n          package-cache: true\n\n      - name: Build & Package Project\n        run: xmake package --yes --verbose\n\n      - name: Upload Artifact\n        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}\n        uses: actions/upload-artifact@v4\n        with:\n          name: package-${{ matrix.platform }}-${{ matrix.arch }}\n          path: |\n            build/packages/*.zip\n            build/packages/*.tar.gz\n          if-no-files-found: error\n          retention-days: 1\n          compression-level: 9\n\n  release:\n    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}\n    name: Upload to GitHub Release\n    needs: build\n    runs-on: ubuntu-latest\n    timeout-minutes: 60\n\n    permissions:\n      contents: write\n      packages: write\n\n    env:\n      RELEASE_DIR: \"artifacts\"\n\n    steps:\n      - name: Checkout Code\n        uses: actions/checkout@v5\n\n      - name: Download All Artifacts\n        uses: actions/download-artifact@v5\n        with:\n          path: ${{ env.RELEASE_DIR }}\n\n      - name: Update dev Tag\n        run: |\n          git tag dev ${{ github.sha }}\n          git push origin \"refs/tags/dev\" --force\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Release to GitHub\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: dev\n          name: Continuous dev Build\n          body: Automated build from commit ${{ github.sha }}\n          prerelease: true\n          preserve_order: true\n          files: |\n            ${{ env.RELEASE_DIR }}/**/*.zip\n            ${{ env.RELEASE_DIR }}/**/*.tar.gz\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n  format:\n    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}\n    name: Auto Format Code\n    needs: release\n    runs-on: ubuntu-latest\n    timeout-minutes: 60\n\n    permissions:\n      contents: write\n\n    steps:\n      - name: Checkout Code\n        uses: actions/checkout@v5\n        with:\n          ref: ${{ github.head_ref }}\n\n      - name: Setup Xmake\n        uses: xmake-io/github-action-setup-xmake@v1\n        with:\n          xmake-version: ~3\n          actions-cache-folder: \".xmake-cache\"\n\n      - name: Format C/C++ files\n        run: xmake format\n\n      - name: Check for changes\n        id: check_changes\n        run: |\n          if git diff --quiet; then\n            echo \"changed=0\" >> $GITHUB_OUTPUT\n          else\n            echo \"changed=1\" >> $GITHUB_OUTPUT\n          fi\n\n      - name: Auto commit and push changes\n        if: steps.check_changes.outputs.changed != 0\n        uses: stefanzweifel/git-auto-commit-action@v6\n        with:\n          commit_message: \"style(format): AUTO format code\"\n          branch: ${{ github.ref_name }}\n          commit_options: \"--no-verify --no-signoff\"\n          file_pattern: \"*.h *.c\"\n          commit_author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>\n          status_options: \"--untracked-files=no\"\n          add_options: \"-u\"\n          disable_globbing: true\n",
+            "byteSize": 4572
+          }
+        },
+        {
+          "name": "flutter_build_release.yml",
+          "type": "blob",
+          "oid": "7f5feaa372b2b8e3ae15ac6d266f27c16f17d02d",
+          "object": {
+            "text": "name: flutter_build_release\n\n# \u4ec5\u5141\u8bb8\u624b\u52a8\u89e6\u53d1\non:\n  workflow_dispatch:\n    inputs:\n      release_name:\n        description: 'Release \u6807\u9898 (\u4f8b\u5982:v1.0.0)'\n        required: true\n        type: string\n      is_use_oh_flutter_cache:\n        description: '\u662f\u5426\u4f7f\u7528oh flutter\u7f13\u5b58'\n        required: true\n        type: boolean\n        default: true\n\njobs:\n  build_windows:\n    runs-on: windows-latest\n    permissions:\n      contents: write\n    steps:\n      # \u4f7f\u7528\u672c\u9879\u76ee\n      - name: Checkout Code\n        uses: actions/checkout@v6\n      # windows C++\u7ec4\u4ef6\n      - name: Install dependencies\n        uses: microsoft/setup-msbuild@v3\n      #\u8bbe\u7f6eflutter\n      - name: Setup flutter\n        uses: subosito/flutter-action@v2\n        with:\n          # The Flutter version to make available on the path\n          flutter-version: 3.35.7\n          channel: stable\n          cache: true\n\n      - name: Setup Xmake\n        uses: xmake-io/github-action-setup-xmake@v1\n        with:\n          xmake-version: '3.0.8'\n          actions-cache-folder: '.xmake-cache'\n\n      # \u83b7\u53d6 Flutter \u4f9d\u8d56\n      - name: Get Flutter dependencies\n        run: flutter pub get\n        working-directory: gui/danmakufactory_flutter\n        shell: bash\n      # \u6784\u5efa\n      - name: Build Flutter for windows\n        run: |\n          flutter build windows -v\n        working-directory: gui/danmakufactory_flutter\n        shell: bash\n\n      - name: Zip Windows Build\n        run: Compress-Archive -Path \"gui/danmakufactory_flutter/build/windows/x64/runner/Release/*\" -DestinationPath \"danmakufactory_windows_amd64.zip\"\n        shell: pwsh\n\n      - name: Upload Windows Artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: windows-build\n          path: danmakufactory_windows_amd64.zip\n\n  build_linux_android_harmony:\n    runs-on: ubuntu-latest\n    # \u5fc5\u987b\u8d4b\u4e88\u5199\u6743\u9650\uff0c\u5426\u5219\u65e0\u6cd5\u521b\u5efa Release\n    permissions:\n      contents: write\n\n    steps:\n      - name: Checkout Code\n        uses: actions/checkout@v6\n\n      # \u5b89\u88c5\u4f9d\u8d56\n      - name: Install Harmony dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y curl xz-utils zip libglu1-mesa\n        shell: bash\n\n      - name: Install Linux dependencies\n        run: |\n          sudo apt install clang cmake ninja-build pkg-config mesa-utils libgtk-3-dev -y\n        shell: bash\n\n      # \u5b89\u88c5\u9e3f\u8499\u5de5\u5177\u94fe\n      - name: Setup HarmonyOS toolchain\n        uses: ErBWs/setup-ohos@v1\n        with:\n          version: latest\n          cache: true\n\n      # \u914d\u7f6e Java \u73af\u5883\n      - name: Set up JDK\n        uses: actions/setup-java@v5\n        with:\n          distribution: 'temurin'\n          java-version: '17'\n          cache: 'gradle'\n\n      - name: Setup Xmake\n        uses: xmake-io/github-action-setup-xmake@v1\n        with:\n          xmake-version: '3.0.8'\n          actions-cache-folder: '.xmake-cache'\n\n      # \u7f13\u5b58 flutter-ohos SDK\n      - name: Cache flutter-ohos\n        uses: actions/cache@v5\n        id: cache-flutter-ohos\n        with:\n          path: ${{ github.workspace }}/flutter\n          key: flutter-ohos-oh-dev-${{ runner.os }}\n\n      # \u5982\u679c \u5f3a\u5236\u66f4\u65b0 \u6216 \u7f13\u5b58\u4e0d\u5b58\u5728 \u624d clone\n      - name: Setup flutter-ohos\n        if: inputs.is_use_oh_flutter_cache == 'false' || steps.cache-flutter-ohos.outputs.cache-hit != 'true'\n        run: |\n          sudo rm -rf $GITHUB_WORKSPACE/flutter\n          git clone -b oh-3.35.7-dev https://gitcode.com/openharmony-tpc/flutter_flutter.git $GITHUB_WORKSPACE/flutter\n        shell: bash\n\n      # \u6dfb\u52a0 flutter PATH\n      - name: Add flutter to PATH\n        run: |\n          echo \"$GITHUB_WORKSPACE/flutter/bin\" >> $GITHUB_PATH\n        shell: bash\n\n      - name: Flutter Doctor\n        run: flutter doctor -v\n        shell: bash\n\n      # \u83b7\u53d6 Flutter \u4f9d\u8d56\n      - name: Get Flutter dependencies\n        run: |\n          flutter pub get\n          \n          echo \"kotlin.incremental=false\" >> android/gradle.properties\n          \n          echo \"$KEYSTORE_BASE64\" | base64 --decode > android/app/danmakufactory.jks\n          \n          echo \"storeFile=./danmakufactory.jks\" > android/key.properties\n          echo \"storePassword=${KEYSTORE_PASSWORD}\" >> android/key.properties\n          echo \"keyAlias=${KEY_ALIAS}\" >> android/key.properties\n          echo \"keyPassword=${KEY_PASSWORD}\" >> android/key.properties\n\n        working-directory: gui/danmakufactory_flutter\n        shell: bash\n        env:\n          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}\n          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}\n          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}\n          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}\n\n      # \u6784\u5efa ohos\n      - name: Build Flutter for ohos\n        run: |\n          flutter build hap --release -v\n        working-directory: gui/danmakufactory_flutter\n        shell: bash\n        continue-on-error: true\n\n      # \u6784\u5efa Linux\n      - name: Build Flutter for Linux\n        run: |\n          flutter build linux --release -v\n        working-directory: gui/danmakufactory_flutter\n        shell: bash\n\n      # \u538b\u7f29linux\u4ea7\u7269\n      - name: tar Linux Build\n        run: |\n          tar -zcvf danmaku_factory_linux.tar.gz -C gui/danmakufactory_flutter/build/linux/x64/release/bundle/ .\n        shell: bash\n\n      # \u6784\u5efa Android\n      - name: Build Flutter for Android\n        run: |\n          flutter build apk --release --split-per-abi -v\n        working-directory: gui/danmakufactory_flutter\n        shell: bash\n\n      # copy Artifact\n      - name: copy Artifact\n        run: |\n          cp gui/danmakufactory_flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk .\n          cp gui/danmakufactory_flutter/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk .\n          cp gui/danmakufactory_flutter/ohos/entry/build/default/outputs/default/entry-default-unsigned.hap .\n        shell: bash\n\n      - name: Upload Artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: linux-android-harmony-build\n          path: |\n            danmaku_factory_linux.tar.gz\n            app-arm64-v8a-release.apk\n            app-armeabi-v7a-release.apk\n            entry-default-unsigned.hap\n\n\n  build_macos:\n    runs-on: macos-latest\n    # \u5fc5\u987b\u8d4b\u4e88\u5199\u6743\u9650\uff0c\u5426\u5219\u65e0\u6cd5\u521b\u5efa Release\n    permissions:\n      contents: write\n\n    steps:\n      - name: Checkout Code\n        uses: actions/checkout@v6\n\n      #\u8bbe\u7f6eflutter\n      - uses: subosito/flutter-action@v2\n        with:\n          # The Flutter version to make available on the path\n          flutter-version: 3.35.7\n          channel: stable\n          cache: true\n\n      - name: Setup Xmake\n        uses: xmake-io/github-action-setup-xmake@v1\n        with:\n          xmake-version: '3.0.8'\n          actions-cache-folder: '.xmake-cache'\n\n      - name: Build macOS\n        working-directory: gui/danmakufactory_flutter\n        run: |\n          flutter pub get\n          flutter build macos --release -v\n\n      - name: Package App\n        run: |\n          cd gui/danmakufactory_flutter/build/macos/Build/Products/Release\n          zip -r danmakufactory_macos_arm.zip danmakufactory_flutter.app\n          cp danmakufactory_macos_arm.zip $GITHUB_WORKSPACE/\n\n      - name: Upload macOS\n        uses: actions/upload-artifact@v7\n        with:\n          name: macos-build\n          path: danmakufactory_macos_arm.zip\n\n\n  create-release:\n    runs-on: ubuntu-latest\n    needs: [build_windows, build_linux_android_harmony, build_macos]\n    permissions:\n      contents: write\n\n    steps:\n      - name: Download Windows Build\n        uses: actions/download-artifact@v8\n        with:\n          name: windows-build\n\n      - name: Download linux_android_harmony Build\n        uses: actions/download-artifact@v8\n        with:\n          name: linux-android-harmony-build\n\n      - name: Download macos Build\n        uses: actions/download-artifact@v8\n        with:\n          name: macos-build\n\n      # \u4e0a\u4f20\u5230 GitHub Releases\n      - name: Create Release and Upload\n        uses: softprops/action-gh-release@v3\n        with:\n          tag_name: ${{ inputs.release_name }}\n          name: ${{ inputs.release_name }}      # \u53d6\u81ea\u624b\u52a8\u89e6\u53d1\u65f6\u586b\u5199\u7684\u6807\u9898\n          # \u4f7f\u7528\u901a\u914d\u7b26 *.apk\uff0c\u628a output \u76ee\u5f55\u4e0b\u6240\u6709\u7684\u5206\u67b6\u6784\u5305\u90fd\u4f20\u4e0a\u53bb\n          files: |\n            danmakufactory_windows_amd64.zip\n            danmaku_factory_linux.tar.gz\n            app-arm64-v8a-release.apk\n            app-armeabi-v7a-release.apk\n            entry-default-unsigned.hap\n            danmakufactory_macos_arm.zip\n          generate_release_notes: true          # \u81ea\u52a8\u751f\u6210\u66f4\u65b0\u65e5\u5fd7\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
+            "byteSize": 8733
+          }
+        },
+        {
+          "name": "flutter_release_android.yml",
+          "type": "blob",
+          "oid": "91d216bcf1d779fa46cbb47bbba3d67b923a88ae",
+          "object": {
+            "text": "name: Flutter Release Android\non:\n  # \u624b\u52a8\u89e6\u53d1\n  workflow_dispatch:\njobs:\n  build:\n    name: Build\n    runs-on: ubuntu-latest\n    steps:\n      # \u4f7f\u7528\u672c\u9879\u76ee\n      - uses: actions/checkout@v6\n\n      # \u8bbe\u7f6eflutter\n      - uses: subosito/flutter-action@v2\n        with:\n          # The Flutter version to make available on the path\n          flutter-version: 3.35.7\n          # The Flutter build release channel\n          channel: stable\n          cache: true\n\n      # \u8bbe\u7f6ejdk\n      - name: Setup JDK\n        uses: actions/setup-java@v5\n        with:\n          distribution: 'temurin'\n          java-version: '17'\n          cache: 'gradle'\n\n      - name: Setup Xmake\n        uses: xmake-io/github-action-setup-xmake@v1\n        with:\n          xmake-version: '3.0.8'\n          actions-cache-folder: '.xmake-cache'\n\n\n      # \u5207\u6362\u5230Flutter\u9879\u76ee\u76ee\u5f55\u5e76\u6784\u5efa\n      - name: Build\n        working-directory: gui/danmakufactory_flutter\n        shell: bash\n        run: |\n          flutter pub get\n          \n          echo \"kotlin.incremental=false\" >> android/gradle.properties\n        \n          echo \"$KEYSTORE_BASE64\" | base64 --decode > android/app/danmakufactory.jks\n          \n          echo \"storeFile=./danmakufactory.jks\" > android/key.properties\n          echo \"storePassword=${KEYSTORE_PASSWORD}\" >> android/key.properties\n          echo \"keyAlias=${KEY_ALIAS}\" >> android/key.properties\n          echo \"keyPassword=${KEY_PASSWORD}\" >> android/key.properties\n          \n          flutter build apk -v --release --split-per-abi\n        env:\n          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}\n          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}\n          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}\n          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}\n\n      - name: Upload Artifact x86_64-release.apk\n        uses: actions/upload-artifact@v7\n        with:\n          name: app-x86_64-release\n          path: gui/danmakufactory_flutter/build/app/outputs/flutter-apk/app-x86_64-release.apk\n\n\n      - name: Upload Artifact arm64-v8a-release.apk\n        uses: actions/upload-artifact@v7\n        with:\n          name: app-arm64-v8a-release\n          path: gui/danmakufactory_flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk",
+            "byteSize": 2259
+          }
+        },
+        {
+          "name": "flutter_release_harmony.yml",
+          "type": "blob",
+          "oid": "fb561674ad657f8f3c812228842302a8bdf57a67",
+          "object": {
+            "text": "name: Flutter Release Harmony\non:\n  # \u624b\u52a8\u89e6\u53d1\n  workflow_dispatch:\n    inputs:\n      is_use_oh_flutter_cache:\n        description: '\u662f\u5426\u4f7f\u7528oh flutter\u7f13\u5b58'\n        required: false\n        type: boolean\n        default: true\n\njobs:\n  build:\n    name: Build\n    runs-on: ubuntu-latest\n    steps:\n      # \u4f7f\u7528\u672c\u9879\u76ee\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y curl xz-utils zip libglu1-mesa\n        shell: bash\n\n      - name: Setup HarmonyOS toolchain\n        uses: ErBWs/setup-ohos@v1\n        with:\n          version: latest\n          cache: true\n\n      # \u8bbe\u7f6ejdk\n      - name: Setup JDK\n        uses: actions/setup-java@v5\n        with:\n          distribution: 'temurin'\n          java-version: '17'\n          cache: 'gradle'\n\n      # \u7f13\u5b58 flutter-ohos SDK\n      - name: Cache flutter-ohos\n        uses: actions/cache@v5\n        id: cache-flutter-ohos\n        with:\n          path: ${{ github.workspace }}/flutter\n          key: flutter-ohos-oh-dev-${{ runner.os }}\n\n      # \u5982\u679c \u5f3a\u5236\u66f4\u65b0 \u6216 \u7f13\u5b58\u4e0d\u5b58\u5728 \u624d clone\n      - name: Setup flutter-ohos\n        if: inputs.is_use_oh_flutter_cache == 'false' || steps.cache-flutter-ohos.outputs.cache-hit != 'true'\n        run: |\n          sudo rm -rf $GITHUB_WORKSPACE/flutter\n          git clone -b oh-3.35.7-dev https://gitcode.com/openharmony-tpc/flutter_flutter.git $GITHUB_WORKSPACE/flutter\n        shell: bash\n\n      # \u6dfb\u52a0 flutter PATH\n      - name: Add flutter to PATH\n        run: |\n          echo \"$GITHUB_WORKSPACE/flutter/bin\" >> $GITHUB_PATH\n        shell: bash\n\n      - name: Flutter Doctor\n        run: flutter doctor -v\n        shell: bash\n\n      - name: Setup Xmake\n        uses: xmake-io/github-action-setup-xmake@v1\n        with:\n          xmake-version: '3.0.8'\n          actions-cache-folder: '.xmake-cache'\n\n      # \u5207\u6362\u5230Flutter\u9879\u76ee\u76ee\u5f55\u5e76\u6784\u5efa\n      - name: Get Flutter dependencies\n        working-directory: gui/danmakufactory_flutter\n        run: flutter pub get\n        shell: bash\n\n\n      - name: Build\n        working-directory: gui/danmakufactory_flutter\n        run: |\n          flutter build hap -v --release\n        shell: bash\n        continue-on-error: true\n\n      - name: Upload Artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: danmakufactory_unsigned\n          path: gui/danmakufactory_flutter/ohos/entry/build/default/outputs/default/entry-default-unsigned.hap",
+            "byteSize": 2518
+          }
+        },
+        {
+          "name": "flutter_release_linux.yml",
+          "type": "blob",
+          "oid": "25c7ad905fac034ccf5198c22f77e644fa368a65",
+          "object": {
+            "text": "name: Flutter Release Linux\non:\n  # \u624b\u52a8\u89e6\u53d1\n  workflow_dispatch:\njobs:\n  build:\n    name: Build\n    runs-on: ubuntu-latest\n    steps:\n      # \u4f7f\u7528\u672c\u9879\u76ee\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: |\n          sudo apt update\n          sudo apt install clang cmake ninja-build pkg-config mesa-utils libgtk-3-dev -y\n        shell: bash\n\n      # \u8bbe\u7f6eflutter\n      - uses: subosito/flutter-action@v2\n        with:\n          # The Flutter version to make available on the path\n          flutter-version: 3.35.7\n          # The Flutter build release channel\n          channel: stable\n          cache: true\n\n      - name: Setup Xmake\n        uses: xmake-io/github-action-setup-xmake@v1\n        with:\n          xmake-version: '3.0.8'\n          actions-cache-folder: '.xmake-cache'\n\n      # Get flutter dependencies and build\n      - name: Build\n        working-directory: gui/danmakufactory_flutter\n        run: |\n          flutter pub get\n          flutter build linux -v --release\n\n      - name: Upload Artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: danmakufactory_linux_amd64\n          path: gui/danmakufactory_flutter/build/linux/x64/release/bundle/",
+            "byteSize": 1229
+          }
+        },
+        {
+          "name": "flutter_release_mac.yml",
+          "type": "blob",
+          "oid": "d04305970307e746de03b85ba3c172dd549bddcb",
+          "object": {
+            "text": "name: Flutter Release Mac\non:\n  # \u624b\u52a8\u89e6\u53d1\n  workflow_dispatch:\njobs:\n  build:\n    name: Build\n    runs-on: macos-latest\n    steps:\n      # \u4f7f\u7528\u672c\u9879\u76ee\n      - uses: actions/checkout@v6\n\n      # \u8bbe\u7f6eflutter\n      - uses: subosito/flutter-action@v2\n        with:\n          # The Flutter version to make available on the path\n          flutter-version: 3.35.7\n          # The Flutter build release channel\n          channel: stable\n          cache: true\n\n      - name: Setup Xmake\n        uses: xmake-io/github-action-setup-xmake@v1\n        with:\n          xmake-version: '3.0.8'\n          actions-cache-folder: '.xmake-cache'\n\n      # Get flutter dependencies and build\n      - name: Build\n        working-directory: gui/danmakufactory_flutter\n        run: |\n          flutter pub get\n          flutter build macos -v --release\n\n      - name: Package App\n        run: |\n          cd gui/danmakufactory_flutter/build/macos/Build/Products/Release\n          zip -r danmakufactory_macos_arm.zip danmakufactory_flutter.app\n          cp danmakufactory_macos_arm.zip $GITHUB_WORKSPACE/\n\n      - name: Upload Artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: danmakufactory_macos_arm\n          path: danmakufactory_macos_arm.zip",
+            "byteSize": 1259
+          }
+        },
+        {
+          "name": "flutter_release_windows.yml",
+          "type": "blob",
+          "oid": "ad5931358e067d168c66fff72ea51a9fcf70a252",
+          "object": {
+            "text": "name: Flutter Release Windows\non:\n  # \u624b\u52a8\u89e6\u53d1\n  workflow_dispatch:\njobs:\n  build:\n    name: Build\n    runs-on: windows-latest\n    steps:\n      # \u4f7f\u7528\u672c\u9879\u76ee\n      - uses: actions/checkout@v6\n        #windows C++\u7ec4\u4ef6\n      - uses: microsoft/setup-msbuild@v3\n\n      # \u8bbe\u7f6eflutter\n      - uses: subosito/flutter-action@v2\n        with:\n          # The Flutter version to make available on the path\n          flutter-version: 3.35.7\n          # The Flutter build release channel\n          channel: stable\n          cache: true\n\n      - name: Setup Xmake\n        uses: xmake-io/github-action-setup-xmake@v1\n        with:\n          xmake-version: '3.0.8'\n          actions-cache-folder: '.xmake-cache'\n\n      # Get flutter dependencies and build\n      - name: Build\n        working-directory: gui/danmakufactory_flutter\n        run: | \n          flutter pub get\n          flutter build windows -v\n\n      # Upload generated apk to the artifacts.\n      - uses: actions/upload-artifact@v7\n        with:\n          # Artifact name\n          name: danmakufactory_win_amd64\n          # \u5bfc\u51fa\u6587\u4ef6\u5939\n          path: gui/danmakufactory_flutter/build/windows/x64/runner/Release/",
+            "byteSize": 1178
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

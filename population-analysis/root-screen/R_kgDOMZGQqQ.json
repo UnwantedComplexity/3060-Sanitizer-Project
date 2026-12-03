@@ -1,0 +1,101 @@
+{
+  "repository": {
+    "id": "R_kgDOMZGQqQ",
+    "nameWithOwner": "retrage/svc-hook",
+    "url": "https://github.com/retrage/svc-hook",
+    "stargazerCount": 227,
+    "pushedAt": "2026-08-27T12:45:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "f2f5c8cf097d3a3b29779f5d66e3aae91e797852",
+        "tree": {
+          "oid": "6adcd61e05312ca21158fd955638f37567890135"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "f6cb8ad931f5442a5e2276ed66ba7b5a733b82c6"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "198fb512224fcb880ce71856057425d5a75e278f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e7dc7f1a59d2c810775bf28aeb5935713fa3a6f3"
+        },
+        {
+          "name": "CITATION.cff",
+          "type": "blob",
+          "oid": "1c6603ef0b58788ffb0b5c9b299fc3b7fb738c7e"
+        },
+        {
+          "name": "Documentation",
+          "type": "tree",
+          "oid": "b1636babfdcc5d5ee33634462b92b02823a14b17"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "4904465c6f7a858aa4dbf12236821bd3cc269537"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "cc20d0d501bd616ecde971c3d2d47e76fb52ec8e"
+        },
+        {
+          "name": "apps",
+          "type": "tree",
+          "oid": "0b1ef5aa68227a6b26034cc39469a814edd2cc4a"
+        },
+        {
+          "name": "main.c",
+          "type": "blob",
+          "oid": "a7fa357f39ea0cdd287721c2e4eb92313d6578f7"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "9b9b29bc7bf60ea59da4d878ec54acb690aec7cc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "c968e63d2247ef4dacfd0c6aafa2655a8faa22ef",
+          "object": {
+            "text": "name: Build\non:\n  pull_request:\n  push:\n    branches:\n      - 'main'\n\njobs:\n  linux-build:\n    name: Build\n    runs-on: ubuntu-24.04-arm\n    strategy:\n      fail-fast: false\n      matrix:\n        SYSCALL_RECORD: [0, 1]\n    steps:\n      - name: Code checkout\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      - name: Build/Test\n        env:\n          SYSCALL_RECORD: ${{ matrix.SYSCALL_RECORD }}\n        run: |\n          make clean\n          make -C apps/basic clean\n          make\n          make -C apps/basic\n          /lib/ld-linux-aarch64.so.1 --list-tunables\n          GLIBC_TUNABLES=glibc.rtld.seal=0 LIBSVCHOOK=./apps/basic/libsvchook_basic.so LD_PRELOAD=./libsvchook.so ls | grep \"output from hook_function\"\n      - name: Format\n        run: |\n          make fmt\n          make -C apps/basic fmt\n          test -z \"$(git status --porcelain)\"\n  freebsd-build:\n    name: FreeBSD Build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Code checkout\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      - name: Build on FreeBSD\n        uses: vmactions/freebsd-vm@v1\n        with:\n          arch: aarch64\n          usesh: true\n          prepare: |\n            pkg install -y llvm\n            mkdir -p /proc\n            mount | grep -q ' on /proc ' || mount -t procfs proc /proc\n          run: |\n            make clean\n            make -C apps/basic clean\n            make\n            make -C apps/basic\n            LIBSVCHOOK=./apps/basic/libsvchook_basic.so LD_PRELOAD=./libsvchook.so /usr/bin/true | grep \"output from hook_function\"\n            make fmt\n            make -C apps/basic fmt\n            test -z \"$(git status --porcelain)\"\n  netbsd-build:\n    name: NetBSD Build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Code checkout\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      - name: Build on NetBSD\n        uses: vmactions/netbsd-vm@v1\n        with:\n          arch: aarch64\n          usesh: true\n          prepare: |\n            export PKG_PATH=\"ftp://ftp.NetBSD.org/pub/pkgsrc/packages/$(uname -s)/$(uname -p)/$(uname -r)/All\"\n            /usr/sbin/pkg_add -U -v pkgin\n            /usr/pkg/bin/pkgin update\n            /usr/pkg/bin/pkgin -y install clang\n            /bin/mkdir -p /proc\n            /sbin/mount | grep -q ' on /proc type procfs' || /sbin/mount -t procfs procfs /proc\n            /sbin/sysctl -w security.pax.mprotect.global=0\n          run: |\n            make clean\n            make -C apps/basic clean\n            make\n            make -C apps/basic\n            LIBSVCHOOK=./apps/basic/libsvchook_basic.so LD_PRELOAD=./libsvchook.so /usr/bin/true | grep \"output from hook_function\"\n            make fmt\n            make -C apps/basic fmt\n            test -z \"$(git status --porcelain)\"\n  android-build:\n    name: Android Cross Build\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        SYSCALL_RECORD: [0, 1]\n    env:\n      ANDROID_VERSION: 21\n    steps:\n      - name: Code checkout\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      - name: Build\n        env:\n          CC: aarch64-linux-android${{ env.ANDROID_VERSION }}-clang\n          SYSCALL_RECORD: ${{ matrix.SYSCALL_RECORD }}\n        run: |\n          export PATH=$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH\n          make clean\n          make -C apps/basic clean\n          make LIBDL=-ldl\n          make -C apps/basic\n      - name: Format\n        run: |\n          make fmt\n          make -C apps/basic fmt\n          test -z \"$(git status --porcelain)\"\n",
+            "byteSize": 3614
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMDA5MTE3Nzg=",
+    "nameWithOwner": "dasm-assembler/dasm",
+    "url": "https://github.com/dasm-assembler/dasm",
+    "stargazerCount": 261,
+    "pushedAt": "2026-11-05T15:32:03Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e629d260b92dd8d2b5c2ff11cbbc6265ebb46946",
+        "tree": {
+          "oid": "cd65cde31ac30d0d18a52582049298ee506a894e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "ddd36c769fb67bd26df4fb4335042c280ac75cf4"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "77f191210fc1e24845413246c3818f0ddada19be"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "522cc1c2d9a8c2075171b85e0a1e0ccb054b788e"
+        },
+        {
+          "name": "ChangeLog",
+          "type": "blob",
+          "oid": "ffe4e7e003022cb43ba622061424b077ccccddaf"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d511905c1647a1e311e8b20d5930a37a9c2531cd"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "b98fc79b57d20fe70358ba77dbc23678071730f9"
+        },
+        {
+          "name": "NEWS",
+          "type": "blob",
+          "oid": "5b0a7fec704196717db37251c0f207f1a7e4b5d1"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "636e5dea06a7b99129c8553156ca16babe463030"
+        },
+        {
+          "name": "docker",
+          "type": "tree",
+          "oid": "a3be535c1225b50dbcc1bcf54d0970d8f7df40ce"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "3ec63a2ae52a4eaee7828279b5a1be6b026d6398"
+        },
+        {
+          "name": "machines",
+          "type": "tree",
+          "oid": "490a032cbc9ac9cfdcec32e6cf512e1dcbcfeb46"
+        },
+        {
+          "name": "research",
+          "type": "tree",
+          "oid": "d8126e90059a0eff8f928da59e6933ac2e25d27b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "6bbec71a14140ee294199c8eb64a2db8295a591f"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "ba02edce7eff894db70e9cc02cad0727f38ffa94"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "79ed7ea19d538683ef2033401239bdf6501f83e3",
+          "object": {
+            "text": "name: Build, Test and Package\n\non:\n  push:\n    branches: ['**']\n    paths:\n      - 'src/**'\n      - 'test/**'\n      - '.github/workflows/main.yml'\n    tags:\n      - 'v[0-9]*'\n\njobs:\n  build_for_windows:\n    runs-on: windows-latest\n    name: Build for Windows\n    steps:\n    - uses: actions/checkout@v4\n    - name: Make\n      run: make test # build + test\n      env:\n        CC: gcc\n    - run: |\n        mkdir -p artifacts/windows\n        cp bin/dasm.exe artifacts/windows/dasm.exe\n    - uses: actions/upload-artifact@v4\n      with:\n        name: dasm-windows\n        path: artifacts/windows/\n\n  build_for_mac:\n    runs-on: macos-latest\n    name: Build for Mac\n    steps:\n    - uses: actions/checkout@v4\n    - name: Make\n      run: make test # build + test\n      env:\n        CC: gcc\n    - run: |\n        mkdir -p artifacts/macos\n        cp bin/dasm artifacts/macos/dasm\n    - uses: actions/upload-artifact@v4\n      with:\n        name: dasm-macos\n        path: artifacts/macos/\n\n  build_for_linux:\n    runs-on: ubuntu-latest\n    name: Build for Linux\n    steps:\n    - uses: actions/checkout@v4\n    - name: Make\n      run: make test # build + test\n      env:\n        CC: gcc\n    - run: |\n        mkdir -p artifacts/linux\n        cp bin/dasm artifacts/linux/dasm\n    - uses: actions/upload-artifact@v4\n      with:\n        name: dasm-linux\n        path: artifacts/linux/\n\n  release:\n    needs: [build_for_windows, build_for_mac, build_for_linux]\n    runs-on: ubuntu-latest\n    if: startsWith(github.ref, 'refs/tags/v')\n    permissions:\n      contents: write\n    steps:\n    - uses: actions/download-artifact@v4\n      with:\n        name: dasm-windows\n        path: release/windows/\n    - uses: actions/download-artifact@v4\n      with:\n        name: dasm-macos\n        path: release/macos/\n    - uses: actions/download-artifact@v4\n      with:\n        name: dasm-linux\n        path: release/linux/\n    - name: Package binaries\n      run: |\n        cd release\n        zip -j dasm-${{ github.ref_name }}-windows.zip windows/dasm.exe\n        zip -j dasm-${{ github.ref_name }}-macos.zip  macos/dasm\n        zip -j dasm-${{ github.ref_name }}-linux.zip   linux/dasm\n    - uses: softprops/action-gh-release@v2\n      with:\n        name: DASM ${{ github.ref_name }}\n        draft: true\n        fail_on_unmatched_files: true\n        files: |\n          release/dasm-${{ github.ref_name }}-windows.zip\n          release/dasm-${{ github.ref_name }}-macos.zip\n          release/dasm-${{ github.ref_name }}-linux.zip\n",
+            "byteSize": 2496
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

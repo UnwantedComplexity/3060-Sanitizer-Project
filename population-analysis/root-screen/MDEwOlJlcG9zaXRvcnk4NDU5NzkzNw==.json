@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4NDU5NzkzNw==",
+    "nameWithOwner": "MusicPlayerDaemon/mpc",
+    "url": "https://github.com/MusicPlayerDaemon/mpc",
+    "stargazerCount": 247,
+    "pushedAt": "2026-07-20T14:52:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "ab6dd25d37a796f214d01c2eb1c6735579c21cc2",
+        "tree": {
+          "oid": "9a516f4250e697358766f8e7b7e7195113f27c34"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "86721fbebde1f7351ae9570db123f8802eb838b8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "14d88d7e6ab6b5f2df48072fa686b7bdbaafa804"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "9195e55cbc3b121d599190b0f3290d00b986af9a"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "d511905c1647a1e311e8b20d5930a37a9c2531cd"
+        },
+        {
+          "name": "NEWS",
+          "type": "blob",
+          "oid": "b989a652c7af7c483db08e23efec3dc8487b4a5e"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "6a864323a9b591de69ab20ecf43ac905ba83dc57"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "906be995c70b3028a8b6c3088ffb67918a09eef2"
+        },
+        {
+          "name": "contrib",
+          "type": "tree",
+          "oid": "614e5d49c12aed4bf51877d77ea886b0dbf8ad17"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "752a49aa3c2202c20c5ed53a30de38c7588d72a5"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "1a3efc2f4ebdb806eaea4271e701ebb3bb173720"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "e411e138b9b9fc15c194cb996d5a27d3898c010d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "68490d8049df44b5b515fda82edf84f16d35edf2"
+        },
+        {
+          "name": "subprojects",
+          "type": "tree",
+          "oid": "ba3e46e53117de0fa773c91f81b1df155feb7169"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "7c9bdda589edd7f02df7825ce7a46ecb9fc7b469"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "3032c0ea681bfdd7ba2560b0dc03b7193206a471",
+          "object": {
+            "text": "---\non:\n  workflow_dispatch:\n  push:\n    paths-ignore:\n      - 'build/**'\n      - 'contrib/**'\n      - 'doc/**'\n    branches:\n      - master\n  pull_request:\n    paths-ignore:\n      - 'build/**'\n      - 'contrib/**'\n      - 'doc/**'\n    branches:\n      - master\n\njobs:\n  build-linux:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        iconv: [enabled, disabled]\n    steps:\n      - id: checkout\n        uses: actions/checkout@v7\n\n      - name: Install dependencies\n        run: |\n          sudo apt install -y --no-install-recommends \\\n            meson \\\n            ccache \\\n            libmpdclient-dev \\\n            check\n\n      - id: cache-ccache\n        uses: hendrikmuhs/ccache-action@v1\n        with:\n          key: linux-iconv=${{ matrix.iconv }}\n\n      - name: Configure\n        run: |\n          meson setup \\\n            -Ddocumentation=disabled \\\n            -Dtest=true \\\n            -Diconv=${{ matrix.iconv }} \\\n            --wrap-mode nofallback \\\n            ${{ matrix.meson_options }} \\\n            output\n\n      - name: Build\n        run: meson compile -C output --verbose\n\n      - name: Unit Tests\n        run: meson test -C output --print-errorlogs\n\n  build-macos:\n    runs-on: macos-latest\n    steps:\n      - id: checkout\n        uses: actions/checkout@v7\n\n      - id: cache-ccache\n        uses: hendrikmuhs/ccache-action@v1\n        with:\n          key: macos\n\n      - uses: actions/setup-python@v6\n\n      - name: Install dependencies\n        run: |\n          brew install \\\n            meson ninja \\\n            libmpdclient \\\n            check\n\n      - name: Configure\n        run: |\n          meson setup \\\n            -Ddocumentation=disabled \\\n            -Dtest=true \\\n            --wrap-mode nofallback \\\n            ${{ matrix.meson_options }} \\\n            output\n\n      - name: Build\n        run: meson compile -C output --verbose\n\n      - name: Unit Tests\n        run: meson test -C output --print-errorlogs\n\n  build-windows:\n    runs-on: windows-latest\n    steps:\n      - id: checkout\n        uses: actions/checkout@v7\n\n      - name: Install dependencies\n        run: |\n          pip install meson ninja\n\n      - name: Configure\n        run: meson setup -Ddocumentation=disabled --wrap-mode forcefallback ${{ matrix.meson_options }} output\n\n      - name: Build\n        run: meson compile -C output --verbose\n\n  build-windows-msvc:\n    runs-on: windows-latest\n    steps:\n      - id: checkout\n        uses: actions/checkout@v7\n\n      - name: Add VisualStudio command line tools into path\n        uses: ilammy/msvc-dev-cmd@v1\n\n      - name: Install dependencies\n        run: |\n          pip install meson ninja\n\n      - name: Configure\n        run: meson setup -Ddocumentation=disabled --wrap-mode forcefallback ${{ matrix.meson_options }} output\n\n      - name: Build\n        run: meson compile -C output --verbose\n\n  build-msys2:\n    strategy:\n      matrix:\n        platform: ['MINGW64', 'UCRT64']\n    defaults:\n      run:\n        shell: msys2 {0}\n    runs-on: windows-latest\n    steps:\n      - id: checkout\n        uses: actions/checkout@v7\n\n      - uses: msys2/setup-msys2@v2\n        with:\n          msystem: ${{matrix.platform}}\n          install: >-\n            git\n          pacboy: >-\n            cc:p\n            ccache:p\n            check:p\n            jack2:p\n            meson:p\n            ninja:p\n\n      - id: cache-ccache\n        uses: hendrikmuhs/ccache-action@v1.2\n        with:\n          key: ${{ matrix.platform }}\n\n      - name: Configure\n        run: |\n          meson setup \\\n            -Ddocumentation=disabled \\\n            -Dtest=true \\\n            --wrap-mode forcefallback \\\n            ${{ matrix.meson_options }} \\\n            \"${{github.workspace}}/build\"\n\n      - name: Build\n        run: meson compile -C \"${{github.workspace}}/build\" --verbose\n\n      - name: Unit Tests\n        run: meson test -C \"${{github.workspace}}/build\" --print-errorlogs\n",
+            "byteSize": 3920
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

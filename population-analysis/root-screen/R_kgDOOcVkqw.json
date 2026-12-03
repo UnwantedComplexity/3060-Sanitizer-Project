@@ -1,0 +1,138 @@
+{
+  "repository": {
+    "id": "R_kgDOOcVkqw",
+    "nameWithOwner": "MikeWang000000/vscode-server-centos7",
+    "url": "https://github.com/MikeWang000000/vscode-server-centos7",
+    "stargazerCount": 468,
+    "pushedAt": "2026-11-11T17:12:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b253e742db91dae455f36bbd8ef11f00738bc4b8",
+        "tree": {
+          "oid": "b94531130ed20ca9f41ea977b96946a7870200a3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1ae27549517270d245ecce2512982b66db7202d4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c65a8694669c0f2f6a5fd39a3066d7ea0d07b1c0"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "c94950beaf189a0f0c17d6e55028087632c0afaa"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "845e2ed2718ee670314ea92b7664acf22f652e21"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d2c3071a151df5b47cf6fef5cb3880df41c445fb"
+        },
+        {
+          "name": "libfastjson",
+          "type": "commit",
+          "oid": "2c7616434c0d474d338eda41a7e30ab96b95ee12"
+        },
+        {
+          "name": "libpatchelf",
+          "type": "tree",
+          "oid": "fd1fdfb83be6985421e50b26dec6ec4eeb357669"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "5cb395a581b9c2ecc05108ebcd75ead3796666a2"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "44eb8aaa148370207cfde4bc7f4b040c0604006d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e56471c4c9fb0d1fefb16e166e78491e1c79be3c"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "4b1915ead96a8c24f4a820d03d53e7e72f246099"
+        },
+        {
+          "name": "version.txt",
+          "type": "blob",
+          "oid": "7749f24c15faac344d1a33563713cf8445ee1a98"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "afa96a2cd47ea23e602c9b7a81301c0346d73228",
+          "object": {
+            "text": "name: CI\nrun-name: CI\non:\n  workflow_dispatch:\n  workflow_call:\njobs:\n  Build:\n    name: Build\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        arch: [x64, arm64, armhf]\n    container: almalinux:9\n    steps:\n      - name: Install git\n        run: |\n          yum install -y git\n      - name: Check out repository code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 1\n          submodules: recursive\n      - name: Build\n        run: |\n          echo \"prod_version=$(cat version.txt)\" >> $GITHUB_ENV\n          scripts/yum-install.sh\n          make ARCH=${{ matrix.arch }}\n      - name: Archive production artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: vscode-server_${{ env.prod_version }}_${{ matrix.arch }}\n          path: ${{ github.workspace }}/dist/vscode-server_${{ env.prod_version }}_${{ matrix.arch }}.tar.gz\n\n  Test:\n    name: Smoke Tests\n    runs-on: ubuntu-latest\n    needs: Build\n    steps:\n      - name: Check out repository code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 1\n          submodules: recursive\n      - name: Read product version\n        run: |\n          echo \"prod_version=$(cat version.txt)\" >> $GITHUB_ENV\n      - name: Download production artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: ${{ github.workspace }}/dist/\n          merge-multiple: true\n      - name: Run tests\n        run: |\n          tests/smoke_tests.sh '${{ env.prod_version }}' 'dist/vscode-server_${{ env.prod_version }}_x64.tar.gz'\n      - name: Archive test logs\n        uses: actions/upload-artifact@v4\n        with:\n          name: smoke_test_logs\n          path: tests/logs\n",
+            "byteSize": 1709
+          }
+        },
+        {
+          "name": "pr.yml",
+          "type": "blob",
+          "oid": "5bc9b46790a6c2e4355a564cc4676b6ba5651698",
+          "object": {
+            "text": "name: PR\nrun-name: PR\non:\n  pull_request:\n    types: [opened, reopened, labeled, synchronize]\njobs:\n  CI:\n    uses: ./.github/workflows/ci.yml\n\n  Auto-Merge:\n    permissions:\n      contents: write\n      pull-requests: write\n    runs-on: ubuntu-latest\n    needs: CI\n    outputs:\n      auto_release: ${{ steps.auto-merge.outputs.auto_release }}\n    steps:\n      - name: Check out repository code\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: Auto-merge\n        id: auto-merge\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        run: |\n          prnum=$(jq --raw-output '.pull_request.number' \"$GITHUB_EVENT_PATH\")\n          author=$(gh pr view \"$prnum\" --json 'author' --jq '.author.login')\n          prsha='${{ github.event.pull_request.head.sha }}'\n\n          git fetch --depth=1 origin master\n          git fetch --depth=10 origin bot || exit 0\n          echo \"AUTHOR: $author\"\n          echo \"PRSHA: $prsha\"\n          echo \"FETCH_HEAD: $(git rev-parse FETCH_HEAD)\"\n          if [ \"$author\" == \"app/github-actions\" ] && [ \"$prsha\" == \"$(git rev-parse FETCH_HEAD)\" ]; then\n            git checkout master\n            git merge origin/bot\n            git push\n            if git log -1 --pretty=\"format:\" --name-only | grep -q '^version.txt$'; then\n              echo \"auto_release=1\" >> \"$GITHUB_OUTPUT\"\n            fi\n          fi\n\n  Auto-Release:\n    permissions:\n      actions: write\n    runs-on: ubuntu-latest\n    needs: Auto-Merge\n    if: ${{ needs.Auto-Merge.outputs.auto_release }}\n    steps:\n      - name: Check out repository code\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: Auto-release\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        run: |\n          gh workflow run release.yml\n",
+            "byteSize": 1818
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "4055858f0a309a9b5ae66e4f118531bb941bd4e7",
+          "object": {
+            "text": "name: Release\nrun-name: Release\non:\n  workflow_dispatch:\njobs:\n  Build:\n    uses: ./.github/workflows/ci.yml\n  Make-Release:\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest\n    needs: Build\n    steps:\n      - name: Check out repository code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 1\n          submodules: recursive\n      - name: Get product version\n        run: |\n          echo \"prod_version=$(cat version.txt)\" >> $GITHUB_ENV\n      - name: Download Artifact\n        uses: actions/download-artifact@v4\n        with:\n          path: ${{ github.workspace }}/dist\n      - name: Reorganize files\n        run: |\n          mv dist/*/*.tar.gz dist/\n          rm -rf dist/*/\n      - name: Make a tag\n        run: |\n          git config --global user.name 'GitHub Actions'\n          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'\n          git tag -a '${{ env.prod_version }}' -m '${{ env.prod_version }}'\n          git push origin '${{ env.prod_version }}'\n      - name: Make a release\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        run: |\n          gh release create --title 'v${{ env.prod_version }}' --notes '' --verify-tag '${{ env.prod_version }}' dist/*.tar.gz\n",
+            "byteSize": 1267
+          }
+        },
+        {
+          "name": "update.yml",
+          "type": "blob",
+          "oid": "29446b2f907da9ea113723b78f8752b380ef6391",
+          "object": {
+            "text": "name: Update\nrun-name: Update\non:\n  workflow_dispatch:\n  schedule:\n    - cron: \"0 8,20 * * *\"\njobs:\n  Update-Dependencies:\n    permissions:\n      contents: write\n      pull-requests: write\n      issues: write\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out repository code\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: Update dependencies\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        run: |\n          git config user.name 'GitHub Actions'\n          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'\n          git pull\n          git branch -D bot 2>/dev/null || true\n          git checkout -b bot\n\n          has_updates=0\n\n          git submodule update --remote\n\n          if [ -n \"$(git diff libfastjson)\" ]; then\n            has_updates=1\n            commitid=$(cd libfastjson && git rev-parse --short HEAD)\n            git add libfastjson\n            git commit -m \"chore: Update submodule libfastjson to $commitid\"\n          fi\n\n          if [ -n \"$(git diff libpatchelf/patchelf)\" ]; then\n            has_updates=1\n            commitid=$(cd libpatchelf/patchelf && git rev-parse --short HEAD)\n            git add libpatchelf/patchelf\n            git commit -m \"chore: Update submodule patchelf to $commitid\"\n          fi\n\n          bump_msg=$(scripts/update-deps.py)\n\n          if [ -n \"$(git diff scripts/deps.sh)\" ]; then\n            has_updates=1\n            git add scripts/deps.sh version.txt\n            git commit -m \"chore: $bump_msg\"\n          fi\n\n          if [ \"$has_updates\" -ne 0 ]; then\n            echo \"has_updates=1\" >> $GITHUB_ENV\n            git push --force -u origin bot\n          fi\n      - name: Open PR\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        if: ${{ env.has_updates }}\n        run: |\n            pr_url=$(gh pr create --head bot --base master --title \"[BOT] Update dependencies\" --body \"Update dependencies\")\n            echo \"pr_url=$pr_url\" >> $GITHUB_ENV\n      - name: Lable PR\n        env:\n          GITHUB_TOKEN: ${{ secrets.pr_token }}\n        if: ${{ env.pr_url }}\n        run: |\n          gh pr edit '${{ env.pr_url }}' --add-label bot\n      - name: Create issue on failure\n        if: failure()\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        run: |\n          message=\"[BOT] Job ${{github.job}} is failling\"\n          owner=\"$(gh repo view --json 'owner' --jq '.owner.login')\"\n          len=$(gh issue list --json 'id' --jq length --state 'open' \\\n                --search \"$message\")\n          if [ \"$len\" = '0' ]; then\n              gh issue create --assignee \"${owner}\" \\\n                  --title \"$message\" \\\n                  --body \"$message\"\n          fi\n",
+            "byteSize": 2754
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

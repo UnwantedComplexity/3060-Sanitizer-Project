@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "R_kgDOU3opOA",
+    "nameWithOwner": "zgauthier2000/fsr4-shader-performance-overrides",
+    "url": "https://github.com/zgauthier2000/fsr4-shader-performance-overrides",
+    "stargazerCount": 361,
+    "pushedAt": "2026-11-12T00:39:16Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "5385417340b78aecc6f68819ed3480a2897b9617",
+        "tree": {
+          "oid": "81bfa28aaef22ce001c945926b480437e24047cf"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "358f6916d09f8f6f54d0809df4a99f81271e76ea"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "320cf994074bb77cd2422bba1264497cea148dd6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "9efa6fbc962836e243e20f7f23db062e2c077d28"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ee3977adf1df31c8d8df9e980a012c2ef5d34549"
+        },
+        {
+          "name": "dll",
+          "type": "tree",
+          "oid": "b1bcc49cea051b02fb871361cfab5b7a4da03ebe"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "22998dd435aafa12ac3b13d3020ef9994ef2fefa"
+        },
+        {
+          "name": "prebuilt-lossy",
+          "type": "tree",
+          "oid": "9761b877158e9fc15bdf8b26334f606724ce79f3"
+        },
+        {
+          "name": "prebuilt-lossy2",
+          "type": "tree",
+          "oid": "696121935f2b862d1bc622d9937b9cebc37aa843"
+        },
+        {
+          "name": "prebuilt",
+          "type": "tree",
+          "oid": "4d1de7f42f22b5067946ca302d94ac72ba1ed275"
+        },
+        {
+          "name": "research",
+          "type": "tree",
+          "oid": "6dee301bb9aaacce4dbfce2de44f97a326db8659"
+        },
+        {
+          "name": "results",
+          "type": "tree",
+          "oid": "0f5b915044c4c5350ad4c2cfa8d6d4ac0bbe254b"
+        },
+        {
+          "name": "timing-kit",
+          "type": "tree",
+          "oid": "a98d8d59f9df73072bd84828e0030aeaf299b573"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "394a588d272e357962963d737f466c8e4327b85c"
+        },
+        {
+          "name": "windows",
+          "type": "tree",
+          "oid": "2849792a63082c3f4166105f8b7ee2c6981ba6bc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compare-pages.yml",
+          "type": "blob",
+          "oid": "23db028f6eb2f1a7cd6920e2032d7bc2ea89b66c",
+          "object": {
+            "text": "# Publishes docs/compare (the upscaler slider page and its picture sets) to GitHub Pages, and nothing else from the repository.\n# Needs Settings -> Pages -> Source: \"GitHub Actions\". The page is then at https://<owner>.github.io/<repo>/?set=<name>.\nname: compare-pages\non:\n  push:\n    branches: [main]\n    paths: ['docs/compare/**', '.github/workflows/compare-pages.yml']\n  workflow_dispatch:\npermissions:\n  contents: read\n  pages: write\n  id-token: write\nconcurrency:\n  group: pages\n  cancel-in-progress: true\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/configure-pages@v5\n      - uses: actions/upload-pages-artifact@v3\n        with:\n          path: docs/compare\n      - id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 885
+          }
+        },
+        {
+          "name": "download-stats.yml",
+          "type": "blob",
+          "oid": "319d805d889a42e71f47ccc9896d153139b725ea",
+          "object": {
+            "text": "# Records the download counts of the release files once a day on the branch `download-stats` (see tools/download_stats.py).\nname: Download statistics\non:\n  schedule:\n    - cron: '17 5 * * *'\n  workflow_dispatch:\npermissions:\n  contents: write\nconcurrency: download-stats\njobs:\n  snapshot:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Get the data branch, or start it\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        run: |\n          url=\"https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git\"\n          if git ls-remote --exit-code --heads \"$url\" download-stats >/dev/null; then\n            git clone --quiet --depth 1 --branch download-stats \"$url\" \"$RUNNER_TEMP/stats\"\n          else\n            git init --quiet -b download-stats \"$RUNNER_TEMP/stats\"\n            git -C \"$RUNNER_TEMP/stats\" remote add origin \"$url\"\n          fi\n      - name: Record the counts\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        run: python3 tools/download_stats.py \"$RUNNER_TEMP/stats\"\n      - name: Commit\n        run: |\n          cd \"$RUNNER_TEMP/stats\"\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n          git add downloads.csv runs.csv summary.md downloads-light.svg downloads-dark.svg\n          git commit --quiet -m \"Download counts $(date -u +%F)\"\n          git push --quiet origin download-stats\n",
+            "byteSize": 1481
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTEzNjMwMjI=",
+    "nameWithOwner": "pwk4m1/TinyBIOS",
+    "url": "https://github.com/pwk4m1/TinyBIOS",
+    "stargazerCount": 317,
+    "pushedAt": "2026-08-04T16:44:09Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d70ecdd04ff3081eb4d7ee3d2cb905bf7c05f0c3",
+        "tree": {
+          "oid": "ec9f7b16adc6ee494735a86dc377b556abec9fb6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "1377554ebea6f98a2c748183bc5a96852af12ac2"
+        },
+        {
+          "name": ".ycm_extra_conf.py",
+          "type": "blob",
+          "oid": "0823905dbf5fbf8da80ecbc3d30e3fce12b39227"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "03c073f1267f4be252a9b710049e0f7dbe02d32c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "df3fb0b82cbdaf5d398d9568e7f3a25205a96fc5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c7c26b0abe3a137bb1a79591a798617d3f1aaeed"
+        },
+        {
+          "name": "bochsrc.txt",
+          "type": "blob",
+          "oid": "8443493c8efeb609d83ddd27e91e99d9a0bf2490"
+        },
+        {
+          "name": "compile_commands.json",
+          "type": "blob",
+          "oid": "28cfa930e4fc6cfc20df4cab0aaa18a918ae6eef"
+        },
+        {
+          "name": "dummy_disk.bin",
+          "type": "blob",
+          "oid": "f02fe6ac0b189ce471faa57c190c3084e0834798"
+        },
+        {
+          "name": "gdbinit",
+          "type": "blob",
+          "oid": "3f0d23e55ec66acce3043244d54da34ec4a3e30b"
+        },
+        {
+          "name": "linker.conf",
+          "type": "blob",
+          "oid": "fbe325f11c9a5ce1b7096ff2b9551d964bf59e46"
+        },
+        {
+          "name": "screenshot.png",
+          "type": "blob",
+          "oid": "a479f0da8dd6a998cc5a91422527904e5630930e"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "9b9a98c307648186311ca3300a59d73a990dd043"
+        },
+        {
+          "name": "test_bootloader.asm",
+          "type": "blob",
+          "oid": "4114ad1fb3a642d5938b018562a696e301725b9c"
+        },
+        {
+          "name": "test_disk",
+          "type": "blob",
+          "oid": "d02b52a0762e5611aeace04f0cea5d2940cc5e73"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(tinybios LANGUAGES C ASM VERSION 0.5)\n\nfind_program(dd NAMES dd HINTS /usr/bin /usr/local/bin /bin)\nfind_program(clang-19 NAMES clang clang-19 HINTS /usr/bin /usr/local/bin /bin)\n\nset(target_mainboard \"qemu\" CACHE STRING \"Currently we only support qemu for now\")\nset(target_cpu \"x86-64\" CACHE STRING \"We only support x86-64 cpus for now\")\nset(CC distcc clang)\n\n# These source files are used by _all_ versions of x86 bios of ours\n#\nadd_executable(tinybios \n    src/cpu/gdt.S\n    src/cpu/init.S\n\n    src/mm/slab.c\n    src/mm/malloc.c\n    src/mm/paging.c\n\n    src/interrupts/idt.c\n    src/interrupts/default_int_handler.S\n    src/interrupts/default_int_handler.c\n\n    src/romcall/romcall.c\n\n    src/stacks/ctx.c\n    src/stacks/ctx.S\n\n    src/c_entry.c\n    src/panic.c\n    src/post.c\n    src/console.c\n    src/reset.S\n)\n\n# Device drivers\nadd_subdirectory(src/drivers)\n\n# Helper stuff\nadd_subdirectory(src/stdlib)\n\n# These sources are mainboard dependant\n#\nadd_subdirectory(src/mainboards/${target_mainboard})\n\nadd_custom_command(\n    TARGET tinybios\n    POST_BUILD\n    COMMENT \"Building BIOS Image from ELF file\" \n    COMMAND objcopy -j .rom_text -j .data -j .text -j .reset -O binary tinybios.elf tinybios.bin\n)\n\nadd_custom_target(run\n    COMMAND qemu-system-x86_64 -bios tinybios.bin -m 1G #-device piix3-ide,id=ide -drive id=disk,file=${CMAKE_CURRENT_SOURCE_DIR}/test_disk,format=raw,if=none -device ide-hd,drive=disk,bus=ide.0\n    DEPENDS tinybios.bin\n    USES_TERMINAL\n)\n\nadd_custom_target(log-int\n    COMMAND qemu-system-x86_64 -bios tinybios.bin -d int -device piix3-ide,id=ide -drive id=disk,file=${CMAKE_CURRENT_SOURCE_DIR}/test_disk,format=raw,if=none -device ide-hd,drive=disk,bus=ide.0\n    DEPENDS tinybios.bin\n    USES_TERMINAL\n)\n\nadd_custom_target(log-asm\n    COMMAND qemu-system-x86_64 -bios tinybios.bin -d in_asm -device piix3-ide,id=ide -drive id=disk,file=${CMAKE_CURRENT_SOURCE_DIR}/test_disk,format=raw,if=none -device ide-hd,drive=disk,bus=ide.0\n    DEPENDS tinybios.bin\n    USES_TERMINAL\n)\n\nadd_custom_target(bochs\n    COMMAND bochs -f ../bochsrc.txt\n    DEPENDS tinybios.bin\n    USES_TERMINAL\n)\n\nadd_custom_target(debug\n    COMMAND qemu-system-x86_64 -S --daemonize -s -bios tinybios.bin -device piix3-ide,id=ide -drive id=disk,file=${CMAKE_CURRENT_SOURCE_DIR}/test_disk,format=raw,if=none -device ide-hd,drive=disk,bus=ide.0\n    COMMAND gdb -ix ${CMAKE_CURRENT_SOURCE_DIR}/gdbinit\n    DEPENDS tinybios.bin\n    USES_TERMINAL\n)\n\ntarget_include_directories(tinybios SYSTEM PUBLIC \n    \"src/include\"\n)\n\ntarget_compile_options(tinybios PUBLIC \n    -Wall -Wextra\n    -nostdlib\n    -ibuiltininc\n    -ffreestanding\n    -masm=intel\n    -fno-pic\n    -std=gnu2x\n    -D TARGET_MAINBOARD=${target_mainboard}\n    -march=${target_cpu}\n)\n\ntarget_link_options(tinybios PUBLIC \n    -nostdlib -no-pie -Wl,--script=${CMAKE_CURRENT_SOURCE_DIR}/linker.conf\n)\n\nset_target_properties(tinybios PROPERTIES OUTPUT_NAME tinybios.elf)\n\n\n",
+      "byteSize": 2974
+    }
+  }
+}

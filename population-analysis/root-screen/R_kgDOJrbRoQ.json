@@ -1,0 +1,150 @@
+{
+  "repository": {
+    "id": "R_kgDOJrbRoQ",
+    "nameWithOwner": "plv8/pljs",
+    "url": "https://github.com/plv8/pljs",
+    "stargazerCount": 227,
+    "pushedAt": "2026-10-19T20:48:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "5e48d4aab83b791d071f593fc769bbf7287c9d15",
+        "tree": {
+          "oid": "673be0d5ee860219f2b34450466f298d754e3968"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "2ce17d575fa5229cb841f736571a329ba739c6a1"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "e74fc4e6a43869d9112df5236ba337856bdeea9a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2cbf3c97c733795edd1cc9142f10d53d3db10433"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "84111165b2d1bc0662825001c13bbe45b6461ef5"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "c51fa6bfeae9677fe9ff8d09b6bacb1a9cbb41cc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f2c3458e73c398e34163dcff35d05efd175ad8d6"
+        },
+        {
+          "name": "META.json",
+          "type": "blob",
+          "oid": "ab66daa79f15c354707c93abac10dfcc1a721d6a"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "93f9b8e6c9359867ac458ee3690149ba0ad7a379"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "bc74d7d0b296973a1ad06ef0dcba0f736248667f"
+        },
+        {
+          "name": "cli",
+          "type": "tree",
+          "oid": "3d033f516755ef40bd5423c0dbfb1305eb6777ad"
+        },
+        {
+          "name": "deps",
+          "type": "tree",
+          "oid": "76bda0274f7cd2b51be369040310cca5b4e245a8"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "7cbb682afa694421d5cd1bf30b435283785c1baf"
+        },
+        {
+          "name": "expected",
+          "type": "tree",
+          "oid": "77ccd084e88328271282c8f9f6f13eb7f7d41b20"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "367ad93ab4d4c0e6fcf6556cdf6cdb53e21f4e0c"
+        },
+        {
+          "name": "pljs.control",
+          "type": "blob",
+          "oid": "3baa2028aba03f2dd4b499b9cf85a797e129e6f5"
+        },
+        {
+          "name": "pljs.sql",
+          "type": "blob",
+          "oid": "2668d9c6aa2bde33f8f520b6df927044527ad8ad"
+        },
+        {
+          "name": "sql",
+          "type": "tree",
+          "oid": "d15e66752c30c018230e5d9ca3823bf0477ac3a0"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "f045b99410e9a939233253cc750f768799294624"
+        },
+        {
+          "name": "upgrade",
+          "type": "tree",
+          "oid": "252fa9aa7f58f14b2bac5d8b29f09a486f65c879"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_and_test.yml",
+          "type": "blob",
+          "oid": "08b1f1818d203a3d782620ebde27a06cea3767e5",
+          "object": {
+            "text": "name: pljs Build and Test\non:\n  push:\n  pull_request:\njobs:\n  build-and-test:\n    strategy:\n      matrix:\n        os: [ubuntu-latest]\n        version: [REL_16_STABLE, REL_17_STABLE, REL_18_STABLE, REL_19_STABLE]\n    runs-on: ${{ matrix.os }}\n\n    steps:\n      - name: Test details\n        run: echo Build and test pljs on ${{ matrix.os }} with PostgreSQL ${{ matrix.version }} branch\n\n      - name: Checkout and build PostgreSQL code\n        run: |\n          sudo apt-get update -qq\n          sudo apt-get install -y build-essential libreadline-dev zlib1g-dev flex bison libxml2-dev libxslt-dev libssl-dev libxml2-utils xsltproc ccache pkg-config libc++-dev libc++abi-dev libglib2.0-dev libtinfo6 cmake libstdc++-12-dev\n          rm -rf postgres\n          git clone --branch ${{ matrix.version }} --single-branch --depth 1 https://github.com/postgres/postgres.git\n          pushd postgres\n          git branch\n          ./configure --prefix=$PWD/inst/  --enable-cassert --enable-debug --with-openssl\n          make -j4 install\n          cd contrib/ltree\n          make install\n\n      - name: Start Postgres\n        run: |\n          pushd postgres\n          cd inst/bin\n          ./initdb -D data\n          ./pg_ctl -D data -l logfile start\n          popd\n\n      - name: Checkout pljs extension code\n        uses: actions/checkout@v5\n        with:\n          path: pljs\n\n      - name: Build and test pljs extension\n        id: regression-tests\n        run: |\n          export PATH=\"${PWD}/postgres/inst/bin:$PATH\"\n          pushd pljs\n          make install\n          make installcheck\n          popd\n\n      - name: Print regression.diffs if regression tests failed\n        if: failure() && steps.regression-tests.outcome != 'success'\n        run: |\n          cat pljs/regression.diffs\n",
+            "byteSize": 1784
+          }
+        },
+        {
+          "name": "pgxn-release.yml",
+          "type": "blob",
+          "oid": "1c8787f4df98991182f7114dbeb7368bf2766ac4",
+          "object": {
+            "text": "name: \ud83d\ude80 Release on PGXN\non:\n  push:\n    # Release on semantic version tag.\n    tags: ['v[0-9]+.[0-9]+.[0-9]+']\njobs:\n  release:\n    name: Release on PGXN\n    runs-on: ubuntu-latest\n    container: pgxn/pgxn-tools\n    steps:\n    - name: Check out the repo\n      uses: actions/checkout@v4\n    - name: Bundle the Release\n      env: { GIT_ARCHIVE_CMD: archive-all }\n      run: pgxn-bundle\n    - name: Release on PGXN\n      env:\n        PGXN_USERNAME: ${{ secrets.PGXN_USERNAME }}\n        PGXN_PASSWORD: ${{ secrets.PGXN_PASSWORD }}\n      run: pgxn-release\n",
+            "byteSize": 554
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

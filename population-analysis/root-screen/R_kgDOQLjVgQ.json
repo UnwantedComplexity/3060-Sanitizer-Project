@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "R_kgDOQLjVgQ",
+    "nameWithOwner": "atomiczsec/Adrenaline",
+    "url": "https://github.com/atomiczsec/Adrenaline",
+    "stargazerCount": 321,
+    "pushedAt": "2026-10-17T19:23:42Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "c55f015c31065e2fd0bd7be9a85c9b0b687e0322",
+        "tree": {
+          "oid": "ffae96809d2bb806e8a1957e7955c583e627d5c2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bcb93cddd995801dbd356c5cfb80efbee90818f6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3c13a92084cbcc0f8e8cd32adaaafc3eed468fd3"
+        },
+        {
+          "name": "Assets",
+          "type": "tree",
+          "oid": "d6929b5e344766f4f7d026734346c28f9008a211"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "4fce280cdfc92a6dbe16ac0d75a530713f057736"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0eef8ab8f9d62d6777c2ee6d8b43203639b6102e"
+        },
+        {
+          "name": "collection",
+          "type": "tree",
+          "oid": "5642a40bdcc68706df233b988ea87295f5950c01"
+        },
+        {
+          "name": "community",
+          "type": "tree",
+          "oid": "ce6d8c2187eb08a6cb519c3bba796357485ea76a"
+        },
+        {
+          "name": "credential_access",
+          "type": "tree",
+          "oid": "1c554688186b78e3d94255156227114015f8cd85"
+        },
+        {
+          "name": "discovery",
+          "type": "tree",
+          "oid": "255394ea87281f1ba52671648283600b0f495857"
+        },
+        {
+          "name": "execution",
+          "type": "tree",
+          "oid": "26b9335324792800daa4848511c5656af9dce984"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "9578d21a6acaef3435b9367cb75a5bd12a0a8b33",
+          "object": {
+            "text": "name: Publish Adrenaline BOF Bundle\n\non:\n  push:\n    branches: [main]\n    paths:\n      - \"**/*.o\"\n      - \"**/README.md\"\n      - \".github/workflows/release.yml\"\n  workflow_dispatch:\n\nconcurrency:\n  group: adrenaline-bof-bundle-release\n  cancel-in-progress: false\n\njobs:\n  release:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Determine release metadata\n        id: release\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          SHORT_SHA=\"$(git rev-parse --short=7 \"${GITHUB_SHA}\")\"\n          COMMIT_EPOCH=\"$(git show -s --format=%ct \"${GITHUB_SHA}\")\"\n          RELEASE_STAMP=\"$(date -u --date=\"@${COMMIT_EPOCH}\" +'%Y-%m-%d-%H%M%S')\"\n          RELEASE_TAG=\"adrenaline-bof-bundle-${RELEASE_STAMP}-${SHORT_SHA}\"\n\n          echo \"tag=${RELEASE_TAG}\" >> \"${GITHUB_OUTPUT}\"\n          echo \"name=Adrenaline BOF Bundle ${RELEASE_STAMP} (${SHORT_SHA})\" >> \"${GITHUB_OUTPUT}\"\n\n      - name: Prepare complete BOF bundle\n        id: bundle\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          BUNDLE_ROOT=\"dist/adrenaline-bofs\"\n          ARCHIVE_BASE=\"adrenaline-bofs\"\n\n          mkdir -p \"${BUNDLE_ROOT}\"\n          git ls-files -z -- '*.o' > tracked_objects.bin\n\n          if [[ ! -s tracked_objects.bin ]]; then\n            echo \"No tracked BOF object files were found.\" >&2\n            exit 1\n          fi\n\n          OBJECT_COUNT=0\n\n          while IFS= read -r -d '' object_file; do\n            if [[ ! -f \"${object_file}\" ]]; then\n              echo \"Tracked object file is missing: ${object_file}\" >&2\n              exit 1\n            fi\n\n            install -D -m 0644 \"${object_file}\" \"${BUNDLE_ROOT}/${object_file}\"\n            ((OBJECT_COUNT += 1))\n\n            module_readme=\"$(dirname \"${object_file}\")/README.md\"\n            if [[ -f \"${module_readme}\" ]]; then\n              install -D -m 0644 \"${module_readme}\" \"${BUNDLE_ROOT}/${module_readme}\"\n            fi\n          done < tracked_objects.bin\n\n          install -m 0644 README.md \"${BUNDLE_ROOT}/README.md\"\n\n          (\n            cd \"${BUNDLE_ROOT}\"\n            find . -type f -name '*.o' -print0 \\\n              | sort -z \\\n              | xargs -0 sha256sum \\\n              > SHA256SUMS\n          )\n\n          MODULE_COUNT=\"$(find \"${BUNDLE_ROOT}\" -type f -name '*.o' -printf '%h\\n' | sort -u | wc -l | tr -d ' ')\"\n\n          {\n            echo \"# Adrenaline BOF Bundle\"\n            echo\n            echo \"Complete tracked BOF bundle from commit \\`${GITHUB_SHA}\\`.\"\n            echo\n            echo \"- BOF object files: ${OBJECT_COUNT}\"\n            echo \"- Module directories: ${MODULE_COUNT}\"\n            echo \"- Paths are preserved by category and module.\"\n            echo \"- Verify downloads with \\`SHA256SUMS\\` inside the archive.\"\n          } > \"${BUNDLE_ROOT}/BUNDLE_INFO.md\"\n\n          (\n            cd dist\n            tar -czf \"${ARCHIVE_BASE}.tar.gz\" \"adrenaline-bofs\"\n            zip -q -r \"${ARCHIVE_BASE}.zip\" \"adrenaline-bofs\"\n          )\n\n          (\n            cd dist\n            sha256sum \"${ARCHIVE_BASE}.tar.gz\" \"${ARCHIVE_BASE}.zip\" > SHA256SUMS\n          )\n\n          {\n            echo \"# Adrenaline BOF Bundle\"\n            echo\n            echo \"This release contains every tracked BOF object file in the repository at the tagged commit.\"\n            echo\n            echo \"- Commit: \\`${GITHUB_SHA}\\`\"\n            echo \"- Tag: \\`${{ steps.release.outputs.tag }}\\`\"\n            echo \"- BOF object files: ${OBJECT_COUNT}\"\n            echo \"- Module directories: ${MODULE_COUNT}\"\n            echo\n            echo \"Download either archive format. Both preserve the repository's category/module layout and include module READMEs plus per-object SHA256 checksums.\"\n          } > release-notes.md\n\n          echo \"object_count=${OBJECT_COUNT}\" >> \"${GITHUB_OUTPUT}\"\n          echo \"module_count=${MODULE_COUNT}\" >> \"${GITHUB_OUTPUT}\"\n\n      - name: Create bundle release\n        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2\n        with:\n          tag_name: ${{ steps.release.outputs.tag }}\n          name: ${{ steps.release.outputs.name }}\n          target_commitish: ${{ github.sha }}\n          body_path: release-notes.md\n          draft: false\n          prerelease: false\n          make_latest: true\n          overwrite_files: true\n          fail_on_unmatched_files: true\n          files: |\n            dist/adrenaline-bofs.tar.gz\n            dist/adrenaline-bofs.zip\n            dist/SHA256SUMS\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 4684
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

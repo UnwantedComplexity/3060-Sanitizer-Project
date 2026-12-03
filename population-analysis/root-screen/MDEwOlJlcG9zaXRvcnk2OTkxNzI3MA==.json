@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2OTkxNzI3MA==",
+    "nameWithOwner": "cyanreg/cyanrip",
+    "url": "https://github.com/cyanreg/cyanrip",
+    "stargazerCount": 430,
+    "pushedAt": "2026-10-26T04:40:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-2.1"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "648b1dddd265cfd2bb69483a826eb5a5c7e7079e",
+        "tree": {
+          "oid": "13c1866425d9b7392473966f7ed2812340fc37ac"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9525fde64f71b53aee54db23c47836a768d4b507"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ffc813bd97cb0a41ed96a8772211cbf48ef0d1aa"
+        },
+        {
+          "name": "Changelog.md",
+          "type": "blob",
+          "oid": "cc2a72e27f6f72ec9a678f8754180d979e66cc95"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "d55f6088e5e96fe5933ad3ac1025f32c9055d01f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fe37c1c85ca0f545ad652703cb9a531027e664a2"
+        },
+        {
+          "name": "com.github.cyanreg.cyanrip.metainfo.xml",
+          "type": "blob",
+          "oid": "945589f00c2c8ebc48259814197944231cb6add0"
+        },
+        {
+          "name": "com.github.cyanreg.cyanrip.yaml",
+          "type": "blob",
+          "oid": "dececeef9054efa306901d11f85b09b6c5b2520b"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "0b983cc91b98ce06e1ed9446b9860170c8ce2f7c"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "6c77565fab591ca864ee1c22a6046cd30031db90"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "9a975490d2cf76f16f7bb317035cb01aa6617f0d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "7718385143bf7eac2100570e9601c9b8cd8f209e",
+          "object": {
+            "text": "name: CI\n\non:\n  pull_request:\n    branches:\n      - master\n  push:\n    branches:\n      - master\n      - workflow\n  release:\n    types:\n      - released\n      - prereleased\n  workflow_dispatch:\n\njobs:\n  linux:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y meson ninja-build pkg-config ffmpeg \\\n            libavcodec-dev libavformat-dev libavfilter-dev libavutil-dev \\\n            libswresample-dev libcdio-dev libcdio-cdda-dev libcdio-paranoia-dev \\\n            libmusicbrainz5-dev libcurl4-openssl-dev libqrencode-dev \\\n            libchromaprint-dev\n\n      - name: Build\n        run: |\n          meson setup build\n          ninja -C build\n\n      - name: Test\n        run: meson test -C build --print-errorlogs\n\n      # UBSan only prints by default, and the rip tests keep cyanrip's\n      # output only when it fails\n      - name: Test with sanitizers\n        env:\n          ASAN_OPTIONS: detect_leaks=0\n          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1\n        run: |\n          meson setup build-san -Db_sanitize=address,undefined -Db_lundef=false\n          ninja -C build-san\n          meson test -C build-san --print-errorlogs\n\n  macos:\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install dependencies\n        run: |\n          brew install meson ninja pkg-config nasm ffmpeg libcdio-paranoia libmusicbrainz curl qrencode chromaprint\n\n      - name: Build\n        run: |\n          export PKG_CONFIG_PATH=\"$(brew --prefix curl)/lib/pkgconfig:$PKG_CONFIG_PATH\"\n          meson setup build\n          ninja -C build\n\n      - name: Test\n        run: |\n          export PKG_CONFIG_PATH=\"$(brew --prefix curl)/lib/pkgconfig:$PKG_CONFIG_PATH\"\n          meson test -C build --print-errorlogs\n\n  linux-static:\n    if: github.event_name == 'release'\n    runs-on: ubuntu-latest\n    container: alpine:3.22\n    permissions:\n      contents: write\n    steps:\n      - name: Install dependencies\n        run: |\n          apk add bash build-base meson ninja pkgconf cmake nasm autoconf automake libtool \\\n            git curl xz xz-dev xz-static bzip2 tar zlib-dev zlib-static bzip2-dev bzip2-static \\\n            openssl-dev openssl-libs-static libxml2-dev libxml2-static linux-headers\n\n      - uses: actions/checkout@v4\n\n      - name: Build\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n          .github/static-build.sh\n          cp cyanrip cyanrip-linux-amd64\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: cyanrip-linux-amd64\n          path: cyanrip-linux-amd64\n\n      - name: Upload the release asset\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          apk add github-cli\n          gh release upload \"${{ github.event.release.tag_name }}\" cyanrip-linux-amd64 --clobber\n\n  macos-dmg:\n    if: github.event_name == 'release'\n    runs-on: macos-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install dependencies\n        run: brew install meson ninja pkg-config cmake nasm autoconf automake libtool\n\n      - name: Build\n        run: .github/static-build.sh\n\n      - name: Create the disk image\n        run: |\n          mkdir dmg\n          cp cyanrip README.md LICENSE.md dmg/\n          codesign --force --sign - dmg/cyanrip\n          hdiutil create -volname cyanrip -srcfolder dmg -ov -format UDZO \\\n            cyanrip-macos-arm64.dmg\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: cyanrip-macos-arm64\n          path: cyanrip-macos-arm64.dmg\n\n      - name: Upload the release asset\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: gh release upload \"${{ github.event.release.tag_name }}\" cyanrip-macos-arm64.dmg --clobber\n\n  mingw:\n    runs-on: windows-latest\n    env:\n      MSYSTEM: MINGW64\n    defaults:\n       run:\n          shell: msys2 {0}\n    steps:\n      - uses: actions/checkout@v4\n      - uses: msys2/setup-msys2@v2\n        with:\n          install: git base-devel zip autoconf automake libtool mingw-w64-x86_64-toolchain mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-cmake mingw-w64-x86_64-nasm mingw-w64-x86_64-libcdio-paranoia mingw-w64-x86_64-opus mingw-w64-x86_64-lame mingw-w64-x86_64-libvorbis mingw-w64-x86_64-libxml2 mingw-w64-x86_64-nghttp2\n          update: true\n\n      - name: Build\n        run: |\n          .github/mingw-build.sh\n          zip cyanrip cyanrip.exe\n\n      - name: \"Upload artifact\"\n        if: github.ref == 'refs/heads/master' || github.event_name == 'release'\n        uses: actions/upload-artifact@v4\n        with:\n          name: cyanrip-${{ matrix.runs-on }}\n          path: cyanrip.exe\n\n      - name: Get Release\n        id: get_release\n        if: github.ref == 'refs/heads/master' || github.event_name == 'release'\n        shell: bash\n        run: |\n          echo \"::set-output name=upload_url_release::$(curl -sL https://api.github.com/repos/${{ github.repository }}/releases/tags/$(cut -d/ -f3 <<< ${{ github.ref }}) | jq -r .\"upload_url\")\"\n          echo \"::set-output name=upload_url_nightly::$(curl -sL https://api.github.com/repos/${{ github.repository }}/releases/tags/nightly | jq -r .\"upload_url\")\"\n          echo \"::set-output name=nightly_id::$(curl -sL https://api.github.com/repos/${{ github.repository }}/releases/tags/nightly | jq -r .\"id\")\"\n\n      - name: Upload a Release Asset\n        if: steps.get_release.conclusion == 'success' && steps.get_release.outputs.upload_url_release != 'null'\n        uses: actions/upload-release-asset@v1.0.2\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ steps.get_release.outputs.upload_url_release }}\n          asset_path: ./cyanrip.exe\n          asset_name: cyanrip-win64.exe\n          asset_content_type: application/vnd.microsoft.portable-executable\n\n      - name: Upload versioned Nightly asset\n        if: steps.get_release.conclusion == 'success' && steps.get_release.outputs.upload_url_release == 'null' && steps.get_release.outputs.upload_url_nightly != 'null'\n        uses: WebFreak001/deploy-nightly@v1.1.0\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ steps.get_release.outputs.upload_url_nightly }}\n          release_id: ${{ steps.get_release.outputs.nightly_id }}\n          asset_path: ./cyanrip.exe\n          asset_name: cyanrip-win64-$$.exe\n          asset_content_type: application/vnd.microsoft.portable-executable\n          max_releases: 4\n\n      - name: Delete existing nightly latest\n        id: del_nightly_release\n        if: steps.get_release.conclusion == 'success' && steps.get_release.outputs.upload_url_release == 'null' && steps.get_release.outputs.upload_url_nightly != 'null'\n        uses: mknejp/delete-release-assets@v1\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          tag: nightly\n          assets: cyanrip-win64-latest.exe\n          fail-if-no-assets: false\n\n      - name: Upload latest Nightly Asset\n        if: steps.del_nightly_release.conclusion == 'success' && steps.get_release.outputs.upload_url_nightly != 'null'\n        uses: actions/upload-release-asset@v1.0.2\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ steps.get_release.outputs.upload_url_nightly }}\n          asset_path: ./cyanrip.exe\n          asset_name: cyanrip-win64-latest.exe\n          asset_content_type: application/vnd.microsoft.portable-executable\n",
+            "byteSize": 7713
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

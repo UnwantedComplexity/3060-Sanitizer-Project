@@ -1,0 +1,94 @@
+{
+  "repository": {
+    "id": "R_kgDOGjJNlg",
+    "nameWithOwner": "sekigon-gonnoc/Pico-PIO-USB",
+    "url": "https://github.com/sekigon-gonnoc/Pico-PIO-USB",
+    "stargazerCount": 1777,
+    "pushedAt": "2026-10-23T13:18:09Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b186e36bea0f3bcc2ee94ca1fa81e7f71281443a",
+        "tree": {
+          "oid": "088d35bc3687acd68f44a297052196fba70247ef"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "33177c718136543fca3cdfb66a862ccb273ff49b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "726d680ec518b43dac4489d64892ad7e04529505"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "7ad66c9227341fbd47c93ddf9c03ceffcefb036c"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "8521369d8d146a3b4ae406decd8394a4fea1206f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "780f9c4f61de56537eb55479ba35200a2405c885"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d3db40339b3c19dd422fef89c36af27fccfbba05"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "08e01ba1e993773597dcb62cc7de21b95712738f"
+        },
+        {
+          "name": "library.properties",
+          "type": "blob",
+          "oid": "1f377a3f57baf7233d8eed4eed6ae035af585068"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "5166e3b1c1d2d3653d774967e8a63fa55b694c3d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "9754aeafe56f6699d31ba4b1ab605618f26a4a55",
+          "object": {
+            "text": "name: Build\r\n\r\non:\r\n  pull_request:\r\n  push:\r\n  release:\r\n    types:\r\n      - created\r\n\r\nenv:\r\n  PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk\r\n\r\njobs:\r\n  build:\r\n    strategy:\r\n      fail-fast: false\r\n      matrix:\r\n        board:\r\n          - 'pico'\r\n          - 'pico2'\r\n        sdk_version:\r\n          - '2.1.0'\r\n          - '2.0.0'\r\n          - '1.5.1'\r\n        exclude:\r\n          # pico2 is supported from sdk 2.0.0\r\n          - sdk_version: '1.5.1'\r\n            board: 'pico2'\r\n    runs-on: ubuntu-latest\r\n    steps:\r\n    - name: Install ARM GCC\r\n      uses: carlosperate/arm-none-eabi-gcc-action@v1\r\n      with:\r\n        release: '12.3.Rel1'\r\n\r\n    - name: Checkout\r\n      uses: actions/checkout@v4\r\n\r\n    - name: Checkout pico-sdk\r\n      uses: actions/checkout@v4\r\n      with:\r\n        repository: raspberrypi/pico-sdk\r\n        ref: ${{ matrix.sdk_version }}\r\n        path: pico-sdk\r\n\r\n    - name: Checkout TinyUSB\r\n      run: |\r\n        # checkout tinyusb in pico-sdk and switch to master branch\r\n        git -C $PICO_SDK_PATH submodule update --init\r\n        git -C $PICO_SDK_PATH/lib/tinyusb fetch\r\n        git -C $PICO_SDK_PATH/lib/tinyusb checkout master\r\n\r\n    - name: Build\r\n      run: |\r\n        mkdir -p examples/build\r\n        cd examples/build\r\n        cmake -DPICO_BOARD=${{ matrix.board }} ..\r\n        make\r\n\r\n    - uses: actions/upload-artifact@v4\r\n      with:\r\n        name: example_binaries-${{ matrix.board }}-sdk-${{ matrix.sdk_version }}\r\n        path: |\r\n          examples/build/usb_device/usb_device.uf2\r\n          examples/build/usb_device/usb_device.hex\r\n          examples/build/host_hid_to_device_cdc/host_hid_to_device_cdc.uf2\r\n          examples/build/host_hid_to_device_cdc/host_hid_to_device_cdc.hex\r\n\r\n  build-arduino:\r\n    strategy:\r\n      fail-fast: false\r\n      matrix:\r\n        board:\r\n          - 'rpipico'\r\n          - 'rpipico2'\r\n\r\n    runs-on: ubuntu-latest\r\n    steps:\r\n      - name: Checkout\r\n        uses: actions/checkout@v4\r\n\r\n      - name: Install Arduino CLI\r\n        run: |\r\n          # make all our directories we need for files and libraries\r\n          mkdir $HOME/.arduino15\r\n          mkdir $HOME/.arduino15/packages\r\n          mkdir $HOME/Arduino\r\n          mkdir $HOME/Arduino/libraries\r\n          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh\r\n          echo $GITHUB_WORKSPACE/bin >> $GITHUB_PATH\r\n\r\n      - name: Install BSP and Libraries\r\n        env:\r\n          BSP_URL: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json\r\n        run: |\r\n          arduino-cli config init\r\n          arduino-cli core update-index\r\n          arduino-cli core update-index --additional-urls $BSP_URL\r\n          arduino-cli core install rp2040:rp2040 --additional-urls $BSP_URL\r\n          arduino-cli lib install \"Adafruit TinyUSB Library\"\r\n          # symlink our to libraries folder\r\n          ln -s $GITHUB_WORKSPACE $HOME/Arduino/libraries/\r\n          # Library summary\r\n          arduino-cli lib list\r\n\r\n      - name: Build\r\n        run: arduino-cli compile --fqbn rp2040:rp2040:${{ matrix.board }}:usbstack=tinyusb examples/arduino/device_info",
+            "byteSize": 3188
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "set(lib_name pico_pio_usb)\nadd_library(${lib_name} INTERFACE)\n\nset(dir ${CMAKE_CURRENT_LIST_DIR}/src)\n\npico_generate_pio_header(${lib_name} ${dir}/usb_tx.pio)\npico_generate_pio_header(${lib_name} ${dir}/usb_rx.pio)\n\ntarget_sources(${lib_name} INTERFACE\n    ${dir}/pio_usb.c\n    ${dir}/pio_usb_device.c\n    ${dir}/pio_usb_host.c\n    ${dir}/usb_crc.c\n)\n\ntarget_link_libraries(${lib_name} INTERFACE\n    pico_stdlib\n    pico_multicore\n    hardware_pio\n    hardware_dma\n)\n\ntarget_include_directories(${lib_name} INTERFACE ${dir})\n\n# enable all warnings\ntarget_compile_options(${lib_name} INTERFACE -Wall -Wextra)\n",
+      "byteSize": 608
+    }
+  }
+}

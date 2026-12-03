@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "R_kgDOUqxlvg",
+    "nameWithOwner": "diabl0w/DFRoot",
+    "url": "https://github.com/diabl0w/DFRoot",
+    "stargazerCount": 864,
+    "pushedAt": "2026-11-06T07:34:23Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "7a6513a69ce4c1a90b68d857c26347bf166ffe10",
+        "tree": {
+          "oid": "4eea0ab11b80f0f5b837c05bf4865a1cc43a84ce"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c07851e46a3e35bb209f80254d0beeb50a148e38"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e09ea513af5f4bb468df6fc1bc5f10e3ac872ed2"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "cd07829192a6b5335dfdc93dd1461c76f4a4b30a"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "26d6eff084f9bd238d0a7a17b418f639fd9c4059"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4198915ac4c029127842fa7328889d5070b075fa"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "8842d96d33ff48ecae80d030559920f950f73641"
+        },
+        {
+          "name": "build.gradle.kts",
+          "type": "blob",
+          "oid": "f928a84390b953ebfda7816eae78d728b7d5a6fe"
+        },
+        {
+          "name": "gradle.properties",
+          "type": "blob",
+          "oid": "5bac8ac504623a676070370da81ec518639e4829"
+        },
+        {
+          "name": "gradle",
+          "type": "tree",
+          "oid": "7cbef5eb8056b6e682783b6053ee5219644a5ccd"
+        },
+        {
+          "name": "gradlew",
+          "type": "blob",
+          "oid": "249efbb032ce46a80c687c0723eb172e85f6a136"
+        },
+        {
+          "name": "gradlew.bat",
+          "type": "blob",
+          "oid": "8508ef684d4e1f8473dcbbfdacf52a131beaee0e"
+        },
+        {
+          "name": "lkm",
+          "type": "tree",
+          "oid": "43e3f4b170582f79406e318dcb4dd88b6e457c9e"
+        },
+        {
+          "name": "settings.gradle.kts",
+          "type": "blob",
+          "oid": "a85d91ff2d2226498a5f2e3c686d0582ed7e7863"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "ff043bdbe13bddd79d68c694cf3aad9ec3eae10b",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches: [master, main]\n    tags: ['v*']\n  pull_request:\n    branches: [master, main]\n  workflow_dispatch:\n\njobs:\n  build-lkms:\n    name: LKMs / ${{ matrix.kmi }}\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        kmi:\n          - android12-5.10\n          - android13-5.10\n          - android13-5.15\n          - android14-5.15\n          - android14-6.1\n          - android15-6.6\n          - android16-6.12\n          - android17-6.18\n    container:\n      image: ghcr.io/ylarod/ddk-min:${{ matrix.kmi }}-20260828\n      options: --privileged\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Build dfroot.ko\n        run: |\n          cd lkm\n          make -j$(nproc)\n          llvm-objcopy --strip-unneeded \\\n            -R .comment -R .note.gnu.build-id -R .note.gnu.property \\\n            -R .note.Linux -R .note.GNU-stack \\\n            -R .BTF -R .BTF.base -R .llvm_addrsig \\\n            -R .hyp.text -R .hyp.bss -R .hyp.rodata -R .hyp.event_ids \\\n            -R .hyp.patchable_function_entries -R .hyp.data dfroot.ko\n          mkdir -p $GITHUB_WORKSPACE/out\n          cp dfroot.ko $GITHUB_WORKSPACE/out/dfroot-${{ matrix.kmi }}.ko\n          make clean\n\n      - name: Upload dfroot.ko\n        uses: actions/upload-artifact@v7\n        with:\n          name: df-lkm-${{ matrix.kmi }}\n          path: out/dfroot-${{ matrix.kmi }}.ko\n\n  build-dfroot:\n    needs: build-lkms\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Validate signing config\n        if: github.event_name != 'pull_request'\n        run: |\n          if [ \"${{ secrets.KEYSTORE }}\" = \"\" ]; then\n            echo \"::error::Signing secrets not configured. KEYSTORE secret is required for release builds.\"\n            exit 1\n          fi\n\n      - name: Create signing.properties\n        if: github.event_name != 'pull_request'\n        run: |\n          echo KEYSTORE_FILE=../keystore.jks > signing.properties\n          echo KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }} >> signing.properties\n          echo KEY_ALIAS=${{ secrets.KEY_ALIAS }} >> signing.properties\n          echo KEY_PASSWORD=${{ secrets.KEY_PASSWORD }} >> signing.properties\n          echo ${{ secrets.KEYSTORE }} | base64 --decode > keystore.jks\n\n      - name: Download DF LKMs\n        uses: actions/download-artifact@v7\n        with:\n          pattern: df-lkm-*\n          merge-multiple: true\n          path: app/src/main/jni/ko/\n\n      - uses: actions/setup-java@v6\n        with:\n          distribution: temurin\n          java-version: 21\n\n      - uses: gradle/actions/setup-gradle@v6\n\n      - name: Build DFRoot APK\n        run: |\n          if [ \"${{ github.event_name }}\" = \"pull_request\" ]; then\n            ./gradlew :app:assembleDebug\n          else\n            ./gradlew :app:assembleRelease\n          fi\n\n      - name: Upload DFRoot APK\n        uses: actions/upload-artifact@v7\n        with:\n          name: DFRoot\n          path: |\n            app/build/outputs/apk/release/DFRoot_*.apk\n            app/build/outputs/apk/debug/DFRoot_*.apk\n\n      - name: Create GitHub Release\n        if: startsWith(github.ref, 'refs/tags/')\n        uses: softprops/action-gh-release@v1\n        with:\n          files: app/build/outputs/apk/release/DFRoot_*.apk\n",
+            "byteSize": 3276
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

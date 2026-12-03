@@ -1,0 +1,140 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3MzA0Nzk4",
+    "nameWithOwner": "chadwickbureau/chadwick",
+    "url": "https://github.com/chadwickbureau/chadwick",
+    "stargazerCount": 111,
+    "pushedAt": "2026-10-27T05:25:53Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b0002b6a0c98f800f899635f5de17ebfcc976333",
+        "tree": {
+          "oid": "c62e73eabdaf974ebb7eda11f5e2bd8c9d8ec220"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "57dd1c4a776d3ef61d540321ad1696c25a3f74e9"
+        },
+        {
+          "name": ".clang-tidy",
+          "type": "blob",
+          "oid": "905c66fdc4b6c68002e1b745727a67e07357bcbb"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5fe5fcdda918eee6ca93a6f11bbddbea00a98bc2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b62dd2e440c4862193a8639b63f4086058eeabf6"
+        },
+        {
+          "name": ".pre-commit-config.yaml",
+          "type": "blob",
+          "oid": "111e54a46316c68a33084c4a7442ff4623bd5002"
+        },
+        {
+          "name": ".readthedocs.yaml",
+          "type": "blob",
+          "oid": "37199a208b70105a58c7924d3e3064941ed5125b"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "82a68d2351c5591b31e4f12dea8923a345b3e82c"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "e90dfed1a31ed1c0c22befce22c6f37f9cf5f2bb"
+        },
+        {
+          "name": "ChangeLog.md",
+          "type": "blob",
+          "oid": "e01fb778e48003a47339e15e4b3505a64731b240"
+        },
+        {
+          "name": "INSTALL",
+          "type": "blob",
+          "oid": "e8fa5e0482e91d5d8bb390a5ac16019f3cea5325"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "9d571f31c8f5ee65b756378e9773a9848bd9d439"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "72369fc014f26dfe57c2b2afbe740085445a4094"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "c99889c585550e2b2ab87f1682708437a425b593"
+        },
+        {
+          "name": "contrib",
+          "type": "tree",
+          "oid": "e09277e2219a6d26655b2ede98cea20a2079a5a5"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "ec53a121f95e069262084e034d4d9dd61fb165a3"
+        },
+        {
+          "name": "ltconfig",
+          "type": "blob",
+          "oid": "506f252816ede307b7430ff2e90dd2aa4d669979"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "ef87e6feeb4ba781996939755fb9a6ae22423027"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "clang-tidy.yml",
+          "type": "blob",
+          "oid": "845454bc1af852ecec3d3fc68f8704c6a4628335",
+          "object": {
+            "text": "name: clang-tidy\n\non:\n  push:\n\npermissions:\n  contents: read\n\njobs:\n  clang-tidy:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Check out source\n        uses: actions/checkout@v7\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install --yes autoconf automake bear clang-tidy libtool\n\n      - name: Generate build system\n        run: autoreconf --install\n\n      - name: Generate compilation database\n        run: |\n          mkdir build\n          cd build\n          ../configure CC=clang\n          bear -- make --jobs=2\n\n      - name: Run clang-tidy\n        run: |\n          run-clang-tidy \\\n            -p build \\\n            -header-filter=\"$GITHUB_WORKSPACE/src/.*\" \\\n            -warnings-as-errors='*' \\\n            \"$GITHUB_WORKSPACE/src/.*\\.c$\"\n",
+            "byteSize": 814
+          }
+        },
+        {
+          "name": "tools.yml",
+          "type": "blob",
+          "oid": "bc54c648101fc5361b2303f6a4fad750c208f966",
+          "object": {
+            "text": "name: Build executables\n\non:\n  push:\n  pull_request:\n\njobs:\n  linux:\n    runs-on: ubuntu-latest\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n    steps:\n      - uses: actions/checkout@v7\n      - name: Install dependencies\n        run: sudo apt-get install -y automake autoconf libtool\n      - name: Configure build with autotools\n        run: |\n          libtoolize\n          aclocal\n          automake --add-missing\n          autoconf\n          ./configure\n      - name: Make source tarball\n        run: make dist\n      - name: Build from source tarball\n        run: |\n          tar zxvf chadwick*.tar.gz\n          rm chadwick*.tar.gz\n          cd chadwick-*\n          ./configure\n          make\n\n  macos:\n    runs-on: macos-latest\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n    env:\n      HOMEBREW_NO_AUTO_UPDATE: 1\n    steps:\n      - uses: actions/checkout@v7\n      - name: Install dependencies\n        run: brew install automake autoconf libtool\n      - name: Configure build with autotools\n        run: |\n          glibtoolize\n          aclocal\n          automake --add-missing\n          autoconf\n          ./configure\n      - name: Build tools\n        run: make\n\n  windows:\n    runs-on: windows-latest\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n      - uses: actions/checkout@v7\n      - uses: msys2/setup-msys2@v2\n        with:\n          install: mingw-w64-x86_64-toolchain make automake autoconf libtool\n      - name: Configure build with autotools\n        run: |\n          libtoolize\n          aclocal\n          automake --add-missing\n          autoconf\n          ./configure\n      - name: Build tools\n        run: |\n          make\n          make install\n          cp /mingw64/bin/cw*.exe .\n      - name: Store built Windows binaries\n        uses: actions/upload-artifact@v7\n        with:\n          name: artifact-msw\n          path: cw*.exe\n",
+            "byteSize": 2205
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

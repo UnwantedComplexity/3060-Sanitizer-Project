@@ -1,0 +1,108 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDk3NTQxNzE=",
+    "nameWithOwner": "deltabeard/Peanut-GB",
+    "url": "https://github.com/deltabeard/Peanut-GB",
+    "stargazerCount": 544,
+    "pushedAt": "2026-09-21T13:10:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d0bcca771c83a2638c93a9ae61f3d51f226dc905",
+        "tree": {
+          "oid": "ab908f89b99d0d4bd2a3ff2ffa193e453bfefc5e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".astylerc",
+          "type": "blob",
+          "oid": "c6dd115f06282ded1fd52973a4a34114c2e14b6c"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "60d7d981f72cd17ee54992135841f002beb48fd5"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "52ba689087f7549d91ff3a4b8afc0842d21f75c6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "56888ffd256d5a0de7482160ea96259b71871853"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "3fc81bc22e5f82b069f53f2285dfbde5b2087501"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e75be471160518b355deb2b8785b2a2abc725050"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "3f2ff5d5b5efe6f0581275aa113931a1aba2ef85"
+        },
+        {
+          "name": "peanut_gb.h",
+          "type": "blob",
+          "oid": "a4ab182391b68389bfa9f04d2e714baa37d8f960"
+        },
+        {
+          "name": "screencaps",
+          "type": "tree",
+          "oid": "42926b6709d5a2f50c8f7c56f1480bc78d26bff9"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "840bff197ef6ed58eb57566630ff537b9b39a0d8"
+        },
+        {
+          "name": "version.all",
+          "type": "blob",
+          "oid": "201d51502cffc5c675d3e57bd571f9eb734f430a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "peanut-sdl.yml",
+          "type": "blob",
+          "oid": "82469b92f008cda8085cc32bd4033f0299cae431",
+          "object": {
+            "text": "name: build\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n    branches-ignore:\n      - '**pages**'\n\nenv:\n  CPM_SOURCE_CACHE: ${{ github.workspace }}/cpm-cache\n\njobs:\n  build:\n    name: ${{ matrix.os }}-${{ matrix.build_type }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-latest\n            build_type: RelWithDebInfo\n            generator: \"Ninja\"\n            nice-arch: \"x86_64\"\n            nice-name: \"Ubuntu-Linux\"\n          \n          - os: macos-latest\n            build_type: RelWithDebInfo\n            generator: \"Ninja\"\n            nice-arch: \"arm64\"\n            nice-name: \"macOS\"\n            \n          - os: windows-2022\n            build_type: RelWithDebInfo\n            generator: \"Visual Studio 17 2022\"\n            arch: x64\n            additional-cmake-args: -T v143 -A x64\n            nice-arch: \"x86_64\"\n            nice-name: \"Windows7\"\n\n          - os: windows-2022\n            build_type: RelWithDebInfo\n            generator: \"Visual Studio 17 2022\"\n            arch: x86\n            additional-cmake-args: -T v142 -A Win32\n            nice-arch: \"i386\"\n            nice-name: \"Windows7\"\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          \n      - name: Initialise MSVC environment\n        if: \"contains(matrix.os, 'windows')\"\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: ${{ matrix.arch }}\n\n      - uses: lukka/get-cmake@latest\n\n      - run: mkdir ${{ env.CPM_SOURCE_CACHE }}\n\n      - name: Cache multiple paths\n        uses: actions/cache@v4\n        with:\n          path: |\n            ${{ env.CPM_SOURCE_CACHE }}\n            ${{ github.workspace }}/build/_deps\n            ${{ github.workspace }}/build/**/cmake_pch.*\n          key: ${{ matrix.os }}-${{ hashFiles('examples/sdl2/CMakeLists.txt','.github/workflows/peanut-sdl.yml') }}\n\n      - name: Build\n        run: |\n          cmake -S ./examples/sdl2/ -B ${{github.workspace}}/build -G \"${{matrix.generator}}\" -DCMAKE_BUILD_TYPE=${{matrix.build_type}} -DLIBRARY_DISCOVER_METHOD=CPM ${{matrix.additional-cmake-args}}\n          cmake --build build --config ${{matrix.build_type}}\n          \n      - name: Tar output on Unix systems\n        if: \"contains(matrix.os, 'windows') == false\"\n        run: |\n          cd ${{github.workspace}}/build\n          tar cf peanut-sdl.tar peanut-sdl*\n\n      - name: Get Short SHA\n        id: vars\n        shell: bash\n        run: echo \"sha_short=$(git rev-parse --short HEAD)\" >> $GITHUB_OUTPUT\n\n      - name: Upload output\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.nice-name }}-${{ matrix.nice-arch }}-${{ matrix.build_type }}-${{ steps.vars.outputs.sha_short }}\n          path: |\n            ${{ github.workspace }}/build/peanut-sdl.tar\n            ${{ github.workspace }}/build/**/peanut-sdl.exe\n            ${{ github.workspace }}/build/**/peanut-sdl.pdb\n\n",
+            "byteSize": 2967
+          }
+        },
+        {
+          "name": "tests.yml",
+          "type": "blob",
+          "oid": "1ab38a5661e474d5502f75c95e25366bba4d1bb3",
+          "object": {
+            "text": "name: tests\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches-ignore:\n      - '**pages**'\n\njobs:\n  run-tests:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Build tests\n        run: make -C test\n      - name: Run tests\n        id: run_tests\n        run: |\n          set +e\n          ./test/test > test_output.txt 2>&1\n          echo \"exit_code=$?\" >> \"$GITHUB_OUTPUT\"\n          echo 'output<<EOF' >> \"$GITHUB_OUTPUT\"\n          cat test_output.txt >> \"$GITHUB_OUTPUT\"\n          echo 'EOF' >> \"$GITHUB_OUTPUT\"\n      - name: Comment on failure\n        if: github.event_name == 'pull_request' && steps.run_tests.outputs.exit_code != '0'\n        uses: actions/github-script@v7\n        with:\n          github-token: ${{ github.token }}\n          script: |\n            const body = `Tests failed:\\n\\`\\`\\`\\n${{ steps.run_tests.outputs.output }}\\n\\`\\`\\``;\n            github.rest.issues.createComment({\n              issue_number: context.issue.number,\n              owner: context.repo.owner,\n              repo: context.repo.repo,\n              body\n            });\n            core.setFailed('Tests failed');",
+            "byteSize": 1158
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

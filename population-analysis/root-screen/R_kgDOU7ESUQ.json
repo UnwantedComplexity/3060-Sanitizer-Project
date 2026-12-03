@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "R_kgDOU7ESUQ",
+    "nameWithOwner": "charlesvestal/fm1-x0x",
+    "url": "https://github.com/charlesvestal/fm1-x0x",
+    "stargazerCount": 230,
+    "pushedAt": "2026-11-11T16:58:24Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "512c0daaf25f82c5b70e9eceee195864e7da378c",
+        "tree": {
+          "oid": "81ce0deeea4de645f22016adc4d6edabd993bc7f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "99c88484fbfd875a1a1e3df7b68a288c8eaa7967"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0b8b3c1adf48b4acbd3e52e4ee1bdefa6a407f1e"
+        },
+        {
+          "name": "BUILDING.md",
+          "type": "blob",
+          "oid": "0406e2f97c0c58d1e156c3602ea16c3a98cccb65"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "LICENSING.md",
+          "type": "blob",
+          "oid": "68721720cb846bc714b2bdb97c2f2b1eca006bd1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7d9c5d068df86cb1ed0978cba75a55a1ac615824"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "4deac262b13c2088ba5cbc4c230ced32af36a415"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "dda5a5d802cd3e9a9d780e415b3cdded84a903bf"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "a8b9b7a0f019a1ad5f993ffaf6e302455583eeb9"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "4e9fc7a776ca4e7367ae9be6daa59e800bdef33c"
+        },
+        {
+          "name": "host",
+          "type": "tree",
+          "oid": "8bdfc4fd00a9b8d6bb9519e3ae096d6d2d3b0199"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "8f0253988bd145dfa5dcd0e3e63eca98a35e3014"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "14556bdc1d3b0538c2bdc8c2740df474f66b0143"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "94444e0228acdec01bf8db64d5468213dc56fdf3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "484b4527c58c88fed60b7527fd37d8a3c987098d",
+          "object": {
+            "text": "# SPDX-License-Identifier: GPL-3.0-only\n# Copyright (C) 2026 Kerem Kilic (Ellic Studio)\n# Shared-builder integration follows keremimo/melodee commit 4f5fb6d.\nname: Build and attest firmware\n\non:\n  push:\n    tags: ['v[0-9]*']\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: x0x-release-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  prepare:\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n      - name: Prepare a draft without replacing a public release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GH_REPO: ${{ github.repository }}\n        run: |\n          set -euo pipefail\n          if [[ \"$GITHUB_REF\" != refs/tags/* ]]; then exit 0; fi\n          version=${GITHUB_REF_NAME#v}\n          # Match the version syntax accepted by tools/build.py.\n          [[ \"$version\" =~ ^[0-9]{1,2}\\.[0-9]{1,2}(\\.[0-9]{1,2})?(-[A-Za-z0-9]+)?$ ]]\n          flags=(--prerelease=false)\n          if [[ \"$version\" == *-* ]]; then flags=(--prerelease --latest=false); fi\n          if draft=$(gh release view \"$GITHUB_REF_NAME\" --json isDraft --jq .isDraft); then\n            [[ \"$draft\" == true ]] || { echo 'Refusing to rebuild a public release'; exit 1; }\n          else\n            gh release create \"$GITHUB_REF_NAME\" --verify-tag --draft \\\n              --title \"X0X $version\" --generate-notes \"${flags[@]}\"\n          fi\n\n  firmware:\n    needs: prepare\n    # The Firmware Hub recognises attestations from this reviewed builder tag.\n    uses: zvenson/fm1-build/.github/workflows/build.yml@v1\n    permissions:\n      contents: write\n      id-token: write\n      attestations: write\n    with:\n      sdk: true\n      tests-block: true\n      build: |\n        set -euo pipefail\n        export X0X_JOBS=2\n        # the fonts' tabular figures (tools/gen_font.py, OpenType tnum): Pillow's raqm, which loads the system's FriBiDi\n        sudo apt-get install -y -qq libfribidi0\n        python3 -c \"from PIL import features; assert features.check('raqm'), 'Pillow without raqm'\"\n        test \"$(git -C \"$AC79_SDK\" rev-parse HEAD)\" = d179b4484759423312073f5fbb232501aa491047\n        mkdir -p build/release-assets\n        if [[ \"$GITHUB_REF\" == refs/tags/* ]]; then\n          version=${GITHUB_REF_NAME#v}\n          ./build.sh --release \"$version\"\n          cp \"build/x0x-$version.fwsc\" build/x0x.fwsc\n          cp \"build/x0x-$version.fwsc\" build/release-assets/\n          cp build/x0x.bin \"build/release-assets/x0x-$version-app.bin\"\n        else\n          ./build.sh\n          cp build/x0x.fwsc build/release-assets/\n          cp build/x0x.bin build/release-assets/x0x-app.bin\n        fi\n      test: |\n        set -euo pipefail\n        # The engine comparison tests need the original sources. Pin them so a\n        # later upstream change cannot silently change a release's test inputs.\n        # fetch_ref DIR COMMIT REPO...: the commit pins the content; it comes from the first repository\n        # that still serves it.\n        fetch_ref() {\n          local name=\"$1\" dir=\"build/refs/$1\" sha=\"$2\" repo\n          shift 2\n          git init -q \"$dir\"\n          for repo in \"$@\"; do\n            if GIT_TERMINAL_PROMPT=0 git -C \"$dir\" fetch -q --depth 1 \"https://github.com/$repo.git\" \"$sha\"; then\n              git -C \"$dir\" checkout -q --detach FETCH_HEAD\n              test \"$(git -C \"$dir\" rev-parse HEAD)\" = \"$sha\"\n              echo \"$name: $sha from $repo\"\n              return 0\n            fi\n          done\n          echo \"$name: $sha not found in: $*\"\n          return 1\n        }\n        # Use the versions before the er99/sc808 filenames changed: the X0X\n        # comparison harnesses include those original headers and source files.\n        # athousanddetails/schwung-9W9 and -8W8 were re-created with a new history\n        # on 2026-10-27, without these commits: kept as X0X's references in\n        # charlesvestal/schwung-9W9 (branch x0x-reference) and charlesvestal/schwung-8W8.\n        fetch_ref schwung-9W9 10cbe5c1e1c9e65b0818bb34644ab1a13092082c charlesvestal/schwung-9W9\n        fetch_ref schwung-8W8 94aa2716d4c2e5851fc7c5dbb4c17adfd133c997 charlesvestal/schwung-8W8\n        fetch_ref schwung-303 7680578cdecd91e512cfddb9c9eb07b287fb64f4 charlesvestal/schwung-303\n        fetch_ref schwung-tb3po f49d81d05d1e29ae37728a08e30f193892be3bc9 charlesvestal/schwung-tb3po\n        export NINEW9_DIR=\"$PWD/build/refs/schwung-9W9\"\n        export EIGHTW8_DIR=\"$PWD/build/refs/schwung-8W8\"\n        export SCHWUNG303=\"$PWD/build/refs/schwung-303\"\n        export TB3PO_REF=\"$PWD/build/refs/schwung-tb3po/src/dsp/tb3po.c\"\n        test -f \"$TB3PO_REF\"\n        sh tests/run_tests.sh\n      packages: build/release-assets/*\n\n  verify:\n    needs: firmware\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n      attestations: read\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          name: packages\n          path: build/attested\n      - name: Verify checksums and signed source provenance\n        working-directory: build/attested\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          set -euo pipefail\n          sha256sum --check SHA256SUMS\n          for package in build/release-assets/*.fwsc build/release-assets/*-app.bin; do\n            gh attestation verify \"$package\" --repo \"$GITHUB_REPOSITORY\" \\\n              --signer-workflow zvenson/fm1-build/.github/workflows/build.yml \\\n              --source-ref \"$GITHUB_REF\" --source-digest \"$GITHUB_SHA\"\n          done\n      - name: Publish the verified draft\n        if: startsWith(github.ref, 'refs/tags/')\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GH_REPO: ${{ github.repository }}\n        run: gh release edit \"$GITHUB_REF_NAME\" --draft=false\n",
+            "byteSize": 5737
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

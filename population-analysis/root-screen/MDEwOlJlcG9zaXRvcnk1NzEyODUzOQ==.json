@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1NzEyODUzOQ==",
+    "nameWithOwner": "aarond10/https_dns_proxy",
+    "url": "https://github.com/aarond10/https_dns_proxy",
+    "stargazerCount": 920,
+    "pushedAt": "2026-10-19T10:31:42Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e83e0b6118f06ac5a42ae162a9acba71d6b5c5cb",
+        "tree": {
+          "oid": "6a41edcc3e7cb4988ace4007017a5b3015b2078d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f1cdaefb86a7ef0c7169590b0003c005df48c240"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "300d808b3fc600cd87e7da26918d7504efeea3f6"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "f1e6bb2c7b4dc7389505fa086aa03c3f466948ae"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e00be195d96839b7193432ee786013aeb13c7476"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "312a45c24e3cefd01d538b8c98fc154f674bd545"
+        },
+        {
+          "name": "development_build_with_http3.sh",
+          "type": "blob",
+          "oid": "475c02f9546732aa30e1db1d631508fd5c6d139a"
+        },
+        {
+          "name": "https_dns_proxy.service.in",
+          "type": "blob",
+          "oid": "bec77533c597d0264674907327843c0c19dc248e"
+        },
+        {
+          "name": "munin",
+          "type": "tree",
+          "oid": "5f5ae810525524c7e3282d4804afbc5a4758105d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "c305e5e990bffcabd736e4a10e25f1c952369ae7"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "5a6410463a0dbf123b6205c2314ad50c8f1428ee"
+        },
+        {
+          "name": "vscode_development_setup.md",
+          "type": "blob",
+          "oid": "2a8b8ba444c0084180f8322082f2e00a3f3081bc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cmake.yml",
+          "type": "blob",
+          "oid": "d5c438621ac41ee6ce918d4cb73c57bc0bb97cb0",
+          "object": {
+            "text": "name: CMake\n\non: [push, pull_request]\n\njobs:\n  build:\n    # The CMake configure and build commands are platform agnostic and should work equally\n    # well on Windows or Mac.  You can convert this to a matrix build if you need\n    # cross-platform coverage.\n    # See: https://docs.github.com/en/free-pro-team@latest/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix\n    runs-on: ubuntu-26.04\n\n    strategy:\n      fail-fast: false\n      matrix:\n        compiler: [gcc-15, clang-22]\n\n    steps:\n    - uses: actions/checkout@main\n\n    - name: Update APT\n      run: sudo apt-get update\n\n    - name: Setup Dependencies\n      run: sudo apt-get install cmake libc-ares-dev libcurl4-openssl-dev libev-dev libsystemd-dev build-essential clang-tidy dnsutils python3-pip python3-venv valgrind ${{ matrix.compiler }}\n\n    - name: Setup Python Virtual Environment\n      run: python3 -m venv ${{github.workspace}}/venv\n\n    - name: Setup Robot Framework\n      run: ${{github.workspace}}/venv/bin/pip3 install robotframework\n\n    - name: Configure CMake\n      env:\n        CC: ${{ matrix.compiler }}\n      run: cmake -D CMAKE_BUILD_TYPE=Debug -D BUILD_TESTING=ON -D PYTHON3_EXE=${{github.workspace}}/venv/bin/python3 -B ${{github.workspace}}/\n\n    - name: Build\n      env:\n        CC: ${{ matrix.compiler }}\n      # Build your program with the given configuration\n      run: make -C ${{github.workspace}}/\n\n    - name: Test\n      run: make -C ${{github.workspace}}/ test ARGS=\"--verbose\"\n\n    - name: Test Linux interface binding\n      run: sudo env HDP_RUN_PRIVILEGED_TEST=1 ctest --test-dir \"${{github.workspace}}\" -R '^outbound_interface_linux$' --output-on-failure --no-tests=error\n\n    - uses: actions/upload-artifact@v7\n      if: ${{ success() || failure() }}\n      with:\n        name: robot-logs-${{ matrix.compiler }}\n        path: |\n          ${{github.workspace}}/tests/robot/*.html\n          ${{github.workspace}}/tests/robot/valgrind-*.log\n",
+            "byteSize": 1965
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(HttpsDnsProxy C)\n\ninclude(CheckIncludeFile)\n\n# FUNCTIONS\n\n# source: https://stackoverflow.com/a/27990434\nfunction(define_file_basename_for_sources targetname)\n  get_target_property(source_files \"${targetname}\" SOURCES)\n  foreach(sourcefile ${source_files})\n    get_filename_component(basename \"${sourcefile}\" NAME)\n    set_property(\n      SOURCE \"${sourcefile}\" APPEND\n      PROPERTY COMPILE_DEFINITIONS \"__FILENAME__=\\\"${basename}\\\"\")\n  endforeach()\nendfunction()\n\n# CONFIG\n\nif(NOT CMAKE_BUILD_TYPE)\n  set(CMAKE_BUILD_TYPE \"Release\")\n  message(STATUS \"Setting build type to '${CMAKE_BUILD_TYPE}' as none was specified.\")\nendif()\n\nif (NOT CMAKE_INSTALL_BINDIR)\n  set(CMAKE_INSTALL_BINDIR bin)\nendif()\n\nstring(APPEND CMAKE_C_FLAGS \" -Wall -Wextra -Wpedantic -Wstrict-aliasing -Wformat=2 -Wunused -Wno-variadic-macros\")\nstring(APPEND CMAKE_C_FLAGS \" -Wnull-dereference -Wshadow -Wconversion -Wsign-conversion -Wfloat-conversion -Wundef\")\nstring(APPEND CMAKE_C_FLAGS \" -Wimplicit-fallthrough -Wstrict-overflow=2 -Wredundant-decls -Wdouble-promotion\")\nstring(APPEND CMAKE_C_FLAGS \" -fstack-protector-strong -D_FORTIFY_SOURCE=3 -fPIE\")\n\nset(CMAKE_C_FLAGS_DEBUG \"-gdwarf-4 -DDEBUG\")\nset(CMAKE_C_FLAGS_RELEASE \"-O2\")\n\nset(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} -fPIE\")\nif (NOT APPLE)  # ld64 doesn't support -z; PIE binaries are the macOS default anyway\nset(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} -Wl,-z,relro,-z,now\")\nendif()\n\nif (CMAKE_C_COMPILER_ID MATCHES GNU)\nstring(APPEND CMAKE_C_FLAGS \" -Warray-bounds=2 -Wduplicated-cond -Wduplicated-branches -Wrestrict\")\nendif()\nif (CMAKE_C_COMPILER_ID MATCHES Clang)\nstring(APPEND CMAKE_C_FLAGS \" -Wno-format-nonliteral -Wno-double-promotion\")\nendif()\nif (((CMAKE_C_COMPILER_ID MATCHES GNU   AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL  9) AND\n     (CMAKE_C_COMPILER_ID MATCHES GNU   AND CMAKE_C_COMPILER_VERSION VERSION_LESS          14)) OR\n    ( CMAKE_C_COMPILER_ID MATCHES Clang AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 10))\nstring(APPEND CMAKE_C_FLAGS \" -Wno-gnu-zero-variadic-macro-arguments -Wno-gnu-folding-constant\")\nendif()\n\nset(SERVICE_EXTRA_OPTIONS \"\")\nset(SERVICE_TYPE \"simple\")\n\n# VERSION\n# It is possible to define external default value like: cmake -DSW_VERSION=1.2-custom\n\nfind_package(Git)\nif(Git_FOUND)\n  execute_process(\n    COMMAND \"${GIT_EXECUTABLE}\" show --date=format:%Y.%m.%d --format=%ad-%h --no-patch\n    WORKING_DIRECTORY \"${CMAKE_SOURCE_DIR}\"\n    OUTPUT_VARIABLE GIT_VERSION\n    OUTPUT_STRIP_TRAILING_WHITESPACE)\n\n  if(GIT_VERSION)\n    set(SW_VERSION \"${GIT_VERSION}\")\n  else()\n    message(WARNING \"Could not find out version from git command!\")\n  endif()\n\n  # May not update version in some cases (example: git commit --amend)\n  set_property(GLOBAL APPEND\n    PROPERTY CMAKE_CONFIGURE_DEPENDS\n    \"${CMAKE_SOURCE_DIR}/.git/index\")\nelse()\n  message(WARNING \"Could not find git command!\")\nendif()\n\nif(NOT SW_VERSION)\n  message(WARNING \"Version unset, using hardcoded!\")\nendif()\n\n# LIBRARY DEPENDENCIES\n\n# Add Homebrew paths for macOS\nif(APPLE)\n  list(APPEND CMAKE_PREFIX_PATH \"/opt/homebrew\")\n  link_directories(\"/opt/homebrew/lib\")\nendif()\n\nfind_path(LIBCARES_INCLUDE_DIR ares.h)\nfind_path(LIBEV_INCLUDE_DIR ev.h)\n\nif(CUSTOM_LIBCURL_INSTALL_PATH)\n  message(STATUS \"Using custom libcurl from: ${CUSTOM_LIBCURL_INSTALL_PATH}\")\n  set(LIBCURL_INCLUDE_DIR \"${CUSTOM_LIBCURL_INSTALL_PATH}/include\")\n  link_directories(BEFORE \"${CUSTOM_LIBCURL_INSTALL_PATH}/lib\")\nelse()\n  message(STATUS \"Using system libcurl\")\n  find_path(LIBCURL_INCLUDE_DIR curl/curl.h)\nendif()\n\ninclude_directories(\n  ${LIBCARES_INCLUDE_DIR} ${LIBCURL_INCLUDE_DIR}\n  ${LIBEV_INCLUDE_DIR} src)\n\ncheck_include_file(\"systemd/sd-daemon.h\" HAVE_SD_DAEMON_H)\n\nif(HAVE_SD_DAEMON_H)\n  message(STATUS \"Using libsystemd\")\n  add_definitions(-DHAS_LIBSYSTEMD=1)\n  set(LIBS ${LIBS} systemd)\n  set(SERVICE_TYPE \"notify\")\nendif()\n\n# CLANG TIDY\n\noption(USE_CLANG_TIDY \"Use clang-tidy during compilation\" ON)\n\nif(USE_CLANG_TIDY)\n  find_program(\n    CLANG_TIDY_EXE\n    NAMES \"clang-tidy\"\n    DOC \"Path to clang-tidy executable\"\n    )\n  if(NOT CLANG_TIDY_EXE)\n    message(STATUS \"clang-tidy not found.\")\n  else()\n    message(STATUS \"clang-tidy found: ${CLANG_TIDY_EXE}\")\n    # Opt in to the check modules relevant to portable C instead of \"*\": the\n    # wildcard also enables domain-specific modules (altera-* for FPGA/OpenCL\n    # kernels, llvmlibc-*, android-*, ...) whose fixits have previously written\n    # inappropriate attributes into this codebase via -fix (see altera-struct-\n    # pack-align: extended alignment is UB on calloc'd structs, and packing\n    # misaligns embedded sockaddr_storage/libev watchers).\n    set(CLANG_TIDY_CHECKS \"-checks=-*,bugprone-*,cert-*,clang-analyzer-*,concurrency-*,\")\n    string(APPEND CLANG_TIDY_CHECKS \"misc-*,performance-*,portability-*,readability-*,\")\n    string(APPEND CLANG_TIDY_CHECKS \"-readability-identifier-length,-concurrency-mt-unsafe,\")\n    string(APPEND CLANG_TIDY_CHECKS \"-bugprone-easily-swappable-parameters,-*magic-numbers,\")\n    string(APPEND CLANG_TIDY_CHECKS \"-readability-function-cognitive-complexity,-misc-include-cleaner,\")\n    string(APPEND CLANG_TIDY_CHECKS \"-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,\")\n    string(APPEND CLANG_TIDY_CHECKS \"-*function-size,-clang-diagnostic-*variadic-macro-arguments*\")\n    set(DO_CLANG_TIDY \"${CLANG_TIDY_EXE}\" \"${CLANG_TIDY_CHECKS}\")\n  endif()\nelse()\n  message(STATUS \"Not using clang-tidy.\")\nendif()\n\n# BUILD\n\n# The main binary\nset(TARGET_NAME \"https_dns_proxy\")\naux_source_directory(src SRC_LIST)\nset(SRC_LIST ${SRC_LIST})\nadd_executable(${TARGET_NAME} ${SRC_LIST})\nset(LIBS ${LIBS} cares curl ev resolv)\ntarget_link_libraries(${TARGET_NAME} ${LIBS})\nset_property(TARGET ${TARGET_NAME} PROPERTY C_STANDARD 11)\n\ndefine_file_basename_for_sources(\"https_dns_proxy\")\n\n\nif(SW_VERSION)\n  set_source_files_properties(\n    src/main.c\n    PROPERTIES COMPILE_FLAGS \"-DSW_VERSION='\\\"${SW_VERSION}\\\"'\")\nendif()\n\nif(CLANG_TIDY_EXE)\n  set_target_properties(\n    ${TARGET_NAME} PROPERTIES\n    C_CLANG_TIDY \"${DO_CLANG_TIDY}\"\n  )\nendif()\n\n# INSTALL\n\ninstall(TARGETS ${TARGET_NAME} DESTINATION ${CMAKE_INSTALL_BINDIR})\n\nif(IS_DIRECTORY \"/etc/munin/plugins\" AND\n   IS_DIRECTORY \"/etc/munin/plugin-conf.d\")\n  set(SERVICE_EXTRA_OPTIONS \"-s 300\")\n  install(PROGRAMS munin/${TARGET_NAME}.plugin\n          DESTINATION /etc/munin/plugins/\n          RENAME ${TARGET_NAME})\n  install(FILES munin/${TARGET_NAME}.config\n          DESTINATION /etc/munin/plugin-conf.d/\n          RENAME ${TARGET_NAME})\nendif()\n\nconfigure_file(${TARGET_NAME}.service.in ${TARGET_NAME}.service)\n\ninstall(FILES ${CMAKE_BINARY_DIR}/${TARGET_NAME}.service\n        DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/systemd/system/)\n\n# TESTING\n\noption(BUILD_TESTING \"Build tests\" OFF)\ninclude(CTest)\nif(BUILD_TESTING)\n  add_executable(dns_poller_watchers_test\n    tests/unit/test_dns_poller.c\n    src/logging.c\n    src/outbound_interface.c\n    src/ring_buffer.c)\n  set_property(SOURCE tests/unit/test_dns_poller.c APPEND\n    PROPERTY COMPILE_DEFINITIONS __FILENAME__=\"dns_poller_test\")\n  target_link_libraries(dns_poller_watchers_test cares ev)\n  set_property(TARGET dns_poller_watchers_test PROPERTY C_STANDARD 11)\n  add_test(NAME dns_poller_watchers COMMAND dns_poller_watchers_test)\n  set_tests_properties(dns_poller_watchers PROPERTIES LABELS unit)\n\n  add_executable(dns_truncate_test\n    tests/unit/test_dns_truncate.c\n    src/dns_truncate.c\n    src/logging.c\n    src/ring_buffer.c)\n  set_property(SOURCE tests/unit/test_dns_truncate.c APPEND\n    PROPERTY COMPILE_DEFINITIONS __FILENAME__=\"dns_truncate_test\")\n  target_link_libraries(dns_truncate_test cares ev)\n  set_property(TARGET dns_truncate_test PROPERTY C_STANDARD 11)\n  add_test(NAME dns_truncate COMMAND dns_truncate_test)\n  set_tests_properties(dns_truncate PROPERTIES LABELS unit)\n\n  add_executable(resolver_update_test\n    tests/unit/test_resolver_update.c\n    src/logging.c\n    src/ring_buffer.c)\n  set_property(SOURCE tests/unit/test_resolver_update.c APPEND\n    PROPERTY COMPILE_DEFINITIONS __FILENAME__=\"resolver_update_test\")\n  target_link_libraries(resolver_update_test curl ev)\n  set_property(TARGET resolver_update_test PROPERTY C_STANDARD 11)\n  add_test(NAME resolver_update COMMAND resolver_update_test)\n  set_tests_properties(resolver_update PROPERTIES LABELS unit)\n\n  add_executable(dns_listener_tcp_test\n    tests/unit/test_dns_listener_tcp.c\n    src/logging.c\n    src/ring_buffer.c)\n  set_property(SOURCE tests/unit/test_dns_listener_tcp.c APPEND\n    PROPERTY COMPILE_DEFINITIONS __FILENAME__=\"dns_listener_tcp_test\")\n  target_link_libraries(dns_listener_tcp_test ev)\n  set_property(TARGET dns_listener_tcp_test PROPERTY C_STANDARD 11)\n  add_test(NAME dns_listener_tcp COMMAND dns_listener_tcp_test)\n  set_tests_properties(dns_listener_tcp PROPERTIES LABELS unit TIMEOUT 20)\n\n  add_executable(https_client_limits_test\n    tests/unit/test_https_client_limits.c\n    src/logging.c\n    src/outbound_interface.c\n    src/ring_buffer.c\n    src/stat.c)\n  set_property(SOURCE tests/unit/test_https_client_limits.c APPEND\n    PROPERTY COMPILE_DEFINITIONS __FILENAME__=\"https_client_limits_test\")\n  target_link_libraries(https_client_limits_test curl ev m)\n  set_property(TARGET https_client_limits_test PROPERTY C_STANDARD 11)\n  add_test(NAME https_client_limits COMMAND https_client_limits_test)\n  set_tests_properties(https_client_limits PROPERTIES LABELS unit)\n\n  add_executable(doh_proxy_resolver_test\n    tests/unit/test_doh_proxy_resolver.c\n    src/logging.c\n    src/ring_buffer.c)\n  set_property(SOURCE tests/unit/test_doh_proxy_resolver.c APPEND\n    PROPERTY COMPILE_DEFINITIONS __FILENAME__=\"doh_proxy_resolver_test\")\n  target_link_libraries(doh_proxy_resolver_test curl ev)\n  set_property(TARGET doh_proxy_resolver_test PROPERTY C_STANDARD 11)\n  add_test(NAME doh_proxy_resolver COMMAND doh_proxy_resolver_test)\n  set_tests_properties(doh_proxy_resolver PROPERTIES LABELS unit)\n\n  add_executable(outbound_interface_test\n    tests/unit/test_outbound_interface.c)\n  set_property(SOURCE tests/unit/test_outbound_interface.c APPEND\n    PROPERTY COMPILE_DEFINITIONS __FILENAME__=\"outbound_interface_test\")\n  set_property(TARGET outbound_interface_test PROPERTY C_STANDARD 11)\n  add_test(NAME outbound_interface COMMAND outbound_interface_test)\n  set_tests_properties(outbound_interface PROPERTIES LABELS unit)\n\n  add_executable(options_test\n    tests/unit/test_options.c)\n  set_property(SOURCE tests/unit/test_options.c APPEND\n    PROPERTY COMPILE_DEFINITIONS __FILENAME__=\"options_test\")\n  set_property(TARGET options_test PROPERTY C_STANDARD 11)\n  add_test(NAME options COMMAND options_test)\n  set_tests_properties(options PROPERTIES LABELS unit)\n\n  if(CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n    add_executable(outbound_interface_linux_test\n      tests/linux/test_outbound_interface_linux.c\n      src/outbound_interface.c)\n    target_include_directories(outbound_interface_linux_test PRIVATE tests/unit)\n    set_property(SOURCE tests/linux/test_outbound_interface_linux.c APPEND\n      PROPERTY COMPILE_DEFINITIONS __FILENAME__=\"outbound_interface_linux_test\")\n    set_property(TARGET outbound_interface_linux_test PROPERTY C_STANDARD 11)\n    add_test(NAME outbound_interface_linux COMMAND outbound_interface_linux_test)\n    set_tests_properties(outbound_interface_linux PROPERTIES\n      SKIP_RETURN_CODE 77\n      LABELS linux-privileged)\n  endif()\n\n  find_program(VALGRIND_EXE NAMES valgrind)\n  if(VALGRIND_EXE)\n    add_test(NAME dns_truncate_valgrind\n      COMMAND ${VALGRIND_EXE}\n        --error-exitcode=1\n        --leak-check=full\n        --show-leak-kinds=definite,indirect\n        $<TARGET_FILE:dns_truncate_test>)\n    set_tests_properties(dns_truncate_valgrind PROPERTIES LABELS memcheck)\n  endif()\n\n  find_program(\n    PYTHON3_EXE\n    NAMES \"python3\"\n    DOC \"Path to python3 executable\"\n    )\n  if(NOT PYTHON3_EXE)\n    message(STATUS \"python3 not found, robot testing not possible\")\n  else()\n    message(STATUS \"python3 found: ${PYTHON3_EXE}\")\n\n    find_program(OPENSSL_EXE NAMES openssl)\n    if(OPENSSL_EXE)\n      add_test(NAME tcp_lifecycle\n        COMMAND ${PYTHON3_EXE} ${CMAKE_SOURCE_DIR}/tests/integration/test_tcp_lifecycle.py\n          --binary $<TARGET_FILE:https_dns_proxy> --openssl ${OPENSSL_EXE})\n      set_tests_properties(tcp_lifecycle PROPERTIES LABELS integration TIMEOUT 90)\n      if(VALGRIND_EXE)\n        add_test(NAME tcp_lifecycle_valgrind\n          COMMAND ${PYTHON3_EXE} ${CMAKE_SOURCE_DIR}/tests/integration/test_tcp_lifecycle.py\n            --binary $<TARGET_FILE:https_dns_proxy> --openssl ${OPENSSL_EXE}\n            --valgrind ${VALGRIND_EXE})\n        set_tests_properties(tcp_lifecycle_valgrind PROPERTIES LABELS memcheck TIMEOUT 120)\n      endif()\n    endif()\n\n    # Robot framework tests\n    add_test(NAME robot COMMAND ${PYTHON3_EXE} -m robot.run functional_tests.robot\n             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/robot)\n  endif()\nendif()\n\n# Clean target (removes entire build directory)\nadd_custom_target(distclean\n  COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}\n  COMMENT \"Removing build directory\"\n)\n",
+      "byteSize": 13219
+    }
+  }
+}

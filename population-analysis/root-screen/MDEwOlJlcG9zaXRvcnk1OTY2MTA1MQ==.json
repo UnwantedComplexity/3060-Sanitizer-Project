@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1OTY2MTA1MQ==",
+    "nameWithOwner": "mirage/ocaml-solo5",
+    "url": "https://github.com/mirage/ocaml-solo5",
+    "stargazerCount": 113,
+    "pushedAt": "2026-10-28T09:04:51Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b8e8a1fb30447899a5d92fb8807f54238a9d7cd4",
+        "tree": {
+          "oid": "9ca273132afe877e48190d8848c6daeff54abd39"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b77b6ae8a625b673e3c340e3bf9f4074659c932f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4216f050729614fd5737bd3b4c14541e1de52432"
+        },
+        {
+          "name": "CHANGES.md",
+          "type": "blob",
+          "oid": "e4e9b31b4b9a1c580e1f08585c11f1931831bd7a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d45d80a819d48a0d0383afb00f2e4108be9c31f1"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "cb6dfd44aaace4d353ecbff242f1f8309daaa92e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ef7d3a387b52a468814278d3e54b5c2138802856"
+        },
+        {
+          "name": "RELEASE.md",
+          "type": "blob",
+          "oid": "55286d2d79afec99f5bfb27933b1dbd4bc5d480c"
+        },
+        {
+          "name": "configure.sh",
+          "type": "blob",
+          "oid": "f9dfd870872e55094f79ec8664098d47a602a24d"
+        },
+        {
+          "name": "dune-project",
+          "type": "blob",
+          "oid": "d2e62ea3f5ec274d4550f711ebf95a1f1c9f42e9"
+        },
+        {
+          "name": "example",
+          "type": "tree",
+          "oid": "74d819cbedf3cfe427e52f31cb44fa6153ed2f6e"
+        },
+        {
+          "name": "gen_dot_install.sh",
+          "type": "blob",
+          "oid": "9ea3ce8b94bf30113b4ee64ab0eef71b10499866"
+        },
+        {
+          "name": "gen_solo5_conf.sh",
+          "type": "blob",
+          "oid": "82c8d6f4f39bbbab9419c2090a5e6aa80eb5a128"
+        },
+        {
+          "name": "gen_toolchain_tool.sh",
+          "type": "blob",
+          "oid": "e711ad30645daefb7aabe4fe3b4f5ee4d9400553"
+        },
+        {
+          "name": "nolibc",
+          "type": "tree",
+          "oid": "9267fd46dd710db03990fb69364ee69500c90ec9"
+        },
+        {
+          "name": "ocaml-solo5-cross-aarch64.opam",
+          "type": "blob",
+          "oid": "55ad18eeeb9c2203d002968d0a87aa268bcab75f"
+        },
+        {
+          "name": "ocaml-solo5.opam",
+          "type": "blob",
+          "oid": "df69991f5be2aa7cad74be2145034d1e50388fa2"
+        },
+        {
+          "name": "openlibm",
+          "type": "tree",
+          "oid": "4cceab01076448a4b96f60783a0d6578c4537b1a"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "f878aa5950f394c2ebaf8333466d80f168b06e29"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "f8fdf922725f4659ec1f16842bcf68e5f8b29202",
+          "object": {
+            "text": "name: Test\non:\n  push:\n    branches:\n      - main\n  pull_request:\njobs:\n  test:\n    strategy:\n      matrix:\n        runner:\n          - ubuntu-latest\n          - ubuntu-24.04-arm\n        ocaml-compiler:\n          - 5.5.2\n    name: >-\n      OCaml ${{ matrix.ocaml-compiler }}\n      ${{ case(matrix.runner=='ubuntu-latest', 'x86_64', 'arm64') }}\n    runs-on: ${{ matrix.runner }}\n    steps:\n    - uses: actions/checkout@v7\n    - uses: ocaml/setup-ocaml@v3\n      with:\n        ocaml-compiler: ${{ matrix.ocaml-compiler }}\n        opam-local-packages: |\n          *.opam\n          !ocaml-solo5-cross-aarch64.opam\n    - name: Install ocaml-solo5 and dune\n      run: |\n        opam install conf-libseccomp dune fmt \\\n          ocaml-solo5 --verbose-on=ocaml-solo5\n    - name: Show the toolchain configuration\n      run: |\n        set -x\n        opam exec -- ocamlfind -toolchain solo5 opt -config\n        opam exec -- ocamlfind -toolchain solo5 printconf\n        opam exec -- ocamlfind -toolchain solo5 list\n    - name: Compile examples with hvt\n      run: MODE=hvt opam exec -- dune build --root example --display short\n    - name: Run the hello example with hvt\n      run: |\n        set -x\n        MODE=hvt opam exec -- dune describe location --root example \\\n          --context solo5 --no-print-directory ./hello.exe |& tee hello.path\n        sudo setfacl -m u:${USER}:rw /dev/kvm\n        opam exec -- solo5-hvt -- \"example/$(cat hello.path)\"\n      if: matrix.runner == 'ubuntu-latest'\n    - name: Compile examples with spt\n      run: MODE=spt opam exec -- dune build --root example --display short\n    - name: Run examples with spt\n      run: MODE=spt opam exec -- dune runtest --root example _build/solo5\n    - name: Compile examples with virtio\n      run: MODE=virtio opam exec -- dune build --root example --display short\n      if: matrix.runner == 'ubuntu-latest'\n    - name: Compile examples with muen\n      run: MODE=muen opam exec -- dune build --root example --display short\n      if: matrix.runner == 'ubuntu-latest'\n    - name: Compile examples with xen\n      run: MODE=xen opam exec -- dune build --root example --display short\n      if: matrix.runner == 'ubuntu-latest'\n",
+            "byteSize": 2181
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

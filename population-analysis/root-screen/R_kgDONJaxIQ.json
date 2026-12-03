@@ -1,0 +1,89 @@
+{
+  "repository": {
+    "id": "R_kgDONJaxIQ",
+    "nameWithOwner": "asivery/xovi",
+    "url": "https://github.com/asivery/xovi",
+    "stargazerCount": 111,
+    "pushedAt": "2026-06-20T12:48:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "2b99649f5e4fd6288be7792a8570bd16418adb70",
+        "tree": {
+          "oid": "ef9ceb98d7739d5a9073584c0029f22ebf0fc2d3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0b656ae3ab2225f3c44da5777787abcb95277f93"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "567609b1234a9b8806c5a05da6c866e480aa148d"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "c8a3c359c7f833036c92678656878d5f7892649c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "5357f691836c0c7514440655e6f70da5cf27b2b6"
+        },
+        {
+          "name": "README.MD",
+          "type": "blob",
+          "oid": "a36ea879e7c686382e081f00075cf89ee6d8889b"
+        },
+        {
+          "name": "example-extension",
+          "type": "tree",
+          "oid": "85b9b52017fa479acc73267b4308776afb2c9c75"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "564bee9f33f7d66e821c82f0a2836e1be0430adc"
+        },
+        {
+          "name": "util",
+          "type": "tree",
+          "oid": "0d6a78c2c480acad1203dac956a5770d7b162765"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-release.yml",
+          "type": "blob",
+          "oid": "509e38660020ce03de0e3a8f6bf27705753dc86c",
+          "object": {
+            "text": "name: Build with RMPP Toolchain and Upload Release\n\non:\n    push:\n        tags:\n          - '*'\n\njobs:\n  build:\n    strategy:\n      matrix:\n        os: [\"eeems/remarkable-toolchain:latest-rmpp\", \"eeems/remarkable-toolchain:latest-rm2\"]\n        include:\n          - os: \"eeems/remarkable-toolchain:latest-rmpp\"\n            file_name: xovi-aarch64.so\n          - os: \"eeems/remarkable-toolchain:latest-rm2\"\n            file_name: xovi-arm32.so\n    runs-on: ubuntu-latest\n\n    container:\n        image: ${{ matrix.os }}\n\n    steps:\n        - name: Checkout Code\n          uses: actions/checkout@v3\n\n        - name: Install CMake\n          run: |\n            apt-get update\n            apt-get install -y cmake\n\n        - name: Build Application\n          shell: bash\n          run: |\n            . /opt/codex/*/*/environment-setup-*\n            mkdir build\n            cd build\n            cmake ..\n            make -j$(nproc)\n\n        - name: Upload artifacts\n          uses: actions/upload-artifact@v4\n          with:\n            name: ${{ matrix.file_name }}\n            path: build/xovi.so\n  release:\n    runs-on: ubuntu-latest\n    needs: build\n    steps:\n        - name: Download Build Artifacts\n          uses: actions/download-artifact@v4\n          with:\n            path: ./\n\n        - name: Create Release\n          uses: actions/create-release@v1\n          id: create_release_step\n          env:\n            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          with:\n            draft: false\n            prerelease: false\n            release_name: ${{ github.event.release.tag_name }}\n            tag_name: ${{ github.ref }}\n\n        - name: Upload Release Assets\n          uses: actions/upload-release-asset@v1\n          env:\n            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          with:\n            upload_url: ${{ steps.create_release_step.outputs.upload_url }}\n            asset_path: xovi-aarch64.so/xovi.so\n            asset_name: xovi-aarch64.so\n            asset_content_type: application/octet-stream\n\n        - name: Upload Release Assets (ARM32)\n          uses: actions/upload-release-asset@v1\n          env:\n            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          with:\n            upload_url: ${{ steps.create_release_step.outputs.upload_url }}\n            asset_path: xovi-arm32.so/xovi.so\n            asset_name: xovi-arm32.so\n            asset_content_type: application/octet-stream\n",
+            "byteSize": 2421
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.14)\nproject(xovi VERSION 0.1.1 LANGUAGES C ASM)\n\noption(XOVI_SANDBOX \"Build a sandbox executable instead of an LD_PRELOAD library.\" OFF)\noption(XOVI_DEBUG \"Enable verbose debugging\" OFF)\noption(XOVI_LOAD_FAIL_ABORT \"Always terminate the application if an extension fails to load\" OFF)\n\nset(XOVI_BASE_SOURCES\n   src/main.c\n   src/dynamiclinker.c\n   src/hash.c\n   src/metadata.c\n   )\n\nif(NOT XOVI_SANDBOX)\n    add_library(xovi SHARED ${XOVI_BASE_SOURCES})\n    # remove the 'lib' prefix from shared libraries to match existing behavior\n    set_target_properties(xovi PROPERTIES PREFIX \"\")\nelse()\n    add_executable(xovi ${XOVI_BASE_SOURCES})\n    target_compile_definitions(xovi PRIVATE DEBUG DEBUGFUNC)\nendif(NOT XOVI_SANDBOX)\n\nif(XOVI_DEBUG)\n    target_compile_definitions(xovi PRIVATE DEBUG)\nendif(XOVI_DEBUG)\n\nif(XOVI_LOAD_FAIL_ABORT)\n    target_compile_definitions(xovi PRIVATE LOAD_FAIL_ABORT)\nendif(XOVI_LOAD_FAIL_ABORT)\n\ntarget_compile_definitions(xovi PRIVATE _GNU_SOURCE)\n\nif(${CMAKE_SYSTEM_PROCESSOR} STREQUAL aarch64)\n    target_sources(xovi PRIVATE\n                  src/trampolines/aarch64/aarch64.c\n                  src/trampolines/aarch64/untrampoline.S\n                  )\n    target_compile_definitions(xovi PRIVATE AARCH64)\nelseif(${CMAKE_SYSTEM_PROCESSOR} STREQUAL armv6l OR ${CMAKE_SYSTEM_PROCESSOR} STREQUAL arm)\n    target_sources(xovi PRIVATE\n                  src/trampolines/arm32/arm32.c\n                  src/trampolines/arm32/untrampoline.S\n                  )\n    target_compile_definitions(xovi PRIVATE ARM)\nelse()\n    message(FATAL_ERROR \"xovi doesn't support '${CMAKE_SYSTEM_PROCESSOR}' architecture\")\nendif(${CMAKE_SYSTEM_PROCESSOR} STREQUAL aarch64)\n",
+      "byteSize": 1715
+    }
+  }
+}

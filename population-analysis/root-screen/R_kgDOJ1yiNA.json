@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "R_kgDOJ1yiNA",
+    "nameWithOwner": "bucanero/apollo-ps2",
+    "url": "https://github.com/bucanero/apollo-ps2",
+    "stargazerCount": 113,
+    "pushedAt": "2026-11-11T22:46:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "79b8f6d5210b0599c1463f1c05f6538018b28010",
+        "tree": {
+          "oid": "3e7467bdaad38c5adcdc9eeb63495ed05bdc459d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c071e33ae0beac97b88f3f5d202e04032c9202db"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c6127b38c1aa25968a88db3940604d41529e4cf5"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "5115e29d8d81a4486c3024c9973ee5929d987cbc"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "b38a6b0ffe23caff2da2512050f73309a96fa17f"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "9dd59d494c8e2eefa05aa968c7cb590b6bcd28dc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e25f2cef987c420d323c0a2ae1a962af7b484333"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "a624f0a56b0ef238f360451fecf62b8a6cb6bfe1"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "f979336bc06c75d2752c51e44e0b4e7da587057c"
+        },
+        {
+          "name": "icon.ico",
+          "type": "blob",
+          "oid": "b746a22629222d7737fa5522777b098058bab3dc"
+        },
+        {
+          "name": "icon.sys",
+          "type": "blob",
+          "oid": "ef9f062ee55d5800ec99cebcd5de451774ed21d1"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "6e52b718d6a815e6fb2b4022af45401e3a83e5b4"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "d971a5d8f1f24d549e18bf1efa00b44bb16ab7cc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "494bf82b2e1f850c9e7db8cf505f072d8f6f5a07",
+          "object": {
+            "text": "name: PS2 Build\n\non: [push, pull_request]\n\nenv:\n  BUILD_TYPE: Release\n\njobs:\n  psp:\n    name: Build (PS2)\n    runs-on: ubuntu-latest\n    container: ps2dev/ps2dev@sha256:96d40a532972fd84f41fd418ef2b51a5dffd444f0bbb4df2fcf4c55ce0af32df\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install build dependencies\n        run: |\n          apk update\n          apk add gmp mpc1 mpfr4 make cmake git\n          git clone https://github.com/bucanero/dbglogger\n          git clone --branch dc-ps2 https://github.com/bucanero/apollo-lib\n          git clone https://github.com/bucanero/oosdk_libraries\n\n      - name: build dbglogger\n        run: |\n          cd dbglogger\n          make -f Makefile.ps2 install\n\n      - name: build polarssl\n        run: |\n          cd oosdk_libraries/polarssl-1.3.9\n          cmake --toolchain $PS2DEV/ps2sdk/ps2dev.cmake . -DCMAKE_BUILD_TYPE=Release\n          make polarssl\n          cp library/libpolarssl.a $PS2DEV/ps2sdk/ports/lib\n          cp -R include/polarssl $PS2DEV/ps2sdk/ports/include/polarssl\n\n      - name: build apollo lib\n        run: |\n          cd apollo-lib\n          make -f Makefile.ps2 install\n\n      - name: Configure project\n        run: |\n          cmake -S . \\\n                -DCMAKE_TOOLCHAIN_FILE=$PS2DEV/ps2sdk/ps2dev.cmake \\\n                -D CMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \\\n\n      - name: Build project\n        run: make\n\n      - name: Compress binary\n        run: |\n          ps2-packer apollo-ps2.elf APOLLO.ELF\n          echo \"sha_name=$(echo ${GITHUB_SHA} | cut -c1-8)\" >> $GITHUB_ENV\n\n      - name: Upload application\n        uses: actions/upload-artifact@v4\n        with:\n          name: apollo-ps2-build_${{ env.sha_name }}\n          path: APOLLO.ELF\n          if-no-files-found: error\n",
+            "byteSize": 1769
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.2)\n\nif(NOT DEFINED CMAKE_TOOLCHAIN_FILE)\n  if(NOT DEFINED ENV{PS2DEV})\n    message(FATAL_ERROR \"Please define PS2DEV to point to your SDK path!\")\n  endif()\nendif()\n\nproject(apollo-ps2.elf)\n\nfind_package(SDL2 REQUIRED)\nfind_package(CURL REQUIRED)\n\noption(APOLLO_ENABLE_LOGGING \"enables debug logging over udp multicast\" OFF)\n\nif(APOLLO_ENABLE_LOGGING)\n  set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -DAPOLLO_ENABLE_LOGGING\")\nendif()\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -std=gnu11\")\nset(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -std=c++11\")\nset(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} -s\")\n\ninclude_directories(\n  include\n  $ENV{PS2SDK}/ports/include/freetype2\n)\n\nlink_directories(\n  libs\n)\n\n# From vita shell CMakeLists - credits TheFlow\nFUNCTION(ADD_RESOURCES out_var)\n    SET(result)\n    FOREACH(in_f ${ARGN})\n        SET(out_f \"${CMAKE_CURRENT_BINARY_DIR}/${in_f}.o\")\n        GET_FILENAME_COMPONENT(out_dir ${out_f} DIRECTORY)\n        ADD_CUSTOM_COMMAND(OUTPUT ${out_f}\n                COMMAND ${CMAKE_COMMAND} -E make_directory ${out_dir}\n                COMMAND ${CMAKE_LINKER} -r -b binary -o ${out_f} ${in_f}\n                DEPENDS ${in_f}\n                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n                COMMENT \"Building resource ${out_f}\"\n                VERBATIM\n                )\n        LIST(APPEND result ${out_f})\n    ENDFOREACH()\n    SET(${out_var} \"${result}\" PARENT_SCOPE)\nENDFUNCTION()\n\nfile(GLOB res_files RELATIVE\n  ${CMAKE_SOURCE_DIR}\n  data/*.png\n  data/*.irx\n  data/*.ahx\n)\nadd_resources(apollo_res ${res_files})\n\nadd_executable(${PROJECT_NAME}\n  ${apollo_res}\n  source/common.c\n  source/config.c\n  source/dialog.c\n  source/draw.c\n  source/exec_cmd.c\n  source/http.c\n  source/libfont.c\n  source/lzari.c\n  source/main.c\n  source/menu_hex.c\n  source/menu_about.c\n  source/menu_cheats.c\n  source/menu_options.c\n  source/menu_main.c\n  source/saves.c\n  source/settings.c\n  source/mcio.c\n  source/ttf_fonts.c\n  source/util.c\n  source/ps1card.c\n  source/ps2pad.c\n  source/ps2icon.c\n  source/ps2render.c\n  source/import_ps2.c\n  source/import_ps1.c\n  source/psv_resign.c\n  source/zip_util.c\n)\n\ntarget_link_libraries(${PROJECT_NAME}\n  ${SDL2_LIBRARIES}\n#  CURL::libcurl\n  apollo\n  polarssl\n  dbglogger\n  freetype\n  png\n  ps2ip\n  zip\n  lzma\n  mc\n  elf-loader\n#  un7zip\n  ahx\n  z\n)\n\nadd_custom_target(createzip\n  COMMAND @mkdir -p APOLLO/DATA\n  COMMAND @mkdir -p APOLLO/CACHE\n  COMMAND @echo \"Downloading appdata.zip ...\"\n  COMMAND @rm -fr apollo-psp.zip\n  COMMAND @curl -L \"https://bucanero.github.io/apollo-patches/PSP/apollo-psp-update.zip\" > APOLLO/CACHE/appdata.zip\n  COMMAND @cp EBOOT.PBP APOLLO/\n  COMMAND @cp ${CMAKE_SOURCE_DIR}/data/fonts/* APOLLO/DATA/\n  COMMAND @zip -r apollo-psp.zip APOLLO/\n)\n\nadd_custom_target(packelf\n  COMMAND @echo \"Packing release ELF ...\"\n  COMMAND @${PS2DEV}/bin/ps2-packer-lite ${PROJECT_NAME} APOLLO.ELF\n  DEPENDS ${PROJECT_NAME}\n)\n\nadd_custom_target(release\n  COMMAND @echo \"Packing release ELF ...\"\n  COMMAND @${PS2DEV}/bin/ps2-packer-lite ${PROJECT_NAME} APOLLO.ELF\n  COMMAND @echo \"Copying to /APOLLO-99PS2/ ...\"\n  COMMAND @mkdir -p APOLLO-99PS2/\n  COMMAND @cp -v APOLLO.ELF APOLLO-99PS2/APOLLO.ELF\n  COMMAND @cp -v ${CMAKE_SOURCE_DIR}/icon.sys APOLLO-99PS2/icon.sys\n  COMMAND @cp -v ${CMAKE_SOURCE_DIR}/icon.ico APOLLO-99PS2/icon.ico\n  COMMAND @zip -r apollo-ps2.zip APOLLO-99PS2/\n  DEPENDS ${PROJECT_NAME}\n)\n",
+      "byteSize": 3400
+    }
+  }
+}

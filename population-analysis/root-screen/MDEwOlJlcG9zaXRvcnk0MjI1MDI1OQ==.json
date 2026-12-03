@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MjI1MDI1OQ==",
+    "nameWithOwner": "oxesoft/oxefmsynth",
+    "url": "https://github.com/oxesoft/oxefmsynth",
+    "stargazerCount": 214,
+    "pushedAt": "2026-11-02T19:01:14Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "46a9138d3b336a396bf474ce77f8d4ad8f7f3e97",
+        "tree": {
+          "oid": "33701f0c261020b5cafd46421929e280d93045d1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ae46bf773eb440aaaa3d44d7b0af5f0a4d9eaf1b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5ef7e15d99a45903b665af6c4f3ffa4a6046dc19"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "01bf943df7e7767cd69a56ff14d1dbcb4f13730c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "fa35ff9883873ea7e75db8557b2de52fc6aa63a6"
+        },
+        {
+          "name": "Makefile.clap",
+          "type": "blob",
+          "oid": "830f8e03cbd33bc30ef84f64fd8fd1d976030238"
+        },
+        {
+          "name": "Makefile.converter",
+          "type": "blob",
+          "oid": "513a75ba0016129aed7f4cda077521c053eb89b4"
+        },
+        {
+          "name": "Makefile.demo",
+          "type": "blob",
+          "oid": "144329f64072ec99f91149182d84f44aa38ca79d"
+        },
+        {
+          "name": "Makefile.standalone",
+          "type": "blob",
+          "oid": "4d1d418dae0c35d73ceb5eef73facec4b271fee3"
+        },
+        {
+          "name": "Makefile.vst3",
+          "type": "blob",
+          "oid": "c5bd5b17a28a7b1cccb740286feaf8078e277f0c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e494561fbb4f06eb9a6b07766345256b4b7271c4"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "0d02c16df8cdf3225e5068a309a385bea14021ec"
+        },
+        {
+          "name": "other",
+          "type": "tree",
+          "oid": "7861ae1cef00d907cf13f0654a68ef79c4c1a644"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "886aaefae467208697c2a8f457c237297b0e114a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "5a84f4bbadcb90c4e977eaf21942266f8e6a2f7d",
+          "object": {
+            "text": "name: Build Plugins\n\n'on':\n  push:\n    branches: [ master, main ]\n    tags: [ 'v*' ]\n  pull_request:\n    branches: [ master, main ]\n  workflow_dispatch:\n\njobs:\n  build:\n    name: ${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-latest\n            platform: linux\n            arch: x86_64\n            name: \"Linux (x86_64)\"\n\n          - os: ubuntu-24.04-arm\n            platform: linux\n            arch: arm64\n            name: \"Linux (arm64)\"\n\n          - os: macos-latest\n            platform: macos\n            arch: universal\n            name: \"macOS (Universal: arm64 + x86_64)\"\n\n          - os: windows-latest\n            platform: windows\n            arch: x64\n            name: \"Windows (x64)\"\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n\n      # -------------------------------------------------------------\n      # CACHE DEPENDENCIES (.deps)\n      # -------------------------------------------------------------\n      - name: Cache dependencies\n        uses: actions/cache@v6\n        with:\n          path: .deps\n          key: deps-${{ matrix.platform }}-${{ matrix.arch }}-${{ hashFiles('Makefile.clap', 'Makefile.vst3') }}\n\n      # -------------------------------------------------------------\n      # PLATFORM-SPECIFIC TOOLCHAIN SETUP\n      # -------------------------------------------------------------\n      - name: Install Linux dependencies\n        if: matrix.platform == 'linux'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libx11-dev zip\n\n      - name: Setup MSYS2 (Windows)\n        if: matrix.platform == 'windows'\n        uses: msys2/setup-msys2@v2\n        with:\n          msystem: UCRT64\n          update: true\n          install: >-\n            git\n            make\n            zip\n            mingw-w64-ucrt-x86_64-gcc\n            mingw-w64-ucrt-x86_64-cmake\n            mingw-w64-ucrt-x86_64-ninja\n\n      # -------------------------------------------------------------\n      # BUILD & PACKAGE\n      # -------------------------------------------------------------\n      - name: Build plugins (Unix)\n        if: matrix.platform != 'windows'\n        run: |\n          make clap\n          make vst3\n          mkdir -p dist\n          cp -R bin/oxefmsynth.clap bin/oxefmsynth.vst3 dist/\n\n      - name: Verify plugin binaries (Linux)\n        if: matrix.platform == 'linux'\n        run: |\n          python3 -c \"import ctypes; ctypes.CDLL('./bin/oxefmsynth.clap')\"\n          python3 -c \"import ctypes, glob; ctypes.CDLL(glob.glob('./bin/oxefmsynth.vst3/Contents/*-linux/oxefmsynth.so')[0])\"\n\n      - name: Verify plugin binaries (macOS)\n        if: matrix.platform == 'macos'\n        run: |\n          python3 -c \"import ctypes; ctypes.CDLL('./bin/oxefmsynth.clap/Contents/MacOS/oxefmsynth')\"\n          python3 -c \"import ctypes; ctypes.CDLL('./bin/oxefmsynth.vst3/Contents/MacOS/oxefmsynth')\"\n\n      - name: Build plugins (Windows)\n        if: matrix.platform == 'windows'\n        shell: msys2 {0}\n        run: |\n          make clap\n          make vst3\n          mkdir -p dist\n          cp -R bin/oxefmsynth.clap bin/oxefmsynth.vst3 dist/\n\n      # -------------------------------------------------------------\n      # UPLOAD ARTIFACTS\n      # -------------------------------------------------------------\n      - name: Upload plugin package\n        uses: actions/upload-artifact@v7\n        with:\n          name: oxefmsynth-${{ matrix.platform }}-${{ matrix.arch }}\n          path: dist/*\n          if-no-files-found: error\n\n  # -----------------------------------------------------------------\n  # RELEASE JOB (Triggers on version tags, e.g. v2.0.0)\n  # -----------------------------------------------------------------\n  release:\n    name: Create GitHub Release\n    needs: build\n    if: startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Download all artifacts\n        uses: actions/download-artifact@v8\n        with:\n          path: artifacts\n\n      - name: Package release archives\n        run: |\n          cd artifacts\n          for dir in */; do\n            platform=\"${dir%/}\"\n            (cd \"$dir\" && zip -r \"../${platform}.zip\" .)\n          done\n\n      - name: Publish GitHub Release\n        uses: softprops/action-gh-release@v3\n        with:\n          files: artifacts/*.zip\n          draft: true\n          prerelease: false\n          generate_release_notes: true\n\n",
+            "byteSize": 4528
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2MjE3NTU1NA==",
+    "nameWithOwner": "openhistogram/libcircllhist",
+    "url": "https://github.com/openhistogram/libcircllhist",
+    "stargazerCount": 116,
+    "pushedAt": "2026-11-07T23:00:25Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "9b0cb1658522557e98e5b15e33acb26eac5e814f",
+        "tree": {
+          "oid": "85f13dcc76d8cd0ee08074de4eab8ede56faf120"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "878fe865a69c1d9ce3b4ce59bfd3a3155c5b73a7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a0b417e1a95291a694015648fed2b2a5d1c4fa13"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "64046374f841f35d55b2925c955223a8ad718ad9"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "24deb58cf5925e6c463b5b93ae70c6b652a69acb"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "05a35ebcc473359899382b575f6bb0a882082366"
+        },
+        {
+          "name": "Makefile.in",
+          "type": "blob",
+          "oid": "aebf5e6e5e534015e98bde89db41961395644e10"
+        },
+        {
+          "name": "README.MD",
+          "type": "blob",
+          "oid": "c5622bf4a60b69d1c13443e322b4b58e4a63caae"
+        },
+        {
+          "name": "buildtools",
+          "type": "tree",
+          "oid": "3c228c521ae7d8d3eb0cdd19356cdd5b506101c3"
+        },
+        {
+          "name": "config.guess",
+          "type": "blob",
+          "oid": "f50dcdb6de2af0a2e33f44704da3ec1286e5f291"
+        },
+        {
+          "name": "config.sub",
+          "type": "blob",
+          "oid": "1d8e98bcee23a0421e4fafe9a6c9ac75180cff25"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "113ffa29dd898da6e813f1077ab7841ec7b31925"
+        },
+        {
+          "name": "install-sh",
+          "type": "blob",
+          "oid": "e9de23842dcd44d2953129c866b1ad25f7e1f1d9"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "fc5e6eda81d62096ae6a5f2aed92195afa9b9847"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "claude-review.yml",
+          "type": "blob",
+          "oid": "c0e771e6143b971fbf8ea5886d5aeefe8b652b8b",
+          "object": {
+            "text": "# Standalone (not a caller): this repo is PUBLIC and cannot use the org's\n# internal reusable workflow (ApicaSystem/shared-workflows @v1). Keep this file\n# in sync with that @v1 by hand when it changes.\n#\n# Requires, on THIS repo (public repos see no org secrets/vars):\n#   - secret CLAUDE_PLATFORM_API_KEY  (the direct Anthropic Platform API key)\n#   - anthropics/claude-code-action allowed in this org's Actions policy\n#   - the Claude GitHub App installed on this repo (so claude[bot] can post)\n# Provider is the Claude Platform (direct Anthropic API): base\n# https://api.anthropic.com, model claude-sonnet-4-6. The bare model id is\n# required for the direct API; a \"vertex_ai/\" prefix is only for a LiteLLM gateway.\n#\n# Public-repo hardening: the mention and dismiss jobs are gated to\n# OWNER/MEMBER/COLLABORATOR, because their raw `gh api` steps bypass\n# claude-code-action's own permission check \u2014 without the gate any outside\n# commenter could run the model (cost) or clear Claude's changes-requested.\n\nname: Claude PR Review\n\non:\n  pull_request:\n    types: [opened]\n    paths-ignore:\n      - '**/*.lock'\n      - 'config.guess'\n      - 'config.sub'\n      - 'install-sh'\n      - 'buildtools/mkinstalldirs'\n  issue_comment:\n    types: [created]\n  pull_request_review_comment:\n    types: [created]\n  pull_request_review:\n    types: [submitted]\n\njobs:\n  claude-review:\n    # Skip drafts, and skip fork PRs: secrets are not available to\n    # fork-originated runs (so most external OSS contributions are not\n    # auto-reviewed; a maintainer can @claude review after checkout).\n    if: >-\n      github.event_name == 'pull_request' &&\n      github.event.pull_request.draft == false &&\n      github.event.pull_request.head.repo.full_name == github.repository\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    concurrency:\n      group: claude-review-${{ github.event.pull_request.number }}\n      cancel-in-progress: true\n    permissions:\n      contents: read\n      pull-requests: write\n      issues: write\n      id-token: write\n      checks: read\n      actions: read\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4\n        with:\n          fetch-depth: 1\n\n      - name: Run Claude Code Review\n        uses: anthropics/claude-code-action@fad22eb3fa582b7357fc0ea48af6645851b884fd # v1\n        env:\n          ANTHROPIC_BASE_URL: https://api.anthropic.com\n        with:\n          anthropic_api_key: ${{ secrets.CLAUDE_PLATFORM_API_KEY }}\n          track_progress: true\n          classify_inline_comments: true\n          prompt: |\n            Review this pull request.\n\n            You have a hard budget of 30 agent turns; the run is killed when it\n            is exhausted. Work incrementally so partial results survive: post\n            each inline comment as soon as you confirm the issue \u2014 never save\n            findings for the end. Read the diff first, then only the\n            highest-risk files it touches. If the budget is nearly spent,\n            stop exploring and submit your verdict on what you have seen.\n\n            First read .github/resources/CLAUDE.md and follow its documented\n            conventions, focus areas, and known-intentional settings to avoid\n            false positives. If that file is absent, proceed with the general\n            guidance below.\n\n            Focus on:\n            - Correctness bugs and logic errors\n            - Security concerns (secrets or PII in logs, injection, unvalidated\n              input, missing/bypassed auth, overly broad permissions)\n            - New dependencies added without obvious justification\n            - Resource safety (leaks, unclosed handles, unbounded allocations)\n            - Readability and maintainability\n\n            Report every high-severity issue. Add medium/low only if they\n            materially matter; skip style the linter handles. Use inline\n            comments for line-specific feedback, formatted exactly:\n            **[HIGH|MEDIUM|LOW]** Problem in one sentence. Fix: one sentence.\n            You may add a ```suggestion block with the corrected code when a\n            finding materially affects correctness or code quality and the\n            fix is a few concrete lines within the diff \u2014 the author can\n            apply it in one click. Use these sparingly; they cost tokens.\n            For minor findings and larger fixes, prose is enough.\n            End with a brief summary comment for the author \u2014 a few sentences\n            on what matters most, not a retelling of the diff. No praise.\n\n            Verdict: if you find one or more blocking issues (correctness bugs,\n            security problems, or changes that would break production), submit\n            a changes-requested review:\n              gh pr review --request-changes --body \"<concise list of the blockers>\"\n            Reserve this for clear blockers only. If the findings are minor or\n            stylistic, leave comments without requesting changes. Do not\n            approve the pull request.\n          claude_args: >-\n            --model claude-sonnet-4-6\n            --max-turns 30\n            --allowedTools \"Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr review:*)\"\n\n      - name: Notify on incomplete review\n        if: failure()\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh pr comment \"${{ github.event.pull_request.number }}\" \\\n            --repo \"${{ github.repository }}\" \\\n            --body \"The automatic Claude review did not complete (turn budget exhausted or a transient error \u2014 see the run log). Inline comments already posted above still stand. Mention @claude to continue or re-run the review.\"\n\n  claude-mention:\n    # OWNER/MEMBER/COLLABORATOR only (see header). Ignore bot events; react to\n    # \"@claude\" but not \"@claude dismiss\" (handled by claude-dismiss).\n    if: |\n      github.event.sender.type != 'Bot' && (\n        (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '@claude') && !contains(github.event.comment.body, '@claude dismiss') && contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association)) ||\n        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude') && !contains(github.event.comment.body, '@claude dismiss') && contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association)) ||\n        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude') && !contains(github.event.review.body, '@claude dismiss') && contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.review.author_association))\n      )\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    concurrency:\n      group: claude-mention-${{ github.event.issue.number || github.event.pull_request.number }}\n    permissions:\n      contents: read\n      pull-requests: write\n      issues: write\n      id-token: write\n      checks: read\n      actions: read\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4\n        with:\n          fetch-depth: 1\n\n      - name: Run Claude\n        uses: anthropics/claude-code-action@fad22eb3fa582b7357fc0ea48af6645851b884fd # v1\n        env:\n          ANTHROPIC_BASE_URL: https://api.anthropic.com\n        with:\n          anthropic_api_key: ${{ secrets.CLAUDE_PLATFORM_API_KEY }}\n          claude_args: >-\n            --model claude-sonnet-4-6\n            --max-turns 30\n            --append-system-prompt \"When reviewing or answering questions about code in this pull request, first read .github/resources/CLAUDE.md if it exists and follow its documented conventions, focus areas, and known-intentional settings to avoid false positives. If you are re-reviewing after the author addressed earlier feedback, re-check the previously-blocking issues and any newly changed code: if one or more blockers still stand, restate only those and submit gh pr review --request-changes; if nothing blocking remains, do not submit a changes-requested review (never approve) and the stale verdict is cleared automatically.\"\n            --allowedTools \"Read,Grep,Glob,LS,mcp__github_comment__update_claude_comment,mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr review:*)\"\n\n      - name: Clear stale verdict when a re-review finds no blockers\n        env:\n          GH_TOKEN: ${{ github.token }}\n          REPO: ${{ github.repository }}\n          PR: ${{ github.event.issue.number || github.event.pull_request.number }}\n          SINCE: ${{ github.event.comment.created_at || github.event.review.submitted_at }}\n          BODY: ${{ github.event.comment.body }}\n          RBODY: ${{ github.event.review.body }}\n        run: |\n          if ! printf '%s' \"${BODY:-$RBODY}\" | grep -qi 'review'; then\n            echo \"Not a re-review request; leaving review state unchanged.\"\n            exit 0\n          fi\n          reviews=$(gh api \"repos/$REPO/pulls/$PR/reviews\")\n          reblocked=$(printf '%s' \"$reviews\" | jq --arg t \"$SINCE\" \\\n            '[.[] | select(.user.login==\"claude[bot]\" and .state==\"CHANGES_REQUESTED\" and .submitted_at > $t)] | length')\n          if [ \"${reblocked:-0}\" -gt 0 ]; then\n            echo \"Claude re-posted a changes-requested this run; leaving the block.\"\n            exit 0\n          fi\n          ids=$(printf '%s' \"$reviews\" | jq -r --arg t \"$SINCE\" \\\n            '.[] | select(.user.login==\"claude[bot]\" and .state==\"CHANGES_REQUESTED\" and .submitted_at <= $t) | .id')\n          if [ -z \"$ids\" ]; then echo \"No stale claude[bot] changes-requested to clear.\"; exit 0; fi\n          for id in $ids; do\n            gh api -X PUT \"repos/$REPO/pulls/$PR/reviews/$id/dismissals\" \\\n              -f message=\"Superseded by @claude re-review; no blockers remain.\" -f event=DISMISS \\\n              && echo \"Dismissed stale review $id\"\n          done\n\n  claude-dismiss:\n    # Explicit human override: \"@claude dismiss\" clears the automated\n    # changes-requested verdict. OWNER/MEMBER/COLLABORATOR only (raw gh api,\n    # no permission check of its own). Only dismisses claude[bot]'s own review.\n    if: |\n      github.event.sender.type != 'Bot' && (\n        (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '@claude dismiss') && contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association)) ||\n        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude dismiss') && contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association)) ||\n        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude dismiss') && contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.review.author_association))\n      )\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions:\n      pull-requests: write\n      issues: write\n    steps:\n      - name: Dismiss Claude's changes-requested review\n        env:\n          GH_TOKEN: ${{ github.token }}\n          REPO: ${{ github.repository }}\n          PR: ${{ github.event.issue.number || github.event.pull_request.number }}\n          ACTOR: ${{ github.actor }}\n        run: |\n          ids=$(gh api \"repos/$REPO/pulls/$PR/reviews\" \\\n            --jq '.[] | select(.user.login==\"claude[bot]\" and .state==\"CHANGES_REQUESTED\") | .id')\n          if [ -z \"$ids\" ]; then\n            echo \"No outstanding claude[bot] changes-requested review to dismiss.\"\n            exit 0\n          fi\n          for id in $ids; do\n            gh api -X PUT \"repos/$REPO/pulls/$PR/reviews/$id/dismissals\" \\\n              -f message=\"Dismissed via @claude dismiss by @$ACTOR.\" -f event=DISMISS \\\n              && echo \"Dismissed review $id\"\n          done\n          gh pr comment \"$PR\" --repo \"$REPO\" \\\n            --body \"Dismissed the automated \\\"changes requested\\\" review at @$ACTOR's request. Trigger a fresh review anytime with a new Claude mention.\"\n",
+            "byteSize": 12287
+          }
+        },
+        {
+          "name": "publish-to-pypi.yml",
+          "type": "blob",
+          "oid": "f454cf2be0fd51a4bd06dc9f316dd5844eef3296",
+          "object": {
+            "text": "# https://packaging.python.org/guides/publishing-package-distribution-releases-using-github-actions-ci-cd-workflows/\n\nname: Publish Python distribution\n\non: push\n\njobs:\n  build-n-publish:\n    name: Build and publish Python distribution to PyPI and TestPyPI\n    runs-on: ubuntu-20.04\n    steps:\n    - uses: actions/checkout@master\n    - name: Set up Python 3.8\n      uses: actions/setup-python@v1\n      with:\n        python-version: 3.8\n    - name: autoconf\n      run: autoconf\n    - name: configure\n      run: ./configure\n    - name: make\n      run: make\n    - name: Install pypa/build\n      run: >-\n        python -m\n        pip install\n        build\n        --user\n    - name: Build a source tarball\n      run: >-\n        python -m\n        build\n        --sdist\n        --outdir dist/\n        .\n      working-directory: ./src/python\n    - name: Publish distribution to Test PyPI\n      uses: pypa/gh-action-pypi-publish@master\n      with:\n        password: ${{ secrets.TEST_PYPI_API_TOKEN }}\n        repository_url: https://test.pypi.org/legacy/\n        packages_dir: src/python/dist/\n        skip_existing: true\n    - name: Publish distribution to PyPI\n      if: startsWith(github.ref, 'refs/tags/py-')\n      uses: pypa/gh-action-pypi-publish@master\n      with:\n        password: ${{ secrets.PYPI_API_TOKEN }}\n        packages_dir: src/python/dist/\n",
+            "byteSize": 1351
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "R_kgDOKaAKUA",
+    "nameWithOwner": "orca-app/orca",
+    "url": "https://github.com/orca-app/orca",
+    "stargazerCount": 649,
+    "pushedAt": "2026-10-19T15:23:55Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "c14be79d6ad396f79b6d9eab12a96e8bc4381eb3",
+        "tree": {
+          "oid": "7b81a0fa74032da1efe8b5c09aca2dc1bfb8dc38"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "b02c360058101694d15a424074b084c1cce2b797"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "cbe4b1977aef5cf9a7c1d89a65a5f88d0c59de59"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d741223ef2216c007749a9c51979f07bed595a67"
+        },
+        {
+          "name": "Contributing.md",
+          "type": "blob",
+          "oid": "1cfa1e0f46150150d284a4077d0cfacf7eed64aa"
+        },
+        {
+          "name": "FUNDING.yml",
+          "type": "blob",
+          "oid": "ca9f3966151ddfadffd74baee9b43bdcc07cfe28"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "ec1078189bba56653e0b8ef6403bb0e989b8036b"
+        },
+        {
+          "name": "Readme.md",
+          "type": "blob",
+          "oid": "f4af5c8dcee2226b6b5124bd56f327d2243ffdf5"
+        },
+        {
+          "name": "build.zig",
+          "type": "blob",
+          "oid": "57a530345922e5fac4daead4064fc76383b92614"
+        },
+        {
+          "name": "build.zig.zon",
+          "type": "blob",
+          "oid": "e16956c7d7c64f76470e6660ef73105731b11d5b"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "9672f5c90d6521be38d88d35fb60f9eee4da39c2"
+        },
+        {
+          "name": "resources",
+          "type": "tree",
+          "oid": "52551e78c05e2fa79a8798958952bf0c52aabbde"
+        },
+        {
+          "name": "samples",
+          "type": "tree",
+          "oid": "0dc703ea1a37b4efccc839fd3bae14386d4e5d42"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "a35ab121c44eaf782b587b3be41690f89086b112"
+        },
+        {
+          "name": "sketches",
+          "type": "tree",
+          "oid": "63837ae1ea01c26aafd2ea17536592413d0a10e5"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "6dde33a353d6ac90a7e16dfc5a3f8cc7db2a900c"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "7d92f605023e4e1cdf1d2670bd03c052872f4a34"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-all.yaml",
+          "type": "blob",
+          "oid": "e705eb12dd7b99dec9ea491c6faae62e2f0145e6",
+          "object": {
+            "text": "name: build-all\n\non:\n  workflow_dispatch:\n    inputs:\n      version:\n        type: string\n        required: false\n      ignore-cache:\n        required: false\n        type: string\n        default: false\n  workflow_call:\n    inputs:\n      version:\n        type: string\n        required: false\n      ignore-cache:\n        required: false\n        type: string\n        default: false\n\n  push:\n    branches:\n      - main\n  pull_request:\n    branches:\n      - main\n\njobs:\n  determine-version:\n    runs-on: ubuntu-latest\n    outputs:\n       version: ${{ steps.determine-version.outputs.version }}\n    steps:\n      - name: Determine version\n        id: determine-version\n        run: |\n          if [ \"${{ inputs.version }}\" != '' ] ; then\n            echo Selecting version: ${{ inputs.version }}\n            echo \"version='${{ inputs.version }}'\" >> \"$GITHUB_OUTPUT\"\n          else\n            echo Selecting version: ${{ github.ref_name }}\n            echo \"version='${{ github.ref_name }}'\" >> \"$GITHUB_OUTPUT\"\n          fi\n\n  build-win:\n    needs: [determine-version]\n    runs-on: windows-2022\n    steps:\n      - uses: actions/setup-python@v4\n        with:\n          python-version: '3.10'\n\n      - uses: mlugg/setup-zig@v2\n        with:\n          version: 0.15.2\n\n      - uses: actions/checkout@v4\n\n      - name: Build and run tests\n        run: |\n          zig build test\n\n      - name: Build sketches\n        run: |\n          zig build sketches\n\n      - name: Build and Package\n        run: |\n          zig build -Doptimize=ReleaseFast -Dversion=${{ needs.determine-version.outputs.version }} --summary all\n          tar --format=ustar -cvzf orca-windows-x64.tar.gz -C zig-out Orca\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: orca-windows-x64\n          path: orca-windows-x64.tar.gz\n\n  build-macos-x64:\n    needs: [determine-version]\n    runs-on: macos-15-intel\n    steps:\n      - uses: actions/setup-python@v4\n        with:\n          python-version: '3.10'\n\n      - uses: mlugg/setup-zig@v2\n        with:\n          version: 0.15.2\n\n      - uses: actions/checkout@v4\n\n      - name: Build and run tests\n        run: |\n          zig build test\n\n      - name: Build sketches\n        run: |\n          zig build sketches\n\n      - name: Build and Package\n        run: |\n          zig build -Doptimize=ReleaseFast -Dversion=${{ needs.determine-version.outputs.version }} --summary all\n          tar --format=ustar -czf orca-mac-x64.tar.gz -C zig-out Orca.app\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: orca-mac-x64\n          path: orca-mac-x64.tar.gz\n\n  build-macos-arm64:\n    needs: [determine-version]\n    runs-on: macos-14\n    steps:\n      - uses: actions/setup-python@v4\n        with:\n          python-version: '3.10'\n\n      - uses: mlugg/setup-zig@v2\n        with:\n          version: 0.15.2\n\n      - uses: actions/checkout@v4\n\n      - name: Build and run tests\n        run: |\n          zig build test\n\n      - name: Build sketches\n        run: |\n          zig build sketches\n\n      - name: Build and Package\n        run: |\n          zig build -Doptimize=ReleaseFast -Dversion=${{ needs.determine-version.outputs.version }} --summary all\n          tar --format=ustar -czf orca-mac-arm64.tar.gz -C zig-out Orca.app\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: orca-mac-arm64\n          path: orca-mac-arm64.tar.gz\n",
+            "byteSize": 3392
+          }
+        },
+        {
+          "name": "build-doc-site.yml",
+          "type": "blob",
+          "oid": "66e457097af0d495a002787aba5b0c100419b592",
+          "object": {
+            "text": "name: build-doc-site\non:\n  push:\n    branches:\n      - main\n  pull_request:\n    branches:\n      - main\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Configure Git Credentials\n        run: |\n          git config user.name 'github-actions[bot]'\n          git config user.email 'github-actions[bot]@users.noreply.github.com'\n      - uses: actions/setup-python@v5\n        with:\n          python-version: 3.x\n      - name: buid api doc\n        run: |\n          pip install libclang\n          python scripts/gen_doc.py src/api.json doc/mkdocs\n      - name: build site\n        run: |\n          pip install mkdocs\n          cd ./doc/mkdocs\n          mkdocs build\n      - name: Upload Artifact\n        uses: actions/upload-pages-artifact@v3\n        with:\n          # location of the coverage artifacts\n          path: \"./doc/mkdocs/site\"\n\n  deploy:\n    if: ${{ github.event_name == 'push' }}\n    runs-on: ubuntu-latest\n    needs: build\n\n    permissions:\n      pages: write\n      id-token: write\n\n    environment:\n      # environment created automatically by GitHub\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n\n    steps:\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 1298
+          }
+        },
+        {
+          "name": "create-release.yaml",
+          "type": "blob",
+          "oid": "40b25a139c3523a95ea948a51edb89e4748897a9",
+          "object": {
+            "text": "name: create-release\n\non:\n  push:\n    tags: [ \"v[0-9]+.[0-9]+.[0-9]+\", \"test-release**\" ]\n\njobs:\n  build-all:\n    uses: ./.github/workflows/build-all.yaml\n    with:\n      version: ${{ github.ref_name }}\n\n  release:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    needs: [build-all]\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/download-artifact@v4\n        with:\n          # when name is not specified, all artifacts from this run will be downloaded\n          path: artifacts\n          merge-multiple: true\n\n      - name: Compress samples\n        run: |\n          tar --format=ustar -czf samples.tar.gz samples\n\n      - name: Copy\n        run: |\n          mkdir releases\n          cp artifacts/orca-windows-x64.tar.gz releases\n          cp artifacts/orca-mac-x64.tar.gz releases\n          cp artifacts/orca-mac-arm64.tar.gz releases\n          cp samples.tar.gz releases\n\n      - uses: ncipollo/release-action@v1\n        with:\n          artifacts: \"releases/*\"\n",
+            "byteSize": 1004
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

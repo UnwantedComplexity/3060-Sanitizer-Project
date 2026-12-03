@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "R_kgDOT9Kxtg",
+    "nameWithOwner": "missuo/herdrm",
+    "url": "https://github.com/missuo/herdrm",
+    "stargazerCount": 794,
+    "pushedAt": "2026-11-09T17:54:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b4fd9354c1432f08da246d338d9229139da249ea",
+        "tree": {
+          "oid": "3c46677e9f3d2855af748785dcc510410534ea23"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "006c35cf7affeefd9cfa8842e61c47f96b04fd19"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "13e098de53c15d1c2cf146f700891208a526f913"
+        },
+        {
+          "name": ".gitleaksignore",
+          "type": "blob",
+          "oid": "efe14818322e5de9b43c5ec2fd433ba534e85f10"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "19b9798c035da9a8176b9daa00c0278768e1d6ca"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "2be3a9685e5023ba4bfe238f10d03cd7ec852f21"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "43c994c2d3617f947bcb5adf1933e21dabe46bb5"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "6b2ee267082f6cfafbd42055b40adcdcaa25dbd9"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "1a71cb64397535482ff19542d1093c0d4a6442d0"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "1563b339212edf05d157e8a64df13fbaba94696d"
+        },
+        {
+          "name": "Packages",
+          "type": "tree",
+          "oid": "0a697555e4fb39f2c45db3ec4f0f4d3e122f7db4"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a180813546e09129574d53bd467b1e82f586d847"
+        },
+        {
+          "name": "Resources",
+          "type": "tree",
+          "oid": "63880c5d6cdd7adc1f6a8e8bbd1e4ef351d42f1a"
+        },
+        {
+          "name": "Sources",
+          "type": "tree",
+          "oid": "4e163d08ed7f692dac0114e0374d277650c0b82f"
+        },
+        {
+          "name": "Tests",
+          "type": "tree",
+          "oid": "3263d173b907b18e16f062e8ca5afb9f2b7adb83"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "eba5041fff584a911d801c013e838d2cf690c1ac"
+        },
+        {
+          "name": "project.yml",
+          "type": "blob",
+          "oid": "1b2548f59ad71516451383d44ee63e841b1776fe"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "f4a80a1c3cf5ced5dc5c947c676f8eac24526767",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags: [\"v*\"]\n\njobs:\n  release:\n    runs-on: macos-26\n    permissions:\n      contents: write\n    env:\n      SPARKLE_VERSION: \"2.9.6\"\n      # SHA-256 of Sparkle-2.9.6.tar.xz; matches the digest GitHub lists for the\n      # release asset (checked 2026-10-15). Update both lines together.\n      SPARKLE_TARBALL_SHA256: \"52bf9e88cdd972fc0c81501377a880e90d47031bd8ca5462488f843e2609e192\"\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n\n      - name: Install XcodeGen\n        run: brew install xcodegen\n\n      - name: Import Developer ID certificate\n        env:\n          P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12 }}\n          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}\n        run: |\n          KEYCHAIN=\"$RUNNER_TEMP/build.keychain\"\n          security create-keychain -p ci \"$KEYCHAIN\"\n          security default-keychain -s \"$KEYCHAIN\"\n          security unlock-keychain -p ci \"$KEYCHAIN\"\n          security set-keychain-settings -lut 21600 \"$KEYCHAIN\"\n          echo \"$P12_BASE64\" | base64 --decode > \"$RUNNER_TEMP/cert.p12\"\n          security import \"$RUNNER_TEMP/cert.p12\" -k \"$KEYCHAIN\" -P \"$P12_PASSWORD\" -T /usr/bin/codesign\n          security set-key-partition-list -S apple-tool:,apple: -s -k ci \"$KEYCHAIN\" > /dev/null\n          rm \"$RUNNER_TEMP/cert.p12\"\n\n      - name: Build and sign\n        run: |\n          VERSION=\"${GITHUB_REF_NAME#v}\"\n          echo \"VERSION=$VERSION\" >> \"$GITHUB_ENV\"\n          xcodegen generate\n          xcodebuild -project HerdrM.xcodeproj -scheme HerdrM -configuration Release \\\n            -derivedDataPath build build -skipPackagePluginValidation \\\n            ARCHS=\"arm64 x86_64\" ONLY_ACTIVE_ARCH=NO \\\n            MARKETING_VERSION=\"$VERSION\" CURRENT_PROJECT_VERSION=\"$GITHUB_RUN_NUMBER\" \\\n            OTHER_CODE_SIGN_FLAGS=\"--timestamp\" CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO\n\n      - name: Re-sign Sparkle nested components\n        run: |\n          IDENTITY=\"Developer ID Application: MOE AI LLC (NCFNX3LJ83)\"\n          APP=\"build/Build/Products/Release/herdrm.app\"\n          FW=\"$APP/Contents/Frameworks/Sparkle.framework\"\n          codesign -f --timestamp -o runtime --preserve-metadata=entitlements \\\n            -s \"$IDENTITY\" \"$FW/Versions/B/XPCServices/Downloader.xpc\"\n          codesign -f --timestamp -o runtime -s \"$IDENTITY\" \"$FW/Versions/B/XPCServices/Installer.xpc\"\n          codesign -f --timestamp -o runtime -s \"$IDENTITY\" \"$FW/Versions/B/Autoupdate\"\n          codesign -f --timestamp -o runtime -s \"$IDENTITY\" \"$FW/Versions/B/Updater.app\"\n          codesign -f --timestamp -o runtime -s \"$IDENTITY\" \"$FW\"\n          codesign -f --timestamp -o runtime -s \"$IDENTITY\" \"$APP\"\n          codesign --verify --deep --strict \"$APP\"\n\n      - name: Extract release notes from CHANGELOG\n        run: |\n          python3 - \"$VERSION\" <<'PYEOF'\n          import re, sys\n          version = sys.argv[1]\n          text = open(\"CHANGELOG.md\").read()\n          m = re.search(rf\"## \\[{re.escape(version)}\\][^\\n]*\\n(.*?)(?=\\n## \\[|\\Z)\", text, re.S)\n          if not m or not m.group(1).strip():\n              sys.exit(f\"CHANGELOG.md has no section for {version} \u2014 add one before tagging\")\n          open(\"notes.md\", \"w\").write(m.group(1).strip() + \"\\n\")\n          PYEOF\n          echo \"--- notes.md ---\"; cat notes.md\n\n      - name: Render release notes to HTML for Sparkle\n        run: |\n          # Sparkle shows the appcast <description> as HTML in a WebView, so the\n          # Markdown has to be converted or it renders literally (**bold**, `code`,\n          # and nested/loose lists collapse). cmark is the reference CommonMark\n          # implementation, so the result matches how the CHANGELOG renders on\n          # GitHub \u2014 including nested sub-lists and multi-paragraph bullets.\n          brew install cmark\n          cmark notes.md > notes.html\n          echo \"--- notes.html ---\"; cat notes.html\n\n      - name: Notarize and staple\n        env:\n          APPLE_ID: ${{ secrets.APPLE_ID }}\n          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}\n          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}\n        run: |\n          APP=\"build/Build/Products/Release/herdrm.app\"\n          ditto -c -k --keepParent \"$APP\" notarize.zip\n          xcrun notarytool submit notarize.zip \\\n            --apple-id \"$APPLE_ID\" --team-id \"$APPLE_TEAM_ID\" \\\n            --password \"$APPLE_APP_PASSWORD\" --wait\n          xcrun stapler staple \"$APP\"\n          rm notarize.zip\n          ditto -c -k --keepParent \"$APP\" \"herdrm-$VERSION.zip\"\n\n      - name: Sign update and generate appcast\n        env:\n          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}\n        run: |\n          curl -sfL -o sparkle.tar.xz \"https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz\"\n          # sign_update gets the private key next, so run only the tool we pinned.\n          echo \"$SPARKLE_TARBALL_SHA256  sparkle.tar.xz\" | shasum -a 256 -c -\n          mkdir -p sparkle && tar -xf sparkle.tar.xz -C sparkle\n          printf '%s' \"$SPARKLE_PRIVATE_KEY\" > \"$RUNNER_TEMP/ed_key\"\n          SIG_ATTRS=$(./sparkle/bin/sign_update -f \"$RUNNER_TEMP/ed_key\" \"herdrm-$VERSION.zip\")\n          rm \"$RUNNER_TEMP/ed_key\"\n          PUBDATE=$(LC_ALL=en_US.UTF-8 date -u \"+%a, %d %b %Y %H:%M:%S +0000\")\n          cat > appcast.xml <<EOF\n          <?xml version=\"1.0\" encoding=\"utf-8\"?>\n          <rss version=\"2.0\" xmlns:sparkle=\"http://www.andymatuschak.org/xml-namespaces/sparkle\">\n            <channel>\n              <title>herdrm</title>\n              <item>\n                <title>herdrm $VERSION</title>\n                <pubDate>$PUBDATE</pubDate>\n                <sparkle:version>$GITHUB_RUN_NUMBER</sparkle:version>\n                <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>\n                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>\n                <link>https://github.com/${{ github.repository }}/releases/tag/v$VERSION</link>\n                <description><![CDATA[\n          $(cat notes.html)\n                ]]></description>\n                <enclosure\n                  url=\"https://github.com/${{ github.repository }}/releases/download/v$VERSION/herdrm-$VERSION.zip\"\n                  $SIG_ATTRS\n                  type=\"application/octet-stream\"/>\n              </item>\n            </channel>\n          </rss>\n          EOF\n\n      - name: Create GitHub release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh release create \"$GITHUB_REF_NAME\" \\\n            \"herdrm-$VERSION.zip\" appcast.xml \\\n            --title \"herdrm $VERSION\" --notes-file notes.md\n\n      - name: Bump Homebrew cask\n        env:\n          TAP_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}\n        run: |\n          [ -n \"$TAP_TOKEN\" ] || { echo \"TAP_GITHUB_TOKEN not set, skipping\"; exit 0; }\n          SHA=$(shasum -a 256 \"herdrm-$VERSION.zip\" | cut -d' ' -f1)\n          git clone --depth 1 \"https://x-access-token:$TAP_TOKEN@github.com/OwO-Network/homebrew-brew\" tap\n          cd tap\n          sed -i '' -E \"s|^  version \\\".*\\\"|  version \\\"$VERSION\\\"|\" Casks/herdrm.rb\n          sed -i '' -E \"s|^  sha256 \\\".*\\\"|  sha256 \\\"$SHA\\\"|\" Casks/herdrm.rb\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git commit -am \"chore(herdrm): bump to $VERSION\"\n          git push\n",
+            "byteSize": 7476
+          }
+        },
+        {
+          "name": "tests.yml",
+          "type": "blob",
+          "oid": "b9ddfda9e9b07fa450a65a241a436e1a14cfc039",
+          "object": {
+            "text": "name: Tests\n\n# Every pull request runs the tests a contributor runs locally, plus a secret\n# scan, so a regression shows up on the PR instead of after a release.\non:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: tests-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  kit:\n    name: HerdrKit (make kit-test)\n    runs-on: macos-26\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          persist-credentials: false\n      - run: make kit-test\n\n  app:\n    name: App behavior (make uiux-test)\n    runs-on: macos-26\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          persist-credentials: false\n      - name: Install XcodeGen\n        run: brew install xcodegen\n      - run: make uiux-test\n\n  secrets:\n    name: Secret scan (gitleaks)\n    runs-on: ubuntu-latest\n    env:\n      GITLEAKS_VERSION: \"8.30.1\"\n      # SHA-256 of gitleaks_8.30.1_linux_x64.tar.gz; matches the digest GitHub\n      # lists for the release asset (checked 2026-10-15). Update both together.\n      GITLEAKS_SHA256: \"551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb\"\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          fetch-depth: 0\n          persist-credentials: false\n      - name: Install gitleaks\n        run: |\n          curl -sfL -o gitleaks.tar.gz \"https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\"\n          echo \"$GITLEAKS_SHA256  gitleaks.tar.gz\" | sha256sum -c -\n          tar -xzf gitleaks.tar.gz gitleaks\n      # Whole history; known false positives are listed in .gitleaksignore.\n      - run: ./gitleaks git --no-banner --redact .\n",
+            "byteSize": 1850
+          }
+        },
+        {
+          "name": "verify-artifacts.yml",
+          "type": "blob",
+          "oid": "bf5bcd9c4f710465979720fe9c1c890688193a50",
+          "object": {
+            "text": "name: Verify HerdrSSH artifacts\n\n# The prebuilt libssh2 / OpenSSL frameworks can't be reviewed by reading the\n# diff, so any change to them, or to how they're built, runs the checks in\n# Packages/HerdrSSH/Scripts/verify-native.sh (checksums, slices, deployment\n# target, OpenSSL signature and team, disabled algorithms).\non:\n  pull_request:\n    paths:\n      - \"Packages/HerdrSSH/**\"\n      - \"project.yml\"\n      - \".github/workflows/verify-artifacts.yml\"\n  push:\n    branches: [main]\n    paths:\n      - \"Packages/HerdrSSH/**\"\n      - \"project.yml\"\n      - \".github/workflows/verify-artifacts.yml\"\n\npermissions:\n  contents: read\n\njobs:\n  verify:\n    runs-on: macos-26\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          persist-credentials: false\n      - name: Verify native artifacts\n        run: Packages/HerdrSSH/Scripts/verify-native.sh\n",
+            "byteSize": 899
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "repository": {
+    "id": "R_kgDONddlBA",
+    "nameWithOwner": "RohitKushvaha01/ReTerminal",
+    "url": "https://github.com/RohitKushvaha01/ReTerminal",
+    "stargazerCount": 665,
+    "pushedAt": "2026-09-26T02:16:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "839950dec204b69b8d670cdcc7d34d650be248ba",
+        "tree": {
+          "oid": "178340d91a754f7028cfc2de399212e01826c189"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ddb5cac42aab4e34765827b818bf27099465e48e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2b1408035e0e1c2ba71e6f8d85cf05fd27f52c3d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "1fdfd451808c2c4f26df0a90825cd51589b63558"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "2fa72f1404f91ecdf2724baf99cb0a6c333e577a"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "283a8f9c4b07d5849d4f94bc368819f9ebbbc4f9"
+        },
+        {
+          "name": "build.gradle.kts",
+          "type": "blob",
+          "oid": "6e334f3df8f8822c8a7e4fd79fcfc77338331ac3"
+        },
+        {
+          "name": "core",
+          "type": "tree",
+          "oid": "54e44a87f1726c5853d0a4dceb9f50348c478b6d"
+        },
+        {
+          "name": "fastlane",
+          "type": "tree",
+          "oid": "586d0f567a8458eb5ec72f80c9bd9ffa42ef4a6b"
+        },
+        {
+          "name": "gradle.properties",
+          "type": "blob",
+          "oid": "a3f36f3f3fdd222a9c09d0559b1f65ec12e099bb"
+        },
+        {
+          "name": "gradle",
+          "type": "tree",
+          "oid": "0c586a247f67d8a49738b93238d3d17ff4097b2e"
+        },
+        {
+          "name": "gradlew",
+          "type": "blob",
+          "oid": "f3b75f3b0d4faeb4b1c8a02b5c47007e6efb7dcd"
+        },
+        {
+          "name": "gradlew.bat",
+          "type": "blob",
+          "oid": "9b42019c7915b971238526075306ffba3b666dd5"
+        },
+        {
+          "name": "out",
+          "type": "tree",
+          "oid": "1c9accd30db3adc2f180163633f58c6371b4b96e"
+        },
+        {
+          "name": "release-build.sh",
+          "type": "blob",
+          "oid": "c147e830dcc3d20be65ae416b7259b0780828e0b"
+        },
+        {
+          "name": "renovate.json",
+          "type": "blob",
+          "oid": "a5c9c4bdcf46c4e064b4609fde16a08493eed65d"
+        },
+        {
+          "name": "settings.gradle.kts",
+          "type": "blob",
+          "oid": "88306aff0ff935f87a7e27195d118b235208af3a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "android.yml",
+          "type": "blob",
+          "oid": "fc24d8e0a8475e63632f1d1129e767394044d0e1",
+          "object": {
+            "text": "name: Android CI\non:\n  push:\n    branches:\n      - main\n      - dev\n    paths-ignore:\n      - '**/*.md'\n  workflow_dispatch:\n\njobs:\n  build-release:\n    name: Build Release\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Set up JDK 17\n        uses: actions/setup-java@v4\n        with:\n          java-version: '17'\n          distribution: 'temurin'\n          cache: gradle\n\n      - name: Accept Android SDK licenses\n        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true\n\n      - name: Decode and create xed.keystore\n        run: |\n          if [ -n \"${{ secrets.KEYSTORE }}\" ]; then\n            echo \"${{ secrets.KEYSTORE }}\" | base64 -d > /tmp/xed.keystore\n          else\n            touch /tmp/xed.keystore\n          fi\n\n      - name: Decode and create signing.properties\n        run: |\n          if [ -n \"${{ secrets.PROP }}\" ]; then\n            echo \"${{ secrets.PROP }}\" | base64 -d > /tmp/signing.properties\n          else\n            touch /tmp/signing.properties\n          fi\n\n      - name: Grant execute permission for gradlew\n        run: chmod +x gradlew\n\n      - name: Set Commit Hash\n        id: commit_hash\n        run: echo \"COMMIT_HASH=$(git rev-parse --short HEAD)\" >> $GITHUB_ENV\n\n      - name: Build with Gradle\n        run: ./gradlew assembleRelease && mv app/build/outputs/apk/release/*.apk app/reterminal-${{ env.COMMIT_HASH }}.apk\n        env:\n          KEYSTORE_FILE: /tmp/xed.keystore\n          SIGNING_PROPERTIES_FILE: /tmp/signing.properties\n        continue-on-error: false\n\n      - name: Archive APK\n        uses: actions/upload-artifact@v4\n        with:\n          name: Karbon-Release\n          path: app/reterminal-${{ env.COMMIT_HASH }}.apk\n\n      - name: Delete xed.keystore and signing.properties\n        run: rm /tmp/xed.keystore /tmp/signing.properties\n\n      - name: Send APK to Telegram\n        env:\n          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT }}\n        if: ${{ success() && github.event.head_commit.message != '' && env.TELEGRAM_BOT_TOKEN != '' }}\n        run: |\n          curl -X POST \"https://api.telegram.org/bot${{ env.TELEGRAM_BOT_TOKEN }}/sendDocument\" \\\n          -F chat_id=\"-1002292589492\" \\\n          -F message_thread_id=\"116\" \\\n          -F caption=\"${{ github.event.head_commit.message }} by ${{ github.actor }}\" \\\n          -F document=@\"app/reterminal-${{ env.COMMIT_HASH }}.apk\"\n",
+            "byteSize": 2419
+          }
+        },
+        {
+          "name": "deleteoldrus.yml",
+          "type": "blob",
+          "oid": "b3900aa14e17c72f163c71fb0dddce57d8fdc8d2",
+          "object": {
+            "text": "name: Delete old runs\n\non:\n  workflow_dispatch:\n    inputs:\n      days:\n        description: 'Number of retains days.'\n        required: true\n        default: '2'\n      minimum_runs:\n        description: 'The minimum runs to keep for each workflow.'\n        required: true\n        default: '4'\n\njobs:\n  deleteWorkflowRuns:\n    name: Delete old workflow runs\n    runs-on: ubuntu-latest\n    steps:\n      - name: Delete workflow runs\n        uses: Mattraks/delete-workflow-runs@v2.0.6\n        with:\n          token: ${{ github.token }}\n          repository: ${{ github.repository }}\n          retain_days: ${{ github.event.inputs.days }}\n          keep_minimum_runs: ${{ github.event.inputs.minimum_runs }}",
+            "byteSize": 703
+          }
+        },
+        {
+          "name": "verifyDiff.sh",
+          "type": "blob",
+          "oid": "d0bf693e6bb668a69da93e85f4cc442b21856d15",
+          "object": {
+            "text": "set -e\nBUILT_APK=$1\ncurl -LO https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool\nchmod +x apktool\nexport PATH=$PATH:$PWD\ncurl -LO https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.11.0.jar\nmv apktool_2.11.0.jar apktool.jar\ncurl -LO https://raw.githubusercontent.com/daniellockyer/apkdiff/refs/heads/master/apkdiff.py\n\nREPO=\"RohitKushvaha01/ReTerminal\"\nRELEASE_FILE=\"release.apk\"\n\nLATEST_RELEASE_URL=\"https://github.com/$REPO/releases/latest\"\nAPK_URL=$(curl -s \"$LATEST_RELEASE_URL\" | grep -oP 'href=\"\\K(/[^\"]+\\.apk)' | head -n 1)\n\nif [[ -z \"$APK_URL\" ]]; then\n    echo \"No APK found!\"\n    exit 1\nfi\n\nAPK_URL=\"https://github.com$APK_URL\"\necho \"Downloading APK from: $APK_URL\"\ncurl -L -o \"$RELEASE_FILE\" \"$APK_URL\"\n\npython apkdiff.py $BUILT_APK $RELEASE_FILE\n\n\n",
+            "byteSize": 802
+          }
+        },
+        {
+          "name": "verifyDiff.yml",
+          "type": "blob",
+          "oid": "165a7e46c80826f6f57ecc369c13b5b5fe3bf4ba",
+          "object": {
+            "text": "name: VerifyDiff\n\non:\n  workflow_dispatch:\n    \n\njobs:\n  verifyDiff:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v2\n    - name: Verify Release apkDiff\n      run: bash .github/workflows/verifyDiff.sh\n",
+            "byteSize": 222
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxOTM1NjM3OQ==",
+    "nameWithOwner": "troglobit/uftpd",
+    "url": "https://github.com/troglobit/uftpd",
+    "stargazerCount": 214,
+    "pushedAt": "2026-09-09T17:00:13Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "ISC"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "54e08e73f17b4665413cce4388d37440d6d87797",
+        "tree": {
+          "oid": "285688eb3dd4dd21a4a3480fae77849a3b92e0a9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "44fd3eb6d310dcd4dc7591161fca2c5f885595ce"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "df918ca93d9efad24334aebfb83159c33a624a61"
+        },
+        {
+          "name": "ChangeLog.md",
+          "type": "blob",
+          "oid": "e725bdb9657fb4b62a27a16b0c54e80722beaa39"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d71e94f31ca474d2a7f833d9e6164b70e2391b49"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "53ef123e8db57c1247d3b8782b3d7a8fcd127561"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9fe4fa6ead0f3fcd4152e8a564bb315e6392fa5d"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "dbbcad3b9f6b7a4b768692fdc4b23390ba98df4f"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "ba783777a98063e336fae3a4a80b99725bd38fc1"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "d79fc0c2f6eadf9561205dcd5e2a7f4e5360b5c9"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "1e5603bc6dc93bdd7610677766904e8b2eb1defc"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "276bb21b5cc67883157d522e392f528384cf91c6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "deb9781ca2ec0870942d0222e822be0a29d61abc"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "22a14e02a77ede034fc35ff7b0cda6017fafdb02"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "bdd5dab92043134cc198d3cf069da390aa82f97a",
+          "object": {
+            "text": "name: Bob the Builder\n\n# Run on all branches, including all pull requests, except the 'dev'\n# branch since that's where we run Coverity Scan (limited tokens/day)\non:\n  push:\n    branches:\n      - '**'\n      - '!dev'\n  pull_request:\n    branches:\n      - '**'\n\njobs:\n  build:\n    # Verify we can build on latest Ubuntu with both gcc and clang\n    name: ${{ matrix.compiler }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    strategy:\n      matrix:\n        compiler: [gcc, clang]\n      fail-fast: false\n    env:\n      CC: ${{ matrix.compiler }}\n    steps:\n      - name: Install dependencies\n        run: |\n          # The runners' azure.archive.ubuntu.com mirror intermittently\n          # stalls.  Fail over to the fallback mirror in seconds instead\n          # of grinding through apt's two-minute default timeouts.\n          printf 'Acquire::Retries \"3\";\\nAcquire::http::Timeout \"15\";\\nAcquire::https::Timeout \"15\";\\n' \\\n              | sudo tee /etc/apt/apt.conf.d/99-timeout >/dev/null\n          sudo apt-get -y update\n          sudo apt-get -y install tree ftp tnftp tftp-hpa python3 libuev-dev libite-dev\n          # Build and run the test suite using all available cores\n          echo \"MAKEFLAGS=-j$(nproc)\" >> \"$GITHUB_ENV\"\n      - uses: actions/checkout@v6\n      - name: Configure\n        run: |\n          ./autogen.sh\n          ./configure --prefix=\n      - name: Build\n        run: |\n          make V=1\n      - name: Install\n        run: |\n          DESTDIR=~/tmp make install-strip\n          tree ~/tmp\n          ldd ~/tmp/sbin/uftpd\n          size ~/tmp/sbin/uftpd\n          ~/tmp/sbin/uftpd -h\n      - name: Enable unprivileged userns (unshare)\n        run: |\n          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0\n      - name: Test\n        run: |\n          ulimit -n 1024\n          # Each test runs in its own namespace, so they parallelize\n          LD_LIBRARY_PATH=/tmp/lib make check\n      - name: Archive test logs\n        if: always()\n        uses: actions/upload-artifact@v7\n        with:\n          name: test-logs-${{ matrix.compiler }}\n          path: |\n            test/*.log\n            test/*.trs\n          if-no-files-found: warn\n          retention-days: 14\n\n  package:\n    # Verify the Debian packaging still builds and passes lintian.  The\n    # release job runs the same target, but only after the tag is pushed\n    # and immutable, so catch a broken debian/ here instead.\n    name: debian\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n      - name: Install dependencies\n        run: |\n          # The runners' azure.archive.ubuntu.com mirror intermittently\n          # stalls.  Fail over to the fallback mirror in seconds instead\n          # of grinding through apt's two-minute default timeouts.\n          printf 'Acquire::Retries \"3\";\\nAcquire::http::Timeout \"15\";\\nAcquire::https::Timeout \"15\";\\n' \\\n              | sudo tee /etc/apt/apt.conf.d/99-timeout >/dev/null\n          sudo apt-get -y update\n          sudo apt-get -y install build-essential pkgconf libuev-dev libite-dev \\\n                                  devscripts debhelper lintian po-debconf\n      - uses: actions/checkout@v6\n      - name: Configure\n        run: |\n          ./autogen.sh\n          ./configure\n      - name: Build package\n        run: |\n          # The suite already ran in the build job, and it needs user\n          # namespaces the runner clamps down on.  dh_auto_test honours\n          # nocheck, so skip it here rather than run it twice.\n          DEB_BUILD_OPTIONS=nocheck make package\n      - name: Collect package\n        if: always()\n        run: |\n          # debuild drops its output next to the source tree; artifacts\n          # must live inside the workspace to be uploadable.\n          mkdir -p dist\n          mv ../uftpd_*.deb ../uftpd-dbgsym_*.ddeb dist/ 2>/dev/null || true\n          mv ../uftpd_*.changes ../uftpd_*.buildinfo dist/ 2>/dev/null || true\n          ls -lF dist/\n      - name: Inspect package\n        run: |\n          dpkg -I dist/uftpd_*_amd64.deb\n          dpkg -c dist/uftpd_*_amd64.deb\n      - name: Archive package\n        if: always()\n        uses: actions/upload-artifact@v7\n        with:\n          name: uftpd-deb\n          path: dist/\n          if-no-files-found: warn\n          retention-days: 14\n",
+            "byteSize": 4290
+          }
+        },
+        {
+          "name": "coverity.yml",
+          "type": "blob",
+          "oid": "ab1f88c3fbf27871d23494e912a5bc695aa30341",
+          "object": {
+            "text": "name: Coverity Scan\n\non:\n  push:\n    branches:\n      - 'dev'\n\nenv:\n  PROJECT_NAME: uftpd\n  CONTACT_EMAIL: troglobit@gmail.com\n  COVERITY_NAME: troglobit-uftpd\n  COVERITY_PROJ: troglobit%2Fuftpd\n\njobs:\n  coverity:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    env:\n      MAKEFLAGS: -j3\n    steps:\n      - name: Fetch latest Coverity Scan MD5\n        id: var\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          wget -q https://scan.coverity.com/download/cxx/linux64         \\\n               --post-data \"token=$TOKEN&project=${COVERITY_PROJ}&md5=1\" \\\n               -O coverity-latest.tar.gz.md5\n          export MD5=$(cat coverity-latest.tar.gz.md5)\n          echo \"Got MD5 $MD5\"\n          echo \"md5=${MD5}\" >> $GITHUB_OUTPUT\n      - uses: actions/cache@v5\n        id: cache\n        with:\n          path: coverity-latest.tar.gz\n          key: ${{ runner.os }}-coverity-${{ steps.var.outputs.md5 }}\n          restore-keys: |\n            ${{ runner.os }}-coverity-${{ steps.var.outputs.md5 }}\n            ${{ runner.os }}-coverity-\n            ${{ runner.os }}-coverity\n      - name: Download Coverity Scan\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          if [ ! -f coverity-latest.tar.gz ]; then\n            wget -q https://scan.coverity.com/download/cxx/linux64   \\\n                 --post-data \"token=$TOKEN&project=${COVERITY_PROJ}\" \\\n                 -O coverity-latest.tar.gz\n          else\n            echo \"Latest Coverity Scan available from cache :-)\"\n            md5sum coverity-latest.tar.gz\n          fi\n          mkdir coverity\n          tar xzf coverity-latest.tar.gz --strip 1 -C coverity\n      - name: Install dependencies\n        run: |\n          # The runners' azure.archive.ubuntu.com mirror intermittently\n          # stalls.  Fail over to the fallback mirror in seconds instead\n          # of grinding through apt's two-minute default timeouts.\n          printf 'Acquire::Retries \"3\";\\nAcquire::http::Timeout \"15\";\\nAcquire::https::Timeout \"15\";\\n' \\\n              | sudo tee /etc/apt/apt.conf.d/99-timeout >/dev/null\n          sudo apt-get -y update\n          sudo apt-get -y install pkg-config libuev-dev libite-dev\n      - uses: actions/checkout@v6\n      - name: Configure\n        run: |\n          ./autogen.sh\n          ./configure\n      - name: Build\n        run: |\n          export PATH=`pwd`/coverity/bin:$PATH\n          cov-build --dir cov-int make\n      - name: Submit results to Coverity Scan\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          tar czvf ${PROJECT_NAME}.tgz cov-int\n          curl \\\n            --form project=${COVERITY_NAME} \\\n            --form token=$TOKEN \\\n            --form email=${CONTACT_EMAIL} \\\n            --form file=@${PROJECT_NAME}.tgz \\\n            --form version=trunk \\\n            --form description=\"${PROJECT_NAME} $(git rev-parse HEAD)\" \\\n            https://scan.coverity.com/builds?project=${COVERITY_PROJ}\n      - name: Upload build.log\n        uses: actions/upload-artifact@v7\n        with:\n          name: coverity-build.log\n          path: cov-int/build-log.txt\n",
+            "byteSize": 3162
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "cbdf4e3ff743da0a4e78cad2b74b5d3359bacb03",
+          "object": {
+            "text": "name: Release General\n\non:\n  push:\n    tags:\n      - 'v[0-9]+.[0-9]+*'\n\npermissions:\n  contents: write\n\njobs:\n  tarball:\n    name: Release tarball\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n      - name: Installing dependencies ...\n        run: |\n          # The runners' azure.archive.ubuntu.com mirror intermittently\n          # stalls.  Fail over to the fallback mirror in seconds instead\n          # of grinding through apt's two-minute default timeouts.\n          printf 'Acquire::Retries \"3\";\\nAcquire::http::Timeout \"15\";\\nAcquire::https::Timeout \"15\";\\n' \\\n              | sudo tee /etc/apt/apt.conf.d/99-timeout >/dev/null\n          sudo apt-get -y update\n          sudo apt-get -y install ftp tnftp tftp-hpa python3 \\\n                                  build-essential pkgconf libuev-dev libite-dev\n      - name: Creating Makefiles ...\n        run: |\n          ./autogen.sh\n          ./configure\n      - name: Enable unprivileged userns (unshare)\n        run: |\n          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0\n      - name: Build release ...\n        run: |\n          make release\n          mkdir -p artifacts/\n          mv ../*.tar.gz artifacts/\n          ls -lF artifacts/\n      - name: Upload tarball\n        uses: actions/upload-artifact@v7\n        with:\n          name: release-tarball\n          path: artifacts/*\n          if-no-files-found: error\n          retention-days: 1\n\n  debian:\n    name: Debian package\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@v6\n      - name: Installing dependencies ...\n        run: |\n          printf 'Acquire::Retries \"3\";\\nAcquire::http::Timeout \"15\";\\nAcquire::https::Timeout \"15\";\\n' \\\n              | sudo tee /etc/apt/apt.conf.d/99-timeout >/dev/null\n          sudo apt-get -y update\n          sudo apt-get -y install build-essential pkgconf libuev-dev libite-dev \\\n                                  devscripts debhelper lintian po-debconf\n      - name: Build Debian package ...\n        run: |\n          # A native package version cannot carry a hyphen, so the vX.Y-rcN\n          # tag is X.Y~rcN in debian/changelog.\n          ver=$(echo \"${GITHUB_REF_NAME#v}\" | tr '-' '~')\n          deb=$(dpkg-parsechangelog -S Version)\n          if [ \"$deb\" != \"$ver\" ]; then\n              echo \"debian/changelog is at $deb, tag says $ver\"\n              exit 1\n          fi\n          ./autogen.sh\n          ./configure\n          # The tarball job runs the suite via distcheck.\n          DEB_BUILD_OPTIONS=nocheck make package\n          mkdir -p artifacts/\n          mv ../uftpd_*.deb artifacts/\n          dpkg -I artifacts/*.deb\n          dpkg -c artifacts/*.deb\n      - name: Upload package\n        uses: actions/upload-artifact@v7\n        with:\n          name: release-debian\n          path: artifacts/*\n          if-no-files-found: error\n          retention-days: 1\n\n  release:\n    name: Publish release\n    if: startsWith(github.ref, 'refs/tags/')\n    needs: [ tarball, debian ]\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@v6\n      - name: Setting release variables ...\n        id: build\n        run: |\n          ver=${GITHUB_REF#refs/tags/}\n          ver=${ver#v}\n          if echo \"$ver\" | grep -qE '(-alpha|-beta|-rc)[0-9]*$'; then\n            echo \"pre=true\"  >> $GITHUB_OUTPUT\n            echo \"latest=false\" >> $GITHUB_OUTPUT\n          else\n            echo \"pre=false\" >> $GITHUB_OUTPUT\n            echo \"latest=true\" >> $GITHUB_OUTPUT\n          fi\n      - name: Download artifacts ...\n        uses: actions/download-artifact@v7\n        with:\n          pattern: release-*\n          path: artifacts\n          merge-multiple: true\n      - name: Extract ChangeLog entry ...\n        run: |\n          awk '/-----*/{if (x == 1) exit; x=1;next}x' ChangeLog.md \\\n              |head -n -1 > release.md\n          cat release.md\n      - uses: ncipollo/release-action@v1\n        with:\n          name: uftpd ${{ github.ref_name }}\n          prerelease: ${{ steps.build.outputs.pre }}\n          makeLatest: ${{ steps.build.outputs.latest }}\n          bodyFile: \"release.md\"\n          artifacts: \"artifacts/*\"\n",
+            "byteSize": 4348
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

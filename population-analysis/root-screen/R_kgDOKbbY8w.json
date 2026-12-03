@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "R_kgDOKbbY8w",
+    "nameWithOwner": "karstx/smk",
+    "url": "https://github.com/karstx/smk",
+    "stargazerCount": 154,
+    "pushedAt": "2026-10-30T19:35:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "dbd5c54e7607dfd584da3d4690b6d113925c976a",
+        "tree": {
+          "oid": "3b1d0431f58461584eb2a8f6e176634ce04ee42c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "c611e6f2aa4b5fab4c6b7052554b57067ccb8014"
+        },
+        {
+          "name": ".envrc",
+          "type": "blob",
+          "oid": "3550a30f2de389e537ee40ca5e64a77dc185c79b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "41de41d51e5ab6498c4a2c0d4b18047910dab2c6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "7a2d055da3e7cd9447c5632dc5f228ee11ba3984"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4fa44f844e8f6b3e9c368ee9f629f6f81c3a6d9c"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "e717f4aefc9d57fed42e6f7285b0ebbc0677b345"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "8eed3a662f3e7a10c0f18d7795c6754cf8c24d10"
+        },
+        {
+          "name": "flake.lock",
+          "type": "blob",
+          "oid": "8dc5d26b04da87d194462c257ac59649a3e1745f"
+        },
+        {
+          "name": "flake.nix",
+          "type": "blob",
+          "oid": "9c3005abc14ee246f9b36b52a1a01990d9594745"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "3a88ee232d07806063088d95ea1cc8876cef1929"
+        },
+        {
+          "name": "meson.format",
+          "type": "blob",
+          "oid": "84481f32ae6b25b8b413a0a6fa82f16adcb31512"
+        },
+        {
+          "name": "meson.options",
+          "type": "blob",
+          "oid": "fde54f668d7edabb391d31e73025f7de7515ab6d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "6085f78a231939a935c55ba031a7192c296210b3"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "99a9a9b3f0caab0e2937f82cade42ddb080d3b6e"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "f7999f09728de0bae47ac811ebba725a862c8282"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "b80e0b921b9ac400f7a375a4bd2a6131857af6ce"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "987fc5c56417fc857749384286450352b1bd46ba",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n\njobs:\n  build:\n    strategy:\n      matrix:\n        nkro: [enabled, disabled]\n        buildtype: [debug, release]\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v6\n      with:\n        fetch-depth: 0\n    - uses: cachix/install-nix-action@v31\n      with:\n        github_access_token: ${{ secrets.GITHUB_TOKEN }}\n    - uses: cachix/cachix-action@v17\n      with:\n        name: smk\n        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}\n    - name: Setup\n      run: nix develop --command meson setup build -Dnkro=${{ matrix.nkro }} -Dbuildtype=${{ matrix.buildtype }}\n    - name: Build\n      run: nix develop --command meson compile -C build\n    - name: Build library examples\n      run: nix develop --command meson compile -C build examples\n    - name: Archive firmware\n      uses: actions/upload-artifact@v7\n      with:\n        name: smk-${{ matrix.buildtype }}-${{ matrix.nkro == 'enabled' && 'nkro' || '6kro' }}\n        path: build/*_smk.hex\n\n  sim-tests:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v6\n      with:\n        fetch-depth: 0\n    - uses: cachix/install-nix-action@v31\n      with:\n        github_access_token: ${{ secrets.GITHUB_TOKEN }}\n    - uses: cachix/cachix-action@v17\n      with:\n        name: smk\n        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}\n    - name: Setup\n      run: nix develop --command meson setup build\n    - name: Build firmware (nuphy-air60)\n      run: nix develop --command meson compile -C build nuphy-air60_default_smk.hex\n    - name: Run simulator tests\n      run: nix develop --command meson test -C build sim-tests --print-errorlogs\n    - name: Upload meson testlog on failure\n      if: failure()\n      uses: actions/upload-artifact@v7\n      with:\n        name: sim-tests-testlog\n        path: build/meson-logs/testlog.txt\n\n  smk-console:\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-latest]\n    runs-on: ${{ matrix.os }}\n    defaults:\n      run:\n        working-directory: tools/smk-console\n    steps:\n    - uses: actions/checkout@v6\n    - uses: dtolnay/rust-toolchain@stable\n      with:\n        components: clippy, rustfmt\n    - uses: Swatinem/rust-cache@v2\n      with:\n        workspaces: tools/smk-console\n    - name: Format\n      run: cargo fmt --check\n    - name: Lint\n      run: cargo clippy --all-targets -- -D warnings\n    - name: Build\n      run: cargo build --release\n\n  format-check:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v6\n      with:\n        fetch-depth: 0\n    - uses: cachix/install-nix-action@v31\n      with:\n        github_access_token: ${{ secrets.GITHUB_TOKEN }}\n    - uses: cachix/cachix-action@v17\n      with:\n        name: smk\n        authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}\n    - name: Setup\n      run: nix develop --command meson setup build\n    - name: Lint\n      run: nix develop --command ninja -C build clang-format-check\n    - name: Lint meson\n      run: nix develop --command meson format -c meson.format --check-only --recursive src meson.build meson.options\n\n",
+            "byteSize": 3126
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

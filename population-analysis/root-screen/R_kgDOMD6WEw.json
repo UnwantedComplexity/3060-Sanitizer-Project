@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "R_kgDOMD6WEw",
+    "nameWithOwner": "medcelerate/FFGLTouchEngine",
+    "url": "https://github.com/medcelerate/FFGLTouchEngine",
+    "stargazerCount": 105,
+    "pushedAt": "2026-10-29T15:20:38Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "49bf4b2bf96e63aac231963bbb3de0c4eb03a8d2",
+        "tree": {
+          "oid": "43f77dc67fe49aa97afbc3f5632fa9c5e142c934"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "1ff0c423042b46cb1d617b81efb715defbe8054d"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9b50ea27e75371d4b5e0dcf8b8558a631781dd9c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "42726a5ef6257966c5d5a093af3b9f3779e945ad"
+        },
+        {
+          "name": "ALL_BUILD.vcxproj",
+          "type": "blob",
+          "oid": "d9c2c12778b4e83a4b56f7a67426fbc21a72a387"
+        },
+        {
+          "name": "ALL_BUILD.vcxproj.filters",
+          "type": "blob",
+          "oid": "6fc0fb6a08fa22c36f513d30206078d3e4be6826"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e7bbdbefeb3fc91b3fe7d99041901c565605a650"
+        },
+        {
+          "name": "Example",
+          "type": "tree",
+          "oid": "2f82021c45a40275beca8069593ccdd23b0a6522"
+        },
+        {
+          "name": "FFGLTouchEngine.sln",
+          "type": "blob",
+          "oid": "4f433df782a5183bd9b4e40259eda907a3d2e33a"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "30caf2f15b994a66a56ac36616edc97f9978f3e0"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "996b471caf8e939f3e9ee4111b986ce393ec6323"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "535cd2c23e80024a4a128beebd10a24658cf7d24"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "8999df9a6a49b6ae3ed01735719fe2ef6c92aa6f"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "24d35215b7c813d44a7d97872a2479a5e0a6f9ce"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "bf965f132c376f22aaa27deb94b8a1c4c5c833c4"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "f7b045368210d840341a86157348093dfc5d8abf"
+        },
+        {
+          "name": "vcpkg.json",
+          "type": "blob",
+          "oid": "dde8633e114b06039010b12c6246052cc266d0c2"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "msbuild.yml",
+          "type": "blob",
+          "oid": "fecf2d6533f095f61d43e0aed5daf5f363e35107",
+          "object": {
+            "text": "# This workflow uses actions that are not certified by GitHub.\n# They are provided by a third-party and are governed by\n# separate terms of service, privacy policy, and support\n# documentation.\n\nname: Build\n\non:\n  push:\n    tags:\n      - '*'\n\nenv:\n  BUILD_CONFIGURATION: Release\n\npermissions:\n  contents: write\n\njobs:\n  build-windows:\n    runs-on: windows-latest\n\n    steps:\n    - uses: actions/checkout@v3\n\n    - name: Configure CMake\n      run: cmake -B build -A x64\n\n    - name: Build\n      run: cmake --build build --config Release\n\n    - name: Generate Zip\n      run: |\n        New-Item -ItemType Directory -Force -Path staging\n        Copy-Item \"build\\src\\plugins\\FFGLTouchEngine\\Release\\FFGLTouchEngine.dll\" staging\\\n        Copy-Item \"build\\src\\plugins\\FFGLTouchEngineFX\\Release\\FFGLTouchEngineFX.dll\" staging\\\n        Copy-Item \"lib\\TouchEngine\\TouchEngine.dll\" staging\\\n        \"Copy FFGLTouchEngine.dll and FFGLTouchEngineFX.dll to your Resolume plugins folder\" | Out-File staging\\README.txt\n        \"${{ github.ref_name }}\" | Out-File staging\\VERSION.txt\n        Compress-Archive -Path staging\\* -Destination \"FFGLTouchEngine-Windows-${{ github.ref_name }}.zip\"\n\n    - name: Upload Windows Artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: windows-build\n        path: \"FFGLTouchEngine-Windows-${{ github.ref_name }}.zip\"\n\n  build-macos:\n    runs-on: macos-latest\n\n    steps:\n    - uses: actions/checkout@v3\n\n    - name: Generate Xcode Project\n      run: |\n        mkdir -p build-mac\n        cd build-mac\n        cmake -G Xcode -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 ..\n\n    - name: Build\n      run: |\n        xcodebuild -project build-mac/FFGLTouchEngine.xcodeproj \\\n          -scheme ALL_BUILD \\\n          -configuration Release\n\n    - name: Generate Zip\n      run: |\n        cd build-mac/Release\n        zip -r \"../../FFGLTouchEngine-macOS-${{ github.ref_name }}.zip\" \\\n          FFGLTouchEngine.bundle \\\n          FFGLTouchEngineFX.bundle\n\n    - name: Upload macOS Artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: macos-build\n        path: \"FFGLTouchEngine-macOS-${{ github.ref_name }}.zip\"\n\n  release:\n    needs: [build-windows, build-macos]\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Download Windows Artifact\n      uses: actions/download-artifact@v4\n      with:\n        name: windows-build\n\n    - name: Download macOS Artifact\n      uses: actions/download-artifact@v4\n      with:\n        name: macos-build\n\n    - name: Generate Release\n      uses: ncipollo/release-action@v1\n      with:\n        artifacts: \"FFGLTouchEngine-Windows-${{ github.ref_name }}.zip,FFGLTouchEngine-macOS-${{ github.ref_name }}.zip\"\n        generateReleaseNotes: true\n        prerelease: false\n",
+            "byteSize": 2740
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\n\n# This logic needs to be considered before project()\nset(_change_MSVC_flags FALSE)\nif(WIN32)\n  if(CMAKE_VERSION VERSION_LESS 3.15.0)\n    set(_change_MSVC_flags TRUE)\n  else()\n    # Set MSVC runtime to MultiThreaded (/MT)\n    cmake_policy(SET CMP0091 NEW)\n    set(CMAKE_MSVC_RUNTIME_LIBRARY \"MultiThreaded$<$<CONFIG:Debug>:Debug>\")\n  endif()\nendif()\n\n# Set the project name\nproject(FFGLTouchEngine\n    VERSION 1.0\n    LANGUAGES CXX\n)\n\nif(_change_MSVC_flags)\n  # Modify compile flags to change MSVC runtime from /MD to /MT\n  set(_re_match \"([\\\\/\\\\-]M)D\")\n  set(_re_replace \"\\\\1T\")\n  string(REGEX REPLACE ${_re_match} ${_re_replace}\n    CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS}\")\n  string(REGEX REPLACE ${_re_match} ${_re_replace}\n    CMAKE_CXX_FLAGS_DEBUG \"${CMAKE_CXX_FLAGS_DEBUG}\")\n  string(REGEX REPLACE ${_re_match} ${_re_replace}\n    CMAKE_CXX_FLAGS_RELEASE \"${CMAKE_CXX_FLAGS_RELEASE}\")\n  string(REGEX REPLACE ${_re_match} ${_re_replace}\n    CMAKE_CXX_FLAGS_MINSIZEREL \"${CMAKE_CXX_FLAGS_MINSIZEREL}\")\n  string(REGEX REPLACE ${_re_match} ${_re_replace}\n    CMAKE_CXX_FLAGS_RELWITHDEBINFO \"${CMAKE_CXX_FLAGS_RELWITHDEBINFO}\")\nendif()\nfind_package(OpenGL REQUIRED)\n\n# resolve dependencies if using vcpkg\nif (EXISTS CACHE{VCPKG_MANIFEST_FILE})\n    vcpkg_resolve_dependencies()\nendif()\n\n# Specify the C++ standard\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED True)\n\n# we need glew (except on macOS)\nif (NOT APPLE)\n    # find_package(GLEW REQUIRED)\n    # target_link_libraries(ffgl-sdk PRIVATE GLEW::GLEW)\n    link_directories(${CMAKE_CURRENT_SOURCE_DIR}/lib/Glew)\nendif()\n\nset(CMAKE_SUPPRESS_REGENERATION true)\nset(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY true)\n\nif (WIN32)\n    set(CMAKE_MSVC_RUNTIME_LIBRARY \"MultiThreaded\")\nendif()\n\nif (APPLE)\n    # On macOS, FFGL plugins are loaded as bundles by Resolume\n    set(CMAKE_MACOSX_BUNDLE YES)\n    # Set deployment target\n    set(CMAKE_OSX_DEPLOYMENT_TARGET \"13.0\" CACHE STRING \"Minimum macOS version\")\n    # Silence OpenGL deprecation warnings (OpenGL is deprecated on macOS but required by FFGL)\n    add_compile_definitions(GL_SILENCE_DEPRECATION)\nendif()\n\nadd_subdirectory(src/plugins)",
+      "byteSize": 2176
+    }
+  }
+}

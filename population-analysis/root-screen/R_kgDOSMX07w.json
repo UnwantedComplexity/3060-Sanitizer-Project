@@ -1,0 +1,101 @@
+{
+  "repository": {
+    "id": "R_kgDOSMX07w",
+    "nameWithOwner": "itsc0c0/flipsay",
+    "url": "https://github.com/itsc0c0/flipsay",
+    "stargazerCount": 128,
+    "pushedAt": "2026-10-22T20:13:54Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "853b1889746576557951bad009c4846a0e90f34d",
+        "tree": {
+          "oid": "4ae007a017754f8d406de9d8c2031c59d6118c19"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1138597075c6080d780568c96738eee110fc12b6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c75e1597227d10a0f24fca7c828e4d8cd4fc6d1b"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "7c98b4826ce426fe89083b8ac67dab256cc61f0e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1107d331e1d2a1f499574cd48529835bf722defd"
+        },
+        {
+          "name": "application.fam",
+          "type": "blob",
+          "oid": "d519b9dcdc13620cb4e87d7427ee5bfcd4e0584d"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "a3981528dffebde9b0b9ffb0f08e0feb9ed7a7a4"
+        },
+        {
+          "name": "flipsay.png",
+          "type": "blob",
+          "oid": "bd0caf7891481ec3ebd1b5d2b1b728fe5b1321f7"
+        },
+        {
+          "name": "release",
+          "type": "tree",
+          "oid": "c7799804332a375caf4dc2b889e1b08c41b6e58e"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "32bc6a98748843e876cbcee1f6be0e5129b80969"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "30fad8e9d37f5c84605be36e740934469b6ce086"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "8213c217669df955d797c6f0dcc789b7bda26b36",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches: [main]\n    tags: [\"v*\"]\n  pull_request:\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - fw: momentum\n            index: https://up.momentum-fw.dev/firmware/directory.json\n            channel: dev\n          - fw: unleashed\n            index: https://up.unleashedflip.com/directory.json\n            channel: release\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.11\"\n\n      - name: Install ufbt\n        run: python -m pip install --upgrade ufbt\n\n      - name: Select ${{ matrix.fw }} SDK\n        run: ufbt update --index-url=${{ matrix.index }} --channel=${{ matrix.channel }}\n\n      - name: Build FAP\n        run: ufbt\n\n      - name: Name the file after the firmware\n        run: mv dist/flipsay.fap dist/flipsay-${{ matrix.fw }}.fap\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: flipsay-${{ matrix.fw }}\n          path: dist/flipsay-${{ matrix.fw }}.fap\n\n  release:\n    if: startsWith(github.ref, 'refs/tags/v')\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/download-artifact@v4\n        with:\n          pattern: flipsay-*\n          merge-multiple: true\n          path: out\n\n      - name: Publish release\n        uses: softprops/action-gh-release@v2\n        with:\n          files: out/*.fap\n          body_path: release/RELEASE_NOTES.md\n\n  bridge-selftest:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.11\"\n      - run: python -m pip install -r tools/requirements.txt\n      - run: python tools/flipsay_sdr_bridge.py --selftest\n",
+            "byteSize": 1881
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

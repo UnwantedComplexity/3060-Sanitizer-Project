@@ -1,0 +1,145 @@
+{
+  "repository": {
+    "id": "R_kgDOIEE2QQ",
+    "nameWithOwner": "strongtz/i915-sriov-dkms",
+    "url": "https://github.com/strongtz/i915-sriov-dkms",
+    "stargazerCount": 2570,
+    "pushedAt": "2026-11-07T05:31:21Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "bea7187037269859515dd0b9bece5c50a0bcadb9",
+        "tree": {
+          "oid": "6b91e11f92a9f7b16ba6a7c97e858b75ed84860d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "c7060124a47aa291b152de9630cf3a437d90f19c"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2995fd700662df859c7b1b529100eb782ac78dc5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8e149f0986067b03efe53e9022466f101fc3090e"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "b44bf099e9a3604faa383c6262d08677faceaf44"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "4aeb67ec95d91c5f3866756e634f226483e6b6b4"
+        },
+        {
+          "name": "PKGBUILD",
+          "type": "blob",
+          "oid": "acc5806df132fed5d390096adfbff7ce5c599daf"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "79ea15a25e54773d6db92efe1df91721d0a938d7"
+        },
+        {
+          "name": "compat",
+          "type": "tree",
+          "oid": "cdd6dfd35dae28fa2469b44d41493357c512d864"
+        },
+        {
+          "name": "conftest.sh",
+          "type": "blob",
+          "oid": "ae2710438ff143d747bddfc1d035f2cbf43ffe49"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "b31138a2f760b88ade9f1c6850c6539d2b261776"
+        },
+        {
+          "name": "dkms.conf",
+          "type": "blob",
+          "oid": "f16657d9ae3d4a955c60737b8c9475d8dd067869"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "4989550d71eb9f4a84074dc4396d5f47b4b2a512"
+        },
+        {
+          "name": "drivers",
+          "type": "tree",
+          "oid": "177063d99955e2de51b4b4b3feff5dbad128a341"
+        },
+        {
+          "name": "flake.lock",
+          "type": "blob",
+          "oid": "a963538679e1a5ad84b0aa904de3f98c49c22a4f"
+        },
+        {
+          "name": "flake.nix",
+          "type": "blob",
+          "oid": "f87e4cc9d73c2120c71ec3812398cfd9281495f7"
+        },
+        {
+          "name": "i915-set-sriov-numvfs.conf",
+          "type": "blob",
+          "oid": "406b1b4139969b165343e73e40843f293ac61555"
+        },
+        {
+          "name": "i915-sriov-dkms.install",
+          "type": "blob",
+          "oid": "bae918f67b478c1af143601e071d8a5e31cc0fb3"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "a5f78006cebe8757f865e755e31a46d312cb37ff"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "a982cb46f2fedca4970c8254a34a588aba4be657",
+          "object": {
+            "text": "name: Release\n\non:\n  workflow_dispatch:\n  push:\n\njobs:\n  packaging-debian:\n    runs-on: ubuntu-26.04\n    steps:\n      - name: Install Dependencies\n        run: |\n          sudo apt-get update\n          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential devscripts dh-make dh-dkms dkms\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          path: i915-sriov-dkms\n      - name: Packaging\n        working-directory: i915-sriov-dkms\n        run: |\n          LATEST_VERSION=$(grep \"^PACKAGE_VERSION\" \"dkms.conf\" | sed 's/.*\\?\"\\([^\"]*\\)\".*/\\1/')\n          sed -i \"s/###LATEST_VERSION###/$LATEST_VERSION/g\" debian/control debian/changelog\n          dpkg-buildpackage -b -tc -us -uc\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: debian-package\n          path: \"*.deb\"\n\n  packaging-archlinux:\n    runs-on: ubuntu-26.04\n    container:\n      image: archlinux:base-devel\n    steps:\n      - name: Install Dependencies\n        run: |\n          pacman-key --init\n          pacman -Syu --noconfirm git dkms\n          useradd -m user\n          sed -i 's/COMPRESSZST=.*/COMPRESSZST=(zstd -c -T0 --ultra -22 -)/' /etc/makepkg.conf\n          echo \"user ALL=(ALL:ALL) NOPASSWD: ALL\" >> /etc/sudoers\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          path: i915-sriov-dkms\n      - name: Packaging\n        working-directory: i915-sriov-dkms\n        run: |\n          chown -R user: .\n          sudo -u user makepkg -s --noconfirm\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: arch-package\n          path: \"i915-sriov-dkms/*.pkg*\"\n  release:\n    runs-on: ubuntu-26.04\n    needs: [packaging-debian, packaging-archlinux]\n    if: github.ref_type == 'tag'\n    permissions:\n      contents: write\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          merge-multiple: true\n      - name: Create Release\n        uses: softprops/action-gh-release@v3\n        with:\n          files: |\n            *.pkg*\n            *.deb\n          generate_release_notes: true\n          make_latest: true\n",
+            "byteSize": 2195
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "4385576d260c035f579e5dc4ec163d71ec5e964e",
+          "object": {
+            "text": "name: Test\n\non:\n  workflow_dispatch:\n  push:\n    branches:\n      - \"**\"\n    tags-ignore:\n      - \"[0-9]+.[0-9]+.[0-9]+\"\n\njobs:\n  test-proxmox-trixie:\n    runs-on: ubuntu-26.04\n    container:\n      image: debian:trixie\n    steps:\n      - name: Install Dependencies\n        run: |\n          export DEBIAN_FRONTEND=noninteractive\n          apt-get update\n          apt-get install -y curl\n          sh -c \"echo deb http://download.proxmox.com/debian/pve trixie pve-no-subscription >> /etc/apt/sources.list\"\n          curl -o /etc/apt/trusted.gpg.d/proxmox-release-trixie.gpg https://enterprise.proxmox.com/debian/proxmox-release-trixie.gpg\n          apt-get update\n          apt-get install -y proxmox-archive-keyring\n          apt-get upgrade -y\n          apt-get install -y build-essential elfutils libelf-dev proxmox-default-headers\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          path: i915-sriov-dkms\n      - name: Check Kernel Compatibility\n        if: github.event_name != 'workflow_dispatch'\n        id: check_kernel\n        shell: bash\n        working-directory: i915-sriov-dkms\n        run: |\n          KERNEL_SOURCE_DIR=$(dpkg -L $(dpkg -s $(dpkg -s proxmox-default-headers | grep \"Depends: \" | cut -d \" \" -f2) | grep \"Depends: \" | cut -d \" \" -f2) | grep -m 1 -Eo \".*/lib/modules/[^/]+/build\")\n          KERNELRELEASE=$(echo -n \"$KERNEL_SOURCE_DIR\" | sed 's/.*\\/lib\\/modules\\///g;s/\\/build//')\n          echo \"Detected kernel: $KERNELRELEASE\"\n\n          REGEX=$(grep '^BUILD_EXCLUSIVE_KERNEL=' dkms.conf | cut -d'\"' -f2)\n\n          if [[ ! \"$KERNELRELEASE\" =~ $REGEX ]]; then\n            echo \"Kernel $KERNELRELEASE not supported yet.\"\n            echo \"skip_build=true\" >> $GITHUB_OUTPUT\n          else\n            echo \"Kernel $KERNELRELEASE is supported.\"\n            echo \"skip_build=false\" >> $GITHUB_OUTPUT\n          fi\n      - name: Build Module\n        if: github.event_name == 'workflow_dispatch' || steps.check_kernel.outputs.skip_build == 'false'\n        working-directory: i915-sriov-dkms\n        run: |\n          KERNEL_SOURCE_DIR=$(dpkg -L $(dpkg -s $(dpkg -s proxmox-default-headers | grep \"Depends: \" | cut -d \" \" -f2) | grep \"Depends: \" | cut -d \" \" -f2) | grep -m 1 -Eo \".*/lib/modules/[^/]+/build\")\n          KERNELRELEASE=$(echo -n \"$KERNEL_SOURCE_DIR\" | sed 's/.*\\/lib\\/modules\\///g;s/\\/build//')\n          make -kj$(nproc) KERNELRELEASE=$KERNELRELEASE -C $KERNEL_SOURCE_DIR M=$(pwd)\n\n  test-archlinux:\n    runs-on: ubuntu-26.04\n    container:\n      image: archlinux:base-devel\n    steps:\n      - name: Install Dependencies\n        run: |\n          pacman-key --init\n          sed -i '/^#\\[\\(core\\|extra\\)-testing\\]/,/^$/s/^#//' /etc/pacman.conf\n          pacman -Syu --noconfirm git linux-headers\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          path: i915-sriov-dkms\n      - name: Check Kernel Compatibility\n        if: github.event_name != 'workflow_dispatch'\n        id: check_kernel\n        working-directory: i915-sriov-dkms\n        run: |\n          KERNEL_SOURCE_DIR=$(pacman -Qql linux-headers | grep -m 1 -Eo \".*/lib/modules/[^/]+/build\")\n          KERNELRELEASE=$(echo -n \"$KERNEL_SOURCE_DIR\" | sed 's/.*\\/lib\\/modules\\///g;s/\\/build//')\n          echo \"Detected kernel: $KERNELRELEASE\"\n\n          REGEX=$(grep '^BUILD_EXCLUSIVE_KERNEL=' dkms.conf | cut -d'\"' -f2)\n\n          if [[ ! \"$KERNELRELEASE\" =~ $REGEX ]]; then\n            echo \"Kernel $KERNELRELEASE not supported yet.\"\n            echo \"skip_build=true\" >> $GITHUB_OUTPUT\n          else\n            echo \"Kernel $KERNELRELEASE is supported.\"\n            echo \"skip_build=false\" >> $GITHUB_OUTPUT\n          fi\n      - name: Build Module\n        if: github.event_name == 'workflow_dispatch' || steps.check_kernel.outputs.skip_build == 'false'\n        working-directory: i915-sriov-dkms\n        run: |\n          KERNEL_SOURCE_DIR=$(pacman -Qql linux-headers | grep -m 1 -Eo \".*/lib/modules/[^/]+/build\")\n          KERNELRELEASE=$(echo -n \"$KERNEL_SOURCE_DIR\" | sed 's/.*\\/lib\\/modules\\///g;s/\\/build//')\n          sudo make -kj$(nproc) KERNELRELEASE=$KERNELRELEASE -C $KERNEL_SOURCE_DIR M=$(pwd)\n\n  test-archlinux-lts:\n    runs-on: ubuntu-26.04\n    container:\n      image: archlinux:base-devel\n    steps:\n      - name: Install Dependencies\n        run: |\n          pacman-key --init\n          sed -i '/^#\\[\\(core\\|extra\\)-testing\\]/,/^$/s/^#//' /etc/pacman.conf\n          pacman -Syu --noconfirm git linux-lts-headers\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          path: i915-sriov-dkms\n      - name: Check Kernel Compatibility\n        if: github.event_name != 'workflow_dispatch'\n        id: check_kernel\n        working-directory: i915-sriov-dkms\n        run: |\n          KERNEL_SOURCE_DIR=$(pacman -Qql linux-lts-headers | grep -m 1 -Eo \".*/lib/modules/[^/]+/build\")\n          KERNELRELEASE=$(echo -n \"$KERNEL_SOURCE_DIR\" | sed 's/.*\\/lib\\/modules\\///g;s/\\/build//')\n          echo \"Detected kernel: $KERNELRELEASE\"\n\n          REGEX=$(grep '^BUILD_EXCLUSIVE_KERNEL=' dkms.conf | cut -d'\"' -f2)\n\n          if [[ ! \"$KERNELRELEASE\" =~ $REGEX ]]; then\n            echo \"Kernel $KERNELRELEASE not supported yet.\"\n            echo \"skip_build=true\" >> $GITHUB_OUTPUT\n          else\n            echo \"Kernel $KERNELRELEASE is supported.\"\n            echo \"skip_build=false\" >> $GITHUB_OUTPUT\n          fi\n      - name: Build Module\n        if: github.event_name == 'workflow_dispatch' || steps.check_kernel.outputs.skip_build == 'false'\n        working-directory: i915-sriov-dkms\n        run: |\n          KERNEL_SOURCE_DIR=$(pacman -Qql linux-lts-headers | grep -m 1 -Eo \".*/lib/modules/[^/]+/build\")\n          KERNELRELEASE=$(echo -n \"$KERNEL_SOURCE_DIR\" | sed 's/.*\\/lib\\/modules\\///g;s/\\/build//')\n          sudo make -kj$(nproc) KERNELRELEASE=$KERNELRELEASE -C $KERNEL_SOURCE_DIR M=$(pwd)\n\n  test-archlinux-mainline:\n    runs-on: ubuntu-26.04\n    container:\n      image: archlinux:base-devel\n    steps:\n      - name: Install Dependencies\n        run: |\n          pacman-key --init\n          sed -i '/^#\\[\\(core\\|extra\\)-testing\\]/,/^$/s/^#//' /etc/pacman.conf\n          cat <<EOF >> /etc/pacman.conf\n          [archlinuxcn]\n          Server = https://repo.archlinuxcn.org/\\$arch\n          SigLevel = Never\n          EOF\n          pacman -Syu --noconfirm git linux-mainline-headers\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          path: i915-sriov-dkms\n      - name: Check Kernel Compatibility\n        if: github.event_name != 'workflow_dispatch'\n        id: check_kernel\n        working-directory: i915-sriov-dkms\n        run: |\n          KERNEL_SOURCE_DIR=$(pacman -Qql linux-mainline-headers | grep -m 1 -Eo \".*/lib/modules/[^/]+/build\")\n          KERNELRELEASE=$(echo -n \"$KERNEL_SOURCE_DIR\" | sed 's/.*\\/lib\\/modules\\///g;s/\\/build//')\n          echo \"Detected kernel: $KERNELRELEASE\"\n\n          REGEX=$(grep '^BUILD_EXCLUSIVE_KERNEL=' dkms.conf | cut -d'\"' -f2)\n\n          if [[ ! \"$KERNELRELEASE\" =~ $REGEX ]]; then\n            echo \"Kernel $KERNELRELEASE not supported yet.\"\n            echo \"skip_build=true\" >> $GITHUB_OUTPUT\n          else\n            echo \"Kernel $KERNELRELEASE is supported.\"\n            echo \"skip_build=false\" >> $GITHUB_OUTPUT\n          fi\n      - name: Build Module\n        if: github.event_name == 'workflow_dispatch' || steps.check_kernel.outputs.skip_build == 'false'\n        working-directory: i915-sriov-dkms\n        run: |\n          KERNEL_SOURCE_DIR=$(pacman -Qql linux-mainline-headers | grep -m 1 -Eo \".*/lib/modules/[^/]+/build\")\n          KERNELRELEASE=$(echo -n \"$KERNEL_SOURCE_DIR\" | sed 's/.*\\/lib\\/modules\\///g;s/\\/build//')\n          sudo make -kj$(nproc) KERNELRELEASE=$KERNELRELEASE -C $KERNEL_SOURCE_DIR M=$(pwd)\n",
+            "byteSize": 7794
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNjg0ODk4MzY=",
+    "nameWithOwner": "webosbrew/hyperion-webos",
+    "url": "https://github.com/webosbrew/hyperion-webos",
+    "stargazerCount": 184,
+    "pushedAt": "2026-07-06T16:11:57Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "00c932f092084b234b3f619b060a98fa134c12bd",
+        "tree": {
+          "oid": "17d22b42403ce6b50d860c334f3380b746b2a30b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "4c0430c2cdedb66a79b9865d1082445dd5d2a0a4"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7e86c621fbe15f3a685c0329975a01033dcb23d3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b489c7303cfa7d401657894ac7c940443dcac399"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "28b7d60be1aa37928479eb0ac64c5bd898821b1e"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "61d805fb82173277bd70c8e5e9c4552073bfaaaa"
+        },
+        {
+          "name": "FLATBUFFERS.md",
+          "type": "blob",
+          "oid": "f7d895f169b0ec48613ed4d10319825b7fb3b391"
+        },
+        {
+          "name": "GenerateVersionHeader.cmake",
+          "type": "blob",
+          "oid": "2140d8a2bfabf18a138adfe6aeffe4234c1f82d1"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "db1c07fd3022bfbb08eaeef426cddcca1ab331c8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5f3f9f1f64296dc1e51e4da3845e5d6332a86c53"
+        },
+        {
+          "name": "fbs",
+          "type": "tree",
+          "oid": "a0428196e47dc3853475c50d9d603d80fb27cde5"
+        },
+        {
+          "name": "libyuv",
+          "type": "tree",
+          "oid": "2424a60ecf1ce5586cfd18c7e87ad01b4c5d7ce1"
+        },
+        {
+          "name": "lint",
+          "type": "tree",
+          "oid": "5cb34f4bee4a26b331b3cb5027a12448e62d5f9f"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "705219cbd3ec8396865a7de3791a8c205209b259"
+        },
+        {
+          "name": "tv-native-apis",
+          "type": "commit",
+          "oid": "4a4876569f9408cb404398f896e21c2ecda0af81"
+        },
+        {
+          "name": "unicapture",
+          "type": "tree",
+          "oid": "afe466e8cb9f8fbd6b47d1f144f52ed7e16cf74c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "b2327380a8bc491593d5a9b60027ae08a813cc7a",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n\nenv:\n  TOOLCHAIN_URL: https://github.com/openlgtv/buildroot-nc4/releases/download/webos-b17b4cc/arm-webos-linux-gnueabi_sdk-buildroot.tar.gz\n  TOOLCHAIN_SHA256: 1f69af43caac4b6898d8f0323c975be60af04abdd1e1c144773072b28c961c20\n  TOOLCHAIN_DIR: /opt/arm-webos-linux-gnueabi_sdk-buildroot\n  TOOLCHAIN_FILE: /opt/arm-webos-linux-gnueabi_sdk-buildroot/share/buildroot/toolchainfile.cmake\n\njobs:\n  build-native-component:\n    strategy:\n      matrix:\n        build-type: [Debug, Release]\n\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: recursive\n        fetch-depth: 0\n\n    - name: Download and unpack toolchain\n      working-directory: /opt\n      run: |\n        wget -q -O toolchain.tar.gz ${TOOLCHAIN_URL}\n        echo \"${TOOLCHAIN_SHA256} toolchain.tar.gz\"|sha256sum -c -\n        tar xf toolchain.tar.gz\n\n    - name: Relocate toolchain\n      working-directory: ${{ env.TOOLCHAIN_DIR }}\n      run: |\n        ./relocate-sdk.sh\n\n    - name: CMake Version\n      run: cmake --version\n\n    - name: Create Build directory\n      run: cmake -E make_directory ${{github.workspace}}/build\n\n    - name: Build component\n      working-directory: ${{github.workspace}}/build\n      shell: bash\n      run: cmake -DCMAKE_BUILD_TYPE=${{ matrix.build-type }} -DCMAKE_TOOLCHAIN_FILE=$TOOLCHAIN_FILE .. && make hyperion-webos gm_backend halgal_backend dile_vt_backend vtcapture_backend\n\n    - name: List files\n      run: find .\n\n    - name: Upload artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: hyperion_webos_${{ matrix.build-type }}\n        path: |\n          ${{github.workspace}}/build/hyperion-webos\n          ${{github.workspace}}/build/*.so\n\n    - uses: DoozyX/clang-format-lint-action@v0.14\n      with:\n        source: './src'\n        extensions: 'c,h,cpp'\n        clangFormatVersion: 14\n\n    - name: Release\n      uses: softprops/action-gh-release@v1\n      if: ${{ startsWith(github.ref, 'refs/tags/') && matrix.build-type == 'Release' }}\n      with:\n        files: |\n          ${{github.workspace}}/build/hyperion-webos\n          ${{github.workspace}}/build/*.so\n",
+            "byteSize": 2171
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.6)\nproject(hyperion-webos VERSION 1.0 LANGUAGES C CXX)\n\nset(_cflags_list \"\")\nlist(APPEND _cflags_list\n    -mcpu=cortex-a9 -mfloat-abi=softfp -mfpu=neon\n)\nlist(JOIN _cflags_list \" \" COMMON_FLAGS)\n\nadd_subdirectory(libyuv)\nadd_subdirectory(tv-native-apis)\nadd_subdirectory(fbs)\n\nadd_compile_options(${_cflags_list} -Wall -Wextra -Wpedantic -Werror -DSECURITY_COMPATIBILITY)\n\nfind_package(PkgConfig REQUIRED)\n\n# ---\n# find required packages\ninclude(FindPkgConfig)\n\npkg_check_modules(GTHREAD2 REQUIRED gthread-2.0)\ninclude_directories(${GTHREAD2_INCLUDE_DIRS})\n\npkg_check_modules(PBNJSON REQUIRED pbnjson_c)\ninclude_directories(${PBNJSON_INCLUDE_DIRS})\n\n# -- check for glib 2.0\npkg_check_modules(GLIB2 REQUIRED glib-2.0)\ninclude_directories(${GLIB2_INCLUDE_DIRS})\n\npkg_check_modules(LS2 REQUIRED luna-service2)\ninclude_directories(${LS2_INCLUDE_DIRS})\n\npkg_check_modules(PMLOG REQUIRED PmLogLib)\ninclude_directories(${PMLOG_INCLUDE_DIRS})\n\nadd_subdirectory(unicapture)\n\nfind_package(Git)\nadd_custom_target(version\n  ${CMAKE_COMMAND} -D SRC=${CMAKE_SOURCE_DIR}/src/version.h.in\n                   -D DST=${CMAKE_BINARY_DIR}/version.h\n                   -D GIT_EXECUTABLE=${GIT_EXECUTABLE}\n                   -P ${CMAKE_SOURCE_DIR}/GenerateVersionHeader.cmake\n)\n\nadd_executable(hyperion-webos\n    src/main.c\n    src/settings.c\n    src/service.c\n    src/log.c\n    src/utils.c\n    src/hyperion_client.c\n    src/json_rpc_client.c\n)\nset_target_properties(hyperion-webos PROPERTIES\n    BUILD_RPATH_USE_ORIGIN ON\n    INSTALL_RPATH \"$ORIGIN:$ORIGIN/lib\"\n    BUILD_RPATH \"$ORIGIN:$ORIGIN/lib\"\n    # TODO: use above options after upgrading to CMake 3.11\n    # LINK_FLAGS \"-Wl,-rpath,'$ORIGIN:$ORIGIN/lib' -Wl,-z,origin\"\n)\ntarget_include_directories(hyperion-webos PRIVATE ${CMAKE_BINARY_DIR})\ntarget_link_libraries(hyperion-webos fbs flatccrt pthread dl unicapture rt ${GTHREAD2_LDFLAGS} ${PBNJSON_LDFLAGS} ${LS2_LDFLAGS} ${GLIB2_LDFLAGS} ${PMLOG_LDFLAGS})\nadd_dependencies(hyperion-webos version)\nset_property(TARGET hyperion-webos PROPERTY ENABLE_EXPORTS 1)\n",
+      "byteSize": 2078
+    }
+  }
+}

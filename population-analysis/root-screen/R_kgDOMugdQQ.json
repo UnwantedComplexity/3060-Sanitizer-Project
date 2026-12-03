@@ -1,0 +1,123 @@
+{
+  "repository": {
+    "id": "R_kgDOMugdQQ",
+    "nameWithOwner": "Gibus21250/Wakupator",
+    "url": "https://github.com/Gibus21250/Wakupator",
+    "stargazerCount": 184,
+    "pushedAt": "2026-11-12T01:25:27Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "04306242d97ab10c6446fac0746918b9a1654de5",
+        "tree": {
+          "oid": "a96c50ca5ce6687e46b4c820751358811549c071"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f7cbdbfc5c29e7ccecf59f3ec4f9a41bc6eff2ea"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "526fa805f1a9df706410cea07b42521ef1fbc48e"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e093d90a712911c7aeb6079d785a5d3ca82f8af6"
+        },
+        {
+          "name": "LICENCE",
+          "type": "blob",
+          "oid": "0d7ee76d83729576ea35dbac147b9572e009fa66"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f4c3a9ad24ba37808059735ae90ed37a44632a65"
+        },
+        {
+          "name": "cliff.toml",
+          "type": "blob",
+          "oid": "cadff79ec498b4c4ed5f19e330c629c303e8d485"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "92a4d80576bdf2ec75d97f806e85c6eedd335be4"
+        },
+        {
+          "name": "example",
+          "type": "tree",
+          "oid": "7ccd6d63ae549dfc62ec922383903f5a19ee21fa"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "2f604c0baf8a8916be9b812684ef2b56ef2411ab"
+        },
+        {
+          "name": "packaging",
+          "type": "tree",
+          "oid": "1027cbce646a15a4f715e57f172c0b434f240528"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "54d664b462636e2b7e82ec1bc9ffe70dd46f328d"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "14d4eb7aafad6a23b3f6ac61ecd6b60b18bf6b85"
+        },
+        {
+          "name": "third_party",
+          "type": "tree",
+          "oid": "bf71a5144a51f74baf06e92fb44870ae6d72a8ea"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "1ca451fcb6972687500ad9d9026d098ce451ae2d",
+          "object": {
+            "text": "name: CI\non:\n  push:\n    branches: [main]\n  pull_request:\n    types: [opened, edited, synchronize, reopened]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  packages: read\n\ndefaults:\n  run:\n    shell: bash\n\nconcurrency:\n  group: ci-${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  pr-title:\n    if: github.event_name == 'pull_request'\n    runs-on: ubuntu-latest\n    steps:\n      - name: Title format verification\n        env:\n          TITLE: ${{ github.event.pull_request.title }}\n        run: |\n          REG='^(feat|fix|perf|refactor|docs|test|build|ci|chore)(\\([a-z0-9_-]+\\))?!?: [^ ].+$'\n          echo \"$TITLE\" | grep -Eq \"$REG\" \\\n            || { echo \"Invalid title: $TITLE (e.g: feat(core): my new feature)\"; exit 1; }\n\n  build:\n    if: github.event.action != 'edited'\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/gibus21250/wakupator-build:debian12\n      credentials:\n        username: ${{ github.repository_owner }}\n        password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}\n      options: --privileged\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { name: x86_64,  toolchain: \"\" }\n          - { name: aarch64, toolchain: \"cmake/toolchains/aarch64-linux-gnu.cmake\" }\n\n    name: build-${{ matrix.name }}\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Configure\n        run: |\n          ARGS=()\n          if [ -n \"${{ matrix.toolchain }}\" ]; then\n            ARGS+=(\"-DCMAKE_TOOLCHAIN_FILE=$PWD/${{ matrix.toolchain }}\")\n            ARGS+=(\"-DWAKUPATOR_UNIT_ONLY=ON\")\n          fi\n          cmake -B build-${{ matrix.name }} \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DWAKUPATOR_BUILD_TESTS=ON \\\n            \"${ARGS[@]}\"\n\n      - name: Build\n        run: cmake --build build-${{ matrix.name }} -j\"$(nproc)\"\n\n      - name: Tests\n        run: ctest --test-dir build-${{ matrix.name }} --output-on-failure --parallel\n\n      - name: Binary archive\n        uses: actions/upload-artifact@v4\n        with:\n          name: wakupator-${{ matrix.name }}\n          path: build-${{ matrix.name }}/wakupator",
+            "byteSize": 2124
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "290471004405693f29ba258e75841a8c0252151e",
+          "object": {
+            "text": "name: Release\non:\n  push:\n    tags: ['[0-9]+.[0-9]+.[0-9]+']\n  workflow_dispatch:\n    inputs:\n      version:\n        description: \"Package version (e.g: 0.2.0~test)\"\n        default: \"0.0.0~dev\"\n\npermissions:\n  contents: write\n  packages: read\n\ndefaults:\n  run:\n    shell: bash\n\nenv:\n  RAW_VERSION: ${{ inputs.version || github.ref_name }}\n\njobs:\n  package:\n    runs-on: ubuntu-latest\n    container:\n      image: ${{ matrix.image }}\n      credentials:\n        username: ${{ github.repository_owner }}\n        password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { name: deb-x86_64,  image: \"ghcr.io/gibus21250/wakupator-build:debian12\", gen: DEB, arch: x86_64, toolchain: \"\" }\n          - { name: deb-aarch64, image: \"ghcr.io/gibus21250/wakupator-build:debian12\", gen: DEB, arch: aarch64, toolchain: \"cmake/toolchains/aarch64-linux-gnu.cmake\" }\n          - { name: rpm-x86_64,  image: \"ghcr.io/gibus21250/wakupator-build:alma9\", gen: RPM, arch: x86_64, toolchain: \"\" }\n          - { name: tgz-x86_64,  image: \"ghcr.io/gibus21250/wakupator-build:alma9\", gen: TGZ, arch: x86_64, toolchain: \"\" }\n          - { name: tgz-aarch64, image: \"ghcr.io/gibus21250/wakupator-build:debian12\", gen: TGZ, arch: aarch64, toolchain: \"cmake/toolchains/aarch64-linux-gnu.cmake\" }\n\n    name: package-${{ matrix.name }}\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build and package\n        run: |\n          VERSION=\"${RAW_VERSION#v}\"\n          VERSION=\"${VERSION//-/\\~}\"\n          echo \"Building version: ${VERSION}\"\n\n          ARGS=()\n          if [ -n \"${{ matrix.toolchain }}\" ]; then\n            ARGS+=(\"-DCMAKE_TOOLCHAIN_FILE=$PWD/${{ matrix.toolchain }}\" -DWAKUPATOR_UNIT_ONLY=ON)\n          fi\n          if [ \"${{ matrix.gen }}\" = \"DEB\" ] && [ \"${{ matrix.arch }}\" = \"aarch64\" ]; then\n            ARGS+=(-DCPACK_DEBIAN_PACKAGE_ARCHITECTURE=arm64\n                   -DCPACK_DEBIAN_PACKAGE_SHLIBDEPS=OFF\n                   -DCPACK_DEBIAN_PACKAGE_DEPENDS=libc6)\n          fi\n          if [ \"${{ matrix.gen }}\" = \"TGZ\" ]; then\n            ARGS+=(\"-DCPACK_SYSTEM_NAME=linux-${{ matrix.arch }}\")\n          fi\n\n          cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \\\n                -DWAKUPATOR_VERSION=\"${VERSION}\" \"${ARGS[@]}\"\n          cmake --build build -j\"$(nproc)\"\n          cd build\n          cpack -G ${{ matrix.gen }}\n\n          mkdir -p \"$GITHUB_WORKSPACE/dist\"\n          find . -maxdepth 1 \\( -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \\) \\\n               -exec cp {} \"$GITHUB_WORKSPACE/dist/\" \\;\n          ls -l \"$GITHUB_WORKSPACE/dist\"\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: pkg-${{ matrix.name }}\n          path: dist/*\n\n  release:\n    needs: package\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - uses: actions/download-artifact@v4\n        with:\n          path: dist\n          pattern: pkg-*\n          merge-multiple: true\n\n      - name: Install git-cliff\n        run: |\n          if ! command -v git-cliff >/dev/null; then\n            python3 -m venv /tmp/cliff-venv\n            /tmp/cliff-venv/bin/pip install git-cliff==2.14.2\n            echo \"/tmp/cliff-venv/bin\" >> \"$GITHUB_PATH\"\n          fi\n          git cliff --version\n\n      - name: Draft release notes\n        run: |\n          {\n          echo \"## Resume\"\n          echo\n          echo \"<!-- FILL -->\"\n          echo\n          echo \"## Changelog\"\n          git cliff --latest --strip header\n          echo\n          } > notes.md\n\n      - name: Create draft release (Gitea)\n        if: github.server_url != 'https://github.com'\n        env:\n          TOKEN: ${{ github.token }}\n          API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}\n        run: |\n          BODY=$(jq -n --arg tag \"${{ github.ref_name }}\" --rawfile notes notes.md \\\n            '{tag_name:$tag, name:$tag, body:$notes, draft:true}')\n          ID=$(curl -fsS -X POST \"$API/releases\" \\\n            -H \"Authorization: token $TOKEN\" \\\n            -H \"Content-Type: application/json\" -d \"$BODY\" | jq -r .id)\n          for f in dist/*; do\n            curl -fsS -X POST \"$API/releases/$ID/assets?name=$(basename \"$f\")\" \\\n              -H \"Authorization: token $TOKEN\" -F \"attachment=@$f\"\n          done\n\n      - name: Create draft release (GitHub)\n        if: github.server_url == 'https://github.com'\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh release create \"${{ github.ref_name }}\" \\\n            --draft --title \"${{ github.ref_name }}\" \\\n            --notes-file notes.md dist/*",
+            "byteSize": 4747
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\n\nset(WAKUPATOR_VERSION \"\" CACHE STRING \"Version override\")\nproject(Wakupator VERSION 1.2.0 LANGUAGES C)\n\nif(NOT WAKUPATOR_VERSION)\n    set(WAKUPATOR_VERSION \"${PROJECT_VERSION}~dev\")\nendif()\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\n\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n\nfind_package(Threads REQUIRED)\n\n# --------------------------------------------------- Build Options ----------------------------------------------------\n\nadd_library(wakupator_build_options INTERFACE)\n\nif(CMAKE_C_COMPILER_ID MATCHES \"GNU|Clang\")\n    target_compile_options(wakupator_build_options INTERFACE\n            -Waddress-of-packed-member\n\n            \"$<$<CONFIG:Debug>:-fsanitize=address>\"\n            \"$<$<CONFIG:Debug>:-fno-omit-frame-pointer>\"\n\n            \"$<$<CONFIG:Release>:-Os>\"\n            \"$<$<CONFIG:Release>:-ffunction-sections>\"\n            \"$<$<CONFIG:Release>:-fdata-sections>\"\n    )\n\n    target_link_options(wakupator_build_options INTERFACE\n            \"$<$<CONFIG:Debug>:-fsanitize=address>\"\n            \"$<$<CONFIG:Release>:-Wl,--gc-sections>\"\n    )\nendif()\n\n# --------------------------------------------------- cJSON Library ----------------------------------------------------\n\nadd_library(cJSON STATIC\n        ${PROJECT_SOURCE_DIR}/third_party/cJSON/src/cJSON.c\n)\n\ntarget_include_directories(cJSON PUBLIC\n        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/cJSON/include\n        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/cJSON/include/cJSON\n)\n\ntarget_link_libraries(cJSON PRIVATE\n        wakupator_build_options\n)\n\n# -------------------------------------------------- Wakupator Library -------------------------------------------------\n\nadd_library(wakupator_lib\n        src/core/core.c\n        src/core/manager.c\n        src/core/monitor.c\n        src/core/client.c\n\n        src/log/log.c\n\n        src/net/net.c\n        src/net/bpf.c\n        src/net/socket.c\n\n        src/parser/parser.c\n\n        src/utils/utils.c\n)\n\ntarget_include_directories(wakupator_lib PUBLIC\n        ${PROJECT_SOURCE_DIR}/include\n        ${PROJECT_SOURCE_DIR}/third_party/cJSON/include\n)\n\ntarget_compile_definitions(wakupator_lib PRIVATE\n        $<$<CONFIG:Debug>:DEBUG_MODE>\n)\n\ntarget_link_libraries(wakupator_lib PUBLIC\n        wakupator_build_options\n        cJSON\n        Threads::Threads\n)\n\n# ------------------------------------------------ Wakupator Executable ------------------------------------------------\n\nadd_executable(wakupator\n        src/main.c\n)\n\ntarget_link_libraries(wakupator PRIVATE\n        wakupator_lib\n)\n\n# ---------------------------------------------------      Test      ---------------------------------------------------\n\noption(WAKUPATOR_BUILD_TESTS \"Build tests\" OFF)\noption(WAKUPATOR_UNIT_ONLY \"Only socket-free tests\" OFF)\n\nif(WAKUPATOR_BUILD_TESTS)\n    enable_testing()\n    add_subdirectory(tests)\nendif()\n\n# ---------------------------------------------------     CPack      ---------------------------------------------------\n\ninclude(GNUInstallDirs)\n\ninstall(TARGETS wakupator RUNTIME DESTINATION ${CMAKE_INSTALL_SBINDIR})\ninstall(FILES packaging/linux/systemd/wakupator@.service\n        DESTINATION lib/systemd/system)\ninstall(FILES packaging/linux/config/eth0.conf.example\n        DESTINATION /etc/wakupator)\n\nset(CPACK_PACKAGE_NAME \"wakupator\")\nset(CPACK_PACKAGE_VERSION \"${WAKUPATOR_VERSION}\")\nset(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)\nset(CPACK_RPM_FILE_NAME RPM-DEFAULT)\nset(CPACK_PACKAGE_CONTACT \"jacquinet.nathan@gmail.com\")\nset(CPACK_PACKAGE_DESCRIPTION_SUMMARY \"Automatically starts machines based on incoming traffic, using smart local IP spoofing and Wake-on-LAN.\")\nset(CPACK_PACKAGING_INSTALL_PREFIX \"/usr\")\nset(CPACK_GENERATOR \"DEB;RPM;TGZ\")\n\nset(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON CACHE BOOL \"\")\nset(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA\n        \"${CMAKE_SOURCE_DIR}/packaging/linux/scripts/postinst;${CMAKE_SOURCE_DIR}/packaging/linux/scripts/prerm\")\nset(CPACK_RPM_POST_INSTALL_SCRIPT_FILE \"${CMAKE_SOURCE_DIR}/packaging/linux/scripts/postinst\")\nset(CPACK_RPM_PRE_UNINSTALL_SCRIPT_FILE \"${CMAKE_SOURCE_DIR}/packaging/linux/scripts/prerm\")\ninclude(CPack)",
+      "byteSize": 4130
+    }
+  }
+}

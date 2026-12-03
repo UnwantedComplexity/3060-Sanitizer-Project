@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMzA5ODY5MDE=",
+    "nameWithOwner": "cpainchaud/RFLink32",
+    "url": "https://github.com/cpainchaud/RFLink32",
+    "stargazerCount": 198,
+    "pushedAt": "2026-07-30T11:19:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "dbf78f81b6a03d8fb84cee4dff6e2a962f4c848c",
+        "tree": {
+          "oid": "29619591dcc179b87e89f8095328758e8ef2811e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b41ab8546518e09a8ff0879a02bb77cf28cd8c1d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "dbc6f8cd0ec1a38bdb920658150a94547d304286"
+        },
+        {
+          "name": ".travis.platformio.ini",
+          "type": "blob",
+          "oid": "6742e71143626af0f638b9c5ba1a706b4ae667f9"
+        },
+        {
+          "name": "CLI_Reference_Guide.md",
+          "type": "blob",
+          "oid": "b93331b1afbba3aba57a0dd4a5d5e8b7d5cd389f"
+        },
+        {
+          "name": "Firmware_Flashing_Guide.md",
+          "type": "blob",
+          "oid": "a94ff0b09a147892ba31706cfca025eeca392bf4"
+        },
+        {
+          "name": "License.txt",
+          "type": "blob",
+          "oid": "ea0656b3f33dad389041c3d3c59b468ae9d31f93"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "2def6522b5ea0eabe8e0183080166319085740ee"
+        },
+        {
+          "name": "RFLink",
+          "type": "tree",
+          "oid": "36612f4da1b1a427785d97ca8359592c2fc9316e"
+        },
+        {
+          "name": "Readme_RFLink.txt",
+          "type": "blob",
+          "oid": "41dc5fb204c38d8fc76b22fd3bffd8722ca51601"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "d979fa3bbf0c2d825c5412f24a5fea40afb42fde"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "4f99604e6326fa698c1edb66de564280f1e40b50"
+        },
+        {
+          "name": "partitions",
+          "type": "tree",
+          "oid": "620a3fb7e5e5be3552ce17e518a704c249101757"
+        },
+        {
+          "name": "pictures",
+          "type": "tree",
+          "oid": "b6c299c092b1387b90c364cbcfc33c53637a9c20"
+        },
+        {
+          "name": "platformio.ini",
+          "type": "blob",
+          "oid": "292863df13f60d92093817a60c74fe499ff70086"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "b552c76251d5bd04010423fba99c3cf356f4678a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "d4e0d820125517538a037071e833f259c3877ff9",
+          "object": {
+            "text": "name: Rflink Build Tests\n\non:\n  push:\n  pull_request:\n\njobs:\n\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v2\n    - name: Set up Python 3.9\n      uses: actions/setup-python@v2\n      with:\n        python-version: 3.9\n    - name: Install dependencies\n      run: |\n        python -m pip install --upgrade pip\n        pip install -U platformio==6.1.5\n        pio update\n        pip install esptool\n\n    - name: Make a BUILDNAME\n      run: echo \"RFLINK_BUILDNAME=\\\"$(date '+%Y%m%d-%H%M%S')-${GITHUB_REF#refs/heads/}\\\"\" >> $GITHUB_ENV\n\n    - name: ESP32_none_enabled\n      run: |\n        echo \"buid name $RFLINK_BUILDNAME\"\n        pio run --project-conf .travis.platformio.ini --environment ESP32_none_enabled\n\n    - name: ESP32_sw\n      run: |\n        pio run --project-conf .travis.platformio.ini --environment ESP32_sw\n\n    - name: sonoff_bridge\n      run: |\n        pio run --project-conf .travis.platformio.ini --environment sonoff_bridge\n\n    - name: Copy firmwares in 1 place\n      if: github.event_name == 'push'\n      run: |\n        mkdir firmwares\n        cp .pio/build/ESP32_sw/bootloader.bin firmwares/bootloader_dio_40m.bin\n        cp .pio/build/ESP32_sw/firmware.bin firmwares/esp32-firmware-OTA.bin\n        cp .pio/build/ESP32_sw/partitions.bin firmwares/esp32-partitions.bin\n        cp .pio/build/sonoff_bridge/firmware.bin firmwares/sonoff_bridge-firmware.bin\n        cd firmwares\n        cp /home/runner/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin .\n        python ../tools/esp32-makeimg.py bootloader_dio_40m.bin esp32-partitions.bin boot_app0.bin esp32-firmware-OTA.bin esp32-full.img\n        cd ..\n\n    - name: Publish firmware for Master branch\n      if: github.ref == 'refs/heads/master' && github.event_name == 'push'\n      uses: \"marvinpinto/action-automatic-releases@latest\"\n      with:\n        repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n        automatic_release_tag: \"nightly\"\n        prerelease: true\n        title: \"Latest *almost* stable Build\"\n        files: |\n          firmwares/*\n\n    - name: Publish firmware for rtl_433 branch\n      if: github.ref == 'refs/heads/rtl_433' && github.event_name == 'push'\n      uses: \"marvinpinto/action-automatic-releases@latest\"\n      with:\n        repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n        automatic_release_tag: \"nightly-RTL_433\"\n        prerelease: true\n        title: \"RTL_433 Development Build\"\n        files: |\n          firmwares/*\n\n    - name: Publish firmware for testing-only branch\n      if: github.ref == 'refs/heads/testing-only' && github.event_name == 'push'\n      uses: \"marvinpinto/action-automatic-releases@latest\"\n      with:\n        repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n        automatic_release_tag: \"nightly-testing-only\"\n        prerelease: true\n        title: \"TESTING ONLY - ONLY USE IF INSTRUCTED BY SOMEONE\"\n        files: |\n          firmwares/*\n\n\n\n",
+            "byteSize": 2922
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

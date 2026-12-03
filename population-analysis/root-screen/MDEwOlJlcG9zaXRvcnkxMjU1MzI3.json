@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMjU1MzI3",
+    "nameWithOwner": "pspdev/pspsdk",
+    "url": "https://github.com/pspdev/pspsdk",
+    "stargazerCount": 1207,
+    "pushedAt": "2026-11-11T10:21:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "837f38d1caf4db6165dcf402793a1fc3f8ce9a7a",
+        "tree": {
+          "oid": "6c5e205c8e7929f44f93e1069b19b0abe8db7afb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "29cb570c866dfaaf6bb8a1b35cc780cbaedd75ef"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5d31c8d5cf5c44b83958414b59f90f73d76d2f13"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "35685a89b52f79b21e5bf4099969743586a095c7"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "6d80a35f8d3e209d67af97a1aedefad76f57a220"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "959c49d0ad6ffae5dca6943c07a770af9987361a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "6a7c199bb9063529bbb70c1387122adf88c96c42"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "27105ec043eb9235026a5599540f8116df903260"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7abc60b71595ea499fbec3e91152f87c78d66601"
+        },
+        {
+          "name": "bootstrap",
+          "type": "blob",
+          "oid": "2b0d685236797ddf2b896b29e6f5855742c86db3"
+        },
+        {
+          "name": "build-and-install.sh",
+          "type": "blob",
+          "oid": "4011fffce84d7f9465647f1168d26fd3d4caaa85"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "f8dbadb19ab6f26af61ef558e938626866767ac0"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "1739f6f4785b5ddaf4a0502892d9780266dd6e04"
+        },
+        {
+          "name": "m4",
+          "type": "tree",
+          "oid": "a2e67aa9e2f4e1fc4eecbb1e7dc2e70cbd356172"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "962dc1c945a8db78746f743e7bddd0b485ee652d"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "a16c865a0ca62e6da64d7a6476d34a661e6d1275"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compilation.yml",
+          "type": "blob",
+          "oid": "1e0cdf06681dc390f40bd2e94f328453d6b4a9cf",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n  pull_request:\n  repository_dispatch:\n    types: [run_build]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: ghcr.io/pspdev/psptoolchain:latest\n    steps:\n\n    - name: Install dependencies\n      run: |\n        apk add build-base autoconf automake zlib-dev bash git\n\n    - uses: actions/checkout@v7\n\n    - name: Compile PSPSDK\n      run: |\n        chown -R $(id -nu):$(id -ng) .\n        export PSPDEV=/usr/local/pspdev\n        export PATH=$PATH:$PSPDEV/bin\n        ./build-and-install.sh\n    \n    - name: Get short SHA\n      id: slug\n      run: echo \"sha8=$(echo ${GITHUB_SHA} | cut -c1-8)\" >> $GITHUB_OUTPUT\n\n    - name: Compile Examples\n      run: |\n        cd src/samples && make -f Makefile.samples -j $(getconf _NPROCESSORS_ONLN)\n    \n    - name: Compress Samples folder folder\n      run: |\n        tar -zcvf samples.tar.gz src/samples\n    \n    - name: Upload Samples artifacts\n      if: ${{ success() }}\n      uses: actions/upload-artifact@v7\n      with:\n        name: samples-${{ steps.slug.outputs.sha8 }}\n        path: samples.tar.gz\n",
+            "byteSize": 1075
+          }
+        },
+        {
+          "name": "docker.yml",
+          "type": "blob",
+          "oid": "c39c76403c671ca608940f1377ea67dd87abfad3",
+          "object": {
+            "text": "name: CI-Docker\n\non:\n  push:\n    branches:\n      - master\n  repository_dispatch:\n    types: [run_build]\n\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n  \n    steps:\n    - uses: actions/checkout@v7\n\n    - name: Login to Github registry\n      uses: docker/login-action@v4\n      with:\n        username: ${{ github.actor }}\n        password:  ${{ secrets.GITHUB_TOKEN }}\n        registry: ghcr.io\n    \n    - uses: docker/build-push-action@v7\n      with:\n        context: .\n        push: true\n        tags: ghcr.io/${{ github.repository }}:latest\n        build-args: |\n          BASE_DOCKER_IMAGE=ghcr.io/${{ github.repository_owner }}/psptoolchain:latest\n    \n    - name: Send Compile action\n      run: |\n        export DISPATCH_ACTION=\"$(echo run_build)\"\n        echo \"NEW_DISPATCH_ACTION=$DISPATCH_ACTION\" >> $GITHUB_ENV\n\n    - name: Repository Dispatch to psp-packages\n      uses: peter-evans/repository-dispatch@v4\n      with:\n        repository: ${{ github.repository_owner }}/psp-packages\n        token: ${{ secrets.DISPATCH_TOKEN }}\n        event-type: ${{ env.NEW_DISPATCH_ACTION }}\n        client-payload: '{\"ref\": \"refs/heads/master\"}'\n    \n    - name: Repository Dispatch to psplinkusb\n      uses: peter-evans/repository-dispatch@v4\n      with:\n        repository: ${{ github.repository_owner }}/psplinkusb\n        token: ${{ secrets.DISPATCH_TOKEN }}\n        event-type: ${{ env.NEW_DISPATCH_ACTION }}\n        client-payload: '{\"ref\": \"refs/heads/master\"}'\n",
+            "byteSize": 1462
+          }
+        },
+        {
+          "name": "doxygen.yml",
+          "type": "blob",
+          "oid": "f2c6a68d5b4f156d10372282f4263360bc7c4945",
+          "object": {
+            "text": "name: doxygen on github pages\n\non:\n  push:\n    branches:\n      - master\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v7\n\n    - name: Prepare Doxyfile\n      run: |\n        sed -e 's/\\$(VERSION)/'`date +\"%Y-%m-%d\" | xargs echo -n`'/' \\\n            -e 's/Helvetica/FreeSans/' \\\n            -i Doxyfile\n\n    - name: Doxygen documentation generation\n      uses: mattnotmitt/doxygen-action@v1\n\n    - name: Deploy\n      uses: peaceiris/actions-gh-pages@v4\n      with:\n        github_token: ${{ secrets.GITHUB_TOKEN }}\n        publish_dir: ./doc/build/html\n        force_orphan: true\n",
+            "byteSize": 615
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

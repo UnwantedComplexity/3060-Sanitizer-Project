@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "R_kgDOKEbQNA",
+    "nameWithOwner": "DutchDevelop/BLLEDController",
+    "url": "https://github.com/DutchDevelop/BLLEDController",
+    "stargazerCount": 170,
+    "pushedAt": "2026-10-19T16:31:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "2a432e743d9da06c7d998bd812d139ea592a423d",
+        "tree": {
+          "oid": "ab7f92752255a3ce4786b0897d4fae163a190b61"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f95bd60d02a57264c1c09dd811f55e61f8a949ad"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "740a9cd68975b84946abf4ccb0ac5997ff2fa784"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "40a6f4e451ff3ee36bd81b05921f6f4f38074262"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7848559b6b32597c3571c2fb76c6fc62ec6c29a9"
+        },
+        {
+          "name": "bblp_sim.py",
+          "type": "blob",
+          "oid": "4f16f87ef5c9a9d5518432723814076f3b825a6f"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "e334f2bf2718f0a4b0e7771ab30579b76bf92574"
+        },
+        {
+          "name": "esphome.html",
+          "type": "blob",
+          "oid": "9445843db51a4b26aaadc96fbf8e34b670ba8e93"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "d1b2e5db2cbae346e0a2878b93cda17bd54de013"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "9f94c5c99bdc8b1b4653be7583132b4f54ec2b2f"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "e713230d6a9b1d7238898f0924849de36e8ddd0f"
+        },
+        {
+          "name": "merge_firmware.py",
+          "type": "blob",
+          "oid": "8c25393f13e318b38fbf77e30e1fe3fca7b2aba8"
+        },
+        {
+          "name": "platformio.ini",
+          "type": "blob",
+          "oid": "11e8a166fb11d5817dea7b959524b0611dd1e743"
+        },
+        {
+          "name": "pre_build.py",
+          "type": "blob",
+          "oid": "f4ca40988672fd82f79383e650d53077e7785971"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "fd6ff12c13e5fabd596deba1500034b442b91505"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "push-to-blledflasher.yml",
+          "type": "blob",
+          "oid": "3a5a9442d0dae23e721a1f613cf71dc9709a4cf4",
+          "object": {
+            "text": "name: Push Firmware to BLLED-Flasher\n\non:\n  release:\n    types: [published, edited]\n\njobs:\n  push-firmware:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout BLLEDController-NG\n        uses: actions/checkout@v3\n\n      - name: Download .bin from current release\n        uses: actions/github-script@v6\n        with:\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n          script: |\n            const fs = require('fs');\n            const owner = context.repo.owner;\n            const repo = context.repo.repo;\n            const release = context.payload.release;\n            const tag = release.tag_name;\n\n            const assets = release.assets.filter(a => a.name.endsWith('.bin'));\n            if (assets.length === 0) {\n              core.setFailed(\"No .bin files found in release\");\n              return;\n            }\n\n            fs.mkdirSync('firmware', { recursive: true });\n\n            for (const asset of assets) {\n              const dl = await github.rest.repos.getReleaseAsset({\n                owner,\n                repo,\n                asset_id: asset.id,\n                headers: { Accept: 'application/octet-stream' }\n              });\n\n              fs.writeFileSync(`firmware/${asset.name}`, Buffer.from(dl.data));\n              console.log(`\u2705 Downloaded: ${asset.name}`);\n            }\n\n      - name: Clone BLLED-Flasher repo\n        run: |\n          git clone https://x-access-token:${{ secrets.BLLED_FLASHER_TOKEN }}@github.com/softwarecrash/BLLED-Flasher.git flasher\n          cp firmware/*.bin flasher/firmware/\n\n      - name: Generate firmware.json + manifests\n        run: |\n          cd flasher\n          node generateRelease.js\n\n      - name: Commit and Push to BLLED-Flasher\n        run: |\n          cd flasher\n          git config user.name \"BLLED Release Bot\"\n          git config user.email \"actions@github.com\"\n          git fetch origin\n          git add firmware/\n          if git diff --cached --quiet; then\n            echo \"\u2705 Keine \u00c4nderungen \u2013 kein Push.\"\n          else\n            git commit -m \"\ud83d\udce6 Add firmware from release ${{ github.event.release.tag_name }}\"\n            git push\n          fi\n",
+            "byteSize": 2168
+          }
+        },
+        {
+          "name": "push-to-universalflasher.yml",
+          "type": "blob",
+          "oid": "458b596929618a48f6103dffcb0415f5f234d3bd",
+          "object": {
+            "text": "name: Push Firmware to Universal-Flasher\n\non:\n  release:\n    types: [published, edited]\n\nenv:\n  TARGET_DIR: BLLED\n\njobs:\n  push-firmware:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout this firmware repo\n        uses: actions/checkout@v3\n\n      - name: Download .bin from current release\n        uses: actions/github-script@v6\n        env:\n          TARGET_DIR: ${{ env.TARGET_DIR }}\n        with:\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n          script: |\n            const fs = require('fs');\n            const path = require('path');\n\n            const owner = context.repo.owner;\n            const repo = context.repo.repo;\n            const release = context.payload.release;\n            const assets = release.assets.filter(a => a.name.endsWith('.bin'));\n\n            if (assets.length === 0) {\n              core.setFailed(\"\u274c No .bin files found in release\");\n              return;\n            }\n\n            const targetDir = path.join('firmware', process.env.TARGET_DIR);\n            fs.mkdirSync(targetDir, { recursive: true });\n\n            for (const asset of assets) {\n              const dl = await github.rest.repos.getReleaseAsset({\n                owner,\n                repo,\n                asset_id: asset.id,\n                headers: { Accept: 'application/octet-stream' }\n              });\n\n              const filePath = path.join(targetDir, asset.name);\n              fs.writeFileSync(filePath, Buffer.from(dl.data));\n              console.log(`\u2705 Downloaded: ${filePath}`);\n            }\n\n      - name: Clone BLLED-Flasher repo\n        run: |\n          git clone https://x-access-token:${{ secrets.BLLED_FLASHER_TOKEN }}@github.com/DutchDevelop/blledsetup.git flasher\n\n      - name: Copy firmware to Flasher repo\n        run: |\n          mkdir -p flasher/firmware/${{ env.TARGET_DIR }}\n          cp -r firmware/${{ env.TARGET_DIR }}/* flasher/firmware/${{ env.TARGET_DIR }}/\n\n      - name: Generate manifests and firmware.json\n        run: |\n          cd flasher\n          node generateRelease.js\n\n      - name: Commit and Push to BLLED-Flasher\n        run: |\n          cd flasher\n          git config user.name \"BLLED Release Bot\"\n          git config user.email \"actions@github.com\"\n          git fetch origin\n          git add firmware/\n          if git diff --cached --quiet; then\n            echo \"\u2705 No changes to commit.\"\n          else\n            git commit -m \"\ud83d\udce6 Add firmware from release ${{ github.event.release.tag_name }} into ${{ env.TARGET_DIR }}\"\n            git push\n          fi\n",
+            "byteSize": 2558
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "repository": {
+    "id": "R_kgDOG7GAkQ",
+    "nameWithOwner": "The-Grand-Archives/Elden-Ring-CT-TGA",
+    "url": "https://github.com/The-Grand-Archives/Elden-Ring-CT-TGA",
+    "stargazerCount": 350,
+    "pushedAt": "2026-10-22T19:14:46Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "393c439e72ad48128efdc5e30fc3feb4bfbd210f",
+        "tree": {
+          "oid": "ad425ff3ff2e392b03146768900f19b13e908853"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "8f3fe4e80af75d73330969f6427b4c7f52a242a0"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c0b8f5bf06d9a572bcd79b035719bb25c21262cd"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f002da0c06845e03588cbb23bedf28fcf323abf0"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "9fcf7ee6ccdaedd16730113b1ccf088436dac23a"
+        },
+        {
+          "name": "BUILD_ENV",
+          "type": "blob",
+          "oid": "2e67864cc43aeb4416139a12854a3cdb00dec036"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "5ad7ec3dbdc862f0d4a06af2db75ff363207c3a3"
+        },
+        {
+          "name": "CheatTable",
+          "type": "tree",
+          "oid": "a4847dcc6f28fe329e0f4a73153532265d0159dd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e17dcd0eca0727712eeeaf3cb6e8b891154fe5fe"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "6ce0d070cd5b86ae310e68ac65d1d5e47daf201f"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "0e794a803f10e1977a958c8b82c4eabce4ac6fe0"
+        },
+        {
+          "name": "table_files",
+          "type": "tree",
+          "oid": "200015304d8b826361fe0043225343e08f97aec5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "checks.yml",
+          "type": "blob",
+          "oid": "a86436e0d321824b3e75f595c43afe413a0e1727",
+          "object": {
+            "text": "name: \"Checks\"\non:\n  pull_request:\n    branches: [dev]\n        \njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: true\n\n      - name: Build\n        uses: \"./.github/actions/build\"\n  \n  ",
+            "byteSize": 258
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "0e9b35d4b98b915084889a17309015c36a9a11bb",
+          "object": {
+            "text": "name: \"Release\"\non:\n  push:\n    branches: [master]\n  pull_request: \n    branches: [master]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: true\n      - name: \"Build\"\n        id: build\n        uses: \"./.github/actions/build\"\n    \n    outputs:\n      release-tag: ${{ steps.build.outputs.release-tag }}\n      build-artifact-name: ${{ steps.build.outputs.build-artifact-name }}\n  \n  check-version:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          fetch-tags: true\n          fetch-depth: 0\n          sparse-checkout: BUILD_ENV\n      \n      - name: Ensure version was updated\n        run: |\n          source BUILD_ENV\n          if git show-ref --tags --verify \"refs/tags/v${TABLE_VERSION}\"; then\n            echo \"Release v${TABLE_VERSION} already exists\"\n            exit 1\n          fi\n  \n  generate-changelog:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          sparse-checkout: |\n            CHANGELOG.md\n            BUILD_ENV\n      \n      - name: Extract changelog section\n        id: extract_changelog\n        run: |\n          source BUILD_ENV\n          escaped=$(echo \"v${TABLE_VERSION}\" | sed 's/\\./\\\\./g')\n          changelog=$(grep -zoP \"## \\[$escaped\\](?:.|\\n)*?\\n## \" CHANGELOG.md | sed '1d; $ d')\n          if [ -z \"${changelog}\" ]; then\n            echo \"No changelog written for release v${TABLE_VERSION}. Aborting.\"\n            exit 1\n          fi\n          {\n            echo 'changelog<<EOF'\n            echo \"## Elden Ring app ver. ${GAME_VERSION}\"\n            echo \"${changelog}\"\n            echo EOF\n          } >> $GITHUB_OUTPUT\n        \n    outputs:\n      changelog: ${{ steps.extract_changelog.outputs.changelog }}\n\n  publish-release:\n    runs-on: ubuntu-latest\n    needs:\n      - build\n      - check-version\n      - generate-changelog\n    if: github.event_name == 'push'\n    steps:\n      - name: Download build artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: ${{ needs.build.outputs.build-artifact-name }}\n          path: dist\n      \n      - name: Create zip\n        run: zip ${{ needs.build.outputs.build-artifact-name }}.zip dist/* -r\n      \n      - name: Publish release\n        uses: softprops/action-gh-release@v2\n        with:\n          name: Release ${{ needs.build.outputs.release-tag }}\n          tag_name: ${{ needs.build.outputs.release-tag }}\n          body: ${{ needs.generate-changelog.outputs.changelog }}\n          files: ${{ needs.build.outputs.build-artifact-name }}.zip\n",
+            "byteSize": 2655
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

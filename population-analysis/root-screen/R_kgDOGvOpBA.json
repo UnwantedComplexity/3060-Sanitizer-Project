@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "R_kgDOGvOpBA",
+    "nameWithOwner": "awesometic/realtek-r8152-dkms",
+    "url": "https://github.com/awesometic/realtek-r8152-dkms",
+    "stargazerCount": 215,
+    "pushedAt": "2026-10-30T14:15:16Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c1034ab62ddc48383118598f43c3227fc53c309e",
+        "tree": {
+          "oid": "dfe3f738f0cce62772dd5ba98e1f2380bf68dd1f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "27d9f7c703e154c8056de26aeee76a4ff04c8731"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "05f62f859fc4757fe3316c2a079876266df178dd"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "b449c7464159b7baa4184a8cf8ef613a9197af14"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "8e7b630de1b08efe23240804fedbe0fb86ac096d"
+        },
+        {
+          "name": "REALTEK_README.txt",
+          "type": "blob",
+          "oid": "4307fdb7f2ac4f7f86b4b0d23a632b74888e181b"
+        },
+        {
+          "name": "autorun.sh",
+          "type": "blob",
+          "oid": "05090ed4a91ad35cb7a7d87f801d57da6a31a60d"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "a2dcceae59024f5336044ee1b788b671ddb1a22c"
+        },
+        {
+          "name": "dkms-install.sh",
+          "type": "blob",
+          "oid": "86cc9f6eafe86bb5c9d4412069f90fd196bdf42e"
+        },
+        {
+          "name": "dkms-remove.sh",
+          "type": "blob",
+          "oid": "78bc8a729ae3052e8a6054e908e391e5985ac0f4"
+        },
+        {
+          "name": "dkms.conf",
+          "type": "blob",
+          "oid": "609e2666684817ddf79334ad7c2cbca9ee17af14"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "fe7408ccdd13b51dd7512940d7abc661cef0f768"
+        },
+        {
+          "name": "udev",
+          "type": "tree",
+          "oid": "17c492c7b98f4420112616dfe1e627c2875fc72b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "12d012c8c20cd9d0208357993d5fdd04c62e86c5",
+          "object": {
+            "text": "name: Draft release\n\n\"on\":\n  push:\n    branches:\n      - master\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nenv:\n  PACKAGE_NAME: realtek-r8152-dkms\n  VERSION_SOURCE: src/r8152.c\n  VERSION_MACRO: DRIVER_VERSION\n\nconcurrency:\n  group: draft-release-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  test:\n    name: Test version consistency\n    runs-on: ubuntu-24.04\n    outputs:\n      driver_version: ${{ steps.version.outputs.driver_version }}\n      package_version: ${{ steps.version.outputs.package_version }}\n      upstream_version: ${{ steps.version.outputs.upstream_version }}\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n\n      - name: Verify version references\n        id: version\n        run: |\n          set -euo pipefail\n\n          fail() {\n            echo \"::error::$1\"\n            exit 1\n          }\n\n          driver_versions=\"$(sed -nE \"s/^[[:space:]]*#define[[:space:]]+${VERSION_MACRO}[[:space:]]+\\\"([^\\\"]+)\\\".*$/\\1/p\" \"$VERSION_SOURCE\")\"\n          driver_version_count=\"$(printf '%s\\n' \"$driver_versions\" | sed '/^$/d' | wc -l)\"\n          [ \"$driver_version_count\" -eq 1 ] || fail \"Expected exactly one $VERSION_MACRO definition in $VERSION_SOURCE, found $driver_version_count.\"\n          driver_version=\"${driver_versions#v}\"\n\n          check_single_version() {\n            local label=\"$1\"\n            local values=\"$2\"\n            local expected=\"$3\"\n            local count\n            count=\"$(printf '%s\\n' \"$values\" | sed '/^$/d' | wc -l)\"\n\n            [ \"$count\" -eq 1 ] || fail \"Expected exactly one $label version reference, found $count.\"\n            [ \"$values\" = \"$expected\" ] || fail \"$label version ($values) does not match driver version ($expected).\"\n          }\n\n          package_version=\"$(dpkg-parsechangelog -S Version)\"\n          upstream_version=\"${package_version%%-*}\"\n          upstream_version=\"${upstream_version#*:}\"\n          [ -n \"$package_version\" ] || fail \"Could not read package version from debian/changelog.\"\n          [ -n \"$upstream_version\" ] || fail \"Could not derive upstream version from package version '$package_version'.\"\n          [ \"$driver_version\" = \"$upstream_version\" ] || fail \"Driver version ($driver_version) does not match changelog upstream version ($upstream_version).\"\n\n          dkms_versions=\"$(sed -nE 's/^PACKAGE_VERSION=\"([^\"]+)\".*$/\\1/p' dkms.conf)\"\n          check_single_version \"dkms.conf PACKAGE_VERSION\" \"$dkms_versions\" \"$driver_version\"\n\n          install_versions=\"$(sed -nE 's/^DRV_VERSION=([^[:space:]]+).*$/\\1/p' dkms-install.sh)\"\n          check_single_version \"dkms-install.sh DRV_VERSION\" \"$install_versions\" \"$driver_version\"\n\n          remove_versions=\"$(sed -nE 's/^DRV_VERSION=([^[:space:]]+).*$/\\1/p' dkms-remove.sh)\"\n          check_single_version \"dkms-remove.sh DRV_VERSION\" \"$remove_versions\" \"$driver_version\"\n\n          prerm_versions=\"$(sed -nE 's/^VERSION=([^[:space:]]+).*$/\\1/p' debian/prerm)\"\n          check_single_version \"debian/prerm VERSION\" \"$prerm_versions\" \"$driver_version\"\n\n          readme_package_versions=\"$(sed -nE \"s/.*${PACKAGE_NAME}_([^_]+)_.*\\.deb.*/\\1/p\" README.md)\"\n          readme_version_count=\"$(printf '%s\\n' \"$readme_package_versions\" | sed '/^$/d' | wc -l)\"\n          [ \"$readme_version_count\" -ge 1 ] || fail \"Expected at least one README.md Debian package version reference.\"\n          while IFS= read -r readme_package_version; do\n            [ -n \"$readme_package_version\" ] || continue\n            [ \"$readme_package_version\" = \"$package_version\" ] || fail \"README.md package example version ($readme_package_version) does not match changelog package version ($package_version).\"\n          done <<< \"$readme_package_versions\"\n\n          if git rev-parse --quiet --verify \"refs/tags/$package_version\" >/dev/null; then\n            fail \"Tag '$package_version' already exists. Bump debian/changelog before merging to master.\"\n          fi\n\n          {\n            echo \"driver_version=$driver_version\"\n            echo \"package_version=$package_version\"\n            echo \"upstream_version=$upstream_version\"\n          } >> \"$GITHUB_OUTPUT\"\n\n          echo \"Driver version: $driver_version\"\n          echo \"Package version: $package_version\"\n\n  build:\n    name: Build package (${{ matrix.arch }})\n    runs-on: ${{ matrix.runner }}\n    needs: test\n    strategy:\n      matrix:\n        include:\n          - arch: amd64\n            runner: ubuntu-24.04\n          - arch: arm64\n            runner: ubuntu-24.04-arm\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n\n      - name: Install build dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install --yes \\\n            build-essential \\\n            debhelper \\\n            devscripts \\\n            dh-dkms \\\n            dkms \\\n            fakeroot\n\n      - name: Build Debian package\n        env:\n          PACKAGE_VERSION: ${{ needs.test.outputs.package_version }}\n          PACKAGE_ARCH: ${{ matrix.arch }}\n        run: |\n          set -euo pipefail\n          dpkg-buildpackage -b -rfakeroot -us -uc\n          mkdir -p dist\n          mv ../\"${PACKAGE_NAME}_${PACKAGE_VERSION}_${PACKAGE_ARCH}\".{deb,buildinfo,changes} dist/\n\n      - name: Upload Debian package artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: debian-package-${{ matrix.arch }}\n          path: dist/\n          if-no-files-found: error\n\n  release:\n    name: Create draft release\n    runs-on: ubuntu-24.04\n    needs: [test, build]\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v6\n\n      - name: Download Debian package artifacts\n        uses: actions/download-artifact@v8\n        with:\n          pattern: debian-package-*\n          path: dist\n          merge-multiple: true\n\n      - name: Create draft release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          PACKAGE_VERSION: ${{ needs.test.outputs.package_version }}\n        run: |\n          set -euo pipefail\n\n          assets=()\n          for arch in amd64 arm64; do\n            for extension in deb buildinfo changes; do\n              asset=\"dist/${PACKAGE_NAME}_${PACKAGE_VERSION}_${arch}.${extension}\"\n              [ -f \"$asset\" ] || {\n                echo \"::error::Missing release asset: $asset\"\n                exit 1\n              }\n              assets+=(\"$asset\")\n            done\n          done\n\n          gh release create \"$PACKAGE_VERSION\" \"${assets[@]}\" \\\n            --draft \\\n            --generate-notes \\\n            --target \"$GITHUB_SHA\"\n",
+            "byteSize": 6635
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

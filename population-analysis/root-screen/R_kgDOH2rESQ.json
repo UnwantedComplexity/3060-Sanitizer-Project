@@ -1,0 +1,117 @@
+{
+  "repository": {
+    "id": "R_kgDOH2rESQ",
+    "nameWithOwner": "chase535/turbo-charge",
+    "url": "https://github.com/chase535/turbo-charge",
+    "stargazerCount": 240,
+    "pushedAt": "2026-06-27T03:54:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "AGPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "8b855cfbc037a496eff3a9b2144346437a3c83cd",
+        "tree": {
+          "oid": "a5eb555defbed17550350d32966cc521db5904c1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "930d59a6eadf835de8277c7f53e4b465a03e4dde"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "567609b1234a9b8806c5a05da6c866e480aa148d"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "d9ca19798106d300f1a23fd7835ea05a72305cf6"
+        },
+        {
+          "name": "Changelog_All.md",
+          "type": "blob",
+          "oid": "328db40c1e74605e70b9aea0f5ec64af4c217a80"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0ad25db4bd1d86c452db3f9602ccdbe172438f52"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7ff50f2e058e03b72b3bee9d7a5bd01a8fc2ed92"
+        },
+        {
+          "name": "inc",
+          "type": "tree",
+          "oid": "4c9ed3290bf11d7dd927ed810a0ab0c475e76d66"
+        },
+        {
+          "name": "module",
+          "type": "tree",
+          "oid": "288591060b31f4c53d34e2bf755175be0a7cc8fb"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "57132bab9e804eb921a9f92169ac335c26a9e0eb"
+        },
+        {
+          "name": "update_channel",
+          "type": "tree",
+          "oid": "0d028d4591967ebe45a2f791ec16d501dff1d5c5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "bcc3a4a9aea1488ed82f907076a1e0fe2055ab10",
+          "object": {
+            "text": "name: Build\n\non:\n  workflow_dispatch:\n  push:\n    branches:\n      - 'main'\n    paths-ignore:\n      - '**.md'\n      - '**.zip'\n      - '**.json'\n      - '.github/ISSUE_TEMPLATE/**'\n  pull_request:\n    branches:\n      - 'main'\n\nenv:\n  HOME: \"${{ github.workspace }}\"\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n      - name: Install tools\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y ssh git make cmake\n      - name: Clone aarch64-linux-musl-gcc\n        run: git clone https://github.com/chase535/aarch64-linux-musl-gcc.git ${HOME}/aarch64-linux-musl-gcc -b main --depth=1\n      - name: Set C and C++ compiler\n        run: |\n          echo \"CC=${HOME}/aarch64-linux-musl-gcc/bin/aarch64-linux-musl-gcc\" >> ${GITHUB_ENV}\n          echo \"CXX=${HOME}/aarch64-linux-musl-gcc/bin/aarch64-linux-musl-g++\" >> ${GITHUB_ENV}\n      - name: Clone and build mimalloc\n        run: |\n          git clone https://github.com/microsoft/mimalloc.git ${HOME}/mimalloc -b dev3\n          cd ${HOME}/mimalloc\n          mimalloc_version=\"$(git describe --abbrev=0 --tags | sed \"s|^v||g\")\"\n          echo \"MIMALLOC_VERSION=${mimalloc_version}\" >> ${GITHUB_ENV}\n          mkdir -p ${HOME}/mimalloc/out\n          cd ${HOME}/mimalloc/out\n          cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DMI_BUILD_STATIC=ON -DMI_BUILD_SHARED=OFF -DMI_BUILD_OBJECT=OFF -DMI_BUILD_TESTS=OFF -DMI_SECURE=OFF\n          make -j$(nproc --all)\n          sudo make install -j$(nproc --all)\n      - name: Build module\n        run: |\n          cmake -B build\n          make -C build -j$(nproc --all)\n      - name: Copy files into module directory\n        run: |\n          cp -f ${HOME}/README.md ${HOME}/LICENSE ${HOME}/module\n          cp -f ${HOME}/build/turbo-charge ${HOME}/module/common\n      - name : Zip and upload module\n        uses: actions/upload-artifact@v7\n        with:\n          name: turbo-charge\n          path: ${{ github.workspace }}/module/*\n",
+            "byteSize": 2064
+          }
+        },
+        {
+          "name": "releases.yml",
+          "type": "blob",
+          "oid": "cf962d6031428d7afcc499ec7cfa89f799bfb97d",
+          "object": {
+            "text": "name: Update Magisk Channel Data\n\non:\n  release:\n    types:\n      - 'published'\n\nenv:\n  GITHUB_USER: \"${{ secrets.USERNAME }}\"\n  GITHUB_EMAIL: \"${{ secrets.EMAIL }}\"\n  GITHUB_TOKEN: \"${{ secrets.API_TOKEN_GITHUB }}\"\n  HOME: \"${{ github.workspace }}\"\n  GIT_CLONE: \"${{ github.workspace }}/git_clone\"\n  REF: \"${{ github.ref }}\"\n\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n      - name: Install tools\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y wget jq dos2unix ssh git zip\n      - name: Get tag\n        run: |\n          tag=$(echo ${REF} | sed \"s|refs/tags/||g\")\n          echo ${tag}\n          echo \"TAG=${tag}\" >> ${GITHUB_ENV}\n      - name: Wget zip file\n        run: |\n          wget -P ${HOME} https://github.com/chase535/turbo-charge/releases/download/${TAG}/turbo-charge.zip\n      - name: Wget and parse releases json\n        run: |\n          versioncode=$(echo ${TAG} | sed \"s|v||g\")\n          wget -P ${HOME} https://api.github.com/repos/chase535/turbo-charge/releases/tags/${TAG} -O releases.json\n          cd ${HOME}\n          jq -rM '.body' ./releases.json > ./changelog.md\n          cp -avf ./changelog.md ./changelog_body.md\n          sed -i \"1i # ${TAG}\" ./changelog.md\n          sed -i G ./changelog.md\n          echo \"{\\\"version\\\": \\\"${TAG}\\\",\\\"versionCode\\\": \\\"${versioncode}\\\"}\" > ./version.json\n      - name: Modified files\n        run: |\n          git config --global user.name \"${GITHUB_USER}\"\n          git config --global user.email \"${GITHUB_EMAIL}\"\n          git clone https://\"${GITHUB_USER}\":\"${GITHUB_TOKEN}\"@github.com/chase535/turbo-charge.git ${GIT_CLONE} -b main --depth=1\n          cd ${HOME}\n          cp -avf ./changelog.md ./Changelog_All.md\n          cat ${GIT_CLONE}/Changelog_All.md >> ./Changelog_All.md\n          dos2unix ./changelog.md ./changelog_body.md ./Changelog_All.md\n          cp -avf ./changelog.md ${GIT_CLONE}/update_channel\n          cp -avf ./Changelog_All.md ${GIT_CLONE}\n          jq -sM add ${GIT_CLONE}/update_channel/turbo-charge.json ./version.json > ./turbo-charge.json\n          dos2unix ./turbo-charge.json\n          cp -avf ./turbo-charge.json ./turbo-charge.zip ${GIT_CLONE}/update_channel\n      - name: Add changelog.md into zip file\n        run: |\n          cd ${GIT_CLONE}\n          zip -u ./update_channel/turbo-charge.zip Changelog_All.md\n      - name: Push\n        run: |\n          cd ${GIT_CLONE}\n          git add . -f\n          git commit -a -m \"\u66f4\u65b0${TAG}\u7248\u672c\"\n          git push origin main -f\n      - name: Update release\n        uses: softprops/action-gh-release@v3\n        with:\n          token: ${{ secrets.API_TOKEN_GITHUB }}\n          tag_name: ${{ env.TAG }}\n          files: ${{ env.GIT_CLONE }}/update_channel/turbo-charge.zip\n          body_path: ${{ env.HOME }}/changelog_body.md\n          generate_release_notes: false\n",
+            "byteSize": 2915
+          }
+        },
+        {
+          "name": "sync-gitee.yml",
+          "type": "blob",
+          "oid": "66db8061d44855c99fe50156eb53c68f4bfc09a8",
+          "object": {
+            "text": "name: Sync To Gitee\n\non:\n  workflow_dispatch:\n  push:\n    branches:\n      - 'main'\n\nenv:\n  SSH_PRIVATE_KEY: \"${{ secrets.SSH_PRIVATE_KEY }}\"\n  GIT_CLONE: \"${{ github.workspace }}/git_clone\"\n\njobs:\n  sync-to-gitee:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n      - name: Install tools\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y ssh git\n      - name: Sync to Gitee\n        run: |\n          mkdir -p ~/.ssh\n          echo \"${SSH_PRIVATE_KEY}\" > ~/.ssh/id_rsa\n          sudo chmod 0600 ~/.ssh/id_rsa\n          sudo chmod 0777 /etc/ssh/ssh_config\n          sudo echo \"StrictHostKeyChecking no\" >> /etc/ssh/ssh_config\n          sudo chmod 0644 /etc/ssh/ssh_config\n          eval \"$(ssh-agent -s)\"\n          ssh-add ~/.ssh/id_rsa\n          mkdir -vp ${GIT_CLONE}\n          git clone --mirror \"git@github.com:chase535/turbo-charge.git\" ${GIT_CLONE}\n          cd ${GIT_CLONE}\n          git remote set-url --push origin \"git@gitee.com:chase535/turbo-charge\"\n          git fetch -p origin\n          git for-each-ref --format 'delete %(refname)' refs/pull | git update-ref --stdin\n          git push --mirror -f\n",
+            "byteSize": 1228
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# CMake\u6700\u4f4e\u7248\u672c\u53f7\u8981\u6c42\ncmake_minimum_required(VERSION 3.14)\n\n# \u9879\u76ee\u4fe1\u606f\nproject(turbo-charge)\n\n# \u914d\u7f6e\u73af\u5883\nset(CMAKE_SYSTEM_NAME \"Linux\")\nset(CMAKE_SYSTEM_PROCESSOR \"aarch64\")\n\n# \u53d1\u884c\u7248\u672c\nset(CMAKE_BUILD_TYPE \"Release\")\n\n# \u8bbe\u7f6e\u7f16\u8bd1\u94fe\u63a5\u53c2\u6570\nset(CMAKE_C_FLAGS \"-g0 -O2 -W -Wall -Wno-format-truncation -Wno-unused-result -Werror -fvisibility=hidden -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-common -fdata-sections -ffunction-sections -ftls-model=initial-exec -fno-builtin-malloc\")\nset(CMAKE_EXE_LINKER_FLAGS \"-g0 -O2 -static -fvisibility=hidden -ffixed-x18 -Wl,-O2,-s,--build-id=sha1,--gc-sections,--strip-all,--hash-style=both,--gc-sections,--exclude-libs,ALL\")\n\n# \u67e5\u627emimalloc\u5305\nif(DEFINED ENV{MIMALLOC_VERSION})\n  message(STATUS \"'MIMALLOC_VERSION' is defined in the environment variable, find mimalloc version $ENV{MIMALLOC_VERSION}\")\n  find_package(MIMALLOC NO_SYSTEM_ENVIRONMENT_PATH $ENV{MIMALLOC_VERSION})\nelse()\n  message(STATUS \"'MIMALLOC_VERSION' is not defined in the environment variable, find any usable mimalloc version\")\n  find_package(MIMALLOC NO_SYSTEM_ENVIRONMENT_PATH)\nendif()\nif(MIMALLOC_FOUND)\n  message(STATUS \"Find mimalloc installed at: ${MIMALLOC_LIBRARY_DIR} (${MIMALLOC_VERSION_DIR}), use mimalloc\")\n  add_compile_definitions(MI_MALLOC)\nelseif(DEFINED ENV{MIMALLOC_VERSION})\n  message(STATUS \"Could not find mimalloc version $ENV{MIMALLOC_VERSION}, use malloc\")\nelse()\n  message(STATUS \"Could not find any usable mimalloc, use malloc\")\nendif()\n\n# \u6dfb\u52a0\u5934\u6587\u4ef6\u76ee\u5f55\ninclude_directories(./inc)\n\n# \u6307\u5b9a\u751f\u6210\u76ee\u6807\naux_source_directory(./src SRC_LIST)\nadd_executable(turbo-charge ${SRC_LIST})\n\n# \u94fe\u63a5\u9759\u6001mimalloc\u5e93\nif(MIMALLOC_FOUND)\n  target_link_libraries(turbo-charge PUBLIC mimalloc-static)\nendif()\n",
+      "byteSize": 1778
+    }
+  }
+}

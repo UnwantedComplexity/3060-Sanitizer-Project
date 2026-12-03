@@ -1,0 +1,113 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMDU3MTg5OQ==",
+    "nameWithOwner": "tvlabs/edge264",
+    "url": "https://github.com/tvlabs/edge264",
+    "stargazerCount": 446,
+    "pushedAt": "2026-11-11T23:38:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "cc5d1207f955fe192c2917d7dda2c266d14c95a0",
+        "tree": {
+          "oid": "35a2367f19cbd7ac58228dcb33862a7badefc111"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "92c4446d0c1f77c4a9f7e9eb4670042e74fff36c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "18c332e93dea67f90b79995480b789a31fbc0e22"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "f6162661c725c8f6e8ab13db27ae036581c13d7c"
+        },
+        {
+          "name": "LICENSE_BSD.txt",
+          "type": "blob",
+          "oid": "7bdbeda646ecab76e5b1e3b17e600f3696d08c22"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "73cba353253f7ba10abf69838bf8e3685b46164c"
+        },
+        {
+          "name": "README-benchmark.svg",
+          "type": "blob",
+          "oid": "3197af6085988e76aa5b7f5eefff3d8c3bfd3e08"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "db71aa6d27c934d724963ce6f95ab4cfd87513cb"
+        },
+        {
+          "name": "edge264.h",
+          "type": "blob",
+          "oid": "fcff3ff17f9614fed9ec467d8ac63e4e5f339318"
+        },
+        {
+          "name": "misc-scripts",
+          "type": "tree",
+          "oid": "ec745a1f95f2d302d3845c4d403bf00d6bd6e845"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "4daf986c8ced7fbe13572356c90d540efa480460"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "d6755e95a2c2fe74048a2883c55973895e327cd8"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "autotests.yml",
+          "type": "blob",
+          "oid": "7621a0dc4c5b137867759cb912422c126c5dd390",
+          "object": {
+            "text": "name: Automated tests\non:\n  push:\n    paths-ignore: [\".github/workflows/benchmarks.yml\", \"misc-scripts/**\", \"tests/gen_avc.py\", \".gitignore\", \"CMakeLists.txt\", \"LICENSE_BSD.txt\", \"README.md\"]\n      \njobs:\n  x86_64-apple-darwinXX:\n    runs-on: macos-15-intel\n    steps:\n      - uses: actions/checkout@v5\n      - run: make CFLAGS=\"-march=x86-64\" VARIANTS=x86-64-v2,x86-64-v3,logs check\n  arm64-apple-darwinXX:\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: make check\n  x86_64-linux-gnu:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: make CFLAGS=\"-march=x86-64\" VARIANTS=x86-64-v2,x86-64-v3,logs check\n  arm64-linux-gnu:\n    runs-on: ubuntu-24.04-arm\n    steps:\n      - uses: actions/checkout@v5\n      - run: make check\n  wasm:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v6\n      - uses: mymindstorm/setup-emsdk@v14\n      - run: emmake make check\n",
+            "byteSize": 983
+          }
+        },
+        {
+          "name": "benchmarks.yml",
+          "type": "blob",
+          "oid": "a1e69c6ee073966fa5322ee56b671c7f73e76f17",
+          "object": {
+            "text": "name: Benchmarks\non: workflow_dispatch\njobs:\n  benchmarks:\n    strategy:\n      matrix:\n        arch: [x64, arm64]\n        include:\n          - arch: x64\n            os: ubuntu-latest\n          - arch: arm64\n            os: ubuntu-24.04-arm\n    runs-on: ${{ matrix.os }}\n    outputs:\n      results_x64: ${{ steps.results.outputs.results_x64 }}\n      results_arm64: ${{ steps.results.outputs.results_arm64 }}\n    steps:\n      - uses: actions/checkout@v5\n      - run: sudo apt-get update && sudo apt-get install -y nasm ffmpeg clang cmake\n      - id: cache-video\n        uses: actions/cache@v4\n        with:\n          path: video.264\n          key: video\n      - if: steps.cache-video.outputs.cache-hit != 'true'\n        run: wget -q -O - \"https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_30MB.mp4\" | ffmpeg -i - -vcodec copy -bsf h264_mp4toannexb -an video.264\n      - uses: emscripten-core/setup-emsdk@v15\n      - uses: actions/setup-node@v7\n        with:\n          node-version: latest\n      - run: |\n          make STATIC=yes CC=gcc\n          mv edge264_test edge264_test-gcc\n      - run: |\n          make clear\n          make STATIC=yes CC=clang\n          mv edge264_test edge264_test-clang\n      - run: |\n          make clear\n          emmake make OS=wasm VARIANTS= CFLAGS=-mrelaxed-simd\n      - run: |\n          git clone --depth=1 https://github.com/cisco/openh264.git\n          make -C openh264\n      - run: |\n          git clone --depth=1 https://github.com/ittiam-systems/libavc.git\n          mkdir libavc/build\n          cd libavc/build\n          cmake -DCMAKE_BUILD_TYPE=Release ..\n          make\n          cd ../..\n      - id: results\n        run: |\n          results=$(PATH=\"${PWD}:${PWD}/openh264:${PWD}/libavc/build:${PATH}\" python3 ./misc-scripts/bench-decoders.py video.264 5)\n          echo \"${results}\"\n          echo \"results_${{ matrix.arch }}=${results}\" >> \"$GITHUB_OUTPUT\"\n  charts:\n    needs: benchmarks\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    env:\n      RESULTS_X64: ${{ needs.benchmarks.outputs.results_x64 }}\n      RESULTS_ARM64: ${{ needs.benchmarks.outputs.results_arm64 }}\n    steps:\n      - uses: actions/checkout@v5\n      - run: |\n          pip3 install matplotlib --quiet\n          results=\"{\\\"x86-64\\\":${RESULTS_X64},\\\"arm64\\\":${RESULTS_ARM64}}\"\n          echo \"${results}\"\n          python3 ./misc-scripts/bench-charts.py \"${results}\" README-benchmark.svg\n      - uses: actions/upload-artifact@v4\n        with:\n          path: README-benchmark.svg\n      - run: |\n          git config user.name  \"github-actions[bot]\"\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git add -f README-benchmark.svg\n          git commit -m \"[Benchmarks] Update figure\"\n          git push\n",
+            "byteSize": 2808
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# Thin wrapper delegating the build to the Makefile, exposing edge264::edge264\ncmake_minimum_required(VERSION 3.14)\nproject(edge264 LANGUAGES C)\ninclude(ExternalProject)\nset(EDGE264_VARIANTS logs CACHE STRING \"Makefile VARIANTS (x86-64-v2,x86-64-v3,logs)\")\nset(_prefix ${CMAKE_CURRENT_BINARY_DIR}/edge264-install)\nfile(MAKE_DIRECTORY ${_prefix}/include) # imported include dirs must exist at configure time\nfind_program(EDGE264_MAKE NAMES gmake make mingw32-make)\n\n# Makefile OS for the target platform\nset(_os_Darwin macos)\nset(_os_iOS ios)\nset(_os_Windows windows)\nset(_os_Android android)\nset(_os_Emscripten wasm)\nset(_os ${_os_${CMAKE_SYSTEM_NAME}})\nif(NOT _os)\n  set(_os linux)\nendif()\n\n# Shared only where the installed library is directly linkable (no Windows import library)\nif(BUILD_SHARED_LIBS AND _os MATCHES \"^(macos|linux|android)$\")\n  set(_type SHARED)\n  set(_static no)\n  set(_rpath -Wl,-rpath,${_prefix}/lib) # the library is referenced through @rpath/soname\nelse()\n  set(_type STATIC)\n  set(_static yes)\nendif()\nset(_lib ${_prefix}/lib/${CMAKE_${_type}_LIBRARY_PREFIX}edge264${CMAKE_${_type}_LIBRARY_SUFFIX})\n\nExternalProject_Add(edge264_ext\n  SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}\n  BUILD_IN_SOURCE TRUE\n  CONFIGURE_COMMAND \"\"\n  BUILD_COMMAND ${EDGE264_MAKE} install OS=${_os} STATIC=${_static} BUILDTOOLS=no PREFIX=${_prefix}\n    CC=${CMAKE_C_COMPILER} AR=${CMAKE_AR} \"CFLAGS=${CMAKE_C_FLAGS}\" \"VARIANTS=${EDGE264_VARIANTS}\"\n  INSTALL_COMMAND \"\"\n  BUILD_BYPRODUCTS ${_lib})\n\nadd_library(edge264::edge264 ${_type} IMPORTED GLOBAL)\nadd_dependencies(edge264::edge264 edge264_ext)\nset_target_properties(edge264::edge264 PROPERTIES\n  IMPORTED_LOCATION ${_lib}\n  INTERFACE_INCLUDE_DIRECTORIES ${_prefix}/include\n  INTERFACE_LINK_OPTIONS \"${_rpath}\")\n",
+      "byteSize": 1764
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "repository": {
+    "id": "R_kgDOSCdLSw",
+    "nameWithOwner": "ImoverEngineering/Vaporware",
+    "url": "https://github.com/ImoverEngineering/Vaporware",
+    "stargazerCount": 158,
+    "pushedAt": "2026-06-06T21:21:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "c8b2a68dd1a33389e811c62f8b6df47ee99d75f9",
+        "tree": {
+          "oid": "c22455d651c3a304ce7bb7afd55c32b375c576c3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "088cb06cb8629d8420d022f4d929090af7b4ef19"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "75c5069deefa08a1953aa73a721dbfddccd04990"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "c9a639ffcfbea11ca62a1d56eb757dfbceadb1a8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a9ac4fd621d3e65504f26f76557813de3fbe6d3f"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "5348fe69b639674e8ad5e2a329ea31f2056d1f48"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "1931e8d7c55a5f4049939fd49c4f66e7f10b337c"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "6fa4663dcda8e6c112220ca6b67f7c6fd8e74412"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "847605171410f0716133188d2aeb5af4b56dde4c"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "753e6553f8c8c6bb21dfb7f23de4861a63781fa7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-firmware.yml",
+          "type": "blob",
+          "oid": "4c22acb52550b5489a0e857f3a1544a9c8d8895d",
+          "object": {
+            "text": "name: Build Firmware\n\non:\n  push:\n    branches: [\"main\"]\n    tags: [\"v*\"]\n  pull_request:\n    branches: [\"main\"]\n\njobs:\n  build:\n    name: Build all firmware\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Install ARM GNU Toolchain\n        run: |\n          sudo apt-get update -q\n          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi\n\n      # \u2500\u2500 FlappyVape \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n      - name: Build FlappyVape\n        working-directory: examples/flappy\n        run: |\n          mkdir -p build\n          VAPORWARE=../../src\n          GCC=arm-none-eabi-gcc\n          OBJCOPY=arm-none-eabi-objcopy\n          CPU=\"-mcpu=cortex-m0 -mthumb\"\n          CFLAGS=\"$CPU -I$VAPORWARE/include -Os -ffunction-sections -fdata-sections -Wall -std=c11\"\n\n          $GCC $CPU -x assembler-with-cpp -c $VAPORWARE/src/startup.s -o build/startup.o\n          $GCC $CFLAGS -c $VAPORWARE/src/system.c  -o build/system.o\n          $GCC $CFLAGS -c $VAPORWARE/src/display.c -o build/display.o\n          $GCC $CFLAGS -c $VAPORWARE/src/vape.c    -o build/vape.o\n          $GCC $CFLAGS -c $VAPORWARE/src/button.c  -o build/button.o\n          $GCC $CFLAGS -c $VAPORWARE/src/battery.c -o build/battery.o\n          $GCC $CFLAGS -c $VAPORWARE/src/nv.c      -o build/nv.o\n          $GCC $CFLAGS -c $VAPORWARE/src/app.c     -o build/app.o\n          $GCC $CFLAGS -c src/flappy.c             -o build/flappy.o\n\n          $GCC $CPU -T$VAPORWARE/n32g031.ld -Wl,--gc-sections -nostdlib -lnosys \\\n            build/startup.o build/system.o build/display.o build/vape.o \\\n            build/button.o build/battery.o build/nv.o build/app.o \\\n            build/flappy.o \\\n            -o build/flappy.elf\n\n          $OBJCOPY -O binary build/flappy.elf build/flappy.bin\n          $OBJCOPY -O ihex   build/flappy.elf build/flappy.hex\n          arm-none-eabi-size build/flappy.elf\n\n      - name: Package FlappyVape release\n        working-directory: examples/flappy\n        run: |\n          python3 gen_direct_flash.py\n          mkdir -p release/flappyvape\n          cp build/flappy.bin build/flappy.hex direct_flash.tcl n32g031.openocd.cfg release/flappyvape/\n          cat > release/flappyvape/flash.bat << 'BATEOF'\n          @echo off\n          cd /d \"%~dp0\"\n          echo.\n          echo  ========================================\n          echo   FlappyVape Flasher\n          echo  ========================================\n          echo.\n          echo  [1/3] Waking WSL...\n          wsl echo ready >nul 2>&1\n          echo  [2/3] Attaching ST-Link to WSL...\n          usbipd attach --wsl --busid 1-2 >nul 2>&1\n          ping -n 3 127.0.0.1 >nul\n          echo  [3/3] Flashing firmware...\n          wsl openocd -f n32g031.openocd.cfg -c \"tcl_port disabled; telnet_port disabled; gdb_port disabled\" -c \"init\" -c \"source direct_flash.tcl\" -c \"exit\" 2>&1\n          echo.\n          echo  ========================================\n          echo   Done! Unplug the ST-Link and enjoy.\n          echo  ========================================\n          echo.\n          pause\n          BATEOF\n          cd release && zip -r ../../build/flappyvape-release.zip flappyvape/\n\n      # \u2500\u2500 Vaporslots \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n      - name: Build Vaporslots\n        working-directory: examples/slots\n        run: |\n          mkdir -p build\n          VAPORWARE=../../src\n          GCC=arm-none-eabi-gcc\n          OBJCOPY=arm-none-eabi-objcopy\n          CPU=\"-mcpu=cortex-m0 -mthumb\"\n          CFLAGS=\"$CPU -I$VAPORWARE/include -Iinclude -Os -ffunction-sections -fdata-sections -Wall -std=c11\"\n\n          $GCC $CPU -x assembler-with-cpp -c $VAPORWARE/src/startup.s -o build/startup.o\n          $GCC $CFLAGS -c $VAPORWARE/src/system.c  -o build/system.o\n          $GCC $CFLAGS -c $VAPORWARE/src/display.c -o build/display.o\n          $GCC $CFLAGS -c $VAPORWARE/src/vape.c    -o build/vape.o\n          $GCC $CFLAGS -c $VAPORWARE/src/button.c  -o build/button.o\n          $GCC $CFLAGS -c $VAPORWARE/src/battery.c -o build/battery.o\n          $GCC $CFLAGS -c $VAPORWARE/src/nv.c      -o build/nv.o\n          $GCC $CFLAGS -c $VAPORWARE/src/app.c     -o build/app.o\n          $GCC $CFLAGS -c src/slots.c              -o build/slots.o\n          $GCC $CFLAGS -c src/main.c               -o build/main.o\n\n          $GCC $CPU -T$VAPORWARE/n32g031.ld -Wl,--gc-sections -nostdlib -lnosys \\\n            build/startup.o build/system.o build/display.o build/vape.o \\\n            build/button.o build/battery.o build/nv.o build/app.o \\\n            build/slots.o build/main.o \\\n            -o build/slots.elf\n\n          $OBJCOPY -O binary build/slots.elf build/slots.bin\n          $OBJCOPY -O ihex   build/slots.elf build/slots.hex\n          arm-none-eabi-size build/slots.elf\n\n      - name: Package Vaporslots release\n        working-directory: examples/slots\n        run: |\n          python3 gen_direct_flash.py\n          mkdir -p release/vaporslots\n          cp build/slots.bin build/slots.hex direct_flash.tcl n32g031.openocd.cfg release/vaporslots/\n          cat > release/vaporslots/flash.bat << 'BATEOF'\n          @echo off\n          cd /d \"%~dp0\"\n          echo.\n          echo  ========================================\n          echo   Vaporslots Flasher\n          echo  ========================================\n          echo.\n          echo  [1/3] Waking WSL...\n          wsl echo ready >nul 2>&1\n          echo  [2/3] Attaching ST-Link to WSL...\n          usbipd attach --wsl --busid 1-2 >nul 2>&1\n          ping -n 3 127.0.0.1 >nul\n          echo  [3/3] Flashing firmware...\n          wsl openocd -f n32g031.openocd.cfg -c \"tcl_port disabled; telnet_port disabled; gdb_port disabled\" -c \"init\" -c \"source direct_flash.tcl\" -c \"exit\" 2>&1\n          echo.\n          echo  ========================================\n          echo   Done! Unplug the ST-Link and enjoy.\n          echo  ========================================\n          echo.\n          pause\n          BATEOF\n          cd release && zip -r ../../build/vaporslots-release.zip vaporslots/\n\n      # \u2500\u2500 Streamer \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n      - name: Build Streamer\n        working-directory: examples/streamer\n        run: |\n          mkdir -p build\n          VAPORWARE=../../src\n          GCC=arm-none-eabi-gcc\n          OBJCOPY=arm-none-eabi-objcopy\n          CPU=\"-mcpu=cortex-m0 -mthumb\"\n          CFLAGS=\"$CPU -I$VAPORWARE/include -Os -ffunction-sections -fdata-sections -Wall -std=c11\"\n\n          $GCC $CPU -x assembler-with-cpp -c src/startup.s   -o build/startup.o\n          $GCC $CFLAGS -c $VAPORWARE/src/system.c  -o build/system.o\n          $GCC $CFLAGS -c $VAPORWARE/src/display.c -o build/display.o\n          $GCC $CFLAGS -c $VAPORWARE/src/battery.c -o build/battery.o\n          $GCC $CFLAGS -c src/streamer.c           -o build/streamer.o\n\n          $GCC $CPU -Tn32g031.ld -Wl,--gc-sections -nostdlib -lnosys \\\n            build/startup.o build/system.o build/display.o build/battery.o \\\n            build/streamer.o \\\n            -o build/streamer.elf\n\n          $OBJCOPY -O binary build/streamer.elf build/streamer.bin\n          $OBJCOPY -O ihex   build/streamer.elf build/streamer.hex\n          arm-none-eabi-size build/streamer.elf\n\n      - name: Package Streamer release\n        working-directory: examples/streamer\n        run: |\n          python3 gen_direct_flash.py\n          mkdir -p release/streamer\n          cp build/streamer.bin build/streamer.hex direct_flash.tcl n32g031.openocd.cfg \\\n             stream_frames.py release/streamer/\n          cat > release/streamer/flash.bat << 'BATEOF'\n          @echo off\n          cd /d \"%~dp0\"\n          echo.\n          echo  ========================================\n          echo   Streamer Flasher\n          echo  ========================================\n          echo.\n          echo  [1/3] Waking WSL...\n          wsl echo ready >nul 2>&1\n          echo  [2/3] Attaching ST-Link to WSL...\n          usbipd attach --wsl --busid 1-2 >nul 2>&1\n          ping -n 3 127.0.0.1 >nul\n          echo  [3/3] Flashing firmware...\n          wsl openocd -f n32g031.openocd.cfg -c \"tcl_port disabled; telnet_port disabled; gdb_port disabled\" -c \"init\" -c \"source direct_flash.tcl\" -c \"exit\" 2>&1\n          echo.\n          echo  ========================================\n          echo   Done! Run stream_frames.py to start streaming.\n          echo   See README.md for usage.\n          echo  ========================================\n          echo.\n          pause\n          BATEOF\n          cd release && zip -r ../../build/streamer-release.zip streamer/\n\n      # \u2500\u2500 Upload build artifacts (every run) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n      - name: Upload firmware artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: vaporware-firmware\n          path: |\n            examples/flappy/build/flappyvape-release.zip\n            examples/slots/build/vaporslots-release.zip\n            examples/streamer/build/streamer-release.zip\n          if-no-files-found: error\n\n      # \u2500\u2500 Publish GitHub Release (tag pushes only) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n      - name: Create GitHub Release\n        if: startsWith(github.ref, 'refs/tags/v')\n        uses: softprops/action-gh-release@v2\n        with:\n          files: |\n            examples/flappy/build/flappyvape-release.zip\n            examples/slots/build/vaporslots-release.zip\n            examples/streamer/build/streamer-release.zip\n          body: |\n            ## Vaporware Firmware Releases\n\n            Each zip contains everything you need to flash \u2014 no build tools required.\n\n            | Zip | Contents |\n            |---|---|\n            | `flappyvape-release.zip` | FlappyVape firmware + `flash.bat` |\n            | `vaporslots-release.zip` | Vaporslots firmware + `flash.bat` |\n            | `streamer-release.zip` | Streamer firmware + `flash.bat` + `stream_frames.py` |\n\n            ### Requirements\n            - Windows 10/11 with WSL2\n            - [OpenOCD](https://openocd.org) installed in WSL (`sudo apt install openocd`)\n            - [usbipd-win](https://github.com/dorssel/usbipd-win) installed on Windows\n            - ST-Link V2 debugger connected on USB bus ID `1-2`\n              *(run `usbipd list` in PowerShell to confirm \u2014 edit `flash.bat` if different)*\n\n            ### Flash Instructions\n            1. Download and unzip the firmware package for the firmware you want\n            2. Plug in your ST-Link with the vape attached and powered on\n            3. Double-click `flash.bat`\n\n            See [`examples/streamer/README.md`](examples/streamer/README.md) for streamer streaming setup.\n",
+            "byteSize": 11216
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

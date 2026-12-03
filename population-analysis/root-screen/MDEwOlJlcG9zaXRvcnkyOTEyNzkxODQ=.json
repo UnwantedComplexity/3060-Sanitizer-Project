@@ -1,0 +1,153 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyOTEyNzkxODQ=",
+    "nameWithOwner": "Rafostar/clapper",
+    "url": "https://github.com/Rafostar/clapper",
+    "stargazerCount": 978,
+    "pushedAt": "2026-09-30T11:54:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "45b08523342f771a51a8d06f483bc0ddbca50d02",
+        "tree": {
+          "oid": "d033066aeb735d0aa7b66caf1ae6367a83cdf040"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "334a125194072c1e4b38d2f024aa24819ffac5eb"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e439fa9bbed244672a7df7bb74f334f4954a7868"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "22a61f95f7358891f7d2f8200f920fec6d8145f6"
+        },
+        {
+          "name": ".obs",
+          "type": "tree",
+          "oid": "2922dbbe545100adf46e74f6778efd719d8dde35"
+        },
+        {
+          "name": "COPYING-GPL",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "COPYING-LGPL",
+          "type": "blob",
+          "oid": "f6683e74e0f0130f246dbf7054f4cacc88ca84b0"
+        },
+        {
+          "name": "FUNDING.yml",
+          "type": "blob",
+          "oid": "3bdfe8fb252a46692ed086ddf09c104a3fc5d70a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "75d46e5a7ae22cced80c17ffd60469c9656bce16"
+        },
+        {
+          "name": "_config.yml",
+          "type": "blob",
+          "oid": "c4192631f25b34d77a7f159aa0da0e3ae99c4ef4"
+        },
+        {
+          "name": "crowdin.yml",
+          "type": "blob",
+          "oid": "d26ab494f80ab7745b7f925ca14ed2c242625483"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "9a93b0cdb37a3df1d849ee348ea1aed532ef82fd"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "e6a299a078791714340c934506488b04b4c825f0"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "be5778a6bfb876a54807a2beed8114bb15d8c5e1"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "d7b8adcbfc17b958adde0ce9ab576fecda5c0a4b"
+        },
+        {
+          "name": "pkgs",
+          "type": "tree",
+          "oid": "2428c26da0b0e25cf18d3150e2f0d70f2e30364d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "4ea272e285b96524818a3074a65935a6a9b0a639"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "documentation.yml",
+          "type": "blob",
+          "oid": "9d85f869eb153b789889907b4c79d70e68b17a57",
+          "object": {
+            "text": "on:\n  workflow_dispatch:\n  push:\n    branches:\n      - master\n  pull_request:\n    branches:\n      - master\nname: \"Documentation\"\njobs:\n  documentation:\n    runs-on: ubuntu-latest\n    container:\n      image: registry.fedoraproject.org/fedora\n      options: --privileged\n    steps:\n    - name: Prepare\n      run: |\n        dnf -y install git gcc meson glib2-devel \\\n          gstreamer1-devel gstreamer1-plugins-base-devel \\\n          gtk4-devel libsoup3-devel libmicrodns-devel \\\n          gobject-introspection-devel graphviz gi-docgen\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        persist-credentials: false\n        fetch-depth: 0\n    - name: Build\n      run: |\n        meson setup builddir -Dauto_features=enabled \\\n          -Denhancers-loader=disabled \\\n          -Dclapper-app=disabled -Dvapi=disabled -Ddoc=true \\\n          -Dglimporter=auto -Dgluploader=auto -Drawimporter=auto\n        cd builddir\n        meson compile\n    - name: Commit files\n      if: ${{ success() && github.ref == 'refs/heads/master' }}\n      continue-on-error: true\n      run: |\n        git config --global --add safe.directory $GITHUB_WORKSPACE\n        git checkout gh-pages\n        rm -rf doc/clapper/*\n        rm -rf doc/clapper-gtk/*\n        mv builddir/doc/reference/clapper/clapper.toml doc/clapper/\n        mv builddir/doc/reference/clapper/clapper/* doc/clapper/\n        mv builddir/doc/reference/clapper-gtk/clapper-gtk.toml doc/clapper-gtk/\n        mv builddir/doc/reference/clapper-gtk/clapper-gtk/* doc/clapper-gtk/\n        git config --local user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n        git config --local user.name \"github-actions[bot]\"\n        git add doc/clapper/* doc/clapper-gtk/*\n        git commit -m \"doc: Update\" || true\n    - name: Push changes\n      uses: ad-m/github-push-action@master\n      if: ${{ success() && github.ref == 'refs/heads/master' }}\n      continue-on-error: true\n      with:\n        github_token: ${{ secrets.GITHUB_TOKEN }}\n        branch: gh-pages\n",
+            "byteSize": 2029
+          }
+        },
+        {
+          "name": "flatpak-nightly.yml",
+          "type": "blob",
+          "oid": "08e5175ebc5469d510398c9f89bec2b474b30691",
+          "object": {
+            "text": "on:\n  workflow_dispatch:\n  schedule:\n    - cron: \"0 0 * * *\"\nname: \"Flatpak Nightly\"\njobs:\n  flatpak:\n    name: \"Flatpak\"\n    strategy:\n      matrix:\n        os: [ubuntu-24.04, ubuntu-24.04-arm]\n        include:\n        - os: ubuntu-24.04\n          arch: x86_64\n        - os: ubuntu-24.04-arm\n          arch: aarch64\n      fail-fast: false\n    runs-on: ${{ matrix.os }}\n    container:\n      image: registry.fedoraproject.org/fedora\n      options: --privileged\n    steps:\n    - name: Prepare\n      run: |\n        dnf install -y git git-lfs dbus-daemon flatpak flatpak-builder libappstream-glib ccache zstd xorg-x11-server-Xvfb\n        flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo\n        flatpak remote-add --if-not-exists gnome-nightly https://nightly.gnome.org/gnome-nightly.flatpakrepo\n        flatpak --system install -y --noninteractive flathub org.freedesktop.Sdk.Extension.rust-stable/${{ matrix.arch }}/24.08\n        flatpak --system install -y --noninteractive flathub org.freedesktop.Sdk.Extension.llvm18/${{ matrix.arch }}/24.08\n        flatpak --system install -y --noninteractive flathub org.flatpak.Builder\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        submodules: recursive\n    - name: Build\n      uses: flatpak/flatpak-github-actions/flatpak-builder@master\n      with:\n        bundle: com.github.rafostar.Clapper.flatpak\n        manifest-path: pkgs/flatpak/com.github.rafostar.Clapper-nightly.json\n        repository-name: gnome-nightly\n        repository-url: https://nightly.gnome.org/gnome-nightly.flatpakrepo\n        cache-key: flatpak-builder-${{ github.sha }}-testing-${{ github.run_number }}\n        arch: ${{ matrix.arch }}\n        upload-artifact: false\n    - name: Upload\n      uses: actions/upload-artifact@v4\n      with:\n        name: clapper-flatpak-nightly-${{ matrix.arch }}\n        path: com.github.rafostar.Clapper.flatpak\n        if-no-files-found: error\n",
+            "byteSize": 1958
+          }
+        },
+        {
+          "name": "flatpak.yml",
+          "type": "blob",
+          "oid": "36a8c2fc69dcc5c4c2d02589850f14e22468716a",
+          "object": {
+            "text": "on:\n  workflow_dispatch:\n  push:\n    branches:\n      - master\n  pull_request:\n    branches:\n      - master\nname: \"Flatpak\"\njobs:\n  flatpak:\n    name: \"Flatpak\"\n    strategy:\n      matrix:\n        os: [ubuntu-24.04, ubuntu-24.04-arm]\n        include:\n        - os: ubuntu-24.04\n          arch: x86_64\n        - os: ubuntu-24.04-arm\n          arch: aarch64\n      fail-fast: false\n    runs-on: ${{ matrix.os }}\n    container:\n      image: registry.fedoraproject.org/fedora\n      options: --privileged\n    steps:\n    - name: Prepare\n      run: |\n        dnf install -y git git-lfs dbus-daemon flatpak flatpak-builder libappstream-glib ccache zstd xorg-x11-server-Xvfb\n        flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo\n        flatpak --system install -y --noninteractive flathub org.flatpak.Builder\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        submodules: recursive\n    - name: Build\n      uses: flatpak/flatpak-github-actions/flatpak-builder@master\n      with:\n        bundle: com.github.rafostar.Clapper.flatpak\n        manifest-path: pkgs/flatpak/com.github.rafostar.Clapper.json\n        cache-key: flatpak-builder-${{ github.sha }}\n        arch: ${{ matrix.arch }}\n        upload-artifact: false\n    - name: Upload\n      uses: actions/upload-artifact@v4\n      with:\n        name: clapper-flatpak-${{ matrix.arch }}\n        path: com.github.rafostar.Clapper.flatpak\n        if-no-files-found: error\n",
+            "byteSize": 1472
+          }
+        },
+        {
+          "name": "windows.yml",
+          "type": "blob",
+          "oid": "4ce39e3de69cd7cc9255fb8565abfe1947ccbb14",
+          "object": {
+            "text": "on:\n  workflow_dispatch:\n  push:\n    branches:\n      - master\n  pull_request:\n    branches:\n      - master\nname: \"Windows\"\njobs:\n  windows:\n    name: \"Windows\"\n    runs-on: windows-latest\n    strategy:\n      matrix:\n        arch: [x86_64]\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v4\n    - name: Setup MSYS2\n      uses: msys2/setup-msys2@v2\n      with:\n        msystem: MINGW64\n        update: true\n        install: |-\n          mingw-w64-${{ matrix.arch }}-meson\n          mingw-w64-${{ matrix.arch }}-gcc\n          mingw-w64-${{ matrix.arch }}-glib2\n          mingw-w64-${{ matrix.arch }}-gstreamer\n          mingw-w64-${{ matrix.arch }}-gst-plugins-base\n          mingw-w64-${{ matrix.arch }}-gst-plugins-good\n          mingw-w64-${{ matrix.arch }}-gst-plugins-bad\n          mingw-w64-${{ matrix.arch }}-gst-plugins-ugly\n          mingw-w64-${{ matrix.arch }}-gst-libav\n          mingw-w64-${{ matrix.arch }}-libpeas2\n          mingw-w64-${{ matrix.arch }}-libsoup3\n          mingw-w64-${{ matrix.arch }}-libmicrodns\n          mingw-w64-${{ matrix.arch }}-gtk4\n          mingw-w64-${{ matrix.arch }}-libadwaita\n    - name: Prepare\n      run: |\n        BUILD_PREFIX=\"$GITHUB_WORKSPACE/clapper-win-${{ matrix.arch }}\"\n\n        mkdir -p $BUILD_PREFIX/bin\n        cp /mingw64/bin/gdbus.exe $BUILD_PREFIX/bin/\n        cp /mingw64/bin/gst-inspect-1.0.exe $BUILD_PREFIX/bin/\n\n        mkdir -p $BUILD_PREFIX/lib\n        cp -r /mingw64/lib/gio $BUILD_PREFIX/lib/\n        cp -r /mingw64/lib/gstreamer-1.0 $BUILD_PREFIX/lib/\n        cp -r /mingw64/lib/gdk-pixbuf-2.0 $BUILD_PREFIX/lib/\n\n        mkdir -p $BUILD_PREFIX/share/glib-2.0/schemas\n        cp -r /mingw64/share/glib-2.0/schemas/*.xml $BUILD_PREFIX/share/glib-2.0/schemas/\n        cp -r /mingw64/share/icons $BUILD_PREFIX/share/\n\n        mkdir -p $BUILD_PREFIX/share/xml/iso-codes\n        cp /mingw64/share/xml/iso-codes/iso_639.xml $BUILD_PREFIX/share/xml/iso-codes/\n\n        cd \"$BUILD_PREFIX/lib/gstreamer-1.0\"\n        rm -f \\\n            libgstadpcmenc.dll libgstamfcodec.dll libgstdvbsubenc.dll libgstencoding.dll \\\n            libgstfrei0r.dll libgstinter.dll libgstlame.dll libgstldac.dll libgstmpeg2enc.dll \\\n            libgstmpegpsmux.dll libgstmpegtsmux.dll libgstmplex.dll libgstrealmedia.dll \\\n            libgstsubenc.dll libgstsvtav1.dll libgstsvthevcenc.dll libgsttwolame.dll \\\n            libgstvoamrwbenc.dll libgstwavenc.dll libgstx264.dll libgstx265.dll \\\n            libgstxingmux.dll libgsty4menc.dll libgstzbar.dll\n    - name: Build\n      run: |\n        meson setup builddir --prefix=$GITHUB_WORKSPACE/clapper-win-${{ matrix.arch }}\n        cd builddir\n        meson compile\n        meson install\n    - name: Package\n      run: |\n        BUILD_PREFIX=\"$GITHUB_WORKSPACE/clapper-win-${{ matrix.arch }}\"\n\n        ldd $BUILD_PREFIX/bin/clapper.exe | grep '\\/mingw.*\\.dll' -o | xargs -I{} cp -n \"{}\" $BUILD_PREFIX/bin\n        find $BUILD_PREFIX/lib/clapper-0.0/ -name '*\\.dll' -type f -exec ldd \"{}\" \\; | grep '\\/mingw.*\\.dll' -o | xargs -I{} cp -n \"{}\" $BUILD_PREFIX/bin\n        find $BUILD_PREFIX/lib/gstreamer-1.0/ -name '*\\.dll' -type f -exec ldd \"{}\" \\; | grep '\\/mingw.*\\.dll' -o | xargs -I{} cp -n \"{}\" $BUILD_PREFIX/bin\n        find $BUILD_PREFIX/lib/gio/ -name '*\\.dll' -type f -exec ldd \"{}\" \\; | grep '\\/mingw.*\\.dll' -o | xargs -I{} cp -n \"{}\" $BUILD_PREFIX/bin\n    - name: Cleanup\n      run: |\n        BUILD_PREFIX=\"$GITHUB_WORKSPACE/clapper-win-${{ matrix.arch }}\"\n\n        rm -rf $BUILD_PREFIX/include\n        rm -rf $BUILD_PREFIX/lib/pkgconfig\n    - name: Installer\n      uses: Minionguyjpro/Inno-Setup-Action@v1.2.5\n      with:\n        path: builddir/pkgs/windows-installer/clapper.iss\n        options: /O+\n    - name: Upload\n      uses: actions/upload-artifact@v4\n      with:\n        name: clapper-win-${{ matrix.arch }}\n        path: builddir/pkgs/windows-installer/InstallerOutput/Clapper*.exe\n        if-no-files-found: error\n",
+            "byteSize": 3985
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

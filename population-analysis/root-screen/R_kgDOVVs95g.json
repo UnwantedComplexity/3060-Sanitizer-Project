@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "R_kgDOVVs95g",
+    "nameWithOwner": "ToxyCola/Half-Life-Nintendo-64-Port",
+    "url": "https://github.com/ToxyCola/Half-Life-Nintendo-64-Port",
+    "stargazerCount": 119,
+    "pushedAt": "2026-11-07T03:12:19Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "32d7fbff475909d219ea02dbcfd0f7ca40784e12",
+        "tree": {
+          "oid": "210c15d01c0d300924538fa9ce9761f2bea017a8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d9199c6f42a22aca044e661ead39a666e115b7c5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f01a150eff7be0b80c30b819d703e9b4b4db6f8b"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "06b5d9ce7f18c3f3c9e438fd3603dff2d616ace7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "af7b0891108d815d46c5dd9acdd747794a96a779"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "6646ce3969fe1fbb95e8fec8d161c9127b9e9a05"
+        },
+        {
+          "name": "build_assets.bat",
+          "type": "blob",
+          "oid": "8e126d78bc5860955a576ffff78738bde883fa19"
+        },
+        {
+          "name": "build_n64.bat",
+          "type": "blob",
+          "oid": "02a43a69f9b6cf5a737c9a2e6ff3d8a46aeff351"
+        },
+        {
+          "name": "builder",
+          "type": "tree",
+          "oid": "aa45edc4d3e7df01fdf1fa23da0256f0977a66f3"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0b7706e0a811cc4d4cdb1678f6749c04f1a46e50"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "cd0d83fbec393659733891277c94157a5274f4a4"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "fc338a82f1c2a57f6423002a439584b87b0f95e9"
+        },
+        {
+          "name": "valve_sdk",
+          "type": "tree",
+          "oid": "12e6e5ada78f2d271198254c2df4b956bc5982e1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "72edb9273983eba8e0fa6382ea9bb250951208ad",
+          "object": {
+            "text": "# Builds the ROM builder for Windows (HL64Builder.exe), Linux (HL64Builder-linux-x86_64.tar.gz) and\n# macOS (HL64Builder-macos-arm64.zip, HL64Builder-macos-x86_64.zip) -- see builder/ -- and publishes them as a release.\n# A release is made when builder/VERSION changes on main (tag v<VERSION>, made here) or when a\n# tag like v1.0 is pushed; \"Run workflow\" on the Actions tab builds it (download it from the run), and\n# with \"publish\" ticked also replaces the exe in the release for the current builder/VERSION.\nname: Release HL64Builder\n\non:\n  push:\n    branches: [main]\n    paths: ['builder/VERSION']\n    tags: ['v*']\n  workflow_dispatch:\n    inputs:\n      publish:\n        description: 'Also publish it to the release named in builder/VERSION (replaces its HL64Builder.exe)'\n        type: boolean\n        default: false\n\npermissions:\n  contents: write\n\nenv:\n  N64_INST: /opt/libdragon\n  # the versions this port is built and tested with\n  LIBDRAGON_COMMIT: 39d0d6096130836a65710da6730290701d060272   # preview branch\n  TINY3D_COMMIT: 6f5ac0ba098f86d04e549ea754834f1be3c150e1\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          fetch-depth: 0        # git describe names the version\n\n      - name: Host packages\n        timeout-minutes: 10\n        run: |\n          # the runner's package mirror sometimes hangs: time out and retry instead of waiting forever\n          sudo apt-get update -q -o Acquire::http::Timeout=20 -o Acquire::Retries=3 || true\n          sudo apt-get install -y -q -o Acquire::http::Timeout=20 -o Acquire::Retries=3 mingw-w64 libz-mingw-w64-dev python3-pip python3-numpy python3-pil\n\n      - name: N64 toolchain\n        run: |\n          curl -sSfL -o tc.deb https://github.com/DragonMinded/libdragon/releases/download/toolchain-continuous-prerelease/gcc-toolchain-mips64-x86_64.deb\n          sudo dpkg -i tc.deb\n          sudo mkdir -p $N64_INST && sudo chown -R $USER $N64_INST\n\n      - name: libdragon (patched as in README)\n        run: |\n          git clone -q https://github.com/DragonMinded/libdragon.git $RUNNER_TEMP/libdragon\n          cd $RUNNER_TEMP/libdragon\n          git checkout -q $LIBDRAGON_COMMIT\n          git apply $GITHUB_WORKSPACE/tools/libdragon-rspq-buffer.patch\n          make -j$(nproc) install >/dev/null\n          make -j$(nproc) tools-install >/dev/null\n\n      - name: tiny3d\n        run: |\n          git clone -q https://github.com/HailToDodongo/tiny3d.git $RUNNER_TEMP/tiny3d\n          cd $RUNNER_TEMP/tiny3d\n          git checkout -q $TINY3D_COMMIT\n          ./build.sh >/dev/null\n\n      - name: Version\n        id: ver\n        run: |\n          if [[ \"$GITHUB_REF\" == refs/tags/* ]]; then v=\"${GITHUB_REF#refs/tags/}\"; else v=\"v$(tr -d ' \\r\\n' < builder/VERSION)\"; fi\n          echo \"tag=$v\" >> $GITHUB_OUTPUT\n\n      - name: HL64Builder.exe\n        run: |\n          HL64_VERSION=${{ steps.ver.outputs.tag }}-${GITHUB_SHA::7} T3D_INST=$RUNNER_TEMP/tiny3d LIBDRAGON_SRC=$RUNNER_TEMP/libdragon builder/build_windows.sh\n          ls -la builder/out/HL64Builder.exe\n\n      - name: Linux builder\n        run: |\n          HL64_VERSION=${{ steps.ver.outputs.tag }}-${GITHUB_SHA::7} ENGINE_DIR=builder/out/work/stage/engine LIBDRAGON_SRC=$RUNNER_TEMP/libdragon builder/build_unix.sh linux-x86_64\n\n      - uses: actions/upload-artifact@v5\n        with:\n          name: HL64Builder-windows\n          path: builder/out/HL64Builder.exe\n      - uses: actions/upload-artifact@v5\n        with:\n          name: HL64Builder-linux-x86_64\n          path: builder/out/HL64Builder-linux-x86_64.tar.gz\n      - uses: actions/upload-artifact@v5   # the N64 engine, for the Mac packages (no N64 toolchain on a Mac)\n        with:\n          name: engine\n          path: builder/out/work/stage/engine\n    outputs:\n      tag: ${{ steps.ver.outputs.tag }}\n\n  macos:\n    needs: build\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - runner: macos-15       # Apple silicon\n            target: macos-arm64\n          - runner: macos-15-intel # Intel\n            target: macos-x86_64\n    runs-on: ${{ matrix.runner }}\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n      - uses: actions/download-artifact@v5\n        with:\n          name: engine\n          path: ${{ runner.temp }}/engine\n      - name: libdragon (for its host tools)\n        run: |\n          git clone -q https://github.com/DragonMinded/libdragon.git $RUNNER_TEMP/libdragon\n          cd $RUNNER_TEMP/libdragon && git checkout -q $LIBDRAGON_COMMIT\n      - name: Mac builder\n        run: |\n          HL64_VERSION=${{ needs.build.outputs.tag }}-${GITHUB_SHA::7} ENGINE_DIR=$RUNNER_TEMP/engine LIBDRAGON_SRC=$RUNNER_TEMP/libdragon builder/build_unix.sh ${{ matrix.target }}\n      - uses: actions/upload-artifact@v5\n        with:\n          name: HL64Builder-${{ matrix.target }}\n          path: builder/out/HL64Builder-${{ matrix.target }}.zip\n\n  release:\n    needs: [build, macos]\n    if: always() && needs.build.result == 'success' && (github.event_name == 'push' || inputs.publish)\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/download-artifact@v5\n        with:\n          pattern: HL64Builder-*\n          merge-multiple: true\n          path: dist\n      - run: ls -la dist\n      - uses: actions/checkout@v5\n        with:\n          path: src\n          sparse-checkout: builder/RELEASE_NOTES.md\n      - name: Release text (the patch notes, then how to use the builder)\n        run: |\n          { cat src/builder/RELEASE_NOTES.md 2>/dev/null; echo; cat <<'EOF'\n          ## Getting the ROM\n\n          The ROM builder makes the Half-Life 64 ROM (`hl64.z64`) from your own copy of Half-Life. Pick the one for your computer:\n\n          - **Windows:** `HL64Builder.exe`\n          - **Linux (x86-64):** `HL64Builder-linux-x86_64.tar.gz` -- extract it and run `HL64Builder`\n          - **macOS:** `HL64Builder-macos-arm64.zip` (Apple silicon) or `HL64Builder-macos-x86_64.zip` (Intel) -- unzip it and open `HL64Builder.app`\n\n          1. Install Half-Life on Steam (or have a copy of its `valve` folder).\n          2. Run the builder. It finds Half-Life through Steam; if it can't, use **Browse...** to pick your Half-Life folder. Choose where the ROM goes (and, if you like, where the temporary files are kept), then press **Build ROM**.\n          3. Wait for it to convert the game (30-90 minutes the first time).\n\n          **Language (optional):** the builder's Language list offers the languages your Half-Life install has (set the language in Steam: Properties -> General -> Language); the ROM gets that language's speech and on-screen text.\n\n          **Head-To-Head (optional):** extract your PlayStation 2 Half-Life disc image (the `.bin`) into a folder with a disc-image tool such as 7-Zip; the folder should contain `SLUS_200.66` and a `VALVE` folder. In the builder, tick **Add Head-To-Head from the PlayStation 2 version** and choose that extracted folder before pressing **Build ROM**.\n\n          Play it in ares, gopher64 or simple64 (Expansion Pak on, save type SRAM 256k), or on a 64 MB-capable flashcart.\n\n          The builder contains the N64 engine built from this release's source, libdragon's tools and a private copy of Python. It contains no Valve game data. The ROM it makes does, so keep it for yourself.\n          None of the builders is code-signed. Windows: choose \"More info\", then \"Run anyway\". macOS: right-click the app and choose Open (or run `xattr -dr com.apple.quarantine HL64Builder.app` in Terminal).\n          EOF\n          } > release_body.md\n          cat release_body.md\n      - uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ needs.build.outputs.tag }}\n          name: Half-Life 64 ${{ needs.build.outputs.tag }}\n          target_commitish: ${{ github.sha }}\n          files: dist/*\n          body_path: release_body.md\n",
+            "byteSize": 7905
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

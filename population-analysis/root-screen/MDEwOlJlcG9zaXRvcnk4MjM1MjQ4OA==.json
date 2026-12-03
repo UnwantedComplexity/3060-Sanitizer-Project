@@ -1,0 +1,140 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4MjM1MjQ4OA==",
+    "nameWithOwner": "NetworkConfiguration/dhcpcd",
+    "url": "https://github.com/NetworkConfiguration/dhcpcd",
+    "stargazerCount": 461,
+    "pushedAt": "2026-11-06T09:33:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "3d33a7c095c42fcd1cf66b50ab2bc06776b6a3e9",
+        "tree": {
+          "oid": "0bf2280fdc08ef7774fff8002f0920fa427d2095"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "371b9cb8d76e193851ef6aaa438541a7b184e212"
+        },
+        {
+          "name": ".clang-tidy",
+          "type": "blob",
+          "oid": "b419ae3fc9cfe012693b0103a3a51a047d9d6b0d"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5614fa664db30357d2ef7ba55f4ab17e38c8a55b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "55eb4cad5a4bf74d642a35028b978e0cbb3c6ef3"
+        },
+        {
+          "name": "BUILDING.md",
+          "type": "blob",
+          "oid": "ee0ceb62a924f0b38544ceca2e86d24f481e166c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f2d703978e9b3e809ba3b189a2c9f2d155e6afc6"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "c60fc771d99ca19f75c0291e2deb0344165bbb51"
+        },
+        {
+          "name": "Makefile.inc",
+          "type": "blob",
+          "oid": "91db1e4fb24be0f715da6d4410b012d86ecc8738"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "917afe9c6863b150760039d45c0e4549fe2e692e"
+        },
+        {
+          "name": "compat",
+          "type": "tree",
+          "oid": "17decf6b81784301f36b63fd8dd38a68fcc996a4"
+        },
+        {
+          "name": "config-null.mk",
+          "type": "blob",
+          "oid": "c02aa5ea6767239ae01e7e714f4b5ee60a42ccac"
+        },
+        {
+          "name": "configure",
+          "type": "blob",
+          "oid": "e90c30b62f4a870ee3d137c01ff2b7bf5044aee1"
+        },
+        {
+          "name": "hooks",
+          "type": "tree",
+          "oid": "47c5d5fc85379dc4ef52e76206c29aa8d715369c"
+        },
+        {
+          "name": "iconfig.mk",
+          "type": "blob",
+          "oid": "7aacda90912db96843c17a97b4c02debee8175f1"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a4efc075feb5063820d6abbff5c5132827d68515"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "b06a5ca75ff740ceaeb6ddfc86a857869909f7ca"
+        },
+        {
+          "name": "vendor",
+          "type": "tree",
+          "oid": "83b9ca9bb626c9024baafe1814c9d1fe15af7307"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "b4b799a86e965970da7a4712a9d755ec75c148d2",
+          "object": {
+            "text": "name: Build\npermissions:\n  contents: read\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n\nenv:\n  CC: clang\n\njobs:\n  # macos is a good platform as we know it ships with a sanitizer we can use\n  macos:\n    strategy:\n      matrix:\n        os: [ macos-26 ]\n        args:\n          - --sanitize\n          - --disable-ipv4\n          - --disable-arp\n          - --disable-ipv4ll\n          - --disable-ipv6\n          - --disable-dhcp6\n          - --disable-privsep\n        cppflags:\n          -\n          - -DSMALL\n    runs-on: ${{ matrix.os }}\n\n    steps:\n    - uses: actions/checkout@v6\n\n    - name: Configure\n      run: CPPFLAGS=\"${{ matrix.cppflags }}\" ./configure ${{ matrix.args }}\n\n    - name: Build\n      run: make\n\n    - name: Tests\n      run: make tests\n\n  ubuntu:\n    strategy:\n      matrix:\n        os: [ ubuntu-latest, ubuntu-22.04 ]\n    runs-on: ${{ matrix.os }}\n\n    steps:\n    - name: Update packages\n      run: sudo apt update\n\n    - name: Install libudev-dev\n      run: sudo apt install -y libudev-dev\n\n    - uses: actions/checkout@v6\n    \n    - name: Configure\n      run: ./configure\n\n    - name: Build\n      run: make\n\n    - name: Tests\n      run: make tests\n\n  # Sadly the BSDs have stopped building ....\n  \n  # openbsd:\n  #   runs-on: ubuntu-latest\n  #   steps:\n  #   - name: Bootstrap OpenBSD-latest\n  #     uses: mario-campos/emulate@v1\n  #     with:\n  #       operating-system: openbsd-latest\n\n  #   - name: Install Dependencies\n  #     run: pkg_add git\n\n  #   - name: Build\n  #     run: |\n  #       git clone --depth=1 \"${{ github.server_url }}/${{ github.repository }}\" build\n  #       cd build\n  #       [ \"${{ github.event.pull_request.number }}\" = \"\" ] || (echo \"fetching PR ${{ github.event.pull_request.number }}\"; git fetch origin pull/${{ github.event.pull_request.number }}/head:pr-${{ github.event.pull_request.number }} && git checkout \"pr-${{ github.event.pull_request.number }}\")\n  #       ./configure\n  #       make\n\n  #   - name: Tests\n  #     run: |\n  #       ulimit -n 1024\n  #       cd build\n  #       make tests\n\n  # freebsd:\n  #   runs-on: ubuntu-latest\n  #   steps:\n  #   - name: Bootstrap FreeBSD-latest\n  #     uses: mario-campos/emulate@v1\n  #     with:\n  #       operating-system: freebsd-latest\n\n  #   - name: Install Dependencies\n  #     run: pkg install -y git\n\n  #   - name: Build\n  #     run: |\n  #       git clone --depth=1 \"${{ github.server_url }}/${{ github.repository }}\" build\n  #       cd build\n  #       [ \"${{ github.event.pull_request.number }}\" = \"\" ] || (echo \"fetching PR ${{ github.event.pull_request.number }}\"; git fetch origin pull/${{ github.event.pull_request.number }}/head:pr-${{ github.event.pull_request.number }} && git checkout \"pr-${{ github.event.pull_request.number }}\")\n  #       ./configure\n  #       make\n\n  #   - name: Tests\n  #     run: |\n  #        cd build\n  #        make tests\n\n  # netbsd:\n  #   strategy:\n  #     matrix:\n  #       args:\n  #         -\n  #         - --disable-ipv4\n  #         - --disable-arp\n  #         - --disable-ipv4ll\n  #         - --disable-ipv6\n  #         - --disable-dhcp6\n  #       cppflags:\n  #         -\n  #         - -DSMALL\n  #   runs-on: ubuntu-latest\n  #   steps:\n  #   - name: Bootstrap NetBSD-latest\n  #     uses: mario-campos/emulate@v1\n  #     with:\n  #       operating-system: netbsd-latest\n\n  #   - name: Build\n  #     run: |\n  #       git clone --depth=1 \"${{ github.server_url }}/${{ github.repository }}\" build\n  #       cd build\n  #       [ \"${{ github.event.pull_request.number }}\" = \"\" ] || (echo \"fetching PR ${{ github.event.pull_request.number }}\"; git fetch origin pull/${{ github.event.pull_request.number }}/head:pr-${{ github.event.pull_request.number }} && git checkout \"pr-${{ github.event.pull_request.number }}\")\n  #       CFLAGS=-Werror CPPFLAGS=\"${{ matrix.cppflags }}\" ./configure ${{ matrix.args }}\n  #       make\n\n  #   - name: Tests\n  #     run: |\n  #       cd build\n  #       make tests\n",
+            "byteSize": 3967
+          }
+        },
+        {
+          "name": "format.yml",
+          "type": "blob",
+          "oid": "9361116d713fb6925f925c9ce6fe9c593f493db0",
+          "object": {
+            "text": "name: Clang Format Checker\npermissions:\n  contents: read\n\non:\n  push:\n  pull_request:\n    branches: [master]\n\njobs:\n  clang-format-checking:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n        # This is pinned to clang-format v21\n      - uses: RafikFarhad/clang-format-github-action@v6\n        with:\n          style: \"file\"\n          sources: \"src/*.h,src/*.c,src/**/*.h,src/**/*.c\"\n",
+            "byteSize": 411
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

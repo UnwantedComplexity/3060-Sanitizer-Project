@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "R_kgDOOzwsEA",
+    "nameWithOwner": "Henrique194/chocolate-quake",
+    "url": "https://github.com/Henrique194/chocolate-quake",
+    "stargazerCount": 231,
+    "pushedAt": "2026-09-07T13:07:49Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "edb820937c31e62acf6a1ef1433fbf3e5fab19ba",
+        "tree": {
+          "oid": "834e2465c91e2badf2a9ac620ddeed3b3c78320e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "633493be4f096dc5922b4e3fddd38b6e2e928424"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5f4af0e4837b6ec74a0655c7f143dc1dd052dc4b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "845ecc01e12afee5fabb50e57b71db0aa9205bd9"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "63ff859c514dde133843815e432e2b292c7e6a13"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "13a4b4b4a9e4a143567970f1a6ad6a02e13da054"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "f1f645a0a26b9a832b7cbd8367ea242b2f5afa51"
+        },
+        {
+          "name": "CMakePresets.json",
+          "type": "blob",
+          "oid": "57248f134fb0c4a69a519c638a267ee719e7961b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4d525c02d3be32dccd263ec4f02c55e8db69e204"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "9d69f903240f2aa5c70f81f471f9eba74b82be2b"
+        },
+        {
+          "name": "config.h.in",
+          "type": "blob",
+          "oid": "7d24a05703e643cc77b46277e80ebe58f8a3a841"
+        },
+        {
+          "name": "dist",
+          "type": "tree",
+          "oid": "83cc64947c42915ed4fe97eb6a0bf3094898fd5a"
+        },
+        {
+          "name": "external",
+          "type": "tree",
+          "oid": "744ca66906961310ddfa6972d23643e0d77d1927"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "b1189fdf3934eae36603612fa91752a62fb09804"
+        },
+        {
+          "name": "vcpkg.json",
+          "type": "blob",
+          "oid": "a7799a66b4ef4f68063326bb84cc0739cbd62749"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "continuous_integration.yml",
+          "type": "blob",
+          "oid": "ec8ee35489ccb3ac70ff57899b8c03b5532f5899",
+          "object": {
+            "text": "name: Continuous Integration\non:\n  push:\n    branches:\n      - main\n    paths-ignore:\n      - \"**.md\"\n  pull_request:\n    branches:\n      - main\n    paths-ignore:\n      - \"**.md\"\n  workflow_dispatch:\n\njobs:\n  job:\n    name: ${{ matrix.config.name }} ${{ matrix.buildtype.name }}\n    runs-on: ${{ matrix.config.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        buildtype:\n          - name: release\n            path: Release\n          - name: debug\n            path: Debug\n        config:\n          - name: Windows x64\n            os: windows-latest\n            triplet: x64-mingw-dynamic\n            platform: x64\n\n          - name: Windows x86\n            os: windows-latest\n            triplet: x86-mingw-dynamic\n            platform: x86\n\n          - name: macOS arm64\n            os: macos-15\n            triplet: arm64-osx\n\n          - name: macOS x64\n            os: macos-15-intel\n            triplet: x64-osx\n\n          - name: Ubuntu\n            os: ubuntu-24.04\n            triplet: x64-linux\n    env:\n      VCPKG_DEFAULT_TRIPLET: ${{ matrix.config.triplet }}\n      VCPKG_DEFAULT_HOST_TRIPLET: ${{ matrix.config.triplet }}\n      BUILD_DIR: cmake-build-${{ matrix.buildtype.name }}/src/${{ matrix.buildtype.path }}/\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          submodules: true\n          fetch-depth: 0\n\n      - name: Install required system packages (Ubuntu)\n        if: runner.os == 'Linux'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y \\\n            libvorbis-dev \\\n            libmad0-dev \\\n            libflac-dev \\\n            libsdl2-dev \\\n            libsdl2-net-dev\n\n      - name: Set up CMake build preset\n        shell: bash\n        run: |\n          if [[ \"${{ runner.os }}\" == \"Linux\" ]]; then\n            export \"CMAKE_PRESET=${{ matrix.buildtype.name }}\"\n          else\n            export \"CMAKE_PRESET=${{ matrix.buildtype.name }}-vcpkg\"\n          fi\n          echo \"Using preset ${CMAKE_PRESET}.\"\n          echo \"CMAKE_PRESET=${CMAKE_PRESET}\" >> $GITHUB_ENV\n\n      - name: Set up MinGW (Windows)\n        if: runner.os == 'Windows'\n        shell: bash\n        run: |\n          if [ \"${{ matrix.config.platform }}\" == \"x86\" ]; then\n            echo \"C:/mingw32/bin\" >> $GITHUB_PATH\n            echo \"MINGW_PATH=C:/mingw32/bin\" >> $GITHUB_ENV\n          else\n            echo \"MINGW_PATH=C:/mingw64/bin\" >> $GITHUB_ENV\n          fi\n          echo \"CC=gcc\" >> $GITHUB_ENV\n          echo \"CXX=g++\" >> $GITHUB_ENV\n\n      - name: Set up CMake\n        uses: lukka/get-cmake@latest\n\n      - name: Set up vcpkg\n        if: runner.os == 'Windows'\n        uses: lukka/run-vcpkg@v11\n        with:\n          vcpkgDirectory: '${{ github.workspace }}/external/vcpkg'\n\n      - name: Build\n        uses: lukka/run-cmake@v10\n        with:\n          configurePreset: ${{ env.CMAKE_PRESET }}\n          buildPreset: ${{ env.CMAKE_PRESET }}\n          # Toolchain file seems to ignore some environment variables,\n          # so we need to manually set the target triplet.\n          # GitHub Issue: https://github.com/microsoft/vcpkg/issues/23607\n          configurePresetAdditionalArgs: \"['-DVCPKG_TARGET_TRIPLET=${{ matrix.config.triplet }}']\"\n\n      - name: Copy MinGW DLLs (Windows)\n        if: runner.os == 'Windows'\n        shell: bash\n        run: |\n          if [ \"${{ matrix.config.platform }}\" == \"x86\" ]; then\n            cp $MINGW_PATH/libgcc_s_dw2-1.dll $BUILD_DIR\n          else\n            cp $MINGW_PATH/libgcc_s_seh-1.dll $BUILD_DIR\n          fi\n          cp $MINGW_PATH/libwinpthread-1.dll $BUILD_DIR\n\n      - name: Upload build artifact\n        if: runner.os == 'Windows'\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.config.name }}-${{ matrix.buildtype.name }}\n          path: ${{ env.BUILD_DIR }}\n",
+            "byteSize": 3859
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "list(APPEND CMAKE_MODULE_PATH \"${CMAKE_CURRENT_SOURCE_DIR}/cmake\")\n\ncmake_minimum_required(VERSION 3.21.0)\nproject(\"Chocolate Quake\" VERSION 2.1.0 LANGUAGES C)\nset(CMAKE_C_STANDARD 99)\n\nstring(TIMESTAMP CURRENT_YEAR \"%Y\")\nset(PACKAGE_NAME ${PROJECT_NAME})\nset(PACKAGE_TARNAME \"chocolate-quake\")\nset(PACKAGE_VERSION ${PROJECT_VERSION})\nset(PACKAGE_STRING \"${PROJECT_NAME} ${PROJECT_VERSION}\")\nset(PACKAGE_COPYRIGHT \"Copyright (C) 1996-${CURRENT_YEAR}\")\nset(PACKAGE_LICENSE \"GNU General Public License, version 3\")\nset(APPSTREAM_APP_ID \"io.github.henrique194.chocolate-quake\")\n\n# Find math library\nfind_library(MATH m)\nif(MATH)\n    link_libraries(${MATH})\nendif()\n\nfind_package(SDL2 CONFIG REQUIRED)\nfind_package(SDL2_net CONFIG REQUIRED)\nif(UNIX AND NOT APPLE)\n\tfind_library(VORBIS_LIBRARY vorbis REQUIRED)\n\tfind_library(VORBISFILE_LIBRARY vorbisfile REQUIRED)\n\tfind_library(MAD_LIBRARY mad REQUIRED)\n\tfind_library(FLAC_LIBRARY FLAC REQUIRED)\nelse()\n\tfind_package(Vorbis CONFIG REQUIRED)\n\tfind_package(mad CONFIG REQUIRED)\n\tfind_package(FLAC CONFIG REQUIRED)\nendif()\n\nconfigure_file(config.h.in config.h)\n\nadd_subdirectory(\"src\")\n\nif (UNIX AND NOT APPLE)\n\tinstall(FILES ${CMAKE_BINARY_DIR}/src/chocolate-quake\n\t\tDESTINATION bin\n\t\tPERMISSIONS WORLD_READ WORLD_EXECUTE GROUP_READ GROUP_EXECUTE OWNER_READ OWNER_WRITE OWNER_EXECUTE)\n\tinstall(FILES ${CMAKE_CURRENT_SOURCE_DIR}/dist/linux/${APPSTREAM_APP_ID}.svg\n\t\tDESTINATION share/icons/hicolor/scalable/apps\n\t\tPERMISSIONS WORLD_READ GROUP_READ OWNER_READ OWNER_WRITE)\n\tinstall(FILES ${CMAKE_CURRENT_SOURCE_DIR}/dist/linux/${APPSTREAM_APP_ID}.desktop\n\t\tDESTINATION share/applications\n\t\tPERMISSIONS WORLD_READ GROUP_READ OWNER_READ OWNER_WRITE)\n\tinstall(FILES ${CMAKE_CURRENT_SOURCE_DIR}/dist/linux/${APPSTREAM_APP_ID}.metainfo.xml\n\t\tDESTINATION share/metainfo\n\t\tPERMISSIONS WORLD_READ GROUP_READ OWNER_READ OWNER_WRITE)\nendif()\n",
+      "byteSize": 1874
+    }
+  }
+}

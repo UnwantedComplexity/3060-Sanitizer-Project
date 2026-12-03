@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyOTg0MTU2",
+    "nameWithOwner": "AltraMayor/f3",
+    "url": "https://github.com/AltraMayor/f3",
+    "stargazerCount": 3456,
+    "pushedAt": "2026-10-26T22:14:02Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "3ad3d47e5b23ebd16d48b21faae46b490d8d5dbd",
+        "tree": {
+          "oid": "762daef56bbb3ff83fc2d879a16f33a0b564f82c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".agents",
+          "type": "tree",
+          "oid": "7ccc03c5cd0b0d8bcea90b54d1765cebbb81b3a3"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4594936848b8fa59688c912c0e86773db8cc53b4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a25c2dc9944d567be99f2bfe5af909b74aee893e"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "f5309f3dd7cb7f1a07b16642b8534b6af9695d12"
+        },
+        {
+          "name": ".zed",
+          "type": "tree",
+          "oid": "b73e8d5bb22116dcd8930eb3b5726488f57f8c61"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "3d53a3c2a799a4020ee2fbc6d9d04e8ad8768ba1"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "b2135571c5ec96c647af572176739c5b2e0338e9"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "0733648412ee935daf3a349814d1b3644ca2ebfa"
+        },
+        {
+          "name": "changelog",
+          "type": "blob",
+          "oid": "b02bd3e62964adecf385876d8cf99b057563cd85"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "bf25c07cb541b69a908e35961ea86d114f387866"
+        },
+        {
+          "name": "flake.lock",
+          "type": "blob",
+          "oid": "6beb162c74b3effcc3a826da2b1d4601f9661b25"
+        },
+        {
+          "name": "flake.nix",
+          "type": "blob",
+          "oid": "a4d52be6c544bcb1f5af221e492d48aa4d74b0ab"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "7394bae1a8eadb334de5695b2b9662eece7e8c28"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "e4629497d56f55c1359bac7f6116bec5ba416a09"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "848811a2df6efd28f1f2fc43367a84723be63ae3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "a1904cb86853f0deb653184f40c46138996079e6",
+          "object": {
+            "text": "---\nname: Test\n\non:\n  push:\n    branches:\n      - master\n  pull_request: {}\n\njobs:\n  Linux:\n    strategy:\n      fail-fast: false\n      matrix:\n        volume:\n          - /tmp\n          - .\n          - relative-path\n          - /\n        asroot:\n          - name: ''\n            sudo: ''\n          - name: ' as root'\n            sudo: 'sudo '\n\n    name: Linux ${{ matrix.volume }}${{ matrix.asroot.name }}\n    runs-on: ubuntu-24.04\n\n    steps:\n      - uses: actions/checkout@v3\n      - run: sudo apt-get update && sudo apt-get install -y libparted-dev libudev-dev\n      - run: make all extra\n\n      - if: matrix.volume == 'relative-path'\n        run: mkdir relative-path\n\n      - if: matrix.volume == '/'\n        run: sudo chmod a+w /\n\n      - run: build/f3write -V\n      - run: build/f3write --help\n      - run: ${{ matrix.asroot.sudo }}build/f3write -s 2 -e 4 -w 50000 ${{ matrix.volume }}\n\n      - run: stat ${{ matrix.volume }}/2.h2w\n      - run: stat ${{ matrix.volume }}/3.h2w\n      - run: stat ${{ matrix.volume }}/4.h2w\n\n      - run: build/f3read -V\n      - run: build/f3read --help\n      - run: ${{ matrix.asroot.sudo }}build/f3read -s 2 -e 4 -r 50000 ${{ matrix.volume }}\n\n      - run: build/f3probe -V\n      - run: build/f3probe --help\n      - run: build/f3brew -V\n      - run: build/f3brew --help\n      - run: build/f3fix -V\n      - run: build/f3fix --help\n\n      - name: Create loop device for f3probe, f3brew, and f3fix tests\n        id: loop\n        run: |\n          dd if=/dev/zero of=dummy.img bs=1M count=10\n          sudo losetup -fP dummy.img\n          echo \"dev=$(sudo losetup -j dummy.img | cut -d: -f1)\" >> $GITHUB_OUTPUT\n\n      - run: sudo build/f3probe ${{ steps.loop.outputs.dev }}\n      - run: sudo build/f3brew --reset-type=2 -h 0 -e 4 ${{ steps.loop.outputs.dev }}\n      - run: sudo build/f3fix --first-sec 1 --last-sec 10 ${{ steps.loop.outputs.dev }}\n\n      - name: Cleanup loop device\n        if: always()\n        run: |\n          if [ -n \"${{ steps.loop.outputs.dev }}\" ]; then\n            sudo losetup -d ${{ steps.loop.outputs.dev }}\n          fi\n          rm -f dummy.img\n\n  MacOS:\n    strategy:\n      fail-fast: false\n      matrix:\n        volume:\n          - /tmp\n          - .\n          - relative-path\n          # MacOS denies `sudo chmod a+w /`\n          #- /\n        asroot:\n          - name: ''\n            sudo: ''\n          - name: ' as root'\n            sudo: 'sudo '\n\n    name: MacOS ${{ matrix.volume }}${{ matrix.asroot.name }}\n    runs-on: macos-15\n\n    steps:\n      - uses: actions/checkout@v3\n      - run: brew install argp-standalone\n      - run: make\n\n      - if: matrix.volume == 'relative-path'\n        run: mkdir relative-path\n\n      - run: build/f3write -V\n      - run: build/f3write --help\n      - run: ${{ matrix.asroot.sudo }}build/f3write -s 2 -e 4 -w 50000 ${{ matrix.volume }}\n\n      - run: stat ${{ matrix.volume }}/2.h2w\n      - run: stat ${{ matrix.volume }}/3.h2w\n      - run: stat ${{ matrix.volume }}/4.h2w\n\n      - run: build/f3read -V\n      - run: build/f3read --help\n      - run: ${{ matrix.asroot.sudo }}build/f3read -s 2 -e 4 -r 50000 ${{ matrix.volume }}\n\n  OpenBSD:\n    strategy:\n      fail-fast: false\n      matrix:\n        volume:\n          - /tmp\n          - .\n          - relative-path\n        asroot:\n          - name: ''\n            sudo: ''\n          - name: ' as root'\n            sudo: 'sudo '\n        exclude:\n          - volume: .\n            asroot: { name: ' as root', sudo: 'sudo ' }\n          - volume: relative-path\n            asroot: { name: ' as root', sudo: 'sudo ' }\n\n    name: OpenBSD ${{ matrix.volume }}${{ matrix.asroot.name }}\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Test on OpenBSD\n        uses: cross-platform-actions/action@v0.25.0\n        with:\n          operating_system: openbsd\n          version: '7.5'\n          run: |\n            sudo pkg_add argp-standalone gmake\n            gmake\n\n            if [ \"${{ matrix.volume }}\" = \"relative-path\" ]; then\n              mkdir relative-path\n            fi\n\n            build/f3write -V\n            build/f3write --help\n            ${{ matrix.asroot.sudo }}build/f3write -s 2 -e 4 -w 50000 ${{ matrix.volume }}\n\n            stat ${{ matrix.volume }}/2.h2w\n            stat ${{ matrix.volume }}/3.h2w\n            stat ${{ matrix.volume }}/4.h2w\n\n            build/f3read -V\n            build/f3read --help\n            ${{ matrix.asroot.sudo }}build/f3read -s 2 -e 4 -r 50000 ${{ matrix.volume }}\n\n  FreeBSD:\n    strategy:\n      fail-fast: false\n      matrix:\n        volume:\n          - /tmp\n          - .\n          - relative-path\n        asroot:\n          - name: ''\n            sudo: ''\n          - name: ' as root'\n            sudo: 'sudo '\n        exclude:\n          - volume: .\n            asroot: { name: ' as root', sudo: 'sudo ' }\n          - volume: relative-path\n            asroot: { name: ' as root', sudo: 'sudo ' }\n\n    name: FreeBSD ${{ matrix.volume }}${{ matrix.asroot.name }}\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Test on FreeBSD\n        uses: cross-platform-actions/action@v0.25.0\n        with:\n          operating_system: freebsd\n          version: '14.1'\n          run: |\n            sudo pkg install -y argp-standalone gmake\n            gmake\n\n            if [ \"${{ matrix.volume }}\" = \"relative-path\" ]; then\n              mkdir relative-path\n            fi\n\n            build/f3write -V\n            build/f3write --help\n            ${{ matrix.asroot.sudo }}build/f3write -s 2 -e 4 -w 50000 ${{ matrix.volume }}\n\n            stat ${{ matrix.volume }}/2.h2w\n            stat ${{ matrix.volume }}/3.h2w\n            stat ${{ matrix.volume }}/4.h2w\n\n            build/f3read -V\n            build/f3read --help\n            ${{ matrix.asroot.sudo }}build/f3read -s 2 -e 4 -r 50000 ${{ matrix.volume }}\n\n  Cygwin:\n    strategy:\n      fail-fast: false\n      matrix:\n        volume:\n          - cygwin: /cygdrive/c\n            windows: 'C:'\n          - cygwin: .\n            windows: .\n          - cygwin: relative-path\n            windows: relative-path\n          - cygwin: /\n            windows: 'C:\\cygwin'\n\n    name: Cygwin ${{ matrix.volume.cygwin }}\n    runs-on: windows-2022\n\n    steps:\n      - uses: actions/checkout@v3\n\n      - uses: cygwin/cygwin-install-action@v2\n        with:\n          packages: gcc-core libargp-devel make\n\n      - run: \"$Env:LDFLAGS = '-Wl,--stack,4000000'; make\"\n\n      - if: matrix.volume.windows == 'relative-path'\n        run: New-Item -ItemType Directory -Path relative-path\n\n      - run: '& .\\build\\f3write.exe -V'\n      - run: '& .\\build\\f3write.exe --help'\n      - run: '& .\\build\\f3write.exe -s 2 -e 4 -w 50000 ${{ matrix.volume.cygwin }}'\n\n      - run: 'Get-Item ${{ matrix.volume.windows }}\\2.h2w'\n      - run: 'Get-Item ${{ matrix.volume.windows }}\\3.h2w'\n      - run: 'Get-Item ${{ matrix.volume.windows }}\\4.h2w'\n\n      - run: '& .\\build\\f3read.exe -V'\n      - run: '& .\\build\\f3read.exe --help'\n      - run: '& .\\build\\f3read.exe -s 2 -e 4 -r 50000 ${{ matrix.volume.cygwin }}'\n",
+            "byteSize": 7091
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

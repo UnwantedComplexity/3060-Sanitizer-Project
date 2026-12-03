@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3NjkwMzA1Nw==",
+    "nameWithOwner": "fredlcore/BSB-LAN",
+    "url": "https://github.com/fredlcore/BSB-LAN",
+    "stargazerCount": 370,
+    "pushedAt": "2026-11-10T00:03:09Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "a5789152df0baa2c3bc11d5eb30818569cc28479",
+        "tree": {
+          "oid": "a0723c1ccfa7227c3fd9bb282b4f21eb68b7b53f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "41ea2a56635a962961aaf655edb5dcb0ee2180ba"
+        },
+        {
+          "name": "BSB_LAN",
+          "type": "tree",
+          "oid": "cdc85c5f86fb41c3c52ac5fdf05cf1d29a885b42"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "bab07a5ebc67b43a92027b194e12645abd36e4cf"
+        },
+        {
+          "name": "README_de.md",
+          "type": "blob",
+          "oid": "e86dc72643e4865a5a84428166243581e90d790f"
+        },
+        {
+          "name": "README_fr.md",
+          "type": "blob",
+          "oid": "5440104c7238961089f70eecf1ba6421477e484d"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "6464000a2303af4b8f69625fdda202ae981f3da4"
+        },
+        {
+          "name": "mkdocs.yml",
+          "type": "blob",
+          "oid": "cce303fd353f70e088e5238fb0045002e307703c"
+        },
+        {
+          "name": "openapi.yaml",
+          "type": "blob",
+          "oid": "a98b5e810b4408f710c3078c679ddd59f186e7b9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "arduino-cli.yaml",
+          "type": "blob",
+          "oid": "f112781032e91c8635cfd056295dabc958617d23",
+          "object": {
+            "text": "name: Arduino Due CI Build\n\non:\n  push:\n    branches: [\"**\"]\n  pull_request:\n  workflow_dispatch:\n\nconcurrency:\n  group: due-ci-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  build-due:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Install arduino-cli\n        run: |\n          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh\n          sudo mv ./bin/arduino-cli /usr/local/bin/arduino-cli\n\n      - name: Install Arduino SAM core (Due)\n        run: |\n          arduino-cli core update-index\n          arduino-cli core install arduino:sam\n\n      - name: Setup config files\n        run: |\n          cp BSB_LAN/BSB_LAN_config.h.default BSB_LAN/BSB_LAN_config.h\n          cp BSB_LAN/BSB_LAN_custom_defs.h.default BSB_LAN/BSB_LAN_custom_defs.h\n\n      - name: Install dependencies\n        run: |\n          arduino-cli lib install Ethernet\n\n      - name: Compile for Due\n        run: |\n          arduino-cli compile \\\n            --fqbn arduino:sam:arduino_due_x \\\n            --libraries BSB_LAN/libraries \\\n            BSB_LAN",
+            "byteSize": 1132
+          }
+        },
+        {
+          "name": "esp32-recovery.yaml",
+          "type": "blob",
+          "oid": "502e67d97dd2cd300df3591764630511ca07cd71",
+          "object": {
+            "text": "name: Build ESP32 recovery artifacts + Deploy GitHub Pages\n\non:\n  push:\n    branches: [\"master\"]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  actions: write\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: master-build-deploy\n  cancel-in-progress: true\n\njobs:\n  build-recovery:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install Arduino CLI\n        uses: arduino/setup-arduino-cli@v2\n        with:\n          version: \"1.x\"\n\n      - name: Setup config files\n        run: |\n          cp BSB_LAN/BSB_LAN_config.h.default BSB_LAN/BSB_LAN_config.h\n          cp BSB_LAN/BSB_LAN_custom_defs.h.default BSB_LAN/BSB_LAN_custom_defs.h\n\n      - name: Install ESP32 core + libs (once)\n        run: |\n          arduino-cli core update-index\n          arduino-cli core install esp32:esp32\n          arduino-cli lib install Ethernet\n\n      - name: Install custom 16MB partition table into ESP32 core\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          PARTSRC=\"BSB_LAN/partitions/default_16MB.csv\"\n          test -f \"$PARTSRC\"\n\n          # Hard-coded (GitHub Actions runner layout for Arduino CLI)\n          # The '*' covers the ESP32 core version directory.\n          PARTDIR=\"$HOME/.arduino15/packages/esp32/hardware/esp32\"/*/tools/partitions\n\n          # Expand and validate\n          test -d $PARTDIR\n\n          cp -v \"$PARTSRC\" $PARTDIR/default_16MB.csv\n          echo \"Installed partitions to: $PARTDIR\"\n          ls -la $PARTDIR | head -n 50\n\n      - name: Install esptool\n        run: |\n          python3 -m pip install --upgrade pip\n          python3 -m pip install esptool\n\n      - name: Build all recovery binaries (stop on first failure)\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          # Fixed offsets for Arduino ESP32\n          OFF_BOOT=0x1000\n          OFF_PART=0x8000\n          OFF_BOOTAPP0=0xE000\n          OFF_APP0=0x10000\n\n          mkdir -p recovery_out/bin recovery_out/manifests\n\n          # Hard-coded location of boot_app0.bin in Arduino-ESP32 core\n          BOOTAPP0=\"$HOME/.arduino15/packages/esp32/hardware/esp32\"/*/tools/partitions/boot_app0.bin\n          test -f $BOOTAPP0\n\n          build_one () {\n            local name=\"$1\"\n            local fqbn=\"$2\"\n            local board_opts=\"$3\"      # can be empty\n            local flash_size=\"$4\"      # 4MB / 16MB\n            local extra_props=\"${5:-}\" # optional extra compile args\n\n            local out_bin=\"recovery-${name}-merged.bin\"\n            local out_manifest=\"bsb-lan-recovery-${name}.json\"\n\n            echo \"\"\n            echo \"============================================================\"\n            echo \"Building: ${name}\"\n            echo \"  FQBN: ${fqbn}\"\n            echo \"  Options: ${board_opts:-<none>}\"\n            echo \"  Extra: ${extra_props:-<none>}\"\n            echo \"============================================================\"\n\n            mkdir -p \"build/${name}\"\n\n            local -a ARGS\n            ARGS=(\n              --fqbn \"${fqbn}\"\n              --libraries BSB_LAN/libraries\n              --build-path \"build/${name}\"\n              --export-binaries\n              BSB_LAN\n            )\n\n            if [ -n \"${board_opts}\" ]; then\n              ARGS=(--board-options \"${board_opts}\" \"${ARGS[@]}\")\n            fi\n\n            if [ -n \"${extra_props}\" ]; then\n              local -a EXTRA_ARR=(${extra_props})\n              ARGS=(\"${EXTRA_ARR[@]}\" \"${ARGS[@]}\")\n            fi\n\n            arduino-cli compile \"${ARGS[@]}\"\n\n            local BUILD=\"build/${name}\"\n            local BOOTLOADER=\"${BUILD}/BSB_LAN.ino.bootloader.bin\"\n            local PARTITIONS=\"${BUILD}/BSB_LAN.ino.partitions.bin\"\n            local APPBIN=\"${BUILD}/BSB_LAN.ino.bin\"\n\n            test -f \"$BOOTLOADER\"\n            test -f \"$PARTITIONS\"\n            test -f \"$APPBIN\"\n\n            python3 -m esptool --chip esp32 merge-bin -o \"recovery_out/bin/${out_bin}\" \\\n              --flash-mode dio --flash-size \"${flash_size}\" \\\n              \"${OFF_BOOT}\"     \"$BOOTLOADER\" \\\n              \"${OFF_PART}\"     \"$PARTITIONS\" \\\n              \"${OFF_BOOTAPP0}\" $BOOTAPP0 \\\n              \"${OFF_APP0}\"     \"$APPBIN\"\n\n            cat > \"recovery_out/manifests/${out_manifest}\" <<JSON\n          {\n            \"name\": \"BSB-LAN Recovery (${name})\",\n            \"version\": \"recovery\",\n            \"builds\": [\n              { \"chipFamily\": \"ESP32\", \"parts\": [ { \"path\": \"../bin/${out_bin}\", \"offset\": 0 } ] }\n            ]\n          }\n          JSON\n          }\n\n          build_one \"esp32-devkit\"        \"esp32:esp32:esp32\"          \"PartitionScheme=min_spiffs\" \"4MB\"\n          build_one \"esp32-evb\"           \"esp32:esp32:esp32-evb\"      \"PartitionScheme=min_spiffs\" \"4MB\"\n          build_one \"esp32-poe-iso\"       \"esp32:esp32:esp32-poe-iso\"  \"PartitionScheme=min_spiffs\" \"4MB\"\n          build_one \"esp32-poe-iso-16mb\"  \"esp32:esp32:esp32-poe-iso\"  \"\" \"16MB\" \"--build-property build.partitions=default_16MB --build-property upload.maximum_size=6553600 --build-property compiler.cpp.extra_flags=-DCUSTOM_PARTITION_TABLE\"\n\n      - name: Upload recovery artifact (all boards)\n        uses: actions/upload-artifact@v4\n        with:\n          name: recovery-all\n          path: recovery_out\n\n  deploy:\n    needs: build-recovery\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Set up Python\n        uses: actions/setup-python@v5\n\n      - name: Install MkDocs + plugins\n        run: |\n          python -m pip install --upgrade pip\n          if [ -f docs/requirements.txt ]; then\n            pip install -r docs/requirements.txt\n          else\n            pip install mkdocs mkdocs-static-i18n mkdocs-autorefs pymdown-extensions\n          fi\n\n      - name: Build docs to publish/\n        run: |\n          rm -rf publish\n          mkdir -p publish\n          mkdocs build -f mkdocs.yml -d publish\n\n      - name: Download recovery artifacts\n        uses: actions/download-artifact@v4\n        with:\n          name: recovery-all\n          path: artifacts\n\n      - name: Assemble /recovery into publish/\n        run: |\n          mkdir -p publish/recovery/bin publish/recovery/manifests\n          find artifacts -type f -path '*/bin/*' -exec cp -v {} publish/recovery/bin/ \\;\n          find artifacts -type f -path '*/manifests/*' -exec cp -v {} publish/recovery/manifests/ \\;\n\n      - name: Upload Pages artifact\n        uses: actions/upload-pages-artifact@v3\n        with:\n          path: publish\n\n      - name: Deploy to GitHub Pages\n        uses: actions/deploy-pages@v4",
+            "byteSize": 6637
+          }
+        },
+        {
+          "name": "localization.yaml",
+          "type": "blob",
+          "oid": "b9ddc8b5df33eae43b70529c5636e5c71ec613f4",
+          "object": {
+            "text": "name: Build localization\non:\n  workflow_dispatch:\n  push:\n    paths:\n      - 'BSB_LAN/localization/**'\n      - '.github/workflows/localization.yaml'\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  localizator:\n    name: Build language resources\n    runs-on: ubuntu-latest\n    steps:\n      - name: Cancel if triggered by bot\n        if: github.actor == 'github-actions[bot]'\n        run: echo \"Triggered by bot, skipping...\" && exit 0\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n      - name: Build UNDEFs, json and js files\n        run: cd BSB_LAN/localization && ./create-undefs.pl && cd ..\n      - name: Copy files to repo\n        uses: test-room-7/action-update-file@v1\n        with:\n          file-path: |\n            BSB_LAN/localization/json/*.json\n            BSB_LAN/localization/www/*.\n            BSB_LAN/localization/UNDEF_LANG_*.h\n            BSB_LAN/localization/LANG_C.h\n          commit-msg: 'Update language resources [skip ci]'\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n           \n",
+            "byteSize": 1088
+          }
+        },
+        {
+          "name": "version.yaml",
+          "type": "blob",
+          "oid": "ec0b70ca1b2ca421e8d825060b39b2569ab220ee",
+          "object": {
+            "text": "name: Update Compile Time\n\non:\n  workflow_dispatch:\n  push:\n    branches: [master]\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  update-compiletime:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n\n      - name: Fetch full history\n        run: |\n          git fetch origin\n\n      - name: Update COMPILETIME and optionally PATCH\n        run: |\n          FILE=\"BSB_LAN/bsb-version.h\"\n          REMOTE_FILE=$(mktemp)\n          git show origin/master:$FILE > $REMOTE_FILE || touch $REMOTE_FILE\n\n          get_define() { grep \"#define $1\" \"$2\" | cut -d '\"' -f 2; }\n\n          PATCH_LOCAL=$(get_define PATCH $FILE)\n          PATCH_REMOTE=$(get_define PATCH $REMOTE_FILE)\n\n          MINOR_LOCAL=$(get_define MINOR $FILE)\n          MINOR_REMOTE=$(get_define MINOR $REMOTE_FILE)\n\n          MAJOR_LOCAL=$(get_define MAJOR $FILE)\n          MAJOR_REMOTE=$(get_define MAJOR $REMOTE_FILE)\n\n          TIMESTAMP=$(git show -s --format=%cd --date=format:'%Y%m%d%H%M%S' HEAD)\n\n          # Always update COMPILETIME\n          sed -i 's/^#define COMPILETIME .*$/#define COMPILETIME \"'\"$TIMESTAMP\"'\"/' $FILE\n\n          # Conditionally update PATCH\n          if [ \"$MAJOR_LOCAL\" = \"$MAJOR_REMOTE\" ] && \\\n             [ \"$MINOR_LOCAL\" = \"$MINOR_REMOTE\" ] && \\\n             [ \"$PATCH_LOCAL\" = \"$PATCH_REMOTE\" ]; then\n            NEW_PATCH=$((PATCH_LOCAL + 1))\n            echo \"Auto-incrementing PATCH to $NEW_PATCH\"\n            sed -i \"s/#define PATCH \\\".*\\\"/#define PATCH \\\"$NEW_PATCH\\\"/\" $FILE\n          else\n            echo \"Manual version bump detected \u2013 only updating COMPILETIME\"\n          fi\n\n      - name: Configure git\n        run: |\n          git config user.email \"action@github.com\"\n          git config user.name \"GitHub Action\"\n\n      - name: Commit and push changes\n        run: |\n          git add BSB_LAN/bsb-version.h\n\n          if git diff --cached --quiet; then\n            echo \"No changes to commit\"\n          else\n            git commit -m \"Update COMPILETIME and optionally PATCH [automated]\"\n            git push origin HEAD:master\n          fi",
+            "byteSize": 2202
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

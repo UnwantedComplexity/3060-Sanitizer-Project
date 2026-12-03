@@ -1,0 +1,122 @@
+{
+  "repository": {
+    "id": "R_kgDOTbenqA",
+    "nameWithOwner": "mardlib/Ensoniq-EPS-16-Plus",
+    "url": "https://github.com/mardlib/Ensoniq-EPS-16-Plus",
+    "stargazerCount": 106,
+    "pushedAt": "2026-10-27T10:59:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "vst3-prototype",
+      "target": {
+        "oid": "c33f531d8353f36b8ee0bed944b576a537e996bd",
+        "tree": {
+          "oid": "3d207c760a300adbd88cac96fe04bf53ca2a6a25"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5226b720cff36102f07c8e1d77735f3053717333"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "117abb4231144dd0f7d2bcfc04bc210ffafbd6eb"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "136489bd7ccb56ec1d25a428620cabeba3db0467"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "3bc486246125c57bf834f90ce5b6b87785a605ae"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f23968afbf0f5096be04fbe76e4c5d694238ec38"
+        },
+        {
+          "name": "THIRD_PARTY_NOTICES.md",
+          "type": "blob",
+          "oid": "150570bfbf8d8d1dff6774016567bf821d7f5695"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "a5f41220db9c2cb45905a650b3d70f9fef979f8b"
+        },
+        {
+          "name": "eps16",
+          "type": "tree",
+          "oid": "ce6297b3e303e2f4527e209dbbef855f8882296f"
+        },
+        {
+          "name": "native",
+          "type": "tree",
+          "oid": "9d8b1336428a367bcff05df132afc29d95657de7"
+        },
+        {
+          "name": "panel",
+          "type": "tree",
+          "oid": "4927931c59a918061374660113935654eb632843"
+        },
+        {
+          "name": "release",
+          "type": "tree",
+          "oid": "b8337c4313fb82cd117333c4bca2eb8035523a1c"
+        },
+        {
+          "name": "run-kpc-test.command",
+          "type": "blob",
+          "oid": "826541a60b5cd228a73ad31e7bb1a7ef7777f143"
+        },
+        {
+          "name": "run-live.command",
+          "type": "blob",
+          "oid": "9fc4d42a351be244b97e5adc8616f3be6bd25215"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "d075bce34fcf003e0a4c8dd5fabea7f78b1929f6"
+        },
+        {
+          "name": "vst3",
+          "type": "tree",
+          "oid": "2337e8964aa36fa1b790640a713902338590aadd"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "windows-vst3.yml",
+          "type": "blob",
+          "oid": "8d78f9f4b026df1d4e1995ce8512edd98f0d9b19",
+          "object": {
+            "text": "name: Windows VST3\n\non:\n  workflow_dispatch:\n  push:\n    tags:\n      - \"v*\"\n\npermissions:\n  contents: read\n\njobs:\n  build-windows-vst3:\n    runs-on: windows-2022\n    timeout-minutes: 45\n\n    steps:\n      - name: Check out source\n        uses: actions/checkout@v4\n\n      - name: Fetch JUCE 8.0.13\n        shell: pwsh\n        run: git clone --depth 1 --branch 8.0.13 https://github.com/juce-framework/JUCE.git work/deps/JUCE\n\n      - name: Fetch Musashi\n        shell: pwsh\n        run: |\n          git init work/deps/Musashi\n          git -C work/deps/Musashi remote add origin https://github.com/kstenerud/Musashi.git\n          git -C work/deps/Musashi fetch --depth 1 origin 313ebf1bd9f4d0d93341eb5ce21fd8a119e9dbdd\n          git -C work/deps/Musashi checkout --detach FETCH_HEAD\n\n      - name: Configure\n        run: cmake -S . -B work/windows-vst3-build -G \"Visual Studio 17 2022\" -A x64 -DEPS16_BUILD_VST3=ON -DEPS16_JUCE_DIR=\"${{ github.workspace }}/work/deps/JUCE\"\n\n      - name: Build and run Windows machine-start test\n        run: |\n          cmake --build work/windows-vst3-build --config Release --target eps16_vst3_editor_smoke_test eps16_oex_routing_test eps16_midi_snapshot_test --parallel\n          ctest --test-dir work/windows-vst3-build -C Release -R \"vst3_synthetic_machine_start|vst3_oex_routing|vst3_midi_snapshot\" --output-on-failure\n\n      - name: Build and package\n        run: cmake --build work/windows-vst3-build --config Release --target eps16_vst3_package --parallel\n\n      - name: Upload Windows VST3\n        uses: actions/upload-artifact@v4\n        with:\n          name: Ensoniq-EPS-16-Plus-Windows-x64\n          path: work/windows-vst3-build/vst3-package/Ensoniq-EPS-16-Plus-*-Windows-x64.zip\n          if-no-files-found: error\n",
+            "byteSize": 1760
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\nif(CMAKE_HOST_APPLE AND\n   (NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET OR\n    CMAKE_OSX_DEPLOYMENT_TARGET STREQUAL \"\"))\n  if(CMAKE_OSX_ARCHITECTURES STREQUAL \"x86_64\")\n    set(EPS16_DEFAULT_MACOS_TARGET \"10.13\")\n  else()\n    set(EPS16_DEFAULT_MACOS_TARGET \"11.0\")\n  endif()\n  set(CMAKE_OSX_DEPLOYMENT_TARGET \"${EPS16_DEFAULT_MACOS_TARGET}\" CACHE STRING\n      \"Minimum macOS version\" FORCE)\nendif()\nproject(eps16_emulator_foundation VERSION 1.1.1 LANGUAGES C CXX)\n\noption(EPS16_BUILD_VST3 \"Build the EPS-16 Plus AU/VST3 plug-in\" OFF)\n\nset(MUSASHI_DIR \"${CMAKE_CURRENT_SOURCE_DIR}/work/deps/Musashi\" CACHE PATH \"Musashi source directory\")\nif(NOT EXISTS \"${MUSASHI_DIR}/m68kcpu.c\")\n  message(FATAL_ERROR \"Musashi not found. Clone https://github.com/kstenerud/Musashi into ${MUSASHI_DIR}\")\nendif()\n\nset(GENERATED_DIR \"${CMAKE_CURRENT_BINARY_DIR}/generated\")\nfile(MAKE_DIRECTORY \"${GENERATED_DIR}\")\n\n# Musashi's generated opcode-table builder walks mask groups using an\n# unbounded sentinel search.  MSVC can order the generated groups such that\n# the first search reaches and steps past the sentinel.  Give every group\n# walk an explicit end pointer; the existing generic first pass still handles\n# any group that is not in the expected optimized order.\nset(EPS16_MUSASHI_INPUT_DIR \"${CMAKE_CURRENT_BINARY_DIR}/musashi-input\")\nset(EPS16_MUSASHI_INPUT \"${EPS16_MUSASHI_INPUT_DIR}/m68k_in.c\")\nfile(MAKE_DIRECTORY \"${EPS16_MUSASHI_INPUT_DIR}\")\nfile(READ \"${MUSASHI_DIR}/m68k_in.c\" EPS16_MUSASHI_INPUT_SOURCE)\nstring(REPLACE\n  \"const opcode_handler_struct *ostruct;\"\n  \"const opcode_handler_struct *ostruct;\\n\\tconst opcode_handler_struct *table_end;\"\n  EPS16_MUSASHI_INPUT_SOURCE \"${EPS16_MUSASHI_INPUT_SOURCE}\")\nstring(REPLACE\n  \"ostruct = m68k_opcode_handler_table;\"\n  \"ostruct = m68k_opcode_handler_table;\\n\\ttable_end = m68k_opcode_handler_table + (sizeof(m68k_opcode_handler_table) / sizeof(m68k_opcode_handler_table[0])) - 1;\"\n  EPS16_MUSASHI_INPUT_SOURCE \"${EPS16_MUSASHI_INPUT_SOURCE}\")\nstring(REPLACE \"while(ostruct->mask\"\n               \"while(ostruct < table_end && ostruct->mask\"\n               EPS16_MUSASHI_INPUT_SOURCE \"${EPS16_MUSASHI_INPUT_SOURCE}\")\nif(EPS16_MUSASHI_INPUT_SOURCE MATCHES \"while\\\\(ostruct->mask\")\n  message(FATAL_ERROR \"Musashi opcode-table bounds patch was incomplete\")\nendif()\nfile(WRITE \"${EPS16_MUSASHI_INPUT}\" \"${EPS16_MUSASHI_INPUT_SOURCE}\")\n\nadd_executable(m68kmake \"${MUSASHI_DIR}/m68kmake.c\")\nadd_custom_command(\n  OUTPUT \"${GENERATED_DIR}/m68kops.c\" \"${GENERATED_DIR}/m68kops.h\"\n  COMMAND m68kmake \"${GENERATED_DIR}\" \"${EPS16_MUSASHI_INPUT}\"\n  DEPENDS m68kmake \"${EPS16_MUSASHI_INPUT}\"\n  VERBATIM\n)\n\nadd_library(musashi STATIC\n  \"${MUSASHI_DIR}/m68kcpu.c\"\n  \"${MUSASHI_DIR}/m68kdasm.c\"\n  \"${MUSASHI_DIR}/softfloat/softfloat.c\"\n  \"${GENERATED_DIR}/m68kops.c\"\n)\ntarget_compile_definitions(musashi PUBLIC\n  M68K_EMULATE_FC=M68K_OPT_SPECIFY_HANDLER\n  M68K_EMULATE_INT_ACK=M68K_OPT_ON\n  M68K_INSTRUCTION_HOOK=M68K_OPT_ON\n)\nif(MSVC)\n  target_compile_options(musashi PUBLIC \"/FI${CMAKE_CURRENT_SOURCE_DIR}/native/musashi_config.h\")\nelse()\n  target_compile_options(musashi PUBLIC\n    \"-include${CMAKE_CURRENT_SOURCE_DIR}/native/musashi_config.h\"\n  )\nendif()\ntarget_include_directories(musashi PUBLIC\n  \"${MUSASHI_DIR}\"\n  \"${MUSASHI_DIR}/softfloat\"\n  \"${GENERATED_DIR}\"\n)\nif(NOT MSVC)\n  target_link_libraries(musashi PUBLIC m)\nendif()\n\nadd_executable(eps16_cpu_smoke native/cpu_smoke.c)\ntarget_link_libraries(eps16_cpu_smoke PRIVATE musashi)\n\nadd_executable(eps16_disasm native/disasm.c)\ntarget_link_libraries(eps16_disasm PRIVATE musashi)\n\nadd_executable(eps16_rom_probe\n  native/rom_probe.c\n  native/kpc_legacy.c\n  native/kpc_firmware.c\n  native/kpc_device.c\n  native/m68hc11_core.c\n  native/es5505_core.c\n  native/es5510_core.c\n  native/sampling_input_circuit.c\n  native/hfe_disk.c\n  native/live_host.c\n)\ntarget_include_directories(eps16_rom_probe PRIVATE native)\ntarget_link_libraries(eps16_rom_probe PRIVATE musashi)\nif(APPLE)\n  target_link_libraries(eps16_rom_probe PRIVATE\n    \"-framework AudioToolbox\"\n    \"-framework CoreMIDI\"\n    \"-framework CoreFoundation\"\n    pthread\n  )\nendif()\n\nadd_executable(eps16_es5505_core_test\n  native/es5505_core.c\n  native/es5505_core_test.c\n)\ntarget_include_directories(eps16_es5505_core_test PRIVATE native)\n\nadd_executable(eps16_es5510_core_test\n  native/es5510_core.c\n  native/es5510_core_test.c\n)\ntarget_include_directories(eps16_es5510_core_test PRIVATE native)\n\nadd_executable(eps16_sampling_input_circuit_test\n  native/sampling_input_circuit.c\n  native/sampling_input_circuit_test.c\n)\ntarget_include_directories(eps16_sampling_input_circuit_test PRIVATE native)\nif(NOT MSVC)\n  target_link_libraries(eps16_sampling_input_circuit_test PRIVATE m)\nendif()\n\nadd_executable(eps16_disk_input_test native/hfe_disk.c native/hfe_disk_test.c)\ntarget_include_directories(eps16_disk_input_test PRIVATE native)\n\nadd_executable(eps16_hfe_roundtrip_test\n  native/hfe_disk.c\n  native/hfe_disk_roundtrip_test.c\n)\ntarget_include_directories(eps16_hfe_roundtrip_test PRIVATE native)\n\nadd_executable(eps16_m68hc11_core_test\n  native/m68hc11_core.c\n  native/m68hc11_core_test.c\n)\ntarget_include_directories(eps16_m68hc11_core_test PRIVATE native)\n\nenable_testing()\nadd_test(NAME cpu_smoke COMMAND eps16_cpu_smoke)\nadd_test(NAME es5505_core COMMAND eps16_es5505_core_test)\nadd_test(NAME es5510_core COMMAND eps16_es5510_core_test)\nadd_test(NAME sampling_input_circuit COMMAND eps16_sampling_input_circuit_test)\nadd_test(NAME hfe_roundtrip COMMAND eps16_hfe_roundtrip_test)\nadd_test(NAME m68hc11_core COMMAND eps16_m68hc11_core_test)\n\nif(EPS16_BUILD_VST3)\n  add_subdirectory(vst3)\nendif()\n",
+      "byteSize": 5674
+    }
+  }
+}

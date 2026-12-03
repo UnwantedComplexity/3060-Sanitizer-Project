@@ -1,0 +1,92 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMTUzNjI0ODA=",
+    "nameWithOwner": "raspberrypi/debugprobe",
+    "url": "https://github.com/raspberrypi/debugprobe",
+    "stargazerCount": 1291,
+    "pushedAt": "2026-10-02T09:20:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "262f9625d75a2bad8d76cc228ee5e21ca3a64d3a",
+        "tree": {
+          "oid": "5b50428b252998f8e60c1926397887403eb41154"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "374afedf4bd2150e2c3c39342ed463b5a6e6fc9c"
+        },
+        {
+          "name": "CMSIS_DAP",
+          "type": "tree",
+          "oid": "ea1be51de242628084ee256fc7f62547db617e0b"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "6a9060a4d00bb13f2d0971205e2c49870427e31b"
+        },
+        {
+          "name": "FreeRTOS_Kernel_import.cmake",
+          "type": "blob",
+          "oid": "79857bd8f6273cf993752aa1a068612ab32ce154"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "850e5b97f0e55749e2798f807830f8066f49cc01"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fd6ba7e37b972be762b634f8e68a4db12e8c8e7c"
+        },
+        {
+          "name": "freertos",
+          "type": "commit",
+          "oid": "682f0515c984da0ef283b12e99791e5ab7b41034"
+        },
+        {
+          "name": "get-version.sh",
+          "type": "blob",
+          "oid": "535d91fa7f45155b9af8720d43ad4eeb18ba0acf"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "66c6955aa85d2ff4f0ccc68d6efd9c59f84b47e6"
+        },
+        {
+          "name": "pico_sdk_import.cmake",
+          "type": "blob",
+          "oid": "e89be1e5cdec12cdb751f427fbae1e435607386f"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "1267575ad9ecaa9e9273e5ddf276d32c2c160955"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.12)\n\n# build for the Raspberry Pi Debug Probe by default\nset(PICO_BOARD debug_probe CACHE STRING \"Board type\")\n\nset(CMAKE_BUILD_TYPE RelWithDebInfo)\n\ninclude(pico_sdk_import.cmake)\n\nset(FREERTOS_KERNEL_PATH ${CMAKE_CURRENT_LIST_DIR}/freertos)\ninclude(FreeRTOS_Kernel_import.cmake)\n\nproject(debugprobe)\n\npico_sdk_init()\n\nadd_executable(debugprobe\n        src/probe_config.c\n        src/main.c\n        src/usb_descriptors.c\n        src/probe.c\n        src/cdc_uart.c\n        src/get_serial.c\n        src/sw_dp_pio.c\n        src/tusb_edpt_handler.c\n        src/autobaud.c\n)\n\ntarget_sources(debugprobe PRIVATE\n        CMSIS_DAP/CMSIS/DAP/Firmware/Source/DAP.c\n        CMSIS_DAP/CMSIS/DAP/Firmware/Source/JTAG_DP.c\n        CMSIS_DAP/CMSIS/DAP/Firmware/Source/DAP_vendor.c\n        CMSIS_DAP/CMSIS/DAP/Firmware/Source/SWO.c\n        #CMSIS_DAP/CMSIS/DAP/Firmware/Source/SW_DP.c\n        )\n\ntarget_include_directories(debugprobe PRIVATE\n        CMSIS_DAP/CMSIS/DAP/Firmware/Include/\n        CMSIS_DAP/CMSIS/Core/Include/\n        include/\n        )\n\ntarget_compile_options(debugprobe PRIVATE -Wall)\n\npico_generate_pio_header(debugprobe ${CMAKE_CURRENT_LIST_DIR}/src/probe.pio)\npico_generate_pio_header(debugprobe ${CMAKE_CURRENT_LIST_DIR}/src/probe_oen.pio)\npico_generate_pio_header(debugprobe ${CMAKE_CURRENT_LIST_DIR}/src/autobaud.pio)\n\ntarget_include_directories(debugprobe PRIVATE src)\n\n# add version\nadd_custom_target(version\n        ${CMAKE_SOURCE_DIR}/get-version.sh\n        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}\n)\n\ntarget_include_directories(debugprobe PRIVATE\n        ${CMAKE_BINARY_DIR}/generated\n        )\n\nadd_dependencies(debugprobe version)\n\ntarget_compile_definitions (debugprobe PRIVATE\n\tPICO_RP2040_USB_DEVICE_ENUMERATION_FIX=1\n    PICO_ENABLE_USB_RESET_VIA_VENDOR_INTERFACE=1\n)\n\nif (NOT PICO_BOARD STREQUAL \"debug_probe\")\n    set_target_properties(debugprobe PROPERTIES\n        OUTPUT_NAME \"debugprobe_on_${PICO_BOARD}\"\n    )\nendif ()\n\ntarget_link_libraries(debugprobe PRIVATE\n        pico_multicore\n        pico_stdlib\n        pico_usb_reset\n        pico_unique_id\n        tinyusb_device\n        tinyusb_board\n        hardware_pio\n        hardware_dma\n        hardware_irq\n        hardware_clocks\n        FreeRTOS-Kernel\n        FreeRTOS-Kernel-Heap1\n)\n\npico_set_binary_type(debugprobe copy_to_ram)\n\npico_add_extra_outputs(debugprobe)\n",
+      "byteSize": 2376
+    }
+  }
+}

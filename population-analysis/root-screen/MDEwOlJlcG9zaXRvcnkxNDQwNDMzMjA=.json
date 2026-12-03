@@ -1,0 +1,150 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDQwNDMzMjA=",
+    "nameWithOwner": "mccdaq/daqhats",
+    "url": "https://github.com/mccdaq/daqhats",
+    "stargazerCount": 151,
+    "pushedAt": "2026-11-06T20:27:35Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "5a2fa3e0726a13000107ac3cb192449d079b1c63",
+        "tree": {
+          "oid": "8bb628c6d58c7b0bce714afc86a35d06d98ef0c0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "f8745cad053f676f9c67f8757f787901c096c7f5"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c790b65ab295d7f4bab839b3c2155fc948eb9c24"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "fd869dfc8ca3e59202012e8103bae8f4da89f2d8"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "fa2f143bef4a853f11dfc504b42fde8a1f1f61ca"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c507f47b3f2190bafb4e9569d6f134aff7b1bad8"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "835f8983cf752ec09ea61b24aad678001880d96e"
+        },
+        {
+          "name": "daqhats",
+          "type": "tree",
+          "oid": "d905a73b2b4390a6e0d6912783d30e00428af31b"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "eedc9e53be0bc15478a713e646568313f553722a"
+        },
+        {
+          "name": "docsource",
+          "type": "tree",
+          "oid": "25528a4fee2a5c37d2b005e121d51066219e947f"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "3d0776f594413e2f1111b2d64a0178f228b63309"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "1c444a89793329326b3845561e66e5140d8d3a07"
+        },
+        {
+          "name": "install.sh",
+          "type": "blob",
+          "oid": "4ac7c07fed1d2a57f5b740832f9bff9f342752f4"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "a498817899138035131a3a8c9158852f25dba8ac"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "da8f4f1a6fce10c108f57acbb061c0f2d5045415"
+        },
+        {
+          "name": "setup.cfg",
+          "type": "blob",
+          "oid": "93e0c6d4ca65c04850ae9edf4bb37f688503cf32"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "516bbd57c703eaa1a1097697ec76bc163164e8b1"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "604dee2dd8a3bcfd30b0e72d04f17b819e2836f3"
+        },
+        {
+          "name": "uninstall.sh",
+          "type": "blob",
+          "oid": "2a0fea2dd65a383a8003f27aec709042b18408a5"
+        },
+        {
+          "name": "version_history.txt",
+          "type": "blob",
+          "oid": "aaac467f3217b0ea965d73c0425012b2cc336af7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "08cffb4d0d7a74d411334a8e7a8acc5cf5eaeec2",
+          "object": {
+            "text": "name: \"CI\"\n\non:\n  push:\n    branches: [ \"master\" ]\n  pull_request:\n    branches: [ \"master\" ]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  build-test:\n    name: Build and test\n    # 64-bit ARM, the same architecture as 64-bit Raspberry Pi OS.\n    runs-on: ubuntu-24.04-arm\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n\n      # Oldest Python supported on current Raspberry Pi OS (bookworm), so\n      # dependency updates that drop it fail here before merging.\n      - name: Set up Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: \"3.11\"\n\n      - name: Install build dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libgpiod-dev libgtk-3-dev pkg-config\n\n      - name: Build library, tools, and C examples\n        run: |\n          make -C lib all\n          sudo make -C lib install\n          sudo make -C include install\n          make -C tools all\n          make -C examples/c all\n\n      - name: Install Python library and example requirements\n        run: |\n          python -m venv \"$RUNNER_TEMP/venv\"\n          \"$RUNNER_TEMP/venv/bin/pip\" install .\n          find examples/python -name requirements.txt -print0 |\n            xargs -0 -n1 \"$RUNNER_TEMP/venv/bin/pip\" install -r\n\n      - name: Test\n        run: |\n          \"$RUNNER_TEMP/venv/bin/python\" -m compileall -q daqhats examples/python\n          \"$RUNNER_TEMP/venv/bin/python\" -c \"import daqhats; print(daqhats.hat_list())\"\n",
+            "byteSize": 1512
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "289846102196b3ebe9f9182dc99ff52fda2388d1",
+          "object": {
+            "text": "name: \"CodeQL\"\n\non:\n  push:\n    branches: [ \"master\" ]\n  pull_request:\n    branches: [ \"master\" ]\n  schedule:\n    # Weekly scan (Mondays 06:00 UTC) so new CodeQL queries run even\n    # when the code hasn't changed.\n    - cron: \"0 6 * * 1\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  analyze:\n    name: Analyze (${{ matrix.language }})\n    runs-on: ubuntu-latest\n    permissions:\n      # Required to upload code scanning results\n      security-events: write\n      # Required to read workflow run information\n      actions: read\n      contents: read\n\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # C library, tools, and C examples. Build-free extraction also\n          # covers the data logger examples, which need a source build of\n          # GtkDatabox to compile.\n          - language: c-cpp\n            build-mode: none\n          # Python library and Python examples\n          - language: python\n            build-mode: none\n          # GitHub Actions workflows in .github/workflows\n          - language: actions\n            build-mode: none\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n\n      # Build-free C/C++ analysis is more accurate when the headers the\n      # code includes are present on the runner.\n      - name: Install C dependency headers\n        if: matrix.language == 'c-cpp'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libgpiod-dev libgtk-3-dev libgtkdatabox-dev\n\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v4\n        with:\n          languages: ${{ matrix.language }}\n          build-mode: ${{ matrix.build-mode }}\n\n      - name: Perform CodeQL Analysis\n        uses: github/codeql-action/analyze@v4\n        with:\n          category: \"/language:${{ matrix.language }}\"\n",
+            "byteSize": 1837
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

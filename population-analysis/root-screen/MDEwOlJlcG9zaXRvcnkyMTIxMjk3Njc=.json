@@ -1,0 +1,79 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTIxMjk3Njc=",
+    "nameWithOwner": "muun/recovery",
+    "url": "https://github.com/muun/recovery",
+    "stargazerCount": 223,
+    "pushedAt": "2026-09-28T19:41:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "a33c463793c025937693a7dc5a67d5e16d076c3e",
+        "tree": {
+          "oid": "fec3d82352844071dbc8d8899fd22325788b67cc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b1174585836f0d06407f869ed624f98a06c85db2"
+        },
+        {
+          "name": "BUILD.md",
+          "type": "blob",
+          "oid": "2c04bea06422395037ae9a8384d6d1d204a243fd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "46fce0202d6f64879425b0c310b3cf19784ead4d"
+        },
+        {
+          "name": "go.work",
+          "type": "blob",
+          "oid": "818fbfcf4733657ff0e5a037325f92f5f2fd5852"
+        },
+        {
+          "name": "libwallet",
+          "type": "tree",
+          "oid": "af5d00c68c521071582bfac8280aa2bb39e6703b"
+        },
+        {
+          "name": "recovery_tool",
+          "type": "tree",
+          "oid": "251b32b3fc0918f6b0cc9f711586b9a3703cba22"
+        },
+        {
+          "name": "vendor",
+          "type": "tree",
+          "oid": "5558d5f0e2cece68a5bcc4c669ef3e2867dfa0fb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "pr.yml",
+          "type": "blob",
+          "oid": "94a9a0dc3ee84b4156296126fd7630809d2e9d45",
+          "object": {
+            "text": "name: Build and release\n\non:\n  push:\n    branches: release-v*\n    tags: v*\n\njobs:\n  build-mac:\n\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [macos-13, macos-14, macos-15]\n        arch: [amd64, arm64]\n\n    runs-on: ${{ matrix.os }}\n    env:\n      out: recovery-tool-${{ matrix.os }}-${{ matrix.arch }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n\n      - name: Create output dir\n        run: |\n          mkdir -p bin\n\n      - name: Set up Go\n        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5\n        with:\n          go-version: '1.22.6'\n\n      - name: Build\n        run: |\n          CGO_ENABLED=1 \\\n          GOOS=darwin \\\n          GOARCH=${{ matrix.arch }} \\\n          go build -mod=vendor -a -trimpath -o bin/${{ env.out }} ./recovery_tool\n\n      - name: Upload binary\n        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02\n        with:\n          name: ${{ env.out }}\n          path: bin/${{ env.out }}\n\n  build:\n    runs-on: ubuntu-24.04\n\n    strategy:\n      fail-fast: false\n      matrix:\n        target:\n          - os: \"linux\"\n            arch: \"386\"\n            out: \"recovery-tool-linux32\"\n            cc: \"i686-linux-gnu-gcc-12\"\n          - os: \"linux\"\n            arch: \"amd64\"\n            out: \"recovery-tool-linux64\"\n            cc: \"x86_64-linux-gnu-gcc-12\"\n          - os: \"linux\"\n            arch: \"arm64\"\n            out: \"recovery-tool-linuxaarch64\"\n            cc: \"aarch64-linux-gnu-gcc-12\"\n          - os: \"windows\"\n            arch: \"386\"\n            cc: \"i686-w64-mingw32-gcc\"\n            out: \"recovery-tool-windows32.exe\"\n          - os: \"windows\"\n            arch: \"amd64\"\n            cc: \"x86_64-w64-mingw32-gcc\"\n            out: \"recovery-tool-windows64.exe\"\n\n    steps:\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2\n        with:\n          buildkitd-flags: --debug\n\n      - name: Checkout\n        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n\n      - name: Create output dir\n        run: |\n          mkdir -p bin\n\n      - name: Build\n        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1\n        with:\n          file: recovery_tool/Dockerfile\n          context: .\n          outputs: bin\n          cache-from: type=gha\n          cache-to: type=gha,mode=min\n          build-args: |\n            cc=${{ matrix.target.cc }}\n            os=${{ matrix.target.os }}\n            arch=${{ matrix.target.arch }}\n            out=${{ matrix.target.out }}\n\n      - name: Upload binary\n        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02\n        with:\n          name: ${{ matrix.target.out }}\n          path: bin/${{ matrix.target.out }}\n\n  release:\n    runs-on: ubuntu-24.04\n    needs: [build-mac, build]\n\n    permissions:\n      contents: write\n\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          path: artifacts\n          pattern: recovery-tool-*\n\n      - name: Compute SHA256 checksums\n        run: |\n          echo \"| System | Checksum |\" > sha_sum_table\n          echo \"| --- | --- |\" >> sha_sum_table\n          sha256sum artifacts/*/* | sed \"s/\\([^ ]*\\) *artifacts\\/[^/]*\\/\\(.*\\)/| \\2 | \\1 |/\" >> sha_sum_table\n\n        \n      - name: Release\n        uses: softprops/action-gh-release@da05d552573ad5aba039eaac05058a918a7bf631\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          body_path: sha_sum_table\n          files: |\n            artifacts/*/*\n",
+            "byteSize": 3706
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

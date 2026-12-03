@@ -1,0 +1,120 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNDYwMjMwOA==",
+    "nameWithOwner": "eerimoq/bitstruct",
+    "url": "https://github.com/eerimoq/bitstruct",
+    "stargazerCount": 134,
+    "pushedAt": "2026-10-23T12:20:24Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d72675d079abf9d59dc1dfb16ef331073e037c8c",
+        "tree": {
+          "oid": "1f910e201f597208c45a21e8e151c6793caad9a6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "50c50d369aeaee0b3ec951ad4c0c5628eb84530d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "548ecc69e7c3e25dfccd6a9f6993959c94192269"
+        },
+        {
+          "name": ".readthedocs.yaml",
+          "type": "blob",
+          "oid": "9741593a1ee1cf435ea9029ae24ea8fabdceb479"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "3e69c4e22abf4bae57bd77eb3c98eb18452364f1"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "33f781539b4f7fe5b81f6e017280d21073667f46"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "d310ed1b7dcc7c9441c3221f24e682dc5f68d811"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "e8a750cf0006baf462d6d08f58f363ba256e54f2"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "732409bfb6e814052b4620d9e367e6bb9d6428dc"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "6531c6b67515caa3c295eb5b6859e5e9fd85928d"
+        },
+        {
+          "name": "requirements.txt",
+          "type": "blob",
+          "oid": "e3da9e4b090ea3a001a6e8eb09ca15957d8783bf"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "2e9eac10b00f15117200e5a90bb4f403ebe689be"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "c33c58e1cfca89d12d4bfed0444ec59d67180356"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "869a4204d8bc071ff4d5dda6522ea8a72e1b4a0c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "pythonpackage.yml",
+          "type": "blob",
+          "oid": "d0f7a63d835fad981ad236edb25a4bc4ad7eaebb",
+          "object": {
+            "text": "name: Python package\n\non: [push, pull_request]\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        python-version: [\n          '3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.14t', '3.15', '3.15t',\n          'pypy-3.9', 'pypy-3.10', 'pypy-3.11'\n        ]\n    steps:\n    - uses: actions/checkout@v4\n    - name: Set up Python ${{ matrix.python-version }}\n      uses: actions/setup-python@v7\n      with:\n        python-version: ${{ matrix.python-version }}\n    - name: Install dependencies\n      run: |\n        python -m pip install --upgrade pip\n        python -m pip install pytest\n        python -m pip install .\n    - name: Test\n      run: |\n        python -m pytest -v --assert=plain ./tests\n",
+            "byteSize": 745
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "1f251313352d9264678863e664e3c113b616355b",
+          "object": {
+            "text": "name: Build & Release\n\non:\n  push:\n    tags:\n    - '*'\n  workflow_dispatch:\n\n\njobs:\n  build_wheels:\n    name: Build wheels on ${{ matrix.os }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        include:\n          - os: ubuntu-latest\n          - os: ubuntu-24.04-arm\n            architectures: auto armv7l\n          - os: macos-15-intel\n          - os: macos-15 # arm64\n          - os: windows-latest\n          - os: windows-11-arm\n      fail-fast: false\n\n    steps:\n      - uses: actions/checkout@v4\n\n      # Used to host cibuildwheel\n      - uses: actions/setup-python@v4\n        with:\n          python-version: \"3.11\"\n\n      - name: Install cibuildwheel\n        run: python -m pip install cibuildwheel\n\n      - name: Build wheels\n        run: python -m cibuildwheel --output-dir wheelhouse\n        env:\n          CIBW_ARCHS: ${{ matrix.architectures || 'auto' }}\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: wheel-${{ matrix.os }}\n          path: ./wheelhouse/*.whl\n\n  build_sdist:\n    name: Build source distribution\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v4\n        with:\n          python-version: \"3.11\"\n\n      - name: Build sdist\n        run: pipx run build --sdist\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: sdist\n          path: dist/*.tar.gz\n\n  release:\n    name: Publish distribution \ud83d\udce6 to PyPI\n    needs: [build_wheels, build_sdist]\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          path: dist\n          merge-multiple: true\n\n      - uses: pypa/gh-action-pypi-publish@release/v1\n        with:\n          skip_existing: true\n          password: ${{ secrets.pypi_password }}\n",
+            "byteSize": 1780
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

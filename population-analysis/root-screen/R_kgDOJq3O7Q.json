@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "R_kgDOJq3O7Q",
+    "nameWithOwner": "stsaz/phiola",
+    "url": "https://github.com/stsaz/phiola",
+    "stargazerCount": 264,
+    "pushedAt": "2026-10-31T09:17:13Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "15be0686e2b9da63870cebd4fb47fb502d93edf4",
+        "tree": {
+          "oid": "d7f6f7bc8d8c753fb61bf08b53d80cdf8cf148d4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "fea9cd28777720ff645d21abc613534f9a8b814d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "ec941ff1d6f4206f07feebc7fec2cccc6838defd"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "9a0adf020ad4e6270abcbeef3c5bc7b0917486dd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "dc62c61145ccef1a02ffc4530ad17403b267366c"
+        },
+        {
+          "name": "alib3",
+          "type": "tree",
+          "oid": "682b80a400af64085e8c2c23a443b666fff774ec"
+        },
+        {
+          "name": "android",
+          "type": "tree",
+          "oid": "49b76ddf2a52972a6c9066bd80bcfbc4f3d93655"
+        },
+        {
+          "name": "builder",
+          "type": "tree",
+          "oid": "15839878cdb688047b75737736a768499e06f11a"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "d9a87da454d85b0b4a723f65d99edacf99b275cf"
+        },
+        {
+          "name": "fastlane",
+          "type": "tree",
+          "oid": "3805bd928314a9f36fbd50db51b2232483b73967"
+        },
+        {
+          "name": "installer",
+          "type": "tree",
+          "oid": "08ed8c010be044d1df2a334c63a6b7b5a9c90173"
+        },
+        {
+          "name": "phiola-example.conf",
+          "type": "blob",
+          "oid": "6416e05e93bab1fe521431c7c0cc4395e1713618"
+        },
+        {
+          "name": "res",
+          "type": "tree",
+          "oid": "24f03fc5487edd846423dfcc8b1b45f2e29e33f3"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "7c2c7601490bf2b4f04b4668d9f1a5139ee5452b"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "35e1691d06a2d9900412c23a27f7fc837a1ce699"
+        },
+        {
+          "name": "xbuild-android.sh",
+          "type": "blob",
+          "oid": "ba080fd70ad808612fc0d458f7219e8216d3911d"
+        },
+        {
+          "name": "xbuild.sh",
+          "type": "blob",
+          "oid": "70b3580dc97e329cad928e35b09629f3aa181b6e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "a34a73f293ba72b23be84d5ea707e641aa4a3a22",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - 'v*'\n\npermissions:\n  contents: write\n  packages: write\n\njobs:\n  build-linux:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        target: [linux-amd64, linux-arm64, windows-amd64, android]\n    steps:\n      - name: Checkout phiola\n        uses: actions/checkout@v7\n\n      - name: Decode APK keystore\n        if: matrix.target == 'android'\n        env:\n          APK_KEY_STORE_B64: ${{ secrets.APK_KEY_STORE_B64 }}\n        run: |\n          echo \"$APK_KEY_STORE_B64\" | base64 --decode > android-key.jks\n\n      - name: Get the dependencies\n        run: |\n          cd ..\n          git clone --depth=1 https://github.com/stsaz/netmill\n          git clone --depth=1 https://github.com/stsaz/avpack\n          git clone --depth=1 https://github.com/stsaz/ffaudio\n          git clone --depth=1 https://github.com/stsaz/ffpack\n          git clone --depth=1 https://github.com/stsaz/ffgui\n          git clone --depth=1 https://github.com/stsaz/winapi-dark-theme\n          git clone --depth=1 https://github.com/stsaz/ffsys\n          git clone --depth=1 https://github.com/stsaz/ffbase\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v3\n        with:\n          name: phiola-buildx\n          driver: docker-container\n          driver-opts: network=host\n\n      - name: Log in to GHCR\n        uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Create and cache builder image\n        uses: docker/build-push-action@v7\n        with:\n          context: .\n          file: builder/Dockerfile.${{ matrix.target }}\n          tags: phiola-builder\n          load: true\n          builder: phiola-buildx\n          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}/cache-${{ matrix.target }}:latest\n          cache-to: type=registry,mode=max,ref=ghcr.io/${{ github.repository }}/cache-${{ matrix.target }}:latest\n\n      - name: Build for ${{ matrix.target }}\n        env:\n          APK_KEY_PASS: ${{ secrets.APK_KEY_PASS }}\n        run: |\n          docker run --rm \\\n            -v $(pwd)/..:/src:Z \\\n            -w /src/phiola \\\n            -e APK_KEY_PASS=\"$APK_KEY_PASS\" \\\n            -e APK_KEY_STORE=/src/phiola/android-key.jks \\\n            phiola-builder \\\n            bash builder/build.sh ${{ matrix.target }} '${{ github.ref_name }}'\n\n      - name: Upload Linux artifacts\n        if: startsWith(matrix.target, 'linux')\n        uses: actions/upload-artifact@v7\n        with:\n          name: phiola-${{ matrix.target }}\n          path: |\n            _${{ matrix.target }}/phiola_*.deb\n            _${{ matrix.target }}/phiola-*.rpm\n            _${{ matrix.target }}/phiola-*.tar.zst\n\n      - name: Upload Windows artifacts\n        if: matrix.target == 'windows-amd64'\n        uses: actions/upload-artifact@v7\n        with:\n          name: phiola-${{ matrix.target }}\n          path: |\n            _${{ matrix.target }}/phiola-*.zip\n            _${{ matrix.target }}/phiola-*-setup.exe\n\n      - name: Upload Android artifacts\n        if: matrix.target == 'android'\n        uses: actions/upload-artifact@v7\n        with:\n          name: phiola-${{ matrix.target }}\n          path: |\n            _${{ matrix.target }}/phiola-*-android-*.apk\n            _${{ matrix.target }}/phiola-*-android-*-debug.tar.zst\n\n  build-macos:\n    runs-on: macos-14\n    steps:\n      - name: Checkout phiola\n        uses: actions/checkout@v7\n\n      - name: Get the dependencies\n        run: |\n          cd ..\n          git clone --depth=1 https://github.com/stsaz/netmill\n          git clone --depth=1 https://github.com/stsaz/avpack\n          git clone --depth=1 https://github.com/stsaz/ffaudio\n          git clone --depth=1 https://github.com/stsaz/ffpack\n          git clone --depth=1 https://github.com/stsaz/ffsys\n          git clone --depth=1 https://github.com/stsaz/ffbase\n\n      - name: Install dependencies\n        run: |\n          brew install \\\n            make \\\n            cmake \\\n            dos2unix \\\n            automake libtool \\\n            ncurses\n\n      - name: Build for macOS\n        run: |\n          bash builder/build.sh macos-arm64 '${{ github.ref_name }}'\n\n      - name: Run tests (macos-arm64)\n        run: |\n          cd _macos-arm64/phiola-2\n          bash ../../test/test.sh\n\n      - name: Upload macOS artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: phiola-macos-arm64\n          path: |\n            _macos-arm64/phiola-*.tar.gz\n\n  release:\n    needs: [build-linux, build-macos]\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout phiola\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          path: artifacts\n\n      - name: Generate release notes\n        run: |\n          bash builder/release-notes.sh '${{ github.ref_name }}'\n\n      - name: Create GitHub Release\n        uses: softprops/action-gh-release@v3\n        with:\n          files: |\n            artifacts/phiola-linux-amd64/phiola_*.deb\n            artifacts/phiola-linux-amd64/phiola-*.rpm\n            artifacts/phiola-linux-amd64/phiola-*.tar.zst\n            artifacts/phiola-linux-arm64/phiola_*.deb\n            artifacts/phiola-linux-arm64/phiola-*.rpm\n            artifacts/phiola-linux-arm64/phiola-*.tar.zst\n            artifacts/phiola-macos-arm64/phiola-*.tar.gz\n            artifacts/phiola-windows-amd64/phiola-*.zip\n            artifacts/phiola-windows-amd64/phiola-*-setup.exe\n            artifacts/phiola-android/phiola-*-android-*.apk\n            artifacts/phiola-android/phiola-*-android-*-debug.tar.zst\n          draft: true\n          body_path: release-notes.txt\n",
+            "byteSize": 5812
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

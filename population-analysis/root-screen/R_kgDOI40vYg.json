@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "R_kgDOI40vYg",
+    "nameWithOwner": "NabuCasa/silabs-firmware-builder",
+    "url": "https://github.com/NabuCasa/silabs-firmware-builder",
+    "stargazerCount": 219,
+    "pushedAt": "2026-11-10T09:53:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "dae84f45de27fdf02c3044ccd01223e46927569c",
+        "tree": {
+          "oid": "0bdeb446e5f469d54e7859b1fa21666455892509"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d1034c501004a8183ee2aa4594ace10a92fe1b9d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4cdae37afdba7955c70763db91aa21d28fb9751e"
+        },
+        {
+          "name": ".pre-commit-config.yaml",
+          "type": "blob",
+          "oid": "1633b3d4c11340de4f8b01844aba655256da9a41"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "f0a7e651a1c6f781565b0fc43de03cb45b773a7f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4897b443832518698c07c8dacd7f9a7e25f0d7ac"
+        },
+        {
+          "name": "extension",
+          "type": "tree",
+          "oid": "002806f733c994c5ab816b067f3a4d13a08f7a2d"
+        },
+        {
+          "name": "manifests",
+          "type": "tree",
+          "oid": "fe8890cc0f6375b8e9a60220baefc57e5d9dbf14"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "7acd36b30cb470fec04b9eca4871036467fe0bba"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "ea89c4935d230d8748238c28016aad3fda9b560d"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "4dcf9e4421f9c165e30f8f5e829ec5a150de676e"
+        },
+        {
+          "name": "uv.lock",
+          "type": "blob",
+          "oid": "0b6ea68e32ca0dd1c1624b4dfbd141188627f2b6"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "d8d7dbca6ed0769e4b53e8eba3e78b7b44777447",
+          "object": {
+            "text": "name: Build firmwares\n\non:\n  pull_request:\n    paths-ignore:\n      - '.gitignore'\n      - 'README.md'\n  push:\n    paths-ignore:\n      - '.gitignore'\n      - 'README.md'\n  release:\n    types:\n      - published\n\nenv:\n  REGISTRY: ghcr.io\n\npermissions: {}\n\njobs:\n  run-pre-commit:\n    name: Run pre-commit\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0\n        with:\n          python-version: '3.14'\n      - name: Install pre-commit\n        run: |\n          pip install pre-commit\n          pre-commit install\n      - name: Run pre-commit\n        run: |\n          pre-commit run --show-diff-on-failure --color=always --all-files\n\n  check-container:\n    name: Check if container build needed\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: write\n    outputs:\n      tag_name: ${{ steps.read-repo-info.outputs.tag_name }}\n      image_name: ${{ steps.read-repo-info.outputs.image_name }}\n      container_name: ${{ steps.read-repo-info.outputs.container_name }}\n      build_image: ${{ steps.read-repo-info.outputs.build_image }}\n      build_matrix: ${{ steps.read-repo-info.outputs.build_matrix }}\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - name: Log in to the GitHub container registry\n        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0\n        with:\n          registry: ${{ env.REGISTRY }}\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      - name: Read repository information\n        id: read-repo-info\n        run: |\n          if [[ $GITHUB_EVENT_NAME == \"pull_request\" ]]; then\n            base_image=$(echo ${GITHUB_EVENT_PULL_REQUEST_BASE_REPO_FULL_NAME} | awk '{print tolower($0)}')\n            head_image=$(echo ${GITHUB_EVENT_PULL_REQUEST_HEAD_REPO_FULL_NAME} | awk '{print tolower($0)}')\n          else\n            base_image=$(echo ${{ github.repository }} | awk '{print tolower($0)}')\n            head_image=$(echo ${{ github.repository }} | awk '{print tolower($0)}')\n          fi\n\n          tag_name=$(echo \"${{ hashFiles('Dockerfile', 'uv.lock') }}\" | cut -c-16)\n\n          # Default to building a new container under the original repo\n          image_name=$head_image\n          build_image=true\n\n          # Check if we can use the base image (Nabu Casa)\n          if docker manifest inspect ${{ env.REGISTRY }}/$base_image:$tag_name; then\n            image_name=$base_image\n            build_image=false\n          fi\n\n          # Check if we can use the head image (if this is a PR)\n          if [[ $base_image != $head_image ]]; then\n            if docker manifest inspect ${{ env.REGISTRY }}/$head_image:$tag_name; then\n              image_name=$head_image\n              build_image=false\n            fi\n          fi\n\n          if [[ $build_image == \"true\" && $GITHUB_EVENT_NAME == \"pull_request\" ]]; then\n            echo \"Cannot build a new container within a PR. Please re-run this action after $head_image:$tag_name is built.\"\n            exit 1\n          fi\n\n          echo \"build_image=$build_image\" >> $GITHUB_OUTPUT\n          echo \"tag_name=$tag_name\" >> $GITHUB_OUTPUT\n          echo \"image_name=$image_name\" >> $GITHUB_OUTPUT\n          echo \"container_name=${{ env.REGISTRY }}/$image_name:$tag_name\" >> $GITHUB_OUTPUT\n\n          if [[ \"$build_image\" == \"true\" ]]; then\n            echo 'build_matrix=[{\"arch\":\"amd64\",\"runner\":\"ubuntu-24.04\"},{\"arch\":\"arm64\",\"runner\":\"ubuntu-24.04-arm\"}]' >> $GITHUB_OUTPUT\n          else\n            echo 'build_matrix=[{\"arch\":\"skipped\",\"runner\":\"ubuntu-latest\"}]' >> $GITHUB_OUTPUT\n          fi\n        env:\n          GITHUB_EVENT_PULL_REQUEST_BASE_REPO_FULL_NAME: ${{ github.event.pull_request.base.repo.full_name }}\n          GITHUB_EVENT_PULL_REQUEST_HEAD_REPO_FULL_NAME: ${{ github.event.pull_request.head.repo.full_name }}\n\n  build-container:\n    name: Build container (${{ matrix.arch }})\n    needs: check-container\n    runs-on: ${{ matrix.runner }}\n    permissions:\n      contents: read\n      packages: write\n    strategy:\n      matrix:\n        include: ${{ fromJson(needs.check-container.outputs.build_matrix) }}\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        if: matrix.arch != 'skipped'\n        with:\n          persist-credentials: false\n      - name: Log in to the GitHub container registry\n        if: matrix.arch != 'skipped'\n        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0\n        with:\n          registry: ${{ env.REGISTRY }}\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      - name: Set up Docker Buildx\n        if: matrix.arch != 'skipped'\n        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0\n      - name: Free up disk space\n        if: matrix.arch != 'skipped'\n        run: |\n          sudo rm -rf /usr/share/dotnet\n          sudo rm -rf /usr/local/lib/android\n          sudo rm -rf /opt/ghc\n          sudo rm -rf /opt/hostedtoolcache/CodeQL\n          df -h\n      - name: Build and Push\n        if: matrix.arch != 'skipped'\n        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0\n        with:\n          context: .\n          file: Dockerfile\n          platforms: linux/${{ matrix.arch }}\n          tags: ${{ env.REGISTRY }}/${{ needs.check-container.outputs.image_name }}:${{ needs.check-container.outputs.tag_name }}-${{ matrix.arch }}\n          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ needs.check-container.outputs.image_name }}:cache-${{ matrix.arch }}\n          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ needs.check-container.outputs.image_name }}:cache-${{ matrix.arch }},mode=max\n          outputs: type=image,compression=zstd,compression-level=19,force-compression=true,push=true\n\n  merge-container:\n    name: Create multi-arch manifest\n    needs: [check-container, build-container]\n    runs-on: ubuntu-latest\n    permissions:\n      packages: write\n    outputs:\n      container_name: ${{ needs.check-container.outputs.container_name }}\n    steps:\n      - name: Log in to the GitHub container registry\n        if: needs.check-container.outputs.build_image == 'true'\n        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0\n        with:\n          registry: ${{ env.REGISTRY }}\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      - name: Set up Docker Buildx\n        if: needs.check-container.outputs.build_image == 'true'\n        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0\n      - name: Create and push manifest\n        if: needs.check-container.outputs.build_image == 'true'\n        run: |\n          docker buildx imagetools create -t ${{ env.REGISTRY }}/${NEEDS_CHECK_CONTAINER_OUTPUTS_IMAGE_NAME}:${NEEDS_CHECK_CONTAINER_OUTPUTS_TAG_NAME} \\\n            ${{ env.REGISTRY }}/${NEEDS_CHECK_CONTAINER_OUTPUTS_IMAGE_NAME}:${NEEDS_CHECK_CONTAINER_OUTPUTS_TAG_NAME}-amd64 \\\n            ${{ env.REGISTRY }}/${NEEDS_CHECK_CONTAINER_OUTPUTS_IMAGE_NAME}:${NEEDS_CHECK_CONTAINER_OUTPUTS_TAG_NAME}-arm64\n        env:\n          NEEDS_CHECK_CONTAINER_OUTPUTS_IMAGE_NAME: ${{ needs.check-container.outputs.image_name }}\n          NEEDS_CHECK_CONTAINER_OUTPUTS_TAG_NAME: ${{ needs.check-container.outputs.tag_name }}\n      - name: Tag with ref name\n        if: needs.check-container.outputs.build_image == 'true'\n        run: |\n          REF_TAG=$(echo \"${GITHUB_REF_NAME}\" | sed 's/[^a-zA-Z0-9._-]/-/g')\n          docker buildx imagetools create -t ${{ env.REGISTRY }}/${NEEDS_CHECK_CONTAINER_OUTPUTS_IMAGE_NAME}:${REF_TAG} \\\n            ${{ env.REGISTRY }}/${NEEDS_CHECK_CONTAINER_OUTPUTS_IMAGE_NAME}:${NEEDS_CHECK_CONTAINER_OUTPUTS_TAG_NAME}\n        env:\n          NEEDS_CHECK_CONTAINER_OUTPUTS_IMAGE_NAME: ${{ needs.check-container.outputs.image_name }}\n          NEEDS_CHECK_CONTAINER_OUTPUTS_TAG_NAME: ${{ needs.check-container.outputs.tag_name }}\n      - name: Tag as latest\n        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.check-container.outputs.build_image == 'true'\n        run: |\n          docker buildx imagetools create -t ${{ env.REGISTRY }}/${NEEDS_CHECK_CONTAINER_OUTPUTS_IMAGE_NAME}:latest \\\n            ${{ env.REGISTRY }}/${NEEDS_CHECK_CONTAINER_OUTPUTS_IMAGE_NAME}:${NEEDS_CHECK_CONTAINER_OUTPUTS_TAG_NAME}\n        env:\n          NEEDS_CHECK_CONTAINER_OUTPUTS_IMAGE_NAME: ${{ needs.check-container.outputs.image_name }}\n          NEEDS_CHECK_CONTAINER_OUTPUTS_TAG_NAME: ${{ needs.check-container.outputs.tag_name }}\n\n\n\n  list-manifests:\n    name: List firmware manifests\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    outputs:\n      matrix: ${{ steps.set-matrix.outputs.matrix }}\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - id: set-matrix\n        run: |\n          echo \"matrix=$(find manifests -type f \\( -name \"*.yaml\" -o -name \"*.yml\" \\) -print | sort | jq -R -s -c 'split(\"\\n\")[:-1]')\" >> $GITHUB_OUTPUT\n\n  build-firmwares:\n    name: Firmware builder\n    needs: [list-manifests, merge-container]\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: read\n    container:\n      # Tag is the hash of the Dockerfile and uv.lock, built by this workflow\n      image: ${{ needs.merge-container.outputs.container_name }} # zizmor: ignore[unpinned-images]\n      options: --user root\n    strategy:\n      matrix:\n        manifest: ${{ fromJson(needs.list-manifests.outputs.matrix) }}\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n\n      - name: Build firmware\n        id: build-firmware\n        run: |\n          /opt/venv/bin/python3 -m tools.build_project \\\n            --manifest \"${MATRIX_MANIFEST}\" \\\n            --build-dir build \\\n            --output-dir outputs \\\n            --output gbl \\\n            --output hex \\\n            --output out\n\n          # Get the basename of the GBL in `outputs`\n          output_basename=$(basename -- $(basename -- $(ls -1 outputs/*.gbl | head -n 1)) .gbl)\n          echo \"output_basename=$output_basename\" >> $GITHUB_OUTPUT\n        env:\n          MATRIX_MANIFEST: ${{ matrix.manifest }}\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n        with:\n          name: firmware-build-${{ steps.build-firmware.outputs.output_basename }}\n          path: outputs/*\n          compression-level: 9\n          if-no-files-found: error\n\n  generate-manifest:\n    name: Generate manifest\n    needs: [merge-container, build-firmwares]\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: read\n    container:\n      # Tag is the hash of the Dockerfile and uv.lock, built by this workflow\n      image: ${{ needs.merge-container.outputs.container_name }} # zizmor: ignore[unpinned-images]\n      options: --user root\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n\n      - name: Download all workflow artifacts\n        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1\n        with:\n          path: artifacts\n          merge-multiple: true\n          pattern: firmware-build-*\n\n      - name: Generate manifest\n        run: |\n          /opt/venv/bin/python3 -m tools.create_manifest \\\n            --manifests manifests \\\n            --artifacts artifacts \\\n            > artifacts/manifest.json\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n        with:\n          name: manifest\n          path: artifacts/manifest.json\n          compression-level: 9\n          if-no-files-found: error\n\n  release-assets:\n    name: Upload release assets\n    needs: [generate-manifest]\n    if: github.event_name == 'release'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Download manifest\n        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1\n        with:\n          path: artifacts\n          merge-multiple: true\n          pattern: manifest\n\n      - name: Download all workflow artifacts\n        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1\n        with:\n          path: artifacts\n          merge-multiple: true\n          pattern: firmware-build-*\n\n      - name: Upload artifacts\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GITHUB_EVENT_RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}\n        run: |\n          set -euo pipefail\n          gh release upload \"${GITHUB_EVENT_RELEASE_TAG_NAME}\" \\\n            --repo \"${{ github.repository }}\" \\\n            --clobber \\\n            artifacts/*.gbl \\\n            artifacts/manifest.json\n\n  sync-releases-branch:\n    name: Sync releases branch\n    needs: [release-assets]\n    if: github.event_name == 'release'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      # Credentials are intentionally persisted: the last step pushes back to the\n      # `releases` branch. Nothing here is uploaded as an artifact.\n      - name: Checkout releases branch # zizmor: ignore[artipacked]\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          ref: releases\n          path: releases_branch\n\n      - name: Download release assets\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GITHUB_EVENT_RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}\n        run: |\n          set -euo pipefail\n          mkdir -p artifacts_release\n          sleep 10\n          gh release download \"${GITHUB_EVENT_RELEASE_TAG_NAME}\" \\\n            --repo \"${{ github.repository }}\" \\\n            --dir artifacts_release \\\n            --clobber\n\n      - name: Sync files for release tag\n        run: |\n          set -euo pipefail\n          tag=\"${GITHUB_EVENT_RELEASE_TAG_NAME}\"\n          target=\"releases_branch/${tag}\"\n          mkdir -p \"$target\"\n          find \"$target\" -mindepth 1 -maxdepth 1 -exec rm -rf {} +\n          cp -a artifacts_release/. \"$target/\"\n        env:\n          GITHUB_EVENT_RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}\n\n      - name: Commit and push changes\n        run: |\n          set -euo pipefail\n          cd releases_branch\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n          git add \"${GITHUB_EVENT_RELEASE_TAG_NAME}\"\n          git commit --allow-empty -m \"Sync release assets for ${GITHUB_EVENT_RELEASE_TAG_NAME}\"\n          git pull --rebase origin releases\n          git push origin HEAD:releases\n        env:\n          GITHUB_EVENT_RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}\n",
+            "byteSize": 15366
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

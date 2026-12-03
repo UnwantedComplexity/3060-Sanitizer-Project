@@ -1,0 +1,147 @@
+{
+  "repository": {
+    "id": "R_kgDOU3_UCw",
+    "nameWithOwner": "s0liton/RommPS",
+    "url": "https://github.com/s0liton/RommPS",
+    "stargazerCount": 118,
+    "pushedAt": "2026-11-12T02:18:03Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "ae5009667b5d32f31c16628b4b815ef8b3ef26b3",
+        "tree": {
+          "oid": "1cbcc808840621530be43d96125eb5bab68a26f6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2366db438b2d2f2277447c8f33e64772126c01e5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bdda7ca217543847cedb63cecc00c0439cefd84f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "8533f97217b09aa1e0f546b434efe6734f28525e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4a9d5bf8ec919af2cbf36939fe4064424bad4ccc"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "33090cfe04d6905e0bb71d61508d2b652309f720"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "d12ba209f4ba1fed01b11167fa7edb1685ca13e1"
+        },
+        {
+          "name": "platform",
+          "type": "tree",
+          "oid": "597f49e3b288f893debced8f4269dc92d6201eab"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "5483b5cc3dd5e4fc23fe6c0a5cf9883dd3b5e2f6"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "4151d7efd3ec28a5969d83b1e5395062ee4fc1e2"
+        },
+        {
+          "name": "third_party",
+          "type": "tree",
+          "oid": "c857bcca4a088aa44ae50e01b1e5476927adb362"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "a59f05b3106a3fc772ef42fe69656345906eb921"
+        },
+        {
+          "name": "ui",
+          "type": "tree",
+          "oid": "f0aa1a194beac5f47e8e954f4a9bc245ce2e7c07"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "app.yml",
+          "type": "blob",
+          "oid": "34842823ba2658f5a5ba58e8000311484b35773d",
+          "object": {
+            "text": "# Builds RommPS, the PS5 app, into PPSA76677.zip: the file ProsperoStore\n# installs. release.yml runs it between building the payloads and publishing,\n# so a PS5 release can't go out without it (1.3.0 did, back when it was built\n# by hand, and the store sat on 1.2.1 for a day).\n#\n# The PS5 stack is checked out at its pins (tools/ps5-stack.sh) and RADV, the\n# slow part, is built once per Mesa and SDK revision and cached. The zip ends\n# up as the artifact \"rommps\"; this workflow never touches a release.\nname: RommPS\n\non:\n  workflow_call:\n    inputs:\n      sha:\n        description: \"Commit to build\"\n        type: string\n        required: true\n      tag:\n        description: \"The release, e.g. v1.4.0\"\n        type: string\n        required: true\n      payloads:\n        description: \"Artifact holding that release's romm-sync.elf\"\n        type: string\n        required: true\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    timeout-minutes: 300\n    env:\n      GH_TOKEN: ${{ github.token }}\n      PS5_STACK: ${{ github.workspace }}/ps5-stack\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ inputs.sha }}\n          path: repo\n\n      # RommPS carries the payload and starts it: the release's own romm-sync.elf.\n      - uses: actions/download-artifact@v4\n        with:\n          name: ${{ inputs.payloads }}\n          path: payloads\n\n      - name: The payload\n        run: |\n          mkdir -p repo/build/ps5\n          cp payloads/romm-sync.elf repo/build/ps5/romm-sync.elf\n\n      - name: Check out the PS5 stack\n        id: stack\n        run: |\n          repo/tools/ps5-stack.sh \"$PS5_STACK\"\n          pin() { sed -n \"s/^$2=//p\" \"$PS5_STACK/PS5_Vulkan/tools/$1\"; }\n          echo \"radv=$(pin build-radv.sh mesa_revision)-$(pin setup-native-dependencies.sh sdk_revision)\" >> \"$GITHUB_OUTPUT\"\n\n      - uses: docker/setup-buildx-action@v3\n\n      # The image tools/ps5-app-build.sh runs everything in. The cache only\n      # saves time, so failing to write it must not fail the build.\n      - uses: docker/build-push-action@v6\n        with:\n          context: repo/platform/ps5/app/docker\n          tags: rommps-ps5app:1\n          load: true\n          cache-from: type=gha,scope=ps5app\n          cache-to: type=gha,mode=max,scope=ps5app,ignore-error=true\n\n      - uses: actions/cache@v4\n        with:\n          path: ps5-stack/PS5_Vulkan/.deps/native/radv-release\n          key: radv-release-${{ steps.stack.outputs.radv }}\n\n      # What ps5/tools/bootstrap.sh does, minus the console: PS5_Vulkan's SDK,\n      # its native tool and libc.prx (make builds those first, then a sample a\n      # title doesn't need), and RADV, which build-radv.sh skips when the\n      # cached archive is already at its pins.\n      - name: Build the PS5 stack\n        run: |\n          repo/tools/ps5-app-build.sh bash -c '\n            set -euo pipefail\n            cd /stack/PS5_Vulkan\n            bash tools/setup-native-dependencies.sh > /dev/null\n            make > build-make.log 2>&1 || true\n            [[ -x build/host/ps5-native-tool && -f runtime/libc.prx ]] || { tail -50 build-make.log; exit 1; }\n            time bash tools/build-radv.sh release'\n\n      - name: Title art\n        run: repo/tools/ps5-app-build.sh bash /repo/platform/ps5/app/tools/title-art.sh\n\n      - name: Build and package RommPS\n        run: repo/tools/package-app.sh \"${{ inputs.tag }}\"\n\n      - name: Logs\n        if: failure()\n        run: |\n          shopt -s globstar nullglob\n          for log in ps5-stack/PS5_Vulkan/build-make.log ps5-stack/PS5_Vulkan/.deps/work/**/*.log repo/platform/ps5/app/rommps/build/*.log; do\n            echo \"::group::$log\"; tail -80 \"$log\"; echo \"::endgroup::\"\n          done\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: rommps\n          path: repo/build/release/PPSA76677.zip\n          if-no-files-found: error\n",
+            "byteSize": 3892
+          }
+        },
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "cb4a50eb0943275dd229e8acb56a4a87ad7ec6f6",
+          "object": {
+            "text": "# Host build and end-to-end test against the mock RomM server.\nname: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n  host:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev zlib1g-dev\n      - run: make host tools\n      - run: make unit\n      - run: tests/e2e.sh\n      - run: tests/ps2_e2e.sh\n      - run: tests/autostart.sh\n",
+            "byteSize": 441
+          }
+        },
+        {
+          "name": "presets.yml",
+          "type": "blob",
+          "oid": "4c51f69afdc9e74db33e14bec407b452881474e1",
+          "object": {
+            "text": "# The presets side channel: a new emulator preset reaches every console\n# without waiting for a release. RomM Sync looks for presets-<console>.json\n# and its .sig on this repository's \"presets\" branch (src/presets.c), checks\n# the signature against the release keys, and takes a file whose version is\n# newer than what it has built in.\n#\n# A change to platform/<console>/emulators.json on main lands there, signed\n# with the release key. Only a version newer than the published one goes\n# out: bump \"version\" in the file, or nothing happens (on purpose).\nname: Presets\n\non:\n  push:\n    branches: [main]\n    paths:\n      - platform/ps5/emulators.json\n      - platform/ps4/emulators.json\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency: presets\n\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build the signing tool\n        run: make tools\n\n      - name: Sign and publish what's newer\n        env:\n          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}\n        run: |\n          set -euo pipefail\n          if [ -z \"$RELEASE_SIGNING_KEY\" ]; then\n            echo \"::error::RELEASE_SIGNING_KEY secret is not set; consoles only take signed presets.\"\n            exit 1\n          fi\n          if git ls-remote --exit-code --heads origin presets >/dev/null; then\n            git fetch -q origin presets:presets\n            git worktree add -q published presets\n          else\n            git worktree add -q --orphan -b presets published\n          fi\n          sign=\"\"\n          for console in ps5 ps4; do\n            src=\"platform/$console/emulators.json\"\n            jq -e --arg c \"$console\" '.console == $c and .format >= 1 and (.emulators | type) == \"array\"' \"$src\" >/dev/null \\\n              || { echo \"::error::$src isn't a $console presets file\"; exit 1; }\n            new=$(jq -r .version \"$src\")\n            old=$(jq -r .version \"published/presets-$console.json\" 2>/dev/null || echo 0)\n            if [ \"$new\" = \"$old\" ] || [ \"$(printf '%s\\n%s\\n' \"$old\" \"$new\" | sort -V | tail -1)\" != \"$new\" ]; then\n              echo \"$console: $new isn't newer than the published $old, left as it is\"\n              continue\n            fi\n            cp \"$src\" \"published/presets-$console.json\"\n            build/host/release-sign sign \"published/presets-$console.json\" > \"published/presets-$console.sig\"\n            build/host/release-sign check \"published/presets-$console.json\" \"published/presets-$console.sig\"\n            sign=\"$sign $console $new\"\n          done\n          if [ -z \"$sign\" ]; then\n            echo \"Nothing newer to publish.\"\n            exit 0\n          fi\n          cd published\n          git add -A\n          git -c user.name=\"github-actions[bot]\" -c user.email=\"41898282+github-actions[bot]@users.noreply.github.com\" \\\n            commit -q -m \"Presets:$sign\"\n          git push -q origin presets\n          echo \"Published:$sign\"\n",
+            "byteSize": 2930
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "905a3b45012051c4a85cd2890559c4bd033371b8",
+          "object": {
+            "text": "# Builds the PS5 and PS4 payloads and RommPS (PPSA76677.zip, the file\n# ProsperoStore installs), then publishes them as one GitHub release. Nothing is\n# published unless all of it built: 1.3.0 went out without the zip, back when\n# RommPS was built by hand, and the store sat on 1.2.1 for a day.\n#\n# Triggered either by:\n#\n#   - merging a PR into main from a branch named with a version, e.g.\n#     release/v1.0.2 or v1.0.2-some-fix (the tag is created on the merge commit)\n#   - pushing a version tag manually: git tag v1.0.0 && git push origin v1.0.0\n#\n# Run by hand (Actions > Release > Run workflow, or\n# gh workflow run release.yml -f tag=v1.3.0 -f ref=release/v1.3.0), it instead\n# rebuilds only the PS4 payload from ref and swaps it into the existing tag's\n# release: a PS4 fix that doesn't make the PS5 download anything. Those already\n# on that version reinstall it by hand; the in-app update only offers newer ones.\n# The PS5's files, PPSA76677.zip included, stay exactly as they are.\nname: Release\n\non:\n  push:\n    tags: [\"v*.*.*\"]\n  pull_request:\n    types: [closed]\n    branches: [main]\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"Existing release whose PS4 payload is replaced (v1.3.0)\"\n        required: true\n      ref:\n        description: \"Branch or commit the PS4 payload is built from\"\n        required: true\n\npermissions:\n  contents: write\n\njobs:\n  payloads:\n    if: >-\n      github.event_name == 'push' ||\n      (github.event.pull_request.merged &&\n       contains(github.event.pull_request.head.ref, 'v') &&\n       !startsWith(github.event.pull_request.head.ref, 'rommdeck'))\n    runs-on: ubuntu-latest\n    outputs:\n      tag: ${{ steps.version.outputs.tag }}\n      sha: ${{ steps.version.outputs.sha }}\n    steps:\n      - name: Resolve version\n        id: version\n        env:\n          GH_TOKEN: ${{ github.token }}\n          HEAD_REF: ${{ github.event.pull_request.head.ref }}\n        run: |\n          if [ \"$GITHUB_EVENT_NAME\" = push ]; then\n            tag=\"$GITHUB_REF_NAME\"\n            sha=\"$GITHUB_SHA\"\n          else\n            tag=$(grep -oE 'v[0-9]+\\.[0-9]+\\.[0-9]+' <<< \"$HEAD_REF\" | head -n1 || true)\n            sha=\"${{ github.event.pull_request.merge_commit_sha }}\"\n          fi\n          if [ -z \"$tag\" ]; then\n            echo \"Branch '$HEAD_REF' has no vX.Y.Z version; skipping release.\"\n            exit 0\n          fi\n          # A release branch merged again after its release went out (a fix\n          # shipped with the manual PS4 run below, say).\n          if gh release view \"$tag\" --repo \"$GITHUB_REPOSITORY\" >/dev/null 2>&1; then\n            echo \"Release $tag already exists; skipping.\"\n            exit 0\n          fi\n          echo \"tag=$tag\" >> \"$GITHUB_OUTPUT\"\n          echo \"sha=$sha\" >> \"$GITHUB_OUTPUT\"\n\n      - uses: actions/checkout@v4\n        if: steps.version.outputs.tag\n        with:\n          ref: ${{ steps.version.outputs.sha }}\n\n      # The catalog offers RommPS as an update only if its contentVersion goes\n      # up, so the tag has to match it: v1.1.0 is 01.001.000. And RommPS starts\n      # the payload it carries, so it must ask for this one. Both are checked\n      # again when it's built (tools/package-app.sh); here they fail in a\n      # minute rather than after the long build.\n      - name: Check versions and release notes\n        if: steps.version.outputs.tag\n        env:\n          TAG: ${{ steps.version.outputs.tag }}\n        # The notes are written by hand, in docs/releases/<tag>.md: the homebrew\n        # catalog shows them as RommPS's release notes, and drops GitHub's\n        # generated list.\n        run: |\n          IFS=. read -r major minor patch <<< \"${TAG#v}\"\n          want=$(printf \"%02d.%03d.%03d\" \"$major\" \"$minor\" \"$patch\")\n          have=$(jq -r .contentVersion platform/ps5/app/rommps/ps5/sce_sys/param.json)\n          if [ \"$have\" != \"$want\" ]; then\n            echo \"::error::RommPS's contentVersion is $have, $TAG needs $want (platform/ps5/app/rommps/ps5/sce_sys/param.json)\"\n            exit 1\n          fi\n          if ! grep -q \"kMinPayload = \\\"${TAG#v}\\\"\" platform/ps5/app/rommps/examples/rommps/kit/rommps_app.hpp; then\n            echo \"::error::kMinPayload in rommps_app.hpp isn't ${TAG#v}\"\n            exit 1\n          fi\n          if [ ! -s \"docs/releases/$TAG.md\" ]; then\n            echo \"::error::docs/releases/$TAG.md is missing; write the release notes before tagging\"\n            exit 1\n          fi\n\n      - uses: docker/setup-buildx-action@v3\n        if: steps.version.outputs.tag\n\n      # Same images tools/ps5-build.sh and tools/ps4-build.sh use, cached between\n      # runs. The cache only saves time, so failing to write it must not fail the release.\n      - uses: docker/build-push-action@v6\n        if: steps.version.outputs.tag\n        with:\n          context: platform/ps5/docker\n          tags: romm-sync-ps5sdk:v0.43\n          load: true\n          cache-from: type=gha,scope=ps5\n          cache-to: type=gha,mode=max,scope=ps5,ignore-error=true\n\n      - uses: docker/build-push-action@v6\n        if: steps.version.outputs.tag\n        with:\n          context: platform/ps4/docker\n          tags: romm-sync-ps4sdk:v0.9-crt1352-oo0.5.4\n          load: true\n          cache-from: type=gha,scope=ps4\n          cache-to: type=gha,mode=max,scope=ps4,ignore-error=true\n\n      - name: Build payloads\n        if: steps.version.outputs.tag\n        env:\n          TAG: ${{ steps.version.outputs.tag }}\n        run: |\n          tools/ps5-build.sh VERSION=\"${TAG#v}\"\n          tools/ps4-build.sh ps4-pkg VERSION=\"${TAG#v}\"\n\n      # A manifest and signature per console let the payload verify in-app\n      # updates (src/update.c): manifest.json/.sig for romm-sync.elf (PS5),\n      # manifest-ps4.json/.sig for romm-sync-ps4.elf. The secret is the\n      # 64-hex-character key from tools/release-sign.c; \"check\" fails unless\n      # the payload trusts that key.\n      - name: Package and sign\n        if: steps.version.outputs.tag\n        env:\n          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}\n          TAG: ${{ steps.version.outputs.tag }}\n        run: |\n          if [ -z \"$RELEASE_SIGNING_KEY\" ]; then\n            echo \"::error::RELEASE_SIGNING_KEY secret is not set; in-app updates need a signed release.\"\n            exit 1\n          fi\n          make tools\n          mkdir dist\n          cp build/ps5/romm-sync.elf build/ps4/romm-sync-ps4.elf build/ps4/romm-sync-ps4.pkg dist/\n          sign() {\n            build/host/release-sign manifest \"$TAG\" \"dist/$1\" > \"dist/$2.json\"\n            build/host/release-sign sign \"dist/$2.json\" > \"dist/$2.sig\"\n            build/host/release-sign check \"dist/$2.json\" \"dist/$2.sig\"\n          }\n          sign romm-sync.elf manifest\n          sign romm-sync-ps4.elf manifest-ps4\n\n      - uses: actions/upload-artifact@v4\n        if: steps.version.outputs.tag\n        with:\n          name: payloads\n          path: dist/\n          if-no-files-found: error\n\n  app:\n    needs: payloads\n    if: needs.payloads.outputs.tag\n    uses: ./.github/workflows/app.yml\n    with:\n      sha: ${{ needs.payloads.outputs.sha }}\n      tag: ${{ needs.payloads.outputs.tag }}\n      payloads: payloads\n\n  # Only once the payloads and RommPS have both built. gh uploads every file\n  # before the release is published, so nobody sees half of one. It creates\n  # the tag on the target commit too; a tag pushed by GITHUB_TOKEN does not\n  # re-trigger this workflow, so there's no double release.\n  publish:\n    needs: [payloads, app]\n    runs-on: ubuntu-latest\n    env:\n      GH_TOKEN: ${{ github.token }}\n      TAG: ${{ needs.payloads.outputs.tag }}\n      SHA: ${{ needs.payloads.outputs.sha }}\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ needs.payloads.outputs.sha }}\n\n      # Only what's published: the Docker builds upload records of their own,\n      # and one failing to come down shouldn't hold the release back.\n      - uses: actions/download-artifact@v4\n        with:\n          name: payloads\n          path: dist\n      - uses: actions/download-artifact@v4\n        with:\n          name: rommps\n          path: dist\n\n      - name: Publish release\n        run: |\n          for file in romm-sync.elf manifest.json manifest.sig romm-sync-ps4.elf romm-sync-ps4.pkg \\\n                      manifest-ps4.json manifest-ps4.sig PPSA76677.zip; do\n            [ -s \"dist/$file\" ] || { echo \"::error::dist/$file is missing\"; exit 1; }\n          done\n          (cd dist && sha256sum * > SHA256SUMS)\n          gh release create \"$TAG\" dist/* \\\n            --target \"$SHA\" --title \"$TAG\" --notes-file \"docs/releases/$TAG.md\"\n\n  replace-ps4:\n    if: github.event_name == 'workflow_dispatch'\n    runs-on: ubuntu-latest\n    env:\n      GH_TOKEN: ${{ github.token }}\n      GH_REPO: ${{ github.repository }}\n      TAG: ${{ inputs.tag }}\n    steps:\n      - name: Check the release\n        run: |\n          if ! [[ \"$TAG\" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then\n            echo \"::error::'$TAG' isn't a vX.Y.Z tag\"\n            exit 1\n          fi\n          gh release view \"$TAG\" >/dev/null || { echo \"::error::no release $TAG to update\"; exit 1; }\n\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ inputs.ref }}\n\n      - uses: docker/setup-buildx-action@v3\n\n      - uses: docker/build-push-action@v6\n        with:\n          context: platform/ps4/docker\n          tags: romm-sync-ps4sdk:v0.9-crt1352-oo0.5.4\n          load: true\n          cache-from: type=gha,scope=ps4\n          cache-to: type=gha,mode=max,scope=ps4,ignore-error=true\n\n      - name: Build the PS4 payload\n        run: tools/ps4-build.sh ps4-pkg VERSION=\"${TAG#v}\"\n\n      - name: Sign\n        env:\n          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}\n        run: |\n          if [ -z \"$RELEASE_SIGNING_KEY\" ]; then\n            echo \"::error::RELEASE_SIGNING_KEY secret is not set; in-app updates need a signed release.\"\n            exit 1\n          fi\n          make tools\n          mkdir dist\n          cp build/ps4/romm-sync-ps4.elf build/ps4/romm-sync-ps4.pkg dist/\n          build/host/release-sign manifest \"$TAG\" dist/romm-sync-ps4.elf > dist/manifest-ps4.json\n          build/host/release-sign sign dist/manifest-ps4.json > dist/manifest-ps4.sig\n          build/host/release-sign check dist/manifest-ps4.json dist/manifest-ps4.sig\n\n      # The PS5's files and their checksums stay as they are.\n      - name: Replace the PS4 files\n        run: |\n          cd dist\n          ps4=\"romm-sync-ps4.elf romm-sync-ps4.pkg manifest-ps4.json manifest-ps4.sig\"\n          gh release download \"$TAG\" --pattern SHA256SUMS --output old-sums\n          grep -vE '  (romm-sync-ps4\\.(elf|pkg)|manifest-ps4\\.(json|sig))$' old-sums > SHA256SUMS || true\n          sha256sum $ps4 >> SHA256SUMS\n          gh release upload \"$TAG\" $ps4 SHA256SUMS --clobber\n",
+            "byteSize": 10830
+          }
+        },
+        {
+          "name": "store.yml",
+          "type": "blob",
+          "oid": "d8f653d34aba177f89d4c6f4838d5b3c5d6f2881",
+          "object": {
+            "text": "# Makes sure the latest release actually reaches ProsperoStore. release.yml\n# doesn't publish a PS5 release without PPSA76677.zip any more (1.3.0 went out\n# without one and the store sat on 1.2.1 for a day); this is the backstop for\n# a release published some other way, and for the store side.\n#\n# Every hour it looks at the latest release:\n#\n#   - no zip at all (published by hand, say)\n#   - the store still lists an older version 12 hours on (the catalog's own\n#     bot proposes new releases three times a day)\n#\n# A problem opens an issue (one per release) and fails the run; once it's\n# fixed, the issue is closed. PS4-only re-releases (release.yml's replace-ps4)\n# never touch the zip, so they never come up here.\nname: Store\n\non:\n  schedule:\n    - cron: \"17 * * * *\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  issues: write\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    env:\n      GH_TOKEN: ${{ github.token }}\n      GH_REPO: ${{ github.repository }}\n      ZIP: PPSA76677.zip\n      TITLE_ID: PPSA76677\n      STORE_API: https://prosperostore.net/api/v1/versions.json\n    steps:\n      - name: Check the latest release\n        run: |\n          minutes_since() { echo $(( ($(date +%s) - $(date -d \"$1\" +%s)) / 60 )); }\n          failed=0\n\n          # report <tag> <problem, or empty when there's none>\n          report() {\n            local title=\"$1 isn't on ProsperoStore\" open\n            open=$(gh issue list --state open --search \"in:title \\\"$title\\\"\" --json number,title |\n                   jq -r --arg t \"$title\" '.[] | select(.title == $t) | .number')\n            if [[ -z \"$2\" ]]; then\n              for n in $open; do gh issue close \"$n\" --comment \"Fixed.\"; done\n              echo \"$1: fine\"\n              return\n            fi\n            [[ -n \"$open\" ]] || gh issue create --title \"$title\" --body \"$2\"\n            echo \"::error::$2\"\n            failed=1\n          }\n\n          release=$(gh api \"repos/$GH_REPO/releases/latest\")\n          tag=$(jq -r .tag_name <<< \"$release\")\n          problem=\n          if ! jq -e --arg zip \"$ZIP\" 'any(.assets[]; .name == $zip)' <<< \"$release\" >/dev/null; then\n            problem=\"$tag is published without $ZIP, so the store has nothing to pick up. Run \\`tools/release-app.sh $tag --upload\\` from a checkout of $tag.\"\n          # The store's API being down isn't our problem; the next run asks again.\n          elif listed=$(curl -fsS --retry 3 \"$STORE_API\" | jq -r --arg id \"$TITLE_ID\" '.apps[$id].version // empty'); then\n            if [[ \"$listed\" != \"${tag#v}\" ]] && (( $(minutes_since \"$(jq -r .published_at <<< \"$release\")\") >= 720 )); then\n              problem=\"$ZIP is attached to $tag, but the store still lists ${listed:-nothing}. Open the catalog update by hand (docs/release-checklist.md).\"\n            fi\n          else\n            echo \"::warning::couldn't read $STORE_API\"\n            exit \"$failed\" # no verdict, so its issue stays as it is\n          fi\n          report \"$tag\" \"$problem\"\n\n          exit \"$failed\"\n",
+            "byteSize": 3003
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

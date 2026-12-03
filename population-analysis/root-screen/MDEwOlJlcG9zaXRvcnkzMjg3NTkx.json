@@ -1,0 +1,128 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMjg3NTkx",
+    "nameWithOwner": "lpereira/lwan",
+    "url": "https://github.com/lpereira/lwan",
+    "stargazerCount": 6043,
+    "pushedAt": "2026-11-06T15:36:35Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b70ebde92cb38eac5b1961d8c7259d964648fdbe",
+        "tree": {
+          "oid": "c8483ef63280a67fe2245529d9b0750dfe5b3aad"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "5a81a64b7ce2577fb5642eab092743a016c9aa1d"
+        },
+        {
+          "name": ".forgejo",
+          "type": "tree",
+          "oid": "7540c2fe0ab23f0aaf8ee7f2a37de02bf6a7a432"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a7148bfd0bd477fde4a946749be2c7b741d65445"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f04271b1727db5fb1f58d8a86f4234c302b3d235"
+        },
+        {
+          "name": ".mailmap",
+          "type": "blob",
+          "oid": "ec27b915dcf07e947d43f36fea1075b56f54bbbd"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "f60a93310cb4a1a374c4a7981d562a585a756161"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "Containerfile",
+          "type": "blob",
+          "oid": "c5092d4b4d3f701f3eb56f01e2f664e52c5ba40d"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "5240dc01ed676eb5edde8297339a53892a6c2012"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d72c8cd86eede326f0b7a189796c8ad06cbfa09e"
+        },
+        {
+          "name": "fuzz",
+          "type": "tree",
+          "oid": "92cdf9141f3e7443a1cf87cdddeede2656fd214d"
+        },
+        {
+          "name": "lwan.conf",
+          "type": "blob",
+          "oid": "85a4e3236ad339f926957f6a3b36709f6df5f57d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a471b0450919885ba71269bd0551b0cf7b65cfa4"
+        },
+        {
+          "name": "wwwroot",
+          "type": "tree",
+          "oid": "77ebdf807d9a92b149835ba57e381485a223b65f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cifuzz.yml",
+          "type": "blob",
+          "oid": "4a9bf1a3bb9edd9d0f477ca9908989cbef60f851",
+          "object": {
+            "text": "name: CIFuzz\non: [pull_request]\njobs:\n  Fuzzing:\n    runs-on: ubuntu-latest\n    steps:\n    - name: Build Fuzzers\n      id: build\n      uses: google/oss-fuzz/infra/cifuzz/actions/build_fuzzers@master\n      with:\n        oss-fuzz-project-name: 'lwan'\n        dry-run: false\n        language: c++\n    - name: Run Fuzzers\n      uses: google/oss-fuzz/infra/cifuzz/actions/run_fuzzers@master\n      with:\n        oss-fuzz-project-name: 'lwan'\n        fuzz-seconds: 300\n        dry-run: false\n        language: c++\n    - name: Upload Crash\n      uses: actions/upload-artifact@v3\n      if: failure() && steps.build.outcome == 'success'\n      with:\n        name: artifacts\n        path: ./out/artifacts\n",
+            "byteSize": 693
+          }
+        },
+        {
+          "name": "container-images.yml",
+          "type": "blob",
+          "oid": "47ff1130683eaf4e742fef294869b3c89933b114",
+          "object": {
+            "text": "name: Build and publish lwan container images\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n\nenv:\n  REGISTRY: ghcr.io\n  IMAGE_NAME: ${{ github.repository }}\n\njobs:\n  build-and-push-image:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: write\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v2\n\n      - name: Build image\n        id: build-image\n        uses: redhat-actions/buildah-build@v2\n        with:\n          image: ${{ env.IMAGE_NAME }}\n          tags: latest ${{ github.event.release.tag_name }}\n          dockerfiles: |\n            ./Containerfile\n      \n      - name: Push to ghcr.io\n        id: push-to-ghcr\n        uses: redhat-actions/push-to-registry@v2\n        with:\n          registry: ${{ env.REGISTRY }}\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n          image: ${{ steps.build-image.outputs.image }}\n          tags: ${{ steps.build-image.outputs.tags }}\n",
+            "byteSize": 995
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\nproject(lwan C)\nset(PROJECT_DESCRIPTION \"Scalable, high performance, experimental web server\")\nmessage(STATUS \"Running CMake for ${PROJECT_NAME} (${PROJECT_DESCRIPTION})\")\n\nset(CMAKE_MODULE_PATH \"${CMAKE_SOURCE_DIR}/src/cmake\")\n\ninclude_directories(${CMAKE_BINARY_DIR})\n\ninclude(CheckCCompilerFlag)\ninclude(CheckCSourceCompiles)\ninclude(CheckFunctionExists)\ninclude(CheckSymbolExists)\ninclude(CheckIncludeFile)\ninclude(CheckIncludeFiles)\ninclude(EnableCFlag)\ninclude(FindPkgConfig)\ninclude(TrySanitizer)\ninclude(GNUInstallDirs)\ninclude(GitVersionDetect)\n\n\nmessage(STATUS \"Lwan version ${GITVERSIONDETECT_VERSION}\")\nset(LWAN_VERSION ${GITVERSIONDETECT_VERSION})\n\nif (NOT CMAKE_BUILD_TYPE)\n\tmessage(STATUS \"No build type selected, defaulting to Debug\")\n\tset(CMAKE_BUILD_TYPE \"Debug\")\nendif ()\n\nif (${CMAKE_BUILD_TYPE} MATCHES \"Coverage\")\n\tset(LWAN_COVERAGE 1)\n\tset(CMAKE_BUILD_TYPE \"Debug\")\nendif ()\n\n#\n# Find libraries\n#\nfind_package(Threads REQUIRED)\nset(ADDITIONAL_LIBRARIES ${CMAKE_THREAD_LIBS_INIT})\n\npkg_check_modules(LIBDEFLATE libdeflate)\nif (LIBDEFLATE_FOUND)\n\tmessage(STATUS \"Using libdeflate for deflate compression\")\n\tlist(APPEND ADDITIONAL_LIBRARIES \"${LIBDEFLATE_LDFLAGS}\")\n\tinclude_directories(${LIBDEFLATE_INCLUDE_DIRS})\n\tset(LWAN_HAVE_LIBDEFLATE 1)\nelse ()\n\tpkg_check_modules(ZLIBNG zlib-ng)\n\tif (ZLIBNG_FOUND)\n\t    message(STATUS \"Using zlib-ng for deflate compression\")\n\t    list(APPEND ADDITIONAL_LIBRARIES \"${ZLIBNG_LDFLAGS}\")\n\t    include_directories(${ZLIBNG_INCLUDE_DIRS})\n\t    set(LWAN_HAVE_ZLIB_NG 1)\n\telse ()\n\t    find_package(ZLIB REQUIRED)\n\t    message(STATUS \"Using zlib for deflate compression\")\n\t    list(APPEND ADDITIONAL_LIBRARIES \"${ZLIB_LIBRARIES}\")\n\t    if (NOT ZLIB_INCLUDES STREQUAL \"\")\n\t\tinclude_directories(${ZLIB_INCLUDES})\n\t    endif ()\n\tendif()\nendif()\n\nforeach (pc_file lua lua55 lua5.5 lua-5.5 lua54 lua-5.4)\n\tpkg_check_modules(LUA ${pc_file}>=5.4.0 ${pc_file}<=5.5.999)\n\tif (LUA_FOUND)\n\t\tlist(APPEND ADDITIONAL_LIBRARIES \"${LUA_LDFLAGS}\")\n\t\tinclude_directories(${LUA_INCLUDE_DIRS})\n\t\tbreak()\n\tendif()\nendforeach ()\nif (NOT LUA_FOUND)\n\tmessage(STATUS \"Disabling Lua support\")\nelse ()\n\tmessage(STATUS \"Building with Lua support using ${LUA_LIBRARIES}\")\n\tset(LWAN_HAVE_LUA 1)\nendif ()\n\noption(ENABLE_BROTLI \"Enable support for brotli\" \"ON\")\nif (ENABLE_BROTLI)\n\tpkg_check_modules(BROTLI libbrotlienc libbrotlidec libbrotlicommon)\nendif ()\nif (BROTLI_FOUND)\n\tlist(APPEND ADDITIONAL_LIBRARIES \"${BROTLI_LDFLAGS}\")\n\tif (NOT BROTLI_INCLUDE_DIRS STREQUAL \"\")\n\t\tinclude_directories(${BROTLI_INCLUDE_DIRS})\n\tendif ()\n\tset(LWAN_HAVE_BROTLI 1)\nendif ()\n\noption(ENABLE_ZSTD \"Enable support for zstd\" \"ON\")\nif (ENABLE_ZSTD)\n\tpkg_check_modules(ZSTD libzstd)\nendif ()\nif (ZSTD_FOUND)\n\tlist(APPEND ADDITIONAL_LIBRARIES \"${ZSTD_LDFLAGS}\")\n\tif (NOT ZSTD_INCLUDE_DIRS STREQUAL \"\")\n\t\tinclude_directories(${ZSTD_INCLUDE_DIRS})\n\tendif ()\n\tset(LWAN_HAVE_ZSTD 1)\nendif ()\n\noption(ENABLE_TLS \"Enable support for TLS (Linux-only)\" \"OFF\")\nif (ENABLE_TLS)\n\tcheck_include_file(linux/tls.h LWAN_HAVE_LINUX_TLS_H)\n\tif (LWAN_HAVE_LINUX_TLS_H)\n\t\t# TLS support requires Linux, as Lwan uses the kTLS flavor\n\t\t# only supported there.\n\t\t# TODO: Try using BearSSL instead of mbedTLS and only link\n\t\t# against things that are absolutely necessary to perform\n\t\t# a TLS 1.2 handshake to inform the kernel about the keys.\n\t\tfind_library(MBEDTLS NAMES mbedtls)\n\t\tif (NOT ${MBEDTLS} STREQUAL \"MBEDTLS-NOTFOUND\")\n\t\t\tfind_library(MBEDTLS_CRYPTO NAMES mbedcrypto REQUIRED)\n\t\t\tfind_library(MBEDTLS_X509 NAMES mbedx509 REQUIRED)\n\n\t\t\tmessage(STATUS \"Building with Linux kTLS + mbedTLS at ${MBEDTLS}\")\n\t\t\tset(LWAN_HAVE_MBEDTLS 1)\n\t\t\tlist(APPEND ADDITIONAL_LIBRARIES ${MBEDTLS} ${MBEDTLS_CRYPTO} ${MBEDTLS_X509})\n\t\telse ()\n\t\t\tmessage(STATUS \"mbedTLS not found: not building with TLS support\")\n\t\tendif ()\n\telse ()\n\t\tmessage(STATUS \"<linux/tls.h> not found: not building with TLS support\")\n\tendif ()\nendif ()\n\noption(USE_ALTERNATIVE_MALLOC \"Use alternative malloc implementations\" \"OFF\")\nif (USE_ALTERNATIVE_MALLOC)\n\tunset(ALTMALLOC_LIBS CACHE)\n\tunset(ALTMALLOC_LIBRARY CACHE)\n\n\tif (${USE_ALTERNATIVE_MALLOC} STREQUAL \"mimalloc\")\n\t\tset(ALTMALLOC_LIBS mimalloc)\n\telseif (${USE_ALTERNATIVE_MALLOC} STREQUAL \"tcmalloc\")\n\t\tset(ALTMALLOC_LIBS tcmalloc_minimal tcmalloc)\n\telseif (${USE_ALTERNATIVE_MALLOC} STREQUAL \"jemalloc\")\n\t\tset(ALTMALLOC_LIBS jemalloc)\n\telse ()\n\t\tset(ALTMALLOC_LIBS \"mimalloc tcmalloc_minimal tcmalloc jemalloc\")\n\tendif()\n\n\tfind_library(ALTMALLOC_LIBRARY NAMES ${ALTMALLOC_LIBS})\n\tif (ALTMALLOC_LIBRARY)\n\t\tmessage(STATUS \"Using alternative malloc (${USE_ALTERNATIVE_MALLOC}): ${ALTMALLOC_LIBRARY}\")\n\t\tlist(PREPEND ADDITIONAL_LIBRARIES ${ALTMALLOC_LIBRARY})\n\tendif ()\nendif ()\n\n###\n# syslog\noption(USE_SYSLOG \"Enable syslog\" \"OFF\")\nif (${USE_SYSLOG} STREQUAL \"ON\" AND LWAN_HAVE_SYSLOG_FUNC)\n    set(LWAN_HAVE_SYSLOG 1)\nendif ()\nif (LWAN_HAVE_SYSLOG)\n    message(STATUS \"Using syslog/rsyslog for logging.\")\nendif ()\n\n#\n# Look for C library functions\n#\n\nset(CMAKE_EXTRA_INCLUDE_FILES\n\tfcntl.h\n\tstdlib.h\n\tsys/socket.h\n\tsys/types.h\n\tstring.h\n\ttime.h\n\tunistd.h\n\tdlfcn.h\n\tsyslog.h\n)\ncheck_include_file(linux/capability.h LWAN_HAVE_LINUX_CAPABILITY)\ncheck_include_file(sys/auxv.h LWAN_HAVE_SYS_AUXV)\ncheck_include_file(sys/epoll.h LWAN_HAVE_EPOLL)\ncheck_include_files(\"sys/time.h;sys/types.h;sys/event.h\" LWAN_HAVE_SYS_EVENT)\nif (LWAN_HAVE_SYS_EVENT)\n\tset(CMAKE_EXTRA_INCLUDE_FILES\n\t\t${CMAKE_EXTRA_INCLUDE_FILES}\n\t\tsys/event.h sys/types.h sys/time.h\n\t)\n\tcheck_function_exists(kqueue LWAN_HAVE_KQUEUE)\n\tcheck_function_exists(kqueue1 LWAN_HAVE_KQUEUE1)\nendif ()\ncheck_include_file(alloca.h LWAN_HAVE_ALLOCA_H)\nif (LWAN_HAVE_SYS_AUXV)\n\tset(CMAKE_EXTRA_INCLUDE_FILES\n\t\t${CMAKE_EXTRA_INCLUDE_FILES}\n\t\tsys/auxv.h\n\t)\n\tcheck_function_exists(getauxval LWAN_HAVE_GETAUXVAL)\nendif ()\n\nset(CMAKE_REQUIRED_LIBRARIES ${CMAKE_THREAD_LIBS_INIT})\n\ncheck_function_exists(get_current_dir_name LWAN_HAVE_GET_CURRENT_DIR_NAME)\ncheck_symbol_exists(reallocarray stdlib.h LWAN_HAVE_REALLOCARRAY)\ncheck_symbol_exists(eventfd sys/eventfd.h LWAN_HAVE_EVENTFD)\ncheck_symbol_exists(mincore sys/mman.h LWAN_HAVE_MINCORE)\ncheck_function_exists(mempcpy LWAN_HAVE_MEMPCPY)\ncheck_function_exists(memrchr LWAN_HAVE_MEMRCHR)\ncheck_function_exists(pipe2 LWAN_HAVE_PIPE2)\ncheck_function_exists(accept4 LWAN_HAVE_ACCEPT4)\ncheck_function_exists(readahead LWAN_HAVE_READAHEAD)\ncheck_function_exists(mkostemp LWAN_HAVE_MKOSTEMP)\ncheck_function_exists(clock_gettime LWAN_HAVE_CLOCK_GETTIME)\ncheck_function_exists(pthread_barrier_init LWAN_HAVE_PTHREADBARRIER)\ncheck_function_exists(pthread_set_name_np LWAN_HAVE_PTHREAD_SET_NAME_NP)\ncheck_function_exists(posix_fadvise LWAN_HAVE_POSIX_FADVISE)\ncheck_function_exists(getentropy LWAN_HAVE_GETENTROPY)\ncheck_function_exists(fwrite_unlocked LWAN_HAVE_FWRITE_UNLOCKED)\ncheck_function_exists(gettid LWAN_HAVE_GETTID)\ncheck_function_exists(secure_getenv LWAN_HAVE_SECURE_GETENV)\ncheck_function_exists(statfs LWAN_HAVE_STATFS)\ncheck_function_exists(syslog LWAN_HAVE_SYSLOG_FUNC)\ncheck_function_exists(stpcpy LWAN_HAVE_STPCPY)\n\n# This is available on -ldl in glibc, but some systems (such as OpenBSD)\n# will bundle these in the C library.  This isn't required for glibc anyway,\n# as there's getauxval(), with a fallback to reading the link\n# /proc/self/exe.\ncheck_function_exists(dladdr LWAN_HAVE_DLADDR)\n\nif (NOT LWAN_HAVE_CLOCK_GETTIME AND ${CMAKE_SYSTEM_NAME} MATCHES \"Linux\")\n\tlist(APPEND ADDITIONAL_LIBRARIES rt)\nendif ()\n\n\n#\n# Ensure compiler is compatible with GNU11 standard\n#\ncheck_c_compiler_flag(-std=gnu11 LWAN_HAVE_STD_GNU11)\nif (NOT LWAN_HAVE_STD_GNU11)\n\tmessage(FATAL_ERROR \"Compiler does not support -std=gnu11. Consider using a newer compiler\")\nendif()\n\n\n#\n# Check for GCC builtin functions\n#\ncheck_c_source_compiles(\"__attribute__((access(read_only, 1))) int main(char *p) { return 0; }\" LWAN_HAVE_ACCESS_ATTRIBUTE)\ncheck_c_source_compiles(\"int main(void) { __builtin_cpu_init(); }\" LWAN_HAVE_BUILTIN_CPU_INIT)\ncheck_c_source_compiles(\"int main(void) { __builtin_expect_with_probability(0, 0, 0); }\" LWAN_HAVE_BUILTIN_EXPECT_PROBABILITY)\ncheck_c_source_compiles(\"int main(void) { __builtin_fpclassify(0, 0, 0, 0, 0, 0.0f); }\" LWAN_HAVE_BUILTIN_FPCLASSIFY)\ncheck_c_source_compiles(\"int main(void) { unsigned long long p; (void)__builtin_mul_overflow(0, 0, &p); }\" LWAN_HAVE_BUILTIN_MUL_OVERFLOW)\ncheck_c_source_compiles(\"int main(void) { unsigned long long p; (void)__builtin_add_overflow(0, 0, &p); }\" LWAN_HAVE_BUILTIN_ADD_OVERFLOW)\ncheck_c_source_compiles(\"int main(void) { _Static_assert(1, \\\"\\\"); }\" LWAN_HAVE_STATIC_ASSERT)\ncheck_c_source_compiles(\"#include <linux/filter.h>\n#include <sys/socket.h>\n#include <stddef.h>\nint main(void) {\n\tsetsockopt(0, SOL_SOCKET, SO_ATTACH_REUSEPORT_CBPF, NULL, 0);\n}\" LWAN_HAVE_SO_ATTACH_REUSEPORT_CBPF)\ncheck_c_source_compiles(\"#include <sys/socket.h>\n#include <stddef.h>\nint main(void) {\n\tsetsockopt(0, SOL_SOCKET, SO_INCOMING_CPU, NULL, 0);\n}\" LWAN_HAVE_SO_INCOMING_CPU)\ncheck_c_source_compiles(\"#include <sys/vfs.h>\nint main(void) {\n\tstruct statfs sfs = {.f_type = 0};\n}\" LWAN_HAVE_STATFS_F_TYPE)\ncheck_c_source_compiles(\"#include <linux/landlock.h>\nint main(void) {\n\tchar discard[sizeof(struct landlock_ruleset_attr) >= 8*3 ? 1 : -1];\n}\" LWAN_HAVE_LANDLOCK)\n#\n# Look for Valgrind header\n#\nfind_path(VALGRIND_INCLUDE_DIR valgrind.h /usr/include /usr/include/valgrind /usr/local/include /usr/local/include/valgrind)\nif (VALGRIND_INCLUDE_DIR)\n\tmessage(STATUS \"Building with Valgrind support\")\n\tinclude_directories(${VALGRIND_INCLUDE_DIR})\n\n\tset(LWAN_HAVE_VALGRIND 1)\nelse ()\n\tmessage(STATUS \"Valgrind headers not found -- disabling valgrind support\")\nendif()\n\noption(MTUNE_NATIVE \"Build with -mtune=native/-march=native\" \"ON\")\nif (MTUNE_NATIVE)\n    enable_c_flag_if_avail(-mtune=native C_FLAGS_REL LWAN_HAVE_MTUNE_NATIVE)\n    enable_c_flag_if_avail(-march=native C_FLAGS_REL LWAN_HAVE_MARCH_NATIVE)\nendif ()\n\nenable_c_flag_if_avail(-fstack-protector-explicit CMAKE_C_FLAGS\n\tLWAN_HAVE_STACK_PROTECTOR_EXPLICIT)\n\noption(ENABLE_IA_CRC32 \"Enable Intel CRC32c instructions for hashing\" \"ON\")\nif (ENABLE_IA_CRC32)\n    enable_c_flag_if_avail(-mcrc32 CMAKE_C_FLAGS LWAN_HAVE_BUILTIN_IA32_CRC32)\nendif ()\n\n#\n# Check if immediate binding and read-only global offset table flags\n# can be used\n#\nif (APPLE)\n\tenable_c_flag_if_avail(-Wl,-bind_at_load CMAKE_EXE_LINKER_FLAGS\n\t\tLWAN_HAVE_IMMEDIATE_BINDING)\nelse ()\n\tenable_c_flag_if_avail(-Wl,-z,now CMAKE_EXE_LINKER_FLAGS\n\t\tLWAN_HAVE_IMMEDIATE_BINDING)\n\tenable_c_flag_if_avail(-Wl,-z,relro CMAKE_EXE_LINKER_FLAGS\n\t\tLWAN_HAVE_READ_ONLY_GOT)\n\tenable_c_flag_if_avail(-fno-plt CMAKE_C_FLAGS\n\t\tLWAN_HAVE_NO_PLT)\n\tenable_c_flag_if_avail(-Wl,-z,noexecstack CMAKE_EXE_LINKER_FLAGS\n\t\tLWAN_HAVE_NOEXEC_STACK)\nendif ()\n\nif (${CMAKE_BUILD_TYPE} MATCHES \"Rel\")\n\tenable_c_flag_if_avail(-falign-functions=32 C_FLAGS_REL LWAN_HAVE_ALIGN_FNS)\n\tenable_c_flag_if_avail(-fno-semantic-interposition C_FLAGS_REL LWAN_HAVE_NO_SEMANTIC_INTERPOSITION)\n\tenable_c_flag_if_avail(-malign-data=abi C_FLAGS_REL LWAN_HAVE_ALIGN_DATA)\n\tenable_c_flag_if_avail(-fno-asynchronous-unwind-tables C_FLAGS_REL LWAN_HAVE_NO_ASYNC_UNWIND_TABLES)\n\n\tenable_c_flag_if_avail(-fPIC C_FLAGS_REL LWAN_HAVE_PIC)\n\tenable_c_flag_if_avail(-flto=auto C_FLAGS_REL LWAN_HAVE_LTO)\n\n\tenable_c_flag_if_avail(-ffat-lto-objects C_FLAGS_REL LWAN_HAVE_LTO_FAT_OBJS)\n\n\tenable_c_flag_if_avail(-mtls-dialect=gnu2 C_FLAGS_REL LWAN_HAVE_GNU2_TLS_DIALECT)\nendif ()\n\n\nif (${CMAKE_BUILD_TYPE} MATCHES \"Deb\")\n\toption(SANITIZER \"Use sanitizer (undefined, address, thread, none)\" \"none\")\n\n\tif (${SANITIZER} MATCHES \"(undefined|ub|ubsan)\")\n\t\ttry_sanitizer(\"undefined\")\n\tendif ()\n\tif (${SANITIZER} MATCHES \"(address|memory)\")\n\t\ttry_sanitizer(\"address\")\n\tendif ()\n\tif (${SANITIZER} MATCHES \"(thread|race)\")\n\t\ttry_sanitizer(\"thread\")\n\tendif ()\nendif ()\n\n#\n# These warnings are only supported by GCC, and some only in newer versions.\n#\nenable_warning_if_supported(-Waggressive-loop-optimizations)\nenable_warning_if_supported(-Warith-conversion)\nenable_warning_if_supported(-Warray-bounds)\nenable_warning_if_supported(-Wdouble-promotion)\nenable_warning_if_supported(-Wduplicated-branches)\nenable_warning_if_supported(-Wduplicated-cond)\nenable_warning_if_supported(-Wformat-overflow)\nenable_warning_if_supported(-Wlogical-not-parentheses)\nenable_warning_if_supported(-Wlogical-op)\nenable_warning_if_supported(-Wno-override-init)\nenable_warning_if_supported(-Wno-unknown-warning-option)\nenable_warning_if_supported(-Wno-unused-parameter)\nenable_warning_if_supported(-Wrestrict)\nenable_warning_if_supported(-Wstringop-overflow)\nenable_warning_if_supported(-Wstringop-overread)\nenable_warning_if_supported(-Wunsequenced)\nenable_warning_if_supported(-Wvla)\n\n# While a useful warning, this is giving false positives.\nenable_warning_if_supported(-Wno-free-nonheap-object)\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wall -Wextra -Wshadow -Wconversion -std=gnu11\")\nset(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE} ${C_FLAGS_REL}\")\nset(CMAKE_C_FLAGS_RELWITHDEBINFO \"${CMAKE_C_FLAGS_RELWITHDEBINFO} ${C_FLAGS_REL}\")\nset(CMAKE_C_FLAGS_MINSIZEREL \"${CMAKE_C_FLAGS_MINSIZEREL} ${C_FLAGS_REL}\")\nadd_definitions(\"-D_FILE_OFFSET_BITS=64\")\nadd_definitions(\"-D_TIME_BITS=64\")\n\nif (APPLE)\n\tset(LWAN_COMMON_LIBS -Wl,-force_load lwan-static)\nelse ()\n\tset(LWAN_COMMON_LIBS -Wl,-whole-archive lwan-static -Wl,-no-whole-archive)\nendif ()\n\nif (NOT CMAKE_SYSTEM_PROCESSOR MATCHES \"^x86_64|amd64|aarch64\")\n\tset(LWAN_HAVE_LIBUCONTEXT 1)\nendif ()\n\ninclude_directories(src/lib)\ninclude_directories(BEFORE src/lib/missing)\n\n#\n# Generate lwan-build-config.h\n#\nadd_definitions(-include ${CMAKE_BINARY_DIR}/lwan-build-config.h)\nconfigure_file(\n\t\"${CMAKE_CURRENT_SOURCE_DIR}/src/cmake/lwan-build-config.h.cmake\"\n\t\"${CMAKE_CURRENT_BINARY_DIR}/lwan-build-config.h\"\n)\ninstall(\n\tFILES ${CMAKE_CURRENT_BINARY_DIR}/lwan-build-config.h\n\tDESTINATION \"include/lwan\"\n)\n\n\n#\n# Generate pkg-config file\n#\nset(PKG_CONFIG_REQUIRES \"\")\nset(PKG_CONFIG_LIBDIR \"\\${prefix}/lib\")\nset(PKG_CONFIG_INCLUDEDIR \"\\${prefix}/include/lwan\")\n\nstring (REPLACE \";\" \" \" ADDITIONAL_LIBRARIES_STR \"${ADDITIONAL_LIBRARIES}\")\nset(PKG_CONFIG_LIBS \"-L\\${libdir} -llwan ${ADDITIONAL_LIBRARIES_STR}\")\nunset(ADDITIONAL_LIBRARIES_STR)\nset(PKG_CONFIG_CFLAGS \"-I\\${includedir}\")\n\nexecute_process(\n\tCOMMAND git log -1 --format=%h\n\tWORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n\tOUTPUT_VARIABLE PROJECT_VERSION\n\tOUTPUT_STRIP_TRAILING_WHITESPACE\n)\nconfigure_file(\n\t\"${CMAKE_CURRENT_SOURCE_DIR}/src/cmake/lwan.pc.cmake\"\n\t\"${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}.pc\"\n)\ninstall(FILES \"${CMAKE_BINARY_DIR}/${PROJECT_NAME}.pc\" DESTINATION lib/pkgconfig)\n\n\n#\n# Set up testsuite and benchmark targets\n#\nfind_package(Python3 COMPONENTS Interpreter)\nif (LUA_FOUND AND Python3_Interpreter_FOUND)\n\tadd_custom_target(testsuite\n\t\tCOMMAND ${Python3_EXECUTABLE}\n\t\t\t${PROJECT_SOURCE_DIR}/src/scripts/testsuite.py -v ${CMAKE_BINARY_DIR}\n\t\tDEPENDS testrunner techempower\n\t\tWORKING_DIRECTORY ${PROJECT_SOURCE_DIR}\n\t\tCOMMENT \"Running test suite.\")\n\n\tadd_custom_target(benchmark\n\t\tCOMMAND ${Python3_EXECUTABLE}\n\t\t\t${PROJECT_SOURCE_DIR}/src/scripts/benchmark.py\n\t\t\t${CMAKE_BINARY_DIR}/src/bin/testrunner/testrunner\n\t\tDEPENDS testrunner weighttp\n\t\tWORKING_DIRECTORY ${PROJECT_SOURCE_DIR}\n\t\tCOMMENT \"Running benchmark.\")\nendif()\n\nadd_subdirectory(src)\n",
+      "byteSize": 15285
+    }
+  }
+}

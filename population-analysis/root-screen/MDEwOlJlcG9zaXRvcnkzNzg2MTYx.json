@@ -1,0 +1,78 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNzg2MTYx",
+    "nameWithOwner": "Libvisual/libvisual",
+    "url": "https://github.com/Libvisual/libvisual",
+    "stargazerCount": 103,
+    "pushedAt": "2026-10-13T17:16:14Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "2aaaf043d940b77d8d78063fb5345fe025608090",
+        "tree": {
+          "oid": "770eea7d719393c50a6dc93c6ec1effebbd8b803"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "524b5c52e732eece21e9fa6ccf5897bb5c4a6145"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ab81b00250d1295d70d0848ebc9c3aec5a6fd726"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "435ccc5d0ee74d106818fcc6363b35f4c8579760"
+        },
+        {
+          "name": "libvisual-plugins",
+          "type": "tree",
+          "oid": "62a0ed768009c8f1924cbe1dfdd7712929e2dcf5"
+        },
+        {
+          "name": "libvisual",
+          "type": "tree",
+          "oid": "4b4196cccc60ee85b091f02350713ab1d476dc7c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "linux.yml",
+          "type": "blob",
+          "oid": "b66fcbcacbf9dc001a894b43980313bd740676a8",
+          "object": {
+            "text": "name: Build and test (Linux)\n\non:\n  pull_request:\n  push:\n  schedule:\n    - cron: '0 3 * * 5'  # Every Friday at 3am\n\nenv:\n  LV_BUILD_TYPE: Debug\n  LV_INSTALL_PREFIX: /home/runner/.local/\n\njobs:\n  linux:\n    name: Build and test (Linux)\n    runs-on: ubuntu-22.04\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - cc: gcc-12\n            cxx: g++-12\n            clang_major_version: null\n            clang_repo_suffix: null\n          - cc: clang-18\n            cxx: clang++-18\n            clang_major_version: 18\n            clang_repo_suffix: -18\n    steps:\n      - name: Add Clang/LLVM repositories\n        if: \"${{ contains(matrix.cxx, 'clang') }}\"\n        run: |-\n          set -x\n          source /etc/os-release\n          wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key | sudo apt-key add -\n          sudo add-apt-repository \"deb http://apt.llvm.org/${UBUNTU_CODENAME}/ llvm-toolchain-${UBUNTU_CODENAME}${{ matrix.clang_repo_suffix }} main\"\n\n      - name: Install build dependencies\n        run: |-\n          sudo apt-get update\n          # Note: This additional step's sole purpuse is to workaround symptom:\n          #       > The following packages have unmet dependencies:\n          #       >  libunwind-14-dev : Breaks: libunwind-dev but 1.3.2-2build2\n          #       >                             is to be installed\n          sudo apt-get install --yes --no-install-recommends libunwind-dev\n          sudo apt-get install --yes --no-install-recommends \\\n            bison \\\n            doxygen \\\n            flex \\\n            gettext \\\n            graphviz \\\n            libgstreamer1.0-dev \\\n            libgtk2.0-dev \\\n            libjack-dev \\\n            libluajit-5.1-dev \\\n            liborc-0.4-dev \\\n            libpng-dev \\\n            libasound2-dev \\\n            libsdl1.2-dev \\\n            libgl1-mesa-dev \\\n            pkg-config \\\n            portaudio19-dev\n\n      - name: Install build dependency Clang ${{ matrix.clang_major_version }}\n        if: \"${{ contains(matrix.cxx, 'clang') }}\"\n        run: |-\n          sudo apt-get install --yes --no-install-recommends -V \\\n              clang-${{ matrix.clang_major_version }}\n\n      - name: Checkout Git branch\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1\n\n      - name: '[LV] Run CMake'\n        run: |-\n          mkdir build_lv\n          cd build_lv\n          cmake \\\n            -DCMAKE_C_COMPILER=${{ matrix.cc }} \\\n            -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \\\n            -DCMAKE_BUILD_TYPE=${LV_BUILD_TYPE} \\\n            -DCMAKE_INSTALL_PREFIX:PATH=${LV_INSTALL_PREFIX} \\\n            \\\n            -DENABLE_DOCS=yes \\\n            -DENABLE_FATAL_WARNINGS=yes \\\n            -DENABLE_TESTS=yes \\\n            ../libvisual/ \\\n\n      - name: '[LV] Run \"make\"'\n        run: |-\n          make -C build_lv -j2 VERBOSE=1\n\n      - name: '[LV] Run \"make install\"'\n        run: |-\n          make -C build_lv install\n          find ${LV_INSTALL_PREFIX} | sort\n\n      - name: '[Plugins] Run CMake'\n        run: |-\n          mkdir build_plugins\n          cd build_plugins\n          PKG_CONFIG_PATH=${LV_INSTALL_PREFIX}/lib/pkgconfig/ \\\n            cmake \\\n              -DCMAKE_C_COMPILER=${{ matrix.cc }} \\\n              -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \\\n              -DCMAKE_BUILD_TYPE=${LV_BUILD_TYPE} \\\n              -DCMAKE_INSTALL_PREFIX:PATH=${LV_INSTALL_PREFIX} \\\n              \\\n              -DENABLE_FATAL_WARNINGS=yes \\\n              ../libvisual-plugins/\n\n      - name: '[Plugins] Run \"make\"'\n        run: |-\n          set -x -o pipefail\n\n          make -C build_plugins -j2 VERBOSE=1\n\n          # Detect and deny underlinking\n          ! find -name \\*.so | sort | xargs ldd -r | grep -F 'undefined symbol'\n\n      - name: '[Plugins] Run \"make install\"'\n        run: |-\n          make -C build_plugins install DESTDIR=\"${PWD}\"/ROOT_PLUGINS\n          find ROOT_PLUGINS/ | sort\n\n      - name: '[LV] Run tests (exit code ignored for now!)'\n        # TODO Fix tests and remove \" || true\" here\n        run: |-\n          make -C build_lv \\\n            CMAKE_CONFIG_TYPE=${LV_BUILD_TYPE} \\\n            CTEST_OUTPUT_ON_FAILURE=1 \\\n            VERBOSE=1 \\\n            test || true\n",
+            "byteSize": 4238
+          }
+        },
+        {
+          "name": "windows.yml",
+          "type": "blob",
+          "oid": "5242a5c361bf7fe19421d9865d9bcb99162747fb",
+          "object": {
+            "text": "name: Build and test (Windows, mingw-w64)\n\non:\n  pull_request:\n  push:\n  schedule:\n    - cron: '0 3 * * 5'  # Every Friday at 3am\n\nenv:\n  LV_INSTALL_PREFIX: C:/LV_INSTALL\n\njobs:\n  mingw-w64:\n    name: Build and test (Windows, mingw-w64)\n    runs-on: windows-latest\n    steps:\n\n      - name: Add Msys2 to Path\n        shell: bash\n        run: |\n          echo \"C:/msys64/usr/bin\" >> \"${GITHUB_PATH}\"\n          echo \"C:/msys64/mingw64/bin\" >> \"${GITHUB_PATH}\"\n\n      - name: Initialize msys2\n        shell: cmd\n        run: bash -lc 'exit'\n\n      - name: Update Pacman\n        run: pacman -Syy\n\n      - name: Cache pacman Packages\n        id: cache-pacman\n        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0\n        with:\n          path: C:/msys64/var/cache/pacman/pkg\n          key: ${{ runner.os }}-pacman\n\n      - name: Update Msys2 Packages\n        run: |\n          # We're deleting these packages because trying to upgrade to the latest bugfix version of gcc without doing a Suu will result in\n          # errors such as unmet dependencies, removing them would be much faster than upgrading them as well.\n          pacman -R --noconfirm mingw-w64-x86_64-gcc-ada mingw-w64-x86_64-gcc-objc mingw-w64-x86_64-gcc-fortran mingw-w64-x86_64-gcc-libgfortran mingw-w64-x86_64-libgccjit\n          pacman -Suu --needed --ask=20 --noconfirm\n\n      - name: Install packages\n        run: |\n          pacman -Sy --needed --ask=20 --noconfirm `\n            mingw-w64-x86_64-cmake `\n            mingw-w64-x86_64-dlfcn `\n            mingw-w64-x86_64-doxygen `\n            mingw-w64-x86_64-gcc `\n            mingw-w64-x86_64-gettext `\n            mingw-w64-x86_64-gstreamer `\n            mingw-w64-x86_64-libpng `\n            mingw-w64-x86_64-ninja `\n            mingw-w64-x86_64-orc `\n            mingw-w64-x86_64-pkgconf `\n            mingw-w64-x86_64-portaudio `\n            mingw-w64-x86_64-SDL\n\n      - name: Checkout Git branch\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1\n\n      - name: \"[LV] Run CMake\"\n        run: cmake -B build_lv -S libvisual -GNinja -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=OFF -DENABLE_DOCS=yes -DENABLE_NLS=OFF -DENABLE_TESTS=yes -DCMAKE_INSTALL_PREFIX=\"${env:LV_INSTALL_PREFIX}\"\n\n      - name: \"[LV] Build libvisual\"\n        run: cmake --build build_lv -v --parallel 2\n\n      - name: \"[LV] Install libvisual\"\n        run: |\n          cmake --build build_lv -v --target install\n          find ${env:LV_INSTALL_PREFIX} | sort\n\n      - name: \"[LV] Run tests (exit code ignored for now!)\"\n        shell: cmd\n        run: |\n          make -C build_lv ^\n            CMAKE_CONFIG_TYPE=Debug ^\n            CTEST_OUTPUT_ON_FAILURE=1 ^\n            VERBOSE=1 ^\n            test || true\n",
+            "byteSize": 2760
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

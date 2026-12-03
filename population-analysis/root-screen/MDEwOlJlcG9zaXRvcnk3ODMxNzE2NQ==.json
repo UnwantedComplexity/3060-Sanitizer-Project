@@ -1,0 +1,107 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3ODMxNzE2NQ==",
+    "nameWithOwner": "stintel/vallumd",
+    "url": "https://github.com/stintel/vallumd",
+    "stargazerCount": 132,
+    "pushedAt": "2026-07-29T09:02:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b177c2a7f98b07f97743253a4574df526b0e6777",
+        "tree": {
+          "oid": "caf0522d25d8e9d9ce1dbc674230d718b07800b9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "898aeb3ef0e759d940c4bda5ae56999f3d7f8305"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "173c708fcd2959780046230d16ec6f3a46158edc"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "412291ea84985ac14ea2e8a5cdcb3f2db86ba089"
+        },
+        {
+          "name": ".woodpecker",
+          "type": "tree",
+          "oid": "e374b82f80616e47d33310589d8a2732f7171ab4"
+        },
+        {
+          "name": "CMakeCPack.cmake",
+          "type": "blob",
+          "oid": "709943bced6099b3f6edf5d239b44b1e3142bbaf"
+        },
+        {
+          "name": "CMakeCPackOptions.cmake.in",
+          "type": "blob",
+          "oid": "a15c6c951ca29a5e8f3e57df71fdb7eda66e0389"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "a1ca1a461a49ec3a6051c82eaaa13dbf8ff5191a"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "3331f2f5d13365aa0a0d9c4e9de754362fbf85e5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "2733dff83d8a39c380247c88b698bfcc3e37e6c0"
+        },
+        {
+          "name": "conf",
+          "type": "tree",
+          "oid": "af8a0ee2be8e8db76933ad8fae016da625fb0236"
+        },
+        {
+          "name": "init",
+          "type": "tree",
+          "oid": "6df007deb4d31a86141f9ea881aa122e374ea014"
+        },
+        {
+          "name": "pytest",
+          "type": "tree",
+          "oid": "4bd6f4cf169767d8a5c228c1417aa0d76bdab150"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "54e56428ff6208870a54f13a24538d33c1e30d51"
+        },
+        {
+          "name": "vallumd.kdev4",
+          "type": "blob",
+          "oid": "00ef56438356a401a7089c48a19381224a423ff7"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "# SPDX-License-Identifier: GPL-3.0 */\n# Copyright (C) 2017-2021  Stijn Tintel <stijn@linux-ipv6.be>\n\ncmake_minimum_required(VERSION 3.10)\n\nproject(vallumd C)\n\nset (VERSION_MAJOR 0)\nset (VERSION_MINOR 2)\nset (VERSION_PATCH 3)\n\nif (EXISTS .git/)\n    execute_process(COMMAND git describe --tags --dirty\n            OUTPUT_VARIABLE GIT_DESCRIBE\n            OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)\n    execute_process(COMMAND git describe --abbrev=0\n                    OUTPUT_VARIABLE GIT_LAST_TAG\n                    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)\n\n    string(LENGTH \"${GIT_DESCRIBE}\" GIT_DESCRIBE_LEN)\n    string(LENGTH \"${GIT_LAST_TAG}\" GIT_LAST_TAG_LEN)\n\n    if (GIT_DESCRIBE_LEN EQUAL 0 OR GIT_LAST_TAG_LEN EQUAL 0)\n        message(FATAL_ERROR \"git describe output empty\")\n    endif ()\n\n    string(REGEX REPLACE \"^${GIT_LAST_TAG}-\" \"\" GIT_DESCRIBE_NOTAG \"${GIT_DESCRIBE}\")\n\n    if (NOT \"${GIT_DESCRIBE}\" STREQUAL \"${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}\")\n        if (\"${GIT_LAST_TAG}\" VERSION_LESS\n            \"${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}\")\n            string(REGEX REPLACE \"^${GIT_LAST_TAG}-\"\n                    \"\" VERSION_TWEAK \"0-pre-${GIT_DESCRIBE_NOTAG}\")\n        else ()\n        string(REGEX REPLACE\n            \"^${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}-\"\n            \"\" VERSION_TWEAK \"${GIT_DESCRIBE}\")\n        endif ()\n    endif ()\nendif ()\n\nconfigure_file (\n  \"${PROJECT_SOURCE_DIR}/src/config.h.in\"\n  \"${PROJECT_BINARY_DIR}/config.h\"\n)\n\nset(CMAKE_C_STANDARD 99)\nset(CMAKE_C_STANDARD_REQUIRED ON)\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wall -Werror -Wextra\")\nset(CMAKE_C_FLAGS_DEBUG \"${CMAKE_C_FLAGS_DEBUG} --coverage -fsanitize=address -fsanitize=pointer-compare -fsanitize=pointer-subtract -fsanitize=leak -fsanitize=undefined\")\n\nadd_definitions(-D_GNU_SOURCE)\n\ninclude_directories(\"${PROJECT_BINARY_DIR}\")\n\nfind_package(PkgConfig REQUIRED)\n\npkg_check_modules(LIBIPSET QUIET libipset)\n\noption (WITH_LIBIPSET_V6_COMPAT \"Enable compatibility with libipset version 6\" OFF)\nif ((LIBIPSET_FOUND AND LIBIPSET_VERSION VERSION_LESS 7) OR WITH_LIBIPSET_V6_COMPAT)\n    add_definitions(\"-DWITH_LIBIPSET_V6_COMPAT\")\nendif ()\n\noption (WITH_TLS \"Enable TLS support\" ON)\nif (${WITH_TLS} STREQUAL ON)\n    pkg_search_module(LIBSSL QUIET \"libssl\")\n    if (LIBSSL_FOUND)\n        add_definitions(\"-DWITH_TLS\")\n        list(APPEND ext_libs ssl)\n    else ()\n        message(FATAL_ERROR \"TLS enabled but LibreSSL or OpenSSL not found!\")\n    endif ()\nendif ()\n\nlist(APPEND ext_libs ipset)\nlist(APPEND ext_libs mosquitto)\n\nadd_executable(vallumd src/main.c src/mosquitto.c src/ipset.c src/inet.c)\ntarget_link_libraries(vallumd ${ext_libs})\n\nif (EXISTS \"/etc/debian_version\")\n    install(FILES \"${CMAKE_CURRENT_SOURCE_DIR}/conf/${PROJECT_NAME}\"\n            DESTINATION \"/etc/default\")\nelseif (EXISTS \"/etc/gentoo-release\")\n    install(FILES \"${CMAKE_CURRENT_SOURCE_DIR}/conf/${PROJECT_NAME}\"\n            DESTINATION \"/etc/conf.d\")\nelseif (EXISTS \"/etc/redhat-release\")\n    install(FILES \"${CMAKE_CURRENT_SOURCE_DIR}/conf/${PROJECT_NAME}\"\n            DESTINATION \"/etc/sysconfig\")\nendif ()\n\npkg_search_module(OPENRC QUIET \"openrc\")\nif (OPENRC_FOUND)\n    install(PROGRAMS \"${CMAKE_CURRENT_SOURCE_DIR}/init/${PROJECT_NAME}.openrc\"\n            DESTINATION \"/etc/init.d\" RENAME \"${PROJECT_NAME}\")\nendif ()\npkg_search_module(SYSTEMD QUIET \"systemd\")\nif (SYSTEMD_FOUND)\n    if (\"${SYSTEMD_SYSTEM_UNIT_DIR}\" STREQUAL \"\")\n        execute_process(COMMAND ${PKG_CONFIG_EXECUTABLE} systemd\n                        --variable=systemdsystemunitdir\n                        OUTPUT_VARIABLE SYSTEMD_SYSTEM_UNIT_DIR\n                        OUTPUT_STRIP_TRAILING_WHITESPACE)\n    endif()\n    set(UNIT_DIR \"${CMAKE_CURRENT_SOURCE_DIR}/init\")\n    install(FILES \"${UNIT_DIR}/${PROJECT_NAME}.service\"\n            DESTINATION \"${SYSTEMD_SYSTEM_UNIT_DIR}\")\nendif ()\nexecute_process(COMMAND /sbin/init --version\n                OUTPUT_VARIABLE INIT_VERSION ERROR_QUIET)\nif (\"${INIT_VERSION}\" MATCHES \"upstart\")\n    install(FILES \"${CMAKE_CURRENT_SOURCE_DIR}/init/${PROJECT_NAME}.upstart\"\n            DESTINATION \"/etc/init\" RENAME \"${PROJECT_NAME}.conf\")\nendif ()\n\ninstall(TARGETS vallumd RUNTIME DESTINATION sbin)\n\ninclude (CMakeCPack.cmake)\n",
+      "byteSize": 4269
+    }
+  }
+}

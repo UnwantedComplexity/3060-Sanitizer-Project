@@ -1,0 +1,101 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1OTY3MTY3",
+    "nameWithOwner": "stnoonan/spnego-http-auth-nginx-module",
+    "url": "https://github.com/stnoonan/spnego-http-auth-nginx-module",
+    "stargazerCount": 310,
+    "pushedAt": "2026-11-10T23:14:08Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b5d27b2d5236cf1a22c3a5b32f7fb70b492448e9",
+        "tree": {
+          "oid": "c7593562e0c566ea71d1020035e6e00ca75a8870"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "b4269f53e2bbeb1a9258f1b17fcfa8b533858b41"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c0112d1951f7c7c7e2e034cb56202082f8425fa3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "82b57a5e22e8c8fe7e9667497c190813ecddb4d4"
+        },
+        {
+          "name": "ChangeLog",
+          "type": "blob",
+          "oid": "3d409ef8aec35ef8575eed5f0990bb3cdf2fa452"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "6a00b3081d136bf6e755f8c094c5ade2b4832c69"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "ae6fe2c465966f2040f6becded6c1e4e55568cf1"
+        },
+        {
+          "name": "README.Windows.md",
+          "type": "blob",
+          "oid": "5c695b6202c531313829e35110f81ee9b877e5b3"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "bcc9c489961c4154060e72c0ac6aa0d917c4d7b3"
+        },
+        {
+          "name": "config",
+          "type": "blob",
+          "oid": "c28ca99446812cf6e6327fe6c0e252dec9c528b6"
+        },
+        {
+          "name": "ngx_http_auth_spnego_module.c",
+          "type": "blob",
+          "oid": "fc0e8fc64e67d19bb87be1bc31fbb315b55b29d2"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "0007ba5a15b5177928152f59d09b2d105b8c3c39"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-test.yml",
+          "type": "blob",
+          "oid": "88383e834c08c8acd0e28be726e6ec4ad843f80d",
+          "object": {
+            "text": "name: Build and test\n\non: [push, pull_request]\n\npermissions:\n  contents: read\n\njobs:\n\n  build-test:\n\n    # nginx-dev doesn't exist on releases before 24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        os:\n          - ubuntu-24.04\n          - ubuntu-26.04\n\n    runs-on: ${{ matrix.os }}\n\n    steps:\n\n      - name: Update APT package index\n        run: |\n          sudo apt-get update -qq\n\n      - name: Install helper packages\n        run: |\n          sudo apt-get install eatmydata\n\n      - name: Install main packages\n        run: |\n          sudo eatmydata apt-get install                                      \\\n            nginx nginx-dev build-essential libkrb5-dev curl                  \\\n            slapd ldap-utils                                                  \\\n            krb5-admin-server krb5-kdc krb5-kdc-ldap                          \\\n            libsasl2-modules-gssapi-mit                                       \\\n            php-fpm php-ldap openssl\n\n      - name: Check out repository code\n        uses: actions/checkout@v5\n\n      - name: Create build directory\n        run: |\n          mkdir \"${{ github.workspace }}/build\"\n\n      - name: Run configure script\n        run: |\n          cd /usr/share/nginx/src\n          . ./conf_flags\n          ./configure                                                         \\\n            --with-cc-opt=\"-fPIC -pedantic\"                                   \\\n            --with-ld-opt=\"-Wl,-z,relro\"                                      \\\n            \"${NGX_CONF_FLAGS[@]}\"                                            \\\n            --add-dynamic-module=\"${{ github.workspace }}\"                    \\\n            --builddir=\"${{ github.workspace }}/build\"\n\n      - name: Build module\n        run: |\n          cd \"${{ github.workspace }}/build\"\n          make                                                                \\\n            -f \"${{ github.workspace }}/build/Makefile\"                       \\\n            -C \"/usr/share/nginx/src\"                                         \\\n            modules\n\n      - name: Check that the module links against libkrb5\n        run: |\n          # The module calls krb5_* functions directly, so it must link\n          # against libkrb5 itself rather than getting it indirectly via\n          # libgssapi_krb5; otherwise static (--add-module) builds fail\n          # with \"DSO missing from command line\" (issue #189).\n          so=\"${{ github.workspace }}/build/ngx_http_auth_spnego_module.so\"\n          readelf -d \"$so\" | grep NEEDED\n          readelf -d \"$so\" | grep -q 'NEEDED.*\\[libkrb5\\.so'\n\n      - name: List files in the repository and build dir\n        run: |\n          echo \"=== Workspace: ${{ github.workspace }} ===\"\n          ls -al \"${{ github.workspace }}\"\n          echo \"=== Build dir: ${{ github.workspace }}/build ===\"\n          ls -al \"${{ github.workspace }}/build\"\n\n      - name: Install module\n        run: |\n          sudo mkdir -p /usr/lib/nginx/modules/\n          sudo cp \"${{ github.workspace }}/build/ngx_http_auth_spnego_module.so\" /usr/lib/nginx/modules/\n          sudo mkdir -p /usr/share/nginx/modules-available/\n          echo \"load_module modules/ngx_http_auth_spnego_module.so;\" >> \"${{ github.workspace }}/build/mod-http-auth-spnego.conf\"\n          sudo cp \"${{ github.workspace }}/build/mod-http-auth-spnego.conf\" /usr/share/nginx/modules-available/\n          sudo mkdir -p /etc/nginx/modules-enabled/\n          sudo ln -sf /usr/share/nginx/modules-available/mod-http-auth-spnego.conf /etc/nginx/modules-enabled/50-mod-http-auth-spnego.conf\n\n      - name: Run test script\n        run: |\n          sudo bash \"${{ github.workspace }}/scripts/kerberos_ldap\"\n",
+            "byteSize": 3702
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxOTA4MTE5ODU=",
+    "nameWithOwner": "todbot/hidapitester",
+    "url": "https://github.com/todbot/hidapitester",
+    "stargazerCount": 388,
+    "pushedAt": "2026-09-26T20:22:03Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d777f15e67c3fce4e8999a7900a052189454795c",
+        "tree": {
+          "oid": "80a8c94d3e1f0a8d2564b6dc271699588bb48a6e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "983788e31b90374207bfbaf031b34db503b6c09f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "985a5c8d093d455f3326c96fc6ced824f42d92cb"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "da1402c8fb7fad07bd286110df11a0b9291dc3d2"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "b1b781a57328353d60df48de884add06d61a379b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "81587b3e03bf0d7f57b1b99c585957f0f0be3e15"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a359c134d06369b65bc2df143d4499e433358b50"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "ba5ef1576f135ab7f3f8063650d0c710e54f1c40"
+        },
+        {
+          "name": "hidapitester.c",
+          "type": "blob",
+          "oid": "9a1f0b2476a7b08d38f0ee1d3f4177f1dd65c88c"
+        },
+        {
+          "name": "test_hardware",
+          "type": "tree",
+          "oid": "7bea40c12e6643c03ab67e47a12a6169e6218055"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "02fba811d8656d35eaff5f8a032bc2aca8476263"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "linux.yml",
+          "type": "blob",
+          "oid": "6341f576460ad168a87974bb824a98287d90ff6f",
+          "object": {
+            "text": "# This is a basic workflow to help you get started with Actions\n\nname: linux\n\n# Controls when the action will run. Triggers the workflow on push or pull request\n# events but only for the main branch\non:\n  push:\n    branches: [ main ]\n    tags: [ 'v*', '[0-9]*' ]\n  pull_request:\n    branches: [ main ]\n  workflow_dispatch:\n\nenv:\n  HIDAPI_VERSION: \"0.15.0\"\n\njobs:\n  # This workflow contains a single job called \"build\"\n  build:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    defaults:\n      run:\n        working-directory: hidapitester\n\n    # Steps represent a sequence of tasks that will be executed as part of the job\n    steps:\n      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it\n      - uses: actions/checkout@v6\n        with:\n          path: hidapitester\n          fetch-depth: 0\n\n      - name: setup prerequisites (linux)\n        shell: bash\n        run: sudo apt install pkg-config libudev-dev libusb-1.0-0-dev\n        working-directory: ${{ github.workspace }}\n\n      - name: fetch hidapi\n        uses: actions/checkout@v6\n        with:\n          repository: libusb/hidapi\n          ref: hidapi-${{ env.HIDAPI_VERSION }}\n          path: hidapi\n\n      - name: compile hidapitester Makefile\n        shell: bash\n        run: make\n\n      - name: package hidapitester (Makefile)\n        shell: bash\n        run: make package\n\n      - name: run hidapitester (Makefile)\n        shell: bash\n        run: |\n          ./hidapitester --version && output=$(./hidapitester --list 2>&1) || [[ \"$output\" == *\"No HID devices found\"* ]]\n\n      - name: Configure hidapitester with CMake\n        run: |\n          mkdir build\n          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release\n\n      - name: Build hidapitester with CMake\n        run: cmake --build build --config Release\n\n      - name: Run hidapitester (CMake)\n        run: |\n          ./build/hidapitester --version && output=$(./build/hidapitester --list 2>&1) || [[ \"$output\" == *\"No HID devices found\"* ]]\n        # (we need the grep guard because Linux runners no longer return any devices)\n\n      - name: Upload hidapitester artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: hidapitester-linux\n          path: hidapitester/hidapitester-*.zip\n\n      - name: Attach zips to GitHub Release\n        if: startsWith(github.ref, 'refs/tags/')\n        uses: softprops/action-gh-release@v3\n        with:\n          # Draft until all four platform workflows have attached their zip\n          draft: true\n          fail_on_unmatched_files: true\n          files: hidapitester/hidapitester-*.zip\n",
+            "byteSize": 2620
+          }
+        },
+        {
+          "name": "macos.yml",
+          "type": "blob",
+          "oid": "368e3f10752c1bdd9e0cd6f75dbad03008a97f91",
+          "object": {
+            "text": "# This is a basic workflow to help you get started with Actions\n\nname: macos\n\n# Controls when the action will run. Triggers the workflow on push or pull request\n# events but only for the main branch\non:\n  push:\n    branches: [ main ]\n    tags: [ 'v*', '[0-9]*' ]\n  pull_request:\n    branches: [ main ]\n  workflow_dispatch:\n\nenv:\n  HIDAPI_VERSION: \"0.15.0\"\n\njobs:\n  # This workflow contains a single job called \"build\"\n  build:\n    runs-on: macos-latest\n    permissions:\n      contents: write\n    defaults:\n      run:\n        working-directory: hidapitester\n\n    # Steps represent a sequence of tasks that will be executed as part of the job\n    steps:\n      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it\n      - uses: actions/checkout@v6\n        with:\n          path: hidapitester\n          fetch-depth: 0\n\n      - name: fetch hidapi\n        uses: actions/checkout@v6\n        with:\n          repository: libusb/hidapi\n          ref: hidapi-${{ env.HIDAPI_VERSION }}\n          path: hidapi\n\n      - name: compile hidapitester Makefile\n        shell: bash\n        run: make\n\n      - name: import signing certificate\n        if: github.event_name != 'pull_request'\n        uses: Apple-Actions/import-codesign-certs@v3\n        with:\n          p12-file-base64: ${{ secrets.MACOS_CERTIFICATE }}\n          p12-password: ${{ secrets.MACOS_CERTIFICATE_PWD }}\n\n      - name: sign hidapitester\n        if: github.event_name != 'pull_request'\n        run: |\n          security find-identity -v -p codesigning\n          codesign --force --options runtime --timestamp --sign \"${{ secrets.MACOS_SIGNING_IDENTITY }}\" hidapitester\n\n      - name: package hidapitester (Makefile)\n        shell: bash\n        run: make package\n\n      - name: notarize hidapitester\n        if: github.event_name != 'pull_request'\n        run: |\n          xcrun notarytool submit hidapitester-*.zip \\\n            --apple-id \"${{ secrets.APPLE_ID }}\" \\\n            --team-id \"${{ secrets.APPLE_TEAM_ID }}\" \\\n            --password \"${{ secrets.APPLE_APP_SPECIFIC_PWD }}\" \\\n            --wait\n\n      - name: run hidapitester (Makefile)\n        shell: bash\n        run: ./hidapitester --version && ./hidapitester --list && file ./hidapitester\n\n      - name: Configure hidapitester with CMake\n        run: |\n          mkdir build\n          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release\n\n      - name: Build hidapitester with CMake\n        run: cmake --build build --config Release\n\n      - name: Run hidapitester (CMake)\n        run: ./build/hidapitester --version && ./build/hidapitester --list && file ./build/hidapitester\n\n      - name: Upload hidapitester artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: hidapitester-macos\n          path: hidapitester/hidapitester-*.zip\n\n      - name: Attach zips to GitHub Release\n        if: startsWith(github.ref, 'refs/tags/')\n        uses: softprops/action-gh-release@v3\n        with:\n          # Draft until all four platform workflows have attached their zip\n          draft: true\n          fail_on_unmatched_files: true\n          files: hidapitester/hidapitester-*.zip\n",
+            "byteSize": 3140
+          }
+        },
+        {
+          "name": "raspberrypi.yml",
+          "type": "blob",
+          "oid": "fa9fa492cd433aa377b834b2e6f7e92ce4584b6b",
+          "object": {
+            "text": "name: raspberrypi\n\non: [push, pull_request, workflow_dispatch]\n\nenv:\n  HIDAPI_VERSION: \"0.15.0\"\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          path: hidapitester\n          # tags needed for the version string; default depth-1 has none\n          fetch-depth: 0\n      - uses: actions/checkout@v4\n        with:\n          repository: libusb/hidapi\n          ref: hidapi-${{ env.HIDAPI_VERSION }}\n          path: hidapi\n      # git in the emulated image can't be relied on, so resolve the tag here\n      - name: record version for the Pi image\n        run: git -C hidapitester describe --tags --abbrev=0 --match 'v*' > hidapitester/.git-tag || true\n\n      - uses: pguyot/arm-runner-action@v2\n        with:\n          base_image: raspios_lite_arm64:latest\n          cpu: cortex-a53\n          #base_image: raspios_lite:latest\n          #cpu: cortex-a7\n          copy_artifact_path: artifacts\n          commands: |\n            apt-get update\n            apt-get install -y libudev-dev pkg-config build-essential\n            cd hidapitester\n            make\n            make package\n            mkdir -p ../artifacts\n            cp *.zip ../artifacts/\n            ls -la ../artifacts/\n      - uses: actions/upload-artifact@v4\n        with:\n          name: hidapitester-raspberrypi\n          path: artifacts/*.zip\n\n\n      - name: Attach zips to GitHub Release\n        if: startsWith(github.ref, 'refs/tags/')\n        uses: softprops/action-gh-release@v3\n        with:\n          # Draft until all four platform workflows have attached their zip\n          draft: true\n          fail_on_unmatched_files: true\n          files: artifacts/*.zip\n",
+            "byteSize": 1732
+          }
+        },
+        {
+          "name": "windows.yml",
+          "type": "blob",
+          "oid": "4c60727d015b454704f5e29dea1ca1c7412680de",
+          "object": {
+            "text": "# This is a basic workflow to help you get started with Actions\n\nname: windows\n\n# Controls when the action will run. Triggers the workflow on push or pull request\n# events but only for the main branch\non:\n  push:\n    branches: [ main ]\n    tags: [ 'v*', '[0-9]*' ]\n  pull_request:\n    branches: [ main ]\n  workflow_dispatch:\n\nenv:\n  HIDAPI_VERSION: \"0.15.0\"\n\njobs:\n  # This workflow contains a single job called \"build\"\n  build:\n    runs-on: windows-latest\n    permissions:\n      contents: write\n    defaults:\n      run:\n        working-directory: hidapitester\n\n    # Steps represent a sequence of tasks that will be executed as part of the job\n    steps:\n      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it\n      - uses: actions/checkout@v6\n        with:\n          path: hidapitester\n          fetch-depth: 0\n\n      - name: setup prerequisites (windows)\n        run: echo \"C:\\Program Files (x86)\\Microsoft Visual Studio 14.0\\VC\\bin\" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append\n        working-directory: ${{ github.workspace }}\n\n      - name: fetch hidapi\n        uses: actions/checkout@v6\n        with:\n          repository: libusb/hidapi\n          ref: hidapi-${{ env.HIDAPI_VERSION }}\n          path: hidapi\n\n      - name: compile hidapitester Makefile\n        shell: bash\n        run: make\n\n      - name: package hidapitester (Makefile)\n        shell: pwsh\n        run: Compress-Archive -Path hidapitester.exe -DestinationPath \"hidapitester-windows-x86_64.zip\"\n\n      - name: run hidapitester (Makefile)\n        shell: bash\n        run: ./hidapitester --version && ./hidapitester --list\n\n      - name: Configure hidapitester with CMake\n        run: |\n          mkdir build\n          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release\n\n      - name: Build hidapitester with CMake\n        run: cmake --build build --config Release\n\n      - name: Run hidapitester (CMake)\n        run: build\\Release\\hidapitester.exe --version && build\\Release\\hidapitester.exe --list\n\n      - name: Upload hidapitester artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: hidapitester-windows\n          path: hidapitester/hidapitester-*.zip\n\n      - name: Attach zips to GitHub Release\n        if: startsWith(github.ref, 'refs/tags/')\n        uses: softprops/action-gh-release@v3\n        with:\n          # Draft until all four platform workflows have attached their zip\n          draft: true\n          fail_on_unmatched_files: true\n          files: hidapitester/hidapitester-*.zip\n",
+            "byteSize": 2541
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.15)\n\nproject(hidapitester LANGUAGES C)\n\n# Empty by default so a release tarball, which has no .git, can be given an\n# exact version instead of falling back to a datestamp\nset(HIDAPITESTER_VERSION \"\" CACHE STRING \"Version string; derived from git tag when empty\")\nif(NOT HIDAPITESTER_VERSION)\n    execute_process(\n        COMMAND git describe --tags --abbrev=0 --match \"v*\"\n        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n        OUTPUT_VARIABLE HIDAPITESTER_VERSION\n        ERROR_QUIET\n        OUTPUT_STRIP_TRAILING_WHITESPACE\n    )\n    if(NOT HIDAPITESTER_VERSION MATCHES \"^v\")\n        string(TIMESTAMP HIDAPITESTER_VERSION \"v%Y%m%d\")\n    endif()\nendif()\nmessage(STATUS \"hidapitester version: ${HIDAPITESTER_VERSION}\")\n\ninclude(FetchContent)\ninclude(GNUInstallDirs)\n\n# In case if we have a local copy of HIDAPI\nset(HIDAPI_SOURCE_DIR \"${CMAKE_CURRENT_SOURCE_DIR}/../hidapi\" CACHE STRING \"Path to HIDAPI source\")\nif(EXISTS \"${HIDAPI_SOURCE_DIR}\")\n    message(STATUS \"Using local HIDAPI from: ${HIDAPI_SOURCE_DIR}\")\n\n    set(BUILD_SHARED_LIBS OFF CACHE BOOL \"\" FORCE)\n    add_subdirectory(\"${HIDAPI_SOURCE_DIR}\" hidapi EXCLUDE_FROM_ALL)\nelse()\n    # Packaged builds (Homebrew) have neither a sibling checkout nor network,\n    # so an already-installed HIDAPI must be found before FetchContent\n    find_package(hidapi CONFIG QUIET)\n    if(hidapi_FOUND)\n        message(STATUS \"Using installed HIDAPI ${hidapi_VERSION}\")\n    else()\n        message(STATUS \"Fetching HIDAPI from git...\")\n\n        set(BUILD_SHARED_LIBS OFF CACHE BOOL \"\" FORCE)\n        FetchContent_Declare(\n            hidapi\n            GIT_REPOSITORY https://github.com/libusb/hidapi.git\n            GIT_TAG hidapi-0.15.0\n        )\n\n        FetchContent_MakeAvailable(hidapi)\n    endif()\nendif()\n\nadd_executable(hidapitester hidapitester.c)\n\nif(MSVC)\n    set(BUILD_SHARED_LIBS OFF CACHE BOOL \"\" FORCE)\n    set(BUILD_STATIC_LIBS ON CACHE BOOL \"\" FORCE)\n    set(BUILD_TESTING OFF CACHE BOOL \"\" FORCE)\n\n    FetchContent_Declare(\n        getopt_win\n        GIT_REPOSITORY https://github.com/ludvikjerabek/getopt-win.git\n        GIT_TAG v2.42.0\n    )\n    FetchContent_MakeAvailable(getopt_win)\n\n    target_link_libraries(hidapitester PRIVATE getopt::getopt_static)\n    target_compile_definitions(hidapitester PRIVATE STATIC_GETOPT)\nendif()\n\ntarget_link_libraries(hidapitester PRIVATE hidapi::hidapi)\n\ntarget_compile_definitions(hidapitester PRIVATE \n    HIDAPITESTER_VERSION=\"${HIDAPITESTER_VERSION}\"\n)\n\ninstall(TARGETS hidapitester RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})\n",
+      "byteSize": 2567
+    }
+  }
+}

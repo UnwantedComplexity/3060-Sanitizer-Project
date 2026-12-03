@@ -1,0 +1,81 @@
+{
+  "repository": {
+    "id": "R_kgDOVWkbXw",
+    "nameWithOwner": "aerath-stuff/fgetpriority",
+    "url": "https://github.com/aerath-stuff/fgetpriority",
+    "stargazerCount": 178,
+    "pushedAt": "2026-11-09T07:49:33Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e0aaedb956ccee7b1a584638253b24786527f49b",
+        "tree": {
+          "oid": "f40ef65b97a35bf7f13915b351e3789e80aa2596"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "dfe0770424b2a19faf507a501ebfc23be8f54e7b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b63409c5564551a68778c0e5a9540463eecf37f2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c8183aa309d5110bbb713dbfffc5af127aebe13f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "15f75cf7d51a7f1de0d816c0d80153f92b429009"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3b871a8e426f353879373e18828a84d7c5646c15"
+        },
+        {
+          "name": "kernel",
+          "type": "tree",
+          "oid": "21027beb94d1e22b9b3731667e5543de97726fd7"
+        },
+        {
+          "name": "module",
+          "type": "tree",
+          "oid": "4b01a34ffb4bc8a8d9caa752784aaa3aa9920585"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "088a4a2a83c20519abc172bdf64b7fe30fc7e4cc",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches: [ master ]\n    paths:\n      - 'module/module.prop'\n\n  # Allows you to run this workflow manually from the Actions tab\n  workflow_dispatch:\n\n  pull_request:\n\njobs:\n  build:\n    name: 'Build module by using DDK'\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        kmi: [\n          android12-5.10,\n          android13-5.10,\n          android13-5.15,\n          android14-5.15,\n          android14-6.1,\n          android15-6.6,\n          android16-6.12,\n          android17-6.18,\n        ]\n    container:\n      image: ghcr.io/ylarod/ddk:${{ matrix.kmi }}\n    if: ${{ !startsWith(github.event.head_commit.message, '[skip ci]') }}\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          submodules: 'recursive'\n          fetch-depth: 0\n\n      - name: Build for ${{ matrix.kmi }}\n        run: |\n            cd kernel/\n            export KDIR=$KERNEL_SRC\n            make -f Makefile.ddk modules\n            llvm-strip -d fgetpriority.ko\n            mv fgetpriority.ko ${{ matrix.kmi }}_arm64_fgetpriority.ko\n\n      - name: Upload ${{ matrix.kmi }}\n        uses: actions/upload-artifact@v7\n        with:\n          archive: false\n          name: \"${{ matrix.kmi }}_arm64_fgetpriority.ko\"\n          path: kernel/${{ matrix.kmi }}_arm64_fgetpriority.ko\n          if-no-files-found: error\n\n  merge:\n    name: Create and upload module ZIP\n    runs-on: ubuntu-latest\n    needs: build\n    permissions:\n      contents: write\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          submodules: 'recursive'\n          fetch-depth: 0\n\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          pattern: \"*_arm64_fgetpriority.ko\"\n          path: module/ko\n          merge-multiple: true\n\n      - name: Create module ZIP\n        id: zip\n        run: |\n            cd module/\n            VERSION=$(grep version= module.prop | cut -f2 -d=)\n            echo VERSION=$VERSION >> $GITHUB_OUTPUT\n            zip -r fgetpriority_$VERSION.zip *\n\n      - name: Upload module ZIP\n        uses: actions/upload-artifact@v7\n        with:\n          archive: false\n          name: fgetpriority_${{ steps.zip.outputs.VERSION }}\n          path: module/fgetpriority_${{ steps.zip.outputs.VERSION }}.zip\n          if-no-files-found: error\n\n      - name: Upload to GitHub releases\n        if: github.event_name != 'pull_request'\n        uses: softprops/action-gh-release@v3\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          name: ${{ steps.zip.outputs.VERSION }}\n          tag_name: ${{ steps.zip.outputs.VERSION }}\n          body: \"${{ github.event.head_commit.message }}\"\n          files: |\n            module/fgetpriority_${{ steps.zip.outputs.VERSION }}.zip\n",
+            "byteSize": 2825
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

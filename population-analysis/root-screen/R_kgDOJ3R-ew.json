@@ -1,0 +1,105 @@
+{
+  "repository": {
+    "id": "R_kgDOJ3R-ew",
+    "nameWithOwner": "zhenruyan/WSL-libre-linux-kernel",
+    "url": "https://github.com/zhenruyan/WSL-libre-linux-kernel",
+    "stargazerCount": 218,
+    "pushedAt": "2026-11-10T06:24:44Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c45fd9232c8afcc5f8c6058d6df9f1e3ba7c307d",
+        "tree": {
+          "oid": "9efd5c569bfde391e06c5c809af5d21aedbeeae8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "d2c53a58ca36c8cc5fe97d0d63d88e841335c73f"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7f7677c9ff6ae40894910bf8546aa3dfc8466149"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "29506af4ca2f7acf4cf0cb5fb3964c0e8ca9a0d3"
+        },
+        {
+          "name": "README.txt",
+          "type": "blob",
+          "oid": "2189efaeff6a9cf778eda877176cb36d4abf8b8f"
+        },
+        {
+          "name": "README_CN.md",
+          "type": "blob",
+          "oid": "690d8661ba566410c9908d5f829204816e34edc7"
+        },
+        {
+          "name": "config-wsl",
+          "type": "blob",
+          "oid": "d9b728dcc74f6a551a76092175e4524e32699b55"
+        },
+        {
+          "name": "config-wsl-sample",
+          "type": "blob",
+          "oid": "b95b34667b679ee4b2c699942c9ec20f283d25fd"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "82e3a754b6a0fcb238b03c0e47d05219fbf9cf89"
+        },
+        {
+          "name": "keyring.gpg",
+          "type": "blob",
+          "oid": "008fab83d5a8e928d830f6f2a7ac78691c01f221"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "blank.yml",
+          "type": "blob",
+          "oid": "c3aa2ee09d9e99382bbf99708e1ee28092f5ac99",
+          "object": {
+            "text": "\nname: CI\non:\n  push:\n    branches: [ \"master\" ]\n  schedule:\n    - cron: \"0 0 */3 * *\"\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n      \n    permissions:\n      contents: write\n\n    steps:\n    \n      - name: Clone repository\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: sync  libre fsf la\n        id: sync\n        run: |\n          echo Add other actions to build,\n          export mdy=`date`\n          git config --local user.email \"baiyangwangzhan@hotmail.com\"\n          git config --local user.name \"zhenruyan\"\n          git remote set-url origin https://${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}\n          git pull --all\n          git remote add libre git://linux-libre.fsfla.org/releases.git\n          git fetch libre\n          git fetch libre --prune --tags\n\n          # \u8bb0\u5f55\u63a8\u9001\u524d\u7684 sources/v* \u6807\u7b7e\n          old_tags=$(git tag -l 'sources/v*' | sort)\n\n          git commit --allow-empty -m \"sync libre kernel ${mdy}\"\n          git push origin --all\n          git push origin --tags\n\n          # \u627e\u51fa\u65b0\u63a8\u9001\u7684 sources/v* \u6807\u7b7e\n          new_tags=$(git tag -l 'sources/v*' | sort)\n          added_tags=$(comm -13 <(echo \"$old_tags\") <(echo \"$new_tags\"))\n          echo \"new_sources_tags<<EOF\" >> $GITHUB_OUTPUT\n          echo \"$added_tags\" >> $GITHUB_OUTPUT\n          echo \"EOF\" >> $GITHUB_OUTPUT\n\n      - name: Install build tools\n        if: steps.sync.outputs.new_sources_tags != ''\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev dwarves rsync xz-utils\n\n      - name: Build and release kernel for new tags\n        if: steps.sync.outputs.new_sources_tags != ''\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          while IFS= read -r tag; do\n            [ -z \"$tag\" ] && continue\n            echo \"=== Building kernel for: $tag ===\"\n            version=\"${tag#sources/}\"\n\n            # Checkout the tag\n            git checkout \"$tag\"\n\n            # Build\n            mkdir -p build release/linux-libre-\"$version\"\n            cp config-wsl build/.config\n            make O=build ARCH=x86 olddefconfig\n            make O=build ARCH=x86 -j\"$(nproc)\" bzImage\n            cp build/arch/x86/boot/bzImage release/linux-libre-\"$version\"/bzImage\n            cp build/System.map release/linux-libre-\"$version\"/System.map\n            cp build/.config release/linux-libre-\"$version\"/config\n            sha256sum release/linux-libre-\"$version\"/bzImage release/linux-libre-\"$version\"/System.map release/linux-libre-\"$version\"/config > release/linux-libre-\"$version\"/SHA256SUMS\n            tar -C release -czf \"linux-libre-${version}.tar.gz\" \"linux-libre-${version}\"\n\n            # Create release\n            asset=\"release/linux-libre-${version}.tar.gz\"\n            if gh release view \"$tag\" >/dev/null 2>&1; then\n              echo \"Release $tag already exists, uploading asset...\"\n              gh release upload \"$tag\" \"$asset\" --clobber\n            else\n              echo \"Creating release $tag...\"\n              gh release create \"$tag\" \"$asset\" \\\n                --title \"Linux-libre $version\" \\\n                --notes \"Automated build from $tag.\"\n            fi\n\n            # Cleanup for next iteration\n            rm -rf build release\n            git checkout master\n            echo \"=== Done: $tag ===\"\n          done <<< \"${{ steps.sync.outputs.new_sources_tags }}\"\n",
+            "byteSize": 3488
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "58558a0815b08b4960727064e2cdf580ea629dd6",
+          "object": {
+            "text": "name: Kernel Release\n\non:\n  push:\n    tags:\n      - \"sources/v*\"\n\npermissions:\n  contents: write\n\njobs:\n  build-and-release:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Check out source tag\n        uses: actions/checkout@v4\n        with:\n          ref: ${{ github.ref_name }}\n          path: source\n          fetch-depth: 0\n\n      - name: Check out config branch\n        uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.repository.default_branch }}\n          path: config\n          fetch-depth: 1\n\n      - name: Install build tools\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev dwarves rsync xz-utils\n\n      - name: Build kernel image\n        working-directory: source\n        run: |\n          tag=\"${GITHUB_REF_NAME#sources/}\"\n          mkdir -p build release/linux-libre-\"$tag\"\n          cp ../config/config-wsl build/.config\n          make O=build ARCH=x86 olddefconfig\n          make O=build ARCH=x86 -j\"$(nproc)\" bzImage\n          cp build/arch/x86/boot/bzImage release/linux-libre-\"$tag\"/bzImage\n          cp build/System.map release/linux-libre-\"$tag\"/System.map\n          cp build/.config release/linux-libre-\"$tag\"/config\n          sha256sum release/linux-libre-\"$tag\"/bzImage release/linux-libre-\"$tag\"/System.map release/linux-libre-\"$tag\"/config > release/linux-libre-\"$tag\"/SHA256SUMS\n          tar -C release -czf \"linux-libre-${tag}.tar.gz\" \"linux-libre-${tag}\"\n\n      - name: Create GitHub release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        working-directory: source\n        run: |\n          tag=\"${GITHUB_REF_NAME}\"\n          version=\"${tag#sources/}\"\n          asset=\"release/linux-libre-${tag#sources/}.tar.gz\"\n\n          if gh release view \"$tag\" >/dev/null 2>&1; then\n            gh release upload \"$tag\" \"$asset\" --clobber\n          else\n            gh release create \"$tag\" \"$asset\" \\\n              --title \"Linux-libre $version\" \\\n              --notes \"Automated build from $tag.\"\n          fi\n",
+            "byteSize": 2054
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

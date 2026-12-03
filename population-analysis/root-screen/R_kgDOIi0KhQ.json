@@ -1,0 +1,156 @@
+{
+  "repository": {
+    "id": "R_kgDOIi0KhQ",
+    "nameWithOwner": "eunomia-bpf/bpf-developer-tutorial",
+    "url": "https://github.com/eunomia-bpf/bpf-developer-tutorial",
+    "stargazerCount": 4337,
+    "pushedAt": "2026-11-04T18:20:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "110b91f87320a952c4c55dba1d6e8e3f814a789c",
+        "tree": {
+          "oid": "0ae7f96bafc034a5457493eb517c8d5217a26c22"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".agents",
+          "type": "tree",
+          "oid": "6b5ae1392fe4b69645c811a6f9b2fbcc63ec7f38"
+        },
+        {
+          "name": ".claude",
+          "type": "tree",
+          "oid": "db7303d7253e65d1b1ca5eb38dc6c91e72b18b1a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "541ecce5b6eae98bbfe1cf533e87cd268f6ec6ab"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d616e0edabd64ec3d85350bc63653e1ffd64a269"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "a15a3922610f6715ab09f6e5c6f92861eeeb77a6"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "498595b1ee9f1a1b619d04ae5ab9924deb24546e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "19a71d7227874f96fad655f17d5079dabaa3e8a6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4504b16073d25b9e96569280b200d7c38ac44d4b"
+        },
+        {
+          "name": "README.zh.md",
+          "type": "blob",
+          "oid": "ca7a886ede318b2d01fc2fb005cbb39275acb020"
+        },
+        {
+          "name": "TUTORIAL_IDEAS.md",
+          "type": "blob",
+          "oid": "9edbc0777ccbdc6ef02973a2818f9c3295486294"
+        },
+        {
+          "name": "imgs",
+          "type": "tree",
+          "oid": "3c88ba37ccdafa0ce63e1c6a280e7cb2efb27d22"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "4aa7409d6119290d1ecaace3e308698284a046af"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0cfb6dca5dac41a9eaa4228779e5511a414a4ff3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "auto-generate-docs.yml",
+          "type": "blob",
+          "oid": "46045b07a5650a37663d410ce829103f3ad9fd01",
+          "object": {
+            "text": "name: Auto Generate Documentation\n\non:\n  push:\n    branches: [main]\n    paths:\n      - 'src/**/README.md'\n      - 'src/**/README.zh.md'\n      - 'src/**/.config'\n      - 'scripts/generate_toc.py'\n      - 'scripts/generate_compatibility.py'\n      - 'scripts/*.template'\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  generate-docs:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n          token: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Set up Python\n        uses: actions/setup-python@v6\n        with:\n          python-version: '3.x'\n\n      - name: Generate documentation\n        run: |\n          python3 scripts/generate_toc.py\n          python3 scripts/generate_compatibility.py\n\n      - name: Check for changes\n        id: check_changes\n        run: |\n          git diff --quiet || echo \"has_changes=true\" >> $GITHUB_OUTPUT\n\n      - name: Commit and push changes\n        if: steps.check_changes.outputs.has_changes == 'true'\n        run: |\n          git config --local user.email \"github-actions[bot]@users.noreply.github.com\"\n          git config --local user.name \"github-actions[bot]\"\n          git add README.md README.zh.md src/SUMMARY.md src/SUMMARY.zh.md src/compatibility.md src/compatibility.zh.md\n          git commit -m \"docs: auto-generate documentation\"\n          git push\n",
+            "byteSize": 1404
+          }
+        },
+        {
+          "name": "check-docs.yml",
+          "type": "blob",
+          "oid": "b30fde77eef13a53a4a14c894560e02ab7c0c6a7",
+          "object": {
+            "text": "name: Check documentation\n\non:\n  push:\n    branches: [\"main\"]\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n  docs:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - name: Test documentation scripts\n        run: |\n          python3 -m unittest scripts.test_check_internal_links scripts.test_generate_toc scripts.test_generate_compatibility\n          python3 .agents/skills/write-bpf-production-tutorial/scripts/test_sync_source_blocks.py\n      - name: Regenerate documentation indexes\n        run: |\n          python3 scripts/generate_toc.py\n          python3 scripts/generate_compatibility.py\n      - name: Verify generated documentation is current\n        run: git diff --exit-code -- README.md README.zh.md src/SUMMARY.md src/SUMMARY.zh.md src/compatibility.md src/compatibility.zh.md\n      - name: Check relative Markdown links\n        run: python3 scripts/check_internal_links.py\n",
+            "byteSize": 923
+          }
+        },
+        {
+          "name": "test-bpftrace.yml",
+          "type": "blob",
+          "oid": "fd6c38736371a8e0aba0c6ece048888bf6a16bd8",
+          "object": {
+            "text": "name: Test bpftrace examples\n\non:\n  push:\n    branches: [ \"main\" ]\n  pull_request:\n    branches: [ \"main\" ]\n  schedule:\n    - cron:  '0 0 * * 0'\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        submodules: 'recursive'\n    \n    - name: Install Rust toolchain\n      uses: dtolnay/rust-toolchain@1.97.0\n    \n    - name: test 37 uprobe-rust helloworld\n      run: |\n        cd src/37-uprobe-rust/helloworld\n        cargo build\n        # Verify the hello function symbol exists in debug build\n        nm -C target/debug/helloworld | grep -F \"helloworld::hello\" || (echo \"Error: hello function symbol not found in debug build\" && exit 1)\n        echo \"\u2713 helloworld debug build has correct hello symbol\"\n        \n    - name: test 37 uprobe-rust args\n      run: |\n        cd src/37-uprobe-rust/args\n        cargo build\n        # Verify the hello function symbol exists in debug build\n        nm -C target/debug/helloworld | grep -F \"helloworld::hello\" || (echo \"Error: hello function symbol not found in debug build\" && exit 1)\n        echo \"\u2713 args debug build has correct hello symbol\"\n        # Run the binary to ensure it works\n        ./target/debug/helloworld 1 2 3 | grep -q \"Hello, world!\" || (echo \"Error: binary execution failed\" && exit 1)\n        echo \"\u2713 args binary runs successfully\"\n    \n    - name: test 37 uprobe-rust bpftrace attach\n      run: |\n        cd src/37-uprobe-rust/args\n        # Rust 1.97 uses v0 mangling by default, so resolve the raw symbol dynamically.\n        hello_address=$(nm -C target/debug/helloworld | awk '$2 ~ /^[tT]$/ && $3 ~ /^helloworld::hello(::h[[:xdigit:]]+)?$/ && !matched { found = $1; matched = 1 } END { if (matched) print found }')\n        test -n \"$hello_address\" || (echo \"Error: demangled hello function symbol not found\" && exit 1)\n        hello_symbol=$(nm target/debug/helloworld | awk -v address=\"$hello_address\" '$1 == address && $2 ~ /^[tT]$/ && !matched { found = $3; matched = 1 } END { if (matched) print found }')\n        test -n \"$hello_symbol\" || (echo \"Error: raw hello function symbol not found\" && exit 1)\n        sudo timeout 3 bpftrace -e \"uprobe:target/debug/helloworld:${hello_symbol} { printf(\\\"traced\\\\n\\\"); exit(); }\" -c \"./target/debug/helloworld 1\" > /tmp/bpftrace_output.txt 2>&1 || true\n        # Check if bpftrace successfully attached and traced the function\n        if grep -q \"traced\" /tmp/bpftrace_output.txt && grep -q \"Attaching 1 probe\" /tmp/bpftrace_output.txt; then\n          echo \"\u2713 bpftrace successfully attached to hello function\"\n        else\n          echo \"Error: bpftrace failed to attach or trace the hello function\"\n          cat /tmp/bpftrace_output.txt\n          exit 1\n        fi\n",
+            "byteSize": 2771
+          }
+        },
+        {
+          "name": "test-eunomia.yaml",
+          "type": "blob",
+          "oid": "b82c8254c022506b758280ecf61cb26edb78817e",
+          "object": {
+            "text": "name: Test eunomia-bpf example CI\n\non:\n  push:\n    branches: [ \"main\" ]\n  pull_request:\n    branches: [ \"main\" ]\n  schedule:\n    - cron:  '0 0 * * 0'\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        submodules: 'recursive'\n    - uses: actions/setup-go@v6\n      with:\n        go-version: '1.17.13'\n        cache: false\n    - name: install deps\n      run: sudo apt install clang llvm-14-dev llvm\n    - name: install ecc and ecli\n      run: |\n        wget https://github.com/eunomia-bpf/eunomia-bpf/releases/latest/download/ecc && chmod +x ./ecc\n        wget https://aka.pw/bpf-ecli -O ecli && chmod +x ./ecli\n    - name: test 1 hello world\n      run: |\n        ./ecc src/1-helloworld/minimal.bpf.c\n        sudo timeout -s 2 3 ./ecli run src/1-helloworld/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 2 kprobe\n      run: |\n        ./ecc src/2-kprobe-unlink/kprobe-link.bpf.c\n        sudo timeout -s 2 3 ./ecli run src/2-kprobe-unlink/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 3 fentry\n      run: |\n        ./ecc src/3-fentry-unlink/fentry-link.bpf.c\n        sudo timeout -s 2 3 ./ecli run src/3-fentry-unlink/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 4 opensnoop\n      run: |\n        ./ecc src/4-opensnoop/opensnoop.bpf.c\n        sudo timeout -s 2 3 ./ecli run src/4-opensnoop/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n        sudo timeout -s 2 3 ./ecli run src/4-opensnoop/package.json --pid_target 1 || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 5 bashreadline\n      run: |\n        ./ecc src/5-uprobe-bashreadline/bashreadline.bpf.c\n        sudo timeout -s 2 3 ./ecli run src/5-uprobe-bashreadline/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 6 sigsnoop\n      run: |\n        ./ecc src/6-sigsnoop/sigsnoop.bpf.c\n        sudo timeout -s 2 3 ./ecli run src/6-sigsnoop/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 7 execsnoop\n      run: |\n        ./ecc src/7-execsnoop/execsnoop.bpf.c src/7-execsnoop/execsnoop.h\n        sudo timeout -s 2 3 ./ecli run src/7-execsnoop/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 8 exitsnoop\n      run: |\n        ./ecc src/8-exitsnoop/exitsnoop.bpf.c src/8-exitsnoop/exitsnoop.h\n        sudo timeout -s 2 3 ./ecli run src/8-exitsnoop/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 9 runqlat\n      run: |\n        ./ecc src/9-runqlat/runqlat.bpf.c src/9-runqlat/runqlat.h\n        sudo timeout -s 2 3 ./ecli run src/9-runqlat/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 10 hardirqs\n      run: |\n        ./ecc src/10-hardirqs/hardirqs.bpf.c src/10-hardirqs/hardirqs.h\n        sudo timeout -s 2 3 ./ecli run src/10-hardirqs/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 20 tc\n      run: |\n        ./ecc src/20-tc/tc.bpf.c\n        sudo timeout -s 2 3 ./ecli run src/20-tc/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 23 http\n      run: |\n        ./ecc src/23-http/accept.bpf.c src/23-http/accept.h\n        sudo timeout -s 2 3 ./ecli run src/23-http/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 34 syscall\n      run: |\n        ./ecc src/34-syscall/open_modify.bpf.c src/34-syscall/open_modify.h\n        sudo timeout -s 2 3 ./ecli run src/34-syscall/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n        ./ecc src/34-syscall/exechijack.bpf.c src/34-syscall/exechijack.h\n        sudo timeout -s 2 3 ./ecli run src/34-syscall/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 25 signal\n      run: |\n        ./ecc src/25-signal/signal.bpf.c src/25-signal/signal.h\n        sudo timeout -s 2 3 ./ecli run src/25-signal/package.json || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 31 goroutine\n      run: |\n        make -C src/31-goroutine/go-server-http\n        go tool nm src/31-goroutine/go-server-http/main | \\\n          awk '$3 == \"runtime.casgstatus\" { found = 1 } END { exit !found }'\n        ./ecc src/31-goroutine/goroutine.bpf.c src/31-goroutine/goroutine.h\n",
+            "byteSize": 4366
+          }
+        },
+        {
+          "name": "test-libbpf.yml",
+          "type": "blob",
+          "oid": "2c77e5c9f21592fa2ddc5886af6ff8d032960092",
+          "object": {
+            "text": "name: Test eunomia-bpf example CI\n\non:\n  push:\n    branches: [ \"main\" ]\n  pull_request:\n    branches: [ \"main\" ]\n  schedule:\n    - cron:  '0 0 * * 0'\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        submodules: 'recursive'\n    - name: install deps\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y --no-install-recommends \\\n        libelf1 libelf-dev zlib1g-dev \\\n        make git clang llvm pkg-config build-essential dwarves \\\n        linux-headers-generic-hwe-24.04\n    - name: test 11 bootstrap\n      run: |\n        make -C src/11-bootstrap\n        sudo timeout -s 2 3 src/11-bootstrap/bootstrap || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 12 profile\n      run: |\n        make -C src/12-profile\n        # sudo timeout -s 2 3 src/12-profile/profile || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 13 tcpconnlat\n      run: |\n        make -C src/13-tcpconnlat\n        sudo timeout -s 2 3 src/13-tcpconnlat/tcpconnlat || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 14 tcpstates\n      run: |\n        make -C src/14-tcpstates\n        sudo timeout -s 2 3 src/14-tcpstates/tcpstates || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 15 javagc\n      run: |\n        make -C src/15-javagc\n    - name: test 16 memleak\n      run: |\n        make -C src/16-memleak\n        sudo timeout -s 2 3 src/16-memleak/memleak || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 17 biopattern\n      run: |\n        make -C src/17-biopattern\n        sudo timeout -s 2 3 src/17-biopattern/biopattern || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 23 http\n      run: |\n        make -C src/23-http\n        sudo timeout -s 2 3 src/23-http/sockfilter || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 24 hide\n      run: |\n        make -C src/24-hide\n    - name: test 26 sudo\n      run: |\n        make -C src/26-sudo\n    - name: test 27 replace\n      run: |\n        make -C src/27-replace\n    - name: test 28 detach\n      run: |\n        make -C src/28-detach\n        sudo mount bpffs -t bpf /sys/fs/bpf\n        sudo mkdir /sys/fs/bpf/textreplace\n        # sudo src/28-detach/textreplace2 -f /proc/modules -i 'joydev' -r 'cryptd' -d || if [ $? = 124 ]; then exit 0; else exit $?; fi\n    - name: test 29 sockops\n      run: |\n        make -C src/29-sockops\n        # TODO: add test\n    - name: test 30 sslsniff\n      run: |\n        make -C src/30-sslsniff\n        sudo timeout -s 2 3 src/30-sslsniff/sslsniff || if [ $? = 124 ]; then exit 0; else exit $?; fi\n\n    - name: test 32 wallclock-profiler\n      run: |\n        make -C src/32-wallclock-profiler\n        # Test individual tools can be built and show help\n        src/32-wallclock-profiler/oncputime --help || true\n        src/32-wallclock-profiler/offcputime --help || true\n\n    - name: test 33 funclatency\n      run: |\n          make -C src/33-funclatency\n    - name: test 34 syscall\n      run: |\n          make -C src/34-syscall\n    - name: test 35-user-ringbuf\n      run: |\n        make -C src/35-user-ringbuf\n        sudo timeout -s 2 3 src/35-user-ringbuf/user_ringbuf || if [ $? = 124 ]; then exit 0; else exit $?; fi\n\n    - name: test 38 btf-uprobe\n      run: |\n          make -C src/38-btf-uprobe\n\n    - name: test 38 btf-uprobe examples\n      run: |\n          make -C src/38-btf-uprobe/examples\n\n    - name: test 41 xdp\n      run: |\n          make -C src/41-xdp-tcpdump\n\n    - name: test 42 xdp\n      run: |\n          make -C src/42-xdp-loadbalancer\n\n    - name: test 43 kfuncs\n      run: |\n          make -C src/43-kfuncs\n\n    - name: test 43 kfuncs module\n      run: |\n          KDIR=$(find /usr/src -maxdepth 1 -type d -name 'linux-headers-*-generic' | sort -V | tail -1)\n          test -n \"$KDIR\"\n          make -C src/43-kfuncs/module KDIR=\"$KDIR\"\n\n    - name: test 44\n      run: |\n          make -C src/44-scx-simple\n    - name: test 45\n      run: |\n          make -C src/45-scx-nest\n\n    - name: test 46 xdp-pktgen\n      run: |\n          make -C src/46-xdp-test\n\n    - name: test 47 cuda-events\n      run: |\n          make -C src/47-cuda-events cuda_events\n          if command -v nvcc >/dev/null; then\n            make -C src/47-cuda-events basic02 bench\n          fi\n\n    - name: test 48 energy\n      run: |\n          make -C src/48-energy\n\n    - name: test 49 HID\n      run: |\n          make -C src/49-hid\n\n    - name: test features bpf_arena\n      run: |\n          make -C src/features/bpf_arena\n\n    - name: test features bpf_iters\n      run: |\n          make -C src/features/bpf_iters\n\n    - name: test features bpf_wq\n      run: |\n          make -C src/features/bpf_wq\n\n    - name: test features dynptr\n      run: |\n          make -C src/features/dynptr\n\n    - name: test features struct_ops\n      run: |\n          make -C src/features/struct_ops\n\n    - name: test features struct_ops module\n      run: |\n          KDIR=$(find /usr/src -maxdepth 1 -type d -name 'linux-headers-*-generic' | sort -V | tail -1)\n          test -n \"$KDIR\"\n          make -C src/features/struct_ops/module KDIR=\"$KDIR\"\n\n    - name: test 50 tcx\n      run: |\n          make -C src/50-tcx\n\n    - name: test 51 TCP quarantine\n      run: |\n          make -C src/51-tcp-quarantine\n          sudo timeout 30 make -C src/51-tcp-quarantine test\n\n    - name: test 52 fsession latency\n      run: |\n          make -C src/52-fsession-latency\n\n    - name: test 53 egress pacer\n      run: |\n          make -C src/53-egress-pacer\n\n    - name: test 54 exec image inspector\n      run: |\n          make -C src/54-exec-image-inspector\n\n    - name: test features bpf_token\n      run: |\n          make -C src/features/bpf_token\n\n    - name: test cgroup\n      run: |\n          make -C src/cgroup\n",
+            "byteSize": 5840
+          }
+        },
+        {
+          "name": "trigger-sync.yml",
+          "type": "blob",
+          "oid": "478051b928944b3d0f93db37eb2388ad9316bdd7",
+          "object": {
+            "text": "name: Test and trigger downstream tutorial sync\n\non:\n  push:\n    branches:\n      - main\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  trigger:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout tutorial revision\n        uses: actions/checkout@v7\n        with:\n          path: tutorial-source\n          persist-credentials: false\n\n      - name: Checkout website repo\n        uses: actions/checkout@v7\n        with:\n          repository: eunomia-bpf/eunomia.dev\n          ref: main\n          path: website\n          fetch-depth: 0\n          persist-credentials: false\n\n      - name: Stage tutorial revision in website\n        run: |\n          rm -rf website/docs/tutorials\n          mkdir -p website/docs/tutorials\n          cp -a tutorial-source/src/* website/docs/tutorials/\n          cp tutorial-source/src/SUMMARY.md website/docs/tutorials/index.md\n          cp tutorial-source/src/SUMMARY.zh.md website/docs/tutorials/index.zh.md\n          rm website/docs/tutorials/SUMMARY.md website/docs/tutorials/SUMMARY.zh.md\n          mkdir -p website/docs/tutorials/imgs\n          cp -a tutorial-source/imgs/. website/docs/tutorials/imgs/\n\n      - uses: actions/setup-node@v6\n        with:\n          node-version: \"22\"\n          cache: npm\n          cache-dependency-path: website/app/package-lock.json\n\n      - name: Build production static export\n        working-directory: website/app\n        env:\n          NEXT_PUBLIC_SITE_URL: https://eunomia.dev\n        run: |\n          npm ci\n          npm run build\n\n      - name: Trigger sync workflow\n        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'eunomia-bpf/bpf-developer-tutorial'\n        uses: peter-evans/repository-dispatch@v4\n        with:\n          token: ${{ secrets.PAT }}\n          repository: eunomia-bpf/eunomia.dev\n          event-type: trigger-tutorial-sync\n          client-payload: '{\"source_repo\":\"eunomia-bpf/bpf-developer-tutorial\",\"source_sha\":\"${{ github.sha }}\"}'\n",
+            "byteSize": 2019
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

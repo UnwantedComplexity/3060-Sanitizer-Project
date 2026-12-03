@@ -1,0 +1,138 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1ODMyNTkyOA==",
+    "nameWithOwner": "troglobit/mg",
+    "url": "https://github.com/troglobit/mg",
+    "stargazerCount": 649,
+    "pushedAt": "2026-11-11T17:50:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Unlicense"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "66123f3c6b77d84dc2975fb0438e12d32b2657c9",
+        "tree": {
+          "oid": "36efa75b76f23cba99e0156d0bedd32366e0bd26"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6718591c7ea7afc9994e8a353f36d25ea4bcca39"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "83e2a976ba7a413e942dc0c9b37858efd66ece38"
+        },
+        {
+          "name": "ChangeLog.md",
+          "type": "blob",
+          "oid": "8e5bc269c787e4cbbe98e62375649d54f734e24b"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "88400ada607cab088128b5db824e08940ba86186"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "399110d0e2fe0d6b2fdd0c3046506995c84b3d32"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4b57b7353576e52f8b5b334a361b238766567051"
+        },
+        {
+          "name": "UNLICENSE",
+          "type": "blob",
+          "oid": "68a49daad8ff7e35068f2b7a97d643aab440eaec"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "dbbcad3b9f6b7a4b768692fdc4b23390ba98df4f"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "8bed04f37868448746dd0419a7a598c4e67a9536"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "ea907932aa73098aafcf79157b99861e56ca5c22"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "b4fe0c2d56aa5beb9270cd022a238ce4f6992972"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "5d2acf9fbe676902a7cfd178ec0e530899091957"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "b06ac1510ba0813717c146329830aa058fb2e280"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "75114411b23f03876632baaa11283c03bf878b02",
+          "object": {
+            "text": "name: Bob the Builder\n\n# Run on all branches, including all pull requests, except the 'dev'\n# branch since that's where we run Coverity Scan (limited tokens/day)\non:\n  push:\n    branches:\n      - '**'\n      - '!dev'\n  pull_request:\n    branches:\n      - '**'\n\njobs:\n  build:\n    # Verify we can build on latest Ubuntu with both gcc and clang,\n    # both with the default curses backend and the stand-alone one\n    name: ${{ matrix.compiler }} ${{ matrix.curses }}\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        compiler: [gcc, clang]\n        curses: [curses, no-curses]\n      fail-fast: false\n    env:\n      MAKEFLAGS: -j3\n      CC: ${{ matrix.compiler }}\n    steps:\n      - name: Install dependencies\n        run: |\n          sudo apt-get -y update\n          sudo apt-get -y install tree\n      - uses: actions/checkout@v6\n      - name: Configure\n        run: |\n          ./autogen.sh\n          ./configure --prefix= ${{ matrix.curses == 'no-curses' && '--without-curses' || '' }}\n      - name: Build\n        run: |\n          make V=1\n      - name: Install to ~/tmp and Inspect\n        run: |\n          DESTDIR=~/tmp make install-strip\n          tree ~/tmp\n          ldd ~/tmp/bin/mg\n          size ~/tmp/bin/mg\n          ~/tmp/bin/mg -h\n  msys2:\n    runs-on: windows-latest\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n      - uses: actions/checkout@v6\n      - uses: msys2/setup-msys2@v2\n        with:\n          msystem: MINGW64\n          update: true\n          install: git gcc make autoconf automake ncurses tree\n      - name: Configure\n        run: |\n          ./autogen.sh\n          ./configure --prefix=\n      - name: Build\n        run: |\n          make\n      - name: Install\n        run: |\n          DESTDIR=~/tmp make install-strip\n          tree ~/tmp\n          ldd  ~/tmp/mingw64/bin/mg.exe\n          size ~/tmp/mingw64/bin/mg.exe\n          ~/tmp/mingw64/bin/mg.exe -h\n  debian:\n    # Verify that Debian packages can be built\n    name: Debian Package\n    runs-on: ubuntu-latest\n    container: debian:stable\n    steps:\n      - uses: actions/checkout@v6\n      - name: Installing dependencies\n        run: |\n          apt-get update\n          apt-get install -y build-essential libncurses-dev autoconf automake \\\n          \t\t     dpkg-dev debhelper devscripts\n      - name: Building Debian package\n        run: |\n          ./autogen.sh\n          ./configure\n          make distcheck\n          make package\n          echo \"== mg.changes ================================================\"\n          cat ../mg*.changes\n",
+            "byteSize": 2554
+          }
+        },
+        {
+          "name": "container.yml",
+          "type": "blob",
+          "oid": "9f6486ff82655b854fdc5b47ca6fcc84028b41ab",
+          "object": {
+            "text": "name: Container Claus\n\non:\n  push:\n    branches:\n      - 'master'\n    tags:\n      - 'v[0-9]+.[0-9]+*'\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    permissions:\n      packages: write\n      contents: read\n    env:\n      MAKEFLAGS: -j3\n    strategy:\n      fail-fast: false\n      matrix:\n        platform:\n          - linux/amd64\n          - linux/arm/v6\n          - linux/arm/v7\n          - linux/arm64\n          - linux/ppc64le\n    steps:\n      - uses: actions/checkout@v6\n      - uses: docker/metadata-action@v6\n        id: meta\n        with:\n          images: |\n            ${{ github.repository }}\n          labels: |\n            org.opencontainers.image.source=https://github.com/troglobit/mg/tree/${{ github.sha }}/\n      - uses: docker/setup-qemu-action@v4\n      - uses: docker/setup-buildx-action@v4\n      - name: Log in to Docker Hub\n        uses: docker/login-action@v4\n        with:\n          username: ${{ secrets.DOCKERHUB_USERNAME }}\n          password: ${{ secrets.DOCKERHUB_TOKEN }}\n      - uses: docker/build-push-action@v7\n        id: build\n        with:\n          context: .\n          labels: ${{ steps.meta.outputs.labels }}\n          platforms: ${{ matrix.platform }}\n          outputs: >-\n            type=image,\n            name=${{ github.repository }},\n            name-canonical=true,\n            push-by-digest=true,\n            push=true,\n            annotation-index.org.opencontainers.image.title=Mg,\n            annotation-index.org.opencontainers.image.description=Micro Emacs text editor,\n            annotation-index.org.opencontainers.image.url=https://github.com/troglobit/mg,\n            annotation-index.org.opencontainers.image.licenses=Unlicense,\n            annotation-index.org.opencontainers.image.revision=${{ github.sha }}\n      - name: Export digest\n        id: digest\n        run: |\n          platform=${{ matrix.platform }}\n          plat=\"${platform#linux/}\"\n          arch=\"$(echo $plat | sed 's,/,,')\"\n          echo \"name=digest-$arch\" >> $GITHUB_OUTPUT\n          mkdir -p /tmp/digests\n          digest=\"${{ steps.build.outputs.digest }}\"\n          fn=\"/tmp/digests/${digest#sha256:}\"\n          echo \"Saving $arch digest: $fn\"\n          touch $fn\n      - name: Upload digest\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ steps.digest.outputs.name }}\n          path: /tmp/digests/*\n          if-no-files-found: error\n          retention-days: 1\n\n  merge:\n    runs-on: ubuntu-latest\n    needs: build\n    steps:\n      - name: Download digests\n        uses: actions/download-artifact@v7\n        with:\n          pattern: digest-*\n          path: /tmp/digests\n          merge-multiple: true\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v4\n      - name: Docker meta\n        id: meta\n        uses: docker/metadata-action@v6\n        with:\n          images: |\n            ${{ github.repository }}\n            ghcr.io/${{ github.repository }}\n          tags: |\n            type=ref,event=tag\n            type=edge\n      - name: Log in to GHCR\n        uses: docker/login-action@v4\n        with:\n          registry: ghcr.io\n          username: ${{ github.repository_owner }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      - name: Login to Docker Hub\n        uses: docker/login-action@v4\n        with:\n          username: ${{ secrets.DOCKERHUB_USERNAME }}\n          password: ${{ secrets.DOCKERHUB_TOKEN }}\n      - name: Create manifest list and push\n        working-directory: /tmp/digests\n        run: |\n          docker buildx imagetools create $(jq -cr '.tags | map(\"-t \" + .) | join(\" \")' <<< \"$DOCKER_METADATA_OUTPUT_JSON\") \\\n            $(printf '${{ github.repository }}@sha256:%s ' *)\n      - name: Inspect image\n        run: |\n          docker buildx imagetools inspect ${{ github.repository }}:${{ steps.meta.outputs.version }}\n",
+            "byteSize": 3843
+          }
+        },
+        {
+          "name": "coverity.yml",
+          "type": "blob",
+          "oid": "cc9f078068bf84f96e0ff1d622a97dd09272c72b",
+          "object": {
+            "text": "name: Coverity Scan\n\non:\n  push:\n    branches:\n      - 'dev'\n  workflow_dispatch:\n\nenv:\n  PROJECT_NAME: mg\n  CONTACT_EMAIL: troglobit@gmail.com\n  COVERITY_NAME: troglobit-mg\n  COVERITY_PROJ: troglobit%2Fmg\n\njobs:\n  coverity:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - name: Fetch latest Coverity Scan MD5\n        id: var\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          wget -q https://scan.coverity.com/download/cxx/linux64         \\\n               --post-data \"token=$TOKEN&project=${COVERITY_PROJ}&md5=1\" \\\n               -O coverity-latest.tar.gz.md5\n          echo \"md5=$(cat coverity-latest.tar.gz.md5)\" | tee -a $GITHUB_OUTPUT\n      - uses: actions/cache@v5\n        id: cache\n        with:\n          path: coverity-latest.tar.gz\n          key: ${{ runner.os }}-coverity-${{ steps.var.outputs.md5 }}\n          restore-keys: |\n            ${{ runner.os }}-coverity-${{ steps.var.outputs.md5 }}\n            ${{ runner.os }}-coverity-\n            ${{ runner.os }}-coverity\n      - name: Download Coverity Scan\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          if [ ! -f coverity-latest.tar.gz ]; then\n            wget -q https://scan.coverity.com/download/cxx/linux64   \\\n                 --post-data \"token=$TOKEN&project=${COVERITY_PROJ}\" \\\n                 -O coverity-latest.tar.gz\n          else\n            echo \"Latest Coverity Scan available from cache :-)\"\n            md5sum coverity-latest.tar.gz\n          fi\n          mkdir coverity\n          tar xzf coverity-latest.tar.gz --strip 1 -C coverity\n      - name: Install dependencies\n        run: |\n          sudo apt-get -y update\n          sudo apt-get -y install pkg-config libsystemd-dev libcap-dev\n      - name: Configure\n        run: |\n          ./autogen.sh\n          ./configure --prefix=\n      - name: Build\n        run: |\n          export PATH=`pwd`/coverity/bin:$PATH\n          cov-build --dir cov-int make\n      - name: Submit results to Coverity Scan\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          tar czvf ${PROJECT_NAME}.tgz cov-int\n          curl \\\n            --form project=${COVERITY_NAME} \\\n            --form token=$TOKEN \\\n            --form email=${CONTACT_EMAIL} \\\n            --form file=@${PROJECT_NAME}.tgz \\\n            --form version=trunk \\\n            --form description=\"${PROJECT_NAME} $(git rev-parse HEAD)\" \\\n            https://scan.coverity.com/builds?project=${COVERITY_PROJ}\n      - name: Upload build.log\n        uses: actions/upload-artifact@v7\n        with:\n          name: coverity-build.log\n          path: cov-int/build-log.txt\n",
+            "byteSize": 2697
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "65ed3aadf182fc8716b3a2ce2ac33b4b143d4ea2",
+          "object": {
+            "text": "name: Release General\n\non:\n  push:\n    tags:\n      - 'v[0-9]+.[0-9]+*'\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  tarball:\n    name: Release tarball\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - name: Creating Makefiles ...\n        run: |\n          ./autogen.sh\n          ./configure --prefix=\n      - name: Build release ...\n        run: |\n          make distcheck\n          mkdir -p artifacts/\n          mv *.tar.* artifacts/\n      - name: Upload tarball\n        uses: actions/upload-artifact@v7\n        with:\n          name: release-tarball\n          path: artifacts/*\n          if-no-files-found: error\n          retention-days: 1\n\n  debian:\n    name: Debian package\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - name: Installing dependencies ...\n        run: |\n          sudo apt-get -y update\n          sudo apt-get -y install build-essential libncurses-dev autoconf automake \\\n          \t\t          dpkg-dev debhelper devscripts\n      - name: Build Debian package ...\n        run: |\n          ver=${GITHUB_REF_NAME#v}\n          deb=$(dpkg-parsechangelog -S Version)\n          if [ \"$deb\" != \"$ver\" ]; then\n              echo \"debian/changelog is at $deb, tag says $ver\"\n              exit 1\n          fi\n          ./autogen.sh\n          ./configure\n          make package\n          mkdir -p artifacts/\n          mv ../mg2a_*.deb artifacts/\n      - name: Upload package\n        uses: actions/upload-artifact@v7\n        with:\n          name: release-debian\n          path: artifacts/*\n          if-no-files-found: error\n          retention-days: 1\n\n  release:\n    name: Publish release\n    if: startsWith(github.ref, 'refs/tags/')\n    needs: [ tarball, debian ]\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - name: Setting release variables ...\n        id: build\n        run: |\n          ver=${GITHUB_REF#refs/tags/}\n          echo \"ver=${ver}\" >> $GITHUB_OUTPUT\n          if echo $ver | grep -qE '^v[0-9]+\\.[0-9]+(\\.[0-9]+)?(-alpha|-beta|-rc)[0-9]*$'; then\n            echo \"pre=true\"  >> $GITHUB_OUTPUT\n          else\n            echo \"pre=false\" >> $GITHUB_OUTPUT\n          fi\n          if echo $ver | grep -qE '^v[0-9.]+\\.[0-9.]+(\\.[0-9]+)?$'; then\n            echo \"latest=true\"  >> $GITHUB_OUTPUT\n          else\n            echo \"latest=false\" >> $GITHUB_OUTPUT\n          fi\n      - name: Download artifacts ...\n        uses: actions/download-artifact@v7\n        with:\n          pattern: release-*\n          path: artifacts\n          merge-multiple: true\n      - name: Extract ChangeLog entry ...\n        run: |\n          # Unwrap paragraphs and list items, GitHub's web view wraps them\n          awk '/^-----*$/{if (x == 1) exit; x=1;next}x' ChangeLog.md \\\n              | head -n -1 \\\n              | awk '\n                  {\n                      if (/^$/) {\n                          if (buf) print buf\n                          buf = \"\"\n                          print\n                          blank = 1\n                          next\n                      }\n                      if (/^  / && buf) {\n                          sub(/^ +/, \" \")\n                          buf = buf $0\n                      } else if (/^[-*>#\\[|]/ || /^[0-9]+\\./ || blank || !buf || brk) {\n                          if (buf) print buf\n                          buf = $0\n                      } else {\n                          buf = buf \" \" $0\n                      }\n                      blank = 0\n                      brk = /  $/\n                  }\n                  END { if (buf) print buf }' > release.md\n          cat release.md\n      - uses: ncipollo/release-action@v1\n        with:\n          name: Mg ${{ github.ref_name }}\n          prerelease: ${{ steps.build.outputs.pre }}\n          makeLatest: ${{ steps.build.outputs.latest }}\n          bodyFile: \"release.md\"\n          artifacts: \"artifacts/*\"\n",
+            "byteSize": 4020
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

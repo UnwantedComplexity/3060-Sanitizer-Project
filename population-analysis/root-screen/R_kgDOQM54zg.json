@@ -1,0 +1,81 @@
+{
+  "repository": {
+    "id": "R_kgDOQM54zg",
+    "nameWithOwner": "Valar-Systems/MiniSpeedCam",
+    "url": "https://github.com/Valar-Systems/MiniSpeedCam",
+    "stargazerCount": 118,
+    "pushedAt": "2026-09-02T04:18:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "CERN-OHL-S-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "32c4c12daf468faeae2cbb0a6be16685fffef3cb",
+        "tree": {
+          "oid": "49968e2853fdbe0b3aa8f41aa891dbdd023c68fd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8d918e2e94b4c93b19b28e809271e39467e5ed84"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a32aa8f62f8d53d8f6df228bfabb9c822e7cede4"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "ad37f2466856bf4886155cfec1b85073ec71dc66"
+        },
+        {
+          "name": "LICENCE",
+          "type": "blob",
+          "oid": "70f635a89e56751d7688ad81ccf712eb58e8176a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9c2a0666b07a15ac0b84bd860fc8b654e0dbfa44"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "fb48ab86780a13660ec97288c88b86dbdee55f46"
+        },
+        {
+          "name": "version",
+          "type": "tree",
+          "oid": "7eeb51df273a466e6be3c267db605882ae370b84"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "16078a05e1fbfa650a967afc1b9eee1b882ff693",
+          "object": {
+            "text": "name: Release firmware\n\n# Build the ESP32 + STM32 images and publish them -- together with a manifest.json\n# the devices read -- as GitHub Release assets whenever a `fw-*` tag is pushed.\n# The MiniSpeedCam fleet polls /releases/latest and auto-applies any strictly-newer\n# manifest entry while idle (see\n# version/r1.1/firmware/platformio/esp32_firmware_platformio/src/ota.h).\n#\n# Required repo configuration:\n#   - secret  MSC_BOOTSTRAP_TOKEN  : transport bearer token baked into the ESP build\n#                                    (config.h #errors without it).\n#   - var     MSC_API_BASE_URL     : (optional) override the cloud API base URL. If\n#                                    unset, CI builds against the version-live URL\n#                                    already present (commented) in platformio.ini.\n#\n# Tag a release like:  git tag fw-1.0.4 && git push origin fw-1.0.4\n# Both MCUs are stamped with the version parsed from the tag (fw-1.0.4 -> 1.0.4),\n# so the published manifest always matches the binaries it ships.\n\non:\n  push:\n    tags:\n      - 'fw-*'\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: 'Existing fw-* tag to (re)build and publish'\n        required: true\n\npermissions:\n  contents: write   # create the Release + upload assets\n\nenv:\n  ESP_DIR: version/r1.1/firmware/platformio/esp32_firmware_platformio\n  STM_DIR: version/r1.1/firmware/platformio/stm32_firmware_platformio\n\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Resolve tag + version\n        id: tag\n        run: |\n          TAG=\"${{ github.event.inputs.tag || github.ref_name }}\"\n          case \"$TAG\" in\n            fw-*) ;;\n            *) echo \"::error::tag '$TAG' does not start with fw-\"; exit 1 ;;\n          esac\n          echo \"tag=$TAG\"            >> \"$GITHUB_OUTPUT\"\n          echo \"version=${TAG#fw-}\"  >> \"$GITHUB_OUTPUT\"\n\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ steps.tag.outputs.tag }}\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.13'   # pioarduino's max-supported Python (pin it; see project notes)\n\n      - name: Cache PlatformIO\n        uses: actions/cache@v4\n        with:\n          path: |\n            ~/.platformio\n            ~/.cache/pip\n          key: pio-${{ runner.os }}-${{ hashFiles('**/platformio.ini') }}\n\n      - name: Install PlatformIO\n        run: pip install --upgrade platformio\n\n      - name: Stamp version + select API base\n        env:\n          API_BASE: ${{ vars.MSC_API_BASE_URL }}\n        run: |\n          V='${{ steps.tag.outputs.version }}'\n          # ESP firmware version (build flag in platformio.ini).\n          sed -i \"s|-DFW_VERSION=\\\"[^\\\"]*\\\"|-DFW_VERSION=\\\"${V}\\\"|\" \"$ESP_DIR/platformio.ini\"\n          # STM firmware version (compiled-in #define reported on the 'v' command).\n          sed -i \"s|#define STM_FW_VERSION \\\"[^\\\"]*\\\"|#define STM_FW_VERSION \\\"${V}\\\"|\" \"$STM_DIR/Core/Src/main.c\"\n          # Release builds target the live cloud: uncomment the version-live flag\n          # that already ships (commented) in platformio.ini, keeping its quoting.\n          sed -i \"s|; '-DAPI_BASE_URL=|'-DAPI_BASE_URL=|\" \"$ESP_DIR/platformio.ini\"\n          # Optional per-repo override of the API base URL.\n          if [ -n \"$API_BASE\" ]; then\n            sed -i \"s|-DAPI_BASE_URL=\\\"[^\\\"]*\\\"|-DAPI_BASE_URL=\\\"${API_BASE}\\\"|\" \"$ESP_DIR/platformio.ini\"\n          fi\n          echo \"--- ESP build flags ---\"; grep -nE 'FW_VERSION|API_BASE_URL' \"$ESP_DIR/platformio.ini\"\n          echo \"--- STM version ---\";     grep -n  'define STM_FW_VERSION'    \"$STM_DIR/Core/Src/main.c\"\n\n      - name: Build ESP32 firmware\n        env:\n          MSC_BOOTSTRAP_TOKEN: ${{ secrets.MSC_BOOTSTRAP_TOKEN }}\n        run: pio run -e esp32-s3 -d \"$ESP_DIR\"\n\n      - name: Build STM32 firmware\n        run: pio run -d \"$STM_DIR\"\n\n      - name: Assemble release assets + manifest\n        run: |\n          V='${{ steps.tag.outputs.version }}'\n          TAG='${{ steps.tag.outputs.tag }}'\n          REPO='${{ github.repository }}'\n          ESP_SRC=\"$ESP_DIR/.pio/build/esp32-s3/firmware.bin\"\n          STM_SRC=\"$STM_DIR/.pio/build/genericSTM32F301K8/firmware.bin\"\n          test -f \"$ESP_SRC\" || { echo \"::error::ESP firmware.bin missing\"; exit 1; }\n          test -f \"$STM_SRC\" || { echo \"::error::STM firmware.bin missing\"; exit 1; }\n\n          mkdir -p dist\n          ESP_NAME=\"esp32-fw-$V.bin\"\n          STM_NAME=\"stm32-fw-$V.bin\"\n          cp \"$ESP_SRC\" \"dist/$ESP_NAME\"\n          cp \"$STM_SRC\" \"dist/$STM_NAME\"\n          ESP_MD5=$(md5sum \"dist/$ESP_NAME\" | cut -d' ' -f1)\n          STM_MD5=$(md5sum \"dist/$STM_NAME\" | cut -d' ' -f1)\n          BASE=\"https://github.com/$REPO/releases/download/$TAG\"\n\n          # The device reads versions + URLs + MD5s from here (ota.h / otaCheckGithub()).\n          # printf (not a heredoc) so YAML block indentation can't corrupt the file.\n          printf '{\\n  \"esp_version\": \"%s\",\\n  \"esp_url\": \"%s\",\\n  \"esp_md5\": \"%s\",\\n  \"stm_version\": \"%s\",\\n  \"stm_url\": \"%s\",\\n  \"stm_md5\": \"%s\"\\n}\\n' \\\n            \"$V\" \"$BASE/$ESP_NAME\" \"$ESP_MD5\" \"$V\" \"$BASE/$STM_NAME\" \"$STM_MD5\" > dist/manifest.json\n\n          echo \"----- dist/manifest.json -----\"; cat dist/manifest.json\n          echo \"esp_size=$(stat -c%s dist/$ESP_NAME)B  stm_size=$(stat -c%s dist/$STM_NAME)B\"\n\n      - name: Publish GitHub Release\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ steps.tag.outputs.tag }}\n          name: MiniSpeedCam ${{ steps.tag.outputs.tag }}\n          files: |\n            dist/esp32-fw-*.bin\n            dist/stm32-fw-*.bin\n            dist/manifest.json\n          fail_on_unmatched_files: true\n",
+            "byteSize": 5673
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1NDE4NDg2OQ==",
+    "nameWithOwner": "hfiref0x/SyscallTables",
+    "url": "https://github.com/hfiref0x/SyscallTables",
+    "stargazerCount": 1488,
+    "pushedAt": "2026-10-27T09:14:21Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "78c551e4a44a26a29a3ee6935b9e951cae1003da",
+        "tree": {
+          "oid": "c684cac21ef9e91fbe44fac73e56970d3f0cb88c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7acebe7a494e07662ba3cf1a071d82080e6efd93"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "bcc43a74dc1b92680cff1c41202e9d4064bf4e33"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5ba864ff0ab95cebb4cf6bc7479cf8476cd97254"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "9724ebaa923b9cafae95006ca86dcafdae2a964e"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "12877b2fb93fe60459d7dd294ebc29eff30f1b0e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "58390c4de02cc41542e9cb1e7953c26a20c8ccfe",
+          "object": {
+            "text": "name: Build SyscallTables\n\non:\n  push:\n    branches: [ \"master\" ]\n  pull_request:\n    branches: [ \"master\" ]\n  workflow_dispatch:\n\nenv:\n  BUILD_CONFIGURATION: Release\n\njobs:\n  build:\n    runs-on: windows-latest\n\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v5\n\n      - name: Setup MSBuild\n        uses: microsoft/setup-msbuild@v3\n\n      - name: Setup .NET 10 SDK\n        uses: actions/setup-dotnet@v5\n        with:\n          dotnet-version: 10.0.x\n\n      - name: Build scg x86\n        working-directory: ./src/scg\n        run: msbuild scg.vcxproj /m /p:Platform=Win32 /p:Configuration=${{ env.BUILD_CONFIGURATION }} /p:PlatformToolset=v143\n\n      - name: Build scg x64\n        working-directory: ./src/scg\n        run: msbuild scg.vcxproj /m /p:Platform=x64 /p:Configuration=${{ env.BUILD_CONFIGURATION }} /p:PlatformToolset=v143\n\n      - name: Publish sstc x64\n        working-directory: ./src/sstComposer\n        run: dotnet publish sstc.csproj -c ${{ env.BUILD_CONFIGURATION }} -p:PublishProfile=FolderProfile\n\n      - name: Collect snapshot files\n        shell: pwsh\n        run: |\n          New-Item -ItemType Directory -Force -Path Package\\Application | Out-Null\n\n          $scg32 = \"src\\scg\\output\\Win32\\${{ env.BUILD_CONFIGURATION }}\\scg32.exe\"\n          $scg64 = \"src\\scg\\output\\x64\\${{ env.BUILD_CONFIGURATION }}\\scg64.exe\"\n          $sstc = \"src\\sstComposer\\bin\\${{ env.BUILD_CONFIGURATION }}\\net10.0\\publish\\win-x64\\sstc.exe\"\n\n          if (!(Test-Path $scg32)) {\n            throw \"scg32.exe not found at $scg32\"\n          }\n\n          if (!(Test-Path $scg64)) {\n            throw \"scg64.exe not found at $scg64\"\n          }\n\n          if (!(Test-Path $sstc)) {\n            throw \"sstc.exe not found at $sstc\"\n          }\n\n          Copy-Item $scg32 \"Package\\Application\\scg32.exe\" -Force\n          Copy-Item $scg64 \"Package\\Application\\scg64.exe\" -Force\n          Copy-Item $sstc \"Package\\Application\\sstc.exe\" -Force\n\n      - name: Upload scg/sst snapshot\n        uses: actions/upload-artifact@v6\n        with:\n          name: scg_sst_snapshot.zip\n          path: Package\\Application\\*\n",
+            "byteSize": 2126
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

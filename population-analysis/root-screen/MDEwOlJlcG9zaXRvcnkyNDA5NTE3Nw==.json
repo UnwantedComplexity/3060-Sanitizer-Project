@@ -1,0 +1,123 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNDA5NTE3Nw==",
+    "nameWithOwner": "clerkma/ptex-ng",
+    "url": "https://github.com/clerkma/ptex-ng",
+    "stargazerCount": 307,
+    "pushedAt": "2026-11-11T04:34:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "76c2362a368a79d9cd4b5ebe318ce5101096a9ff",
+        "tree": {
+          "oid": "d52a1f8107b9b5a9b531771d4b383ad411323317"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "745be57a8511b884fc6b4534e3e248c3c967b3f6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3e9ccd101a8b8080d0b7f269bf1697d596acf0bc"
+        },
+        {
+          "name": "BLADE_ROOT",
+          "type": "blob",
+          "oid": "3e720d2f48839d560b3cbfb0a74a95af4ad0056c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "82cf8ca93676deaea444b0a9764514cd7c76ae26"
+        },
+        {
+          "name": "appveyor.yml",
+          "type": "blob",
+          "oid": "59dcd24de770f7c31e5f14493d2498e99b8c222b"
+        },
+        {
+          "name": "build-gcc",
+          "type": "tree",
+          "oid": "28266b18aa01580292950d2486f2337da753b2d3"
+        },
+        {
+          "name": "build-msvc",
+          "type": "tree",
+          "oid": "e25896c9783b0056c5db52a7eff0e9e6ab664651"
+        },
+        {
+          "name": "opt",
+          "type": "tree",
+          "oid": "5671b8d77187fce6ae2b9559b48219656a7d0675"
+        },
+        {
+          "name": "otf2tfm",
+          "type": "tree",
+          "oid": "5fe7db8f0aeae8d1456c3f980e5a99fffc59855d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "56b579ee47efd4b53ef550956e77b856ffb8a510"
+        },
+        {
+          "name": "task",
+          "type": "tree",
+          "oid": "939a5a3c9f65ece94bcfe90671c9b23cabdd3171"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "5d4a8156d864fb89dc0dfd16675c911ea766fddb"
+        },
+        {
+          "name": "texlive",
+          "type": "tree",
+          "oid": "14138c42ed1534f8c307d9e70c186449d962280b"
+        },
+        {
+          "name": "usage",
+          "type": "tree",
+          "oid": "212b3de9aa7e621a539a0ae4ba5a0f32a941e4aa"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "blade-build-bin.yml",
+          "type": "blob",
+          "oid": "0a4d4fcbd3197ed03547c89d2889b3affe9a44fe",
+          "object": {
+            "text": "name: Build Binaries (Blade)\n\non:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  set-tag:\n    runs-on: ubuntu-latest\n    outputs:\n      tag_name: ${{ steps.date.outputs.name }}\n    steps:\n      - id: date\n        run: |\n          DATE=$(date +'%Y%m%d-%H%M%S')\n          echo \"name=v$DATE\" >> $GITHUB_OUTPUT\n\n  build-unix:\n    needs: set-tag\n    env:\n      TAG_NAME: ${{ needs.set-tag.outputs.tag_name }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-latest\n            platform: linux-x64\n            tds_platform: x86_64-linux\n          - os: ubuntu-24.04-arm\n            platform: linux-arm64\n            tds_platform: aarch64-linux\n          - os: macos-latest\n            platform: macos-universal\n            tds_platform: universal-darwin\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install dependencies (Linux)\n        if: runner.os == 'Linux'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y automake autoconf libtool texinfo gcc make ninja-build python3-pip ruby\n\n      - name: Install dependencies (macOS)\n        if: runner.os == 'macOS'\n        run: brew install automake autoconf libtool texinfo ninja\n\n      - name: Install blade-build\n        run: |\n          bash task/install-blade-v2.sh\n          echo \"$HOME/bin\" >> $GITHUB_PATH\n\n      - name: Patch BLADE_ROOT for universal build\n        if: matrix.platform == 'macos-universal'\n        run: |\n          python3 -c \"\n          content = open('BLADE_ROOT').read()\n          content = content.replace(\n              \\\"cflags = ['-Wno-deprecated-non-prototype']\\\",\n              \\\"cflags = ['-Wno-deprecated-non-prototype', '-arch arm64', '-arch x86_64'],\\n    linkflags = ['-arch arm64', '-arch x86_64']\\\"\n          )\n          open('BLADE_ROOT', 'w').write(content)\n          \"\n\n      - name: Build\n        run: |\n          ./blade-build/blade build //src:aptex\n          strip blade-bin/src/aptex\n          cp blade-bin/src/aptex blade-bin/src/aptex-${{ matrix.platform }} # for artifact upload\n          cp blade-bin/src/aptex src/aptex # for smoke test\n        env:\n          CC: ${{ runner.os == 'macOS' && 'clang' || 'gcc' }}\n          CXX: ${{ runner.os == 'macOS' && 'clang++' || 'g++' }}\n          CFLAGS: ${{ matrix.platform == 'macos-universal' && '-arch arm64 -arch x86_64' || '' }}\n          CXXFLAGS: ${{ matrix.platform == 'macos-universal' && '-arch arm64 -arch x86_64' || '' }}\n          LDFLAGS: ${{ matrix.platform == 'macos-universal' && '-arch arm64 -arch x86_64' || '' }}\n\n      - name: Unit Tests\n        run: ./blade-build/blade test //test/unit/...\n        env:\n          CC: ${{ runner.os == 'macOS' && 'clang' || 'gcc' }}\n          CXX: ${{ runner.os == 'macOS' && 'clang++' || 'g++' }}\n\n      - name: Smoke Test\n        run: cd test && sh run.sh\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: aptex-${{ matrix.platform }}\n          path: blade-bin/src/aptex-${{ matrix.platform }}\n          archive: false\n\n      - name: Upload to release\n        if: github.event_name == 'push'\n        uses: svenstaro/upload-release-action@v2\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          file: blade-bin/src/aptex\n          asset_name: aptex-${{ matrix.platform }}\n          tag: ${{ github.ref }}-${{ env.TAG_NAME }}\n          overwrite: true\n          prerelease: true\n\n  build-windows:\n    needs: set-tag\n    env:\n      TAG_NAME: ${{ needs.set-tag.outputs.tag_name }}\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Setup MSVC\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: x64\n\n      - name: Build\n        shell: cmd\n        run: cd build-msvc && build-aptex.bat\n\n      - name: Test\n        shell: cmd\n        run: cd test && run.bat\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: aptex-windows-x64.exe\n          path: build-msvc/aptex.exe\n          archive: false\n\n      - name: Upload to release\n        if: github.event_name == 'push'\n        uses: svenstaro/upload-release-action@v2\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          file: build-msvc/aptex.exe\n          asset_name: aptex-windows-x64.exe\n          tag: ${{ github.ref }}-${{ env.TAG_NAME }}\n          overwrite: true\n          prerelease: true\n",
+            "byteSize": 4528
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "15c5a8c3c503953aca4ac08ca854c15eaa70ecdb",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags: ['v*']\n\npermissions:\n  contents: write\n  actions: read\n\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Wait for build and download artifacts\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          SHA=$(git rev-parse HEAD)\n          echo \"Looking for successful blade-build-bin run on $SHA...\"\n\n          for i in $(seq 1 60); do\n            RUN_ID=$(gh run list \\\n              --workflow=blade-build-bin.yml \\\n              --commit=\"$SHA\" \\\n              --status=success \\\n              --json databaseId \\\n              -q '.[0].databaseId')\n\n            if [ -n \"$RUN_ID\" ]; then\n              echo \"Found successful run: $RUN_ID\"\n              gh run download \"$RUN_ID\" --dir artifacts/\n              exit 0\n            fi\n\n            echo \"Waiting for build workflow... attempt $i/60\"\n            sleep 30\n          done\n\n          echo \"::error::Build workflow did not complete within 30 minutes\"\n          exit 1\n\n      - name: Prepare per-platform archives\n        run: |\n          mkdir -p release\n\n          for target in linux-x64 linux-arm64 macos-universal; do\n            install -D -m 755 \"artifacts/aptex-${target}\" release/aptex\n            tar czf \"release/aptex-${target}.tar.gz\" -C release aptex\n            rm release/aptex\n          done\n\n          cp artifacts/aptex-windows-x64.exe release/aptex.exe\n          (cd release && zip aptex-windows-x64.zip aptex.exe)\n          rm release/aptex.exe\n\n      - name: Prepare TDS archive\n        run: |\n          install -D -m 755 artifacts/aptex-linux-x64 tds/bin/x86_64-linux/aptex\n          install -D -m 755 artifacts/aptex-linux-arm64 tds/bin/aarch64-linux/aptex\n          install -D -m 755 artifacts/aptex-macos-universal tds/bin/universal-darwin/aptex\n          install -D -m 755 artifacts/aptex-windows-x64.exe tds/bin/x86_64-windows/aptex.exe\n          (cd tds && zip -r ../release/aptex-tds.zip bin/)\n\n      - name: Generate checksums\n        run: (cd release && sha256sum * > checksums.txt)\n\n      - name: Create release\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          TAG=\"${GITHUB_REF#refs/tags/}\"\n          gh release create \"$TAG\" \\\n            --title \"aptex $TAG\" \\\n            --generate-notes \\\n            --prerelease \\\n            release/*\n",
+            "byteSize": 2393
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MTE4NDcxNQ==",
+    "nameWithOwner": "XboxDev/extract-xiso",
+    "url": "https://github.com/XboxDev/extract-xiso",
+    "stargazerCount": 1309,
+    "pushedAt": "2026-09-11T12:34:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "3f5b62cfe68f000b0e3c8a30104973f3a297948e",
+        "tree": {
+          "oid": "37a57ce339cb682800e4acb9c66b1b5276bf6fef"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c4e61edc7d40911df71c3c2aa88b06cb67b025ff"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "567609b1234a9b8806c5a05da6c866e480aa148d"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "bb80023c6789ce13c4b10aea0ede29d6f2db67bf"
+        },
+        {
+          "name": "LICENSE.TXT",
+          "type": "blob",
+          "oid": "b89be76a0241fd6e862ab5d9dd17d36d0607eec2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6f9b3bedde61487b78f0916b174d907cdfab1a9f"
+        },
+        {
+          "name": "extract-xiso.c",
+          "type": "blob",
+          "oid": "b94511f5dd8d1f8b7dfebb122fbe7f866dfad5f5"
+        },
+        {
+          "name": "released_version_is_2.7.1",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "win32",
+          "type": "tree",
+          "oid": "45247e43fbb70b7ecffc91279d209c69220d21bc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "CI.yml",
+          "type": "blob",
+          "oid": "07f37193e14101a2840e72c22c5b8686e1737da2",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches:\n      - master\n    paths-ignore:\n      - '*.md'\n      - '*.yml'\n  pull_request:\n    paths-ignore:\n      - '*.md'\n      - '*.yml'\n\njobs:\n  Init:\n    runs-on: ubuntu-latest\n    steps:\n    - name: Create build tag\n      run: |\n        export BUILD_TAG=build-$(date -u +'%Y%m%d%H%M')\n        echo \"BUILD_TAG=$BUILD_TAG\" >> $GITHUB_ENV\n        echo -n $BUILD_TAG > tag\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: tag\n        path: tag\n\n  build-windows:\n    runs-on: windows-latest\n    needs: Init\n    env:\n      POWERSHELL_TELEMETRY_OPTOUT: 1\n    strategy:\n      fail-fast: false\n      matrix:\n        configuration: [Release, Debug]\n        arch: [x86, x64]\n        include:\n          - arch: x86\n            platform: Win32\n            artifact_os: Win32\n          - arch: x64\n            platform: x64\n            artifact_os: Win64\n    steps:\n    - uses: actions/checkout@v2\n    - name: CMake generate\n      run: |\n        mkdir build && cd build\n        cmake .. -A ${{ matrix.platform }}\n    - name: Build\n      working-directory: build\n      run: cmake --build . --config ${{ matrix.configuration }} -j $env:NUMBER_OF_PROCESSORS\n    - name: Prepare artifacts\n      run: |\n        mkdir artifacts\n        mv -vb build\\${{ matrix.configuration }}\\extract-xiso.exe, LICENSE.TXT artifacts\n        cd artifacts\n        powershell Compress-Archive . ../extract-xiso-${{ matrix.artifact_os }}_${{ matrix.configuration }}.zip\n    - uses: actions/upload-artifact@v4\n      with:\n        name: extract-xiso_${{ matrix.artifact_os }}_${{ matrix.configuration }}\n        path: extract-xiso-${{ matrix.artifact_os }}_${{ matrix.configuration }}.zip\n\n  build-linux:\n    runs-on: ubuntu-latest\n    needs: Init\n    steps:\n    - uses: actions/checkout@v2\n    - name: CMake generate\n      run: |\n        mkdir build && cd build\n        cmake ..\n    - name: Build\n      working-directory: build\n      run: cmake --build . -j $(nproc --all)\n    - name: Prepare artifacts\n      run: |\n        mkdir artifacts\n        mv -v build/extract-xiso LICENSE.TXT artifacts\n        cd artifacts\n        zip -r ../extract-xiso_${{ runner.os }}.zip *\n    - uses: actions/upload-artifact@v4\n      with:\n        name: extract-xiso_${{ runner.os }}\n        path: extract-xiso_${{ runner.os }}.zip\n\n  build-macos:\n    runs-on: macos-latest\n    needs: Init\n    steps:\n    - uses: actions/checkout@v2\n    - name: CMake generate\n      run: |\n        mkdir build && cd build\n        cmake ..\n    - name: Build\n      working-directory: build\n      run: cmake --build . -j $(sysctl -n hw.ncpu)\n    - name: Prepare artifacts\n      run: |\n        mkdir artifacts\n        mv -v build/extract-xiso LICENSE.TXT artifacts\n        cd artifacts\n        zip -r ../extract-xiso_${{ runner.os }}.zip *\n    - uses: actions/upload-artifact@v4\n      with:\n        name: extract-xiso_${{ runner.os }}\n        path: extract-xiso_${{ runner.os }}.zip\n\n  Release:\n    if: github.event_name == 'push' && github.ref == 'refs/heads/master'\n    runs-on: ubuntu-latest\n    needs: [build-windows, build-linux, build-macos]\n    steps:\n    - name: Download artifacts\n      uses: actions/download-artifact@v4\n      with:\n        path: dist\n    - name: Get package info\n      run: |\n        echo \"BUILD_TAG=$(cat dist/tag/tag)\" >> $GITHUB_ENV\n    - name: Create release\n      uses: softprops/action-gh-release@v2\n      with:\n        tag_name: ${{ env.BUILD_TAG }}\n        name: ${{ env.BUILD_TAG }}\n        prerelease: false\n        draft: false\n        files: dist/*/*.zip\n",
+            "byteSize": 3590
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.5)\nproject(extract-xiso)\n\nstring(TOUPPER __${CMAKE_SYSTEM_NAME}__ TARGET_OS)\n\nset(SOURCE_FILES\n\textract-xiso.c\n)\n\nadd_executable(extract-xiso ${SOURCE_FILES})\ntarget_compile_definitions(extract-xiso PRIVATE ${TARGET_OS})\ninstall(TARGETS extract-xiso RUNTIME DESTINATION \"${CMAKE_INSTALL_PREFIX}/bin\")\n",
+      "byteSize": 334
+    }
+  }
+}

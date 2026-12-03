@@ -1,0 +1,153 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNTgwNTQ3ODg=",
+    "nameWithOwner": "d3adb5/stalonetray",
+    "url": "https://github.com/d3adb5/stalonetray",
+    "stargazerCount": 168,
+    "pushedAt": "2026-06-23T16:50:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "ef7acd88830b512ddeb1f253cfac7cdde981ba4a",
+        "tree": {
+          "oid": "c422fabc9566d1680e0258198fb969de386c161c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "89583a8c2fa612ef4387ba09cb9b99ba33b73dbd"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2c25c3016d5f707ed2137add5ddd082c83108623"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "22a5294b88bc2753a9b775289e94f055d6297932"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "c9ca78d89ae6d9ee027d091f6e3d526125b97350"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "eaf4660470c2d688ab86964ab8067e59da815d20"
+        },
+        {
+          "name": "TODO",
+          "type": "blob",
+          "oid": "315d781a23aec39672c43d487a06574e9861b9a4"
+        },
+        {
+          "name": "generate-manpage.sh",
+          "type": "blob",
+          "oid": "f5139623b01f05c8f0f3efc434021c8353b0fc5d"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "c9cb2e16f98e5ff1947a2aca13b7f731b1684c9e"
+        },
+        {
+          "name": "meson.format",
+          "type": "blob",
+          "oid": "f2c9d0e822b6ab8ea6b26b6c640dd397902d23de"
+        },
+        {
+          "name": "meson.options",
+          "type": "blob",
+          "oid": "11e85e43279c8d3109baac526cd026bb416112f3"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0b75c9aac0ede3ca3ccbea7755da0d5fae89ba4f"
+        },
+        {
+          "name": "stalonetray.xml.in",
+          "type": "blob",
+          "oid": "3cc6df3fd9ef7d4ecb2f3323bd06b89ad9ab7213"
+        },
+        {
+          "name": "stalonetrayrc.sample",
+          "type": "blob",
+          "oid": "692a1f91e8a990072aac59f343e7c8f500ad9b7b"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "9f43a2dcd48d7f25396cadbf1c659c6d84f940a0"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "e95bb32c5f312fbf81738d2b9a64919a78338ff0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "621a408a6b9d31826da13eca3bbe3c43570127ec",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches:\n      - master\n  pull_request: {}\n\njobs:\n  ubuntu:\n    name: Ubuntu\n    runs-on: ubuntu-latest\n\n    strategy:\n      fail-fast: false\n      matrix:\n        featureset: [\"base\", \"xinerama\", \"randr\", \"xpm\", \"native_kde\", \"all\", \"debug\"]\n\n    steps:\n      - name: Checkout source code\n        uses: actions/checkout@v5\n\n      - name: Disable man-db auto-update\n        run: |\n          echo \"set man-db/auto-update false\" | sudo debconf-communicate\n          sudo dpkg-reconfigure man-db\n          sudo rm -f /var/lib/man-db/auto-update\n\n      - name: Install and cache dependencies\n        uses: awalsh128/cache-apt-pkgs-action@v1\n        with:\n          packages: >\n            xsltproc docbook-xsl libxpm-dev libx11-dev libxinerama-dev\n            libxrandr-dev meson\n\n      - name: Set up build directory\n        run: >\n          if [ \"${{ matrix.featureset }}\" = \"base\" ]; then\n            echo \"== Basic build ==\"\n            meson setup --buildtype release build -D c_std=gnu2x\n          elif [ \"${{ matrix.featureset }}\" = \"all\" ]; then\n            echo \"== Enabling all features ==\"\n            meson setup --buildtype release build -D c_std=gnu2x \\\n              -D xinerama=enabled -D randr=enabled -D xpm=enabled \\\n              -D native_kde=enabled\n          elif [ \"${{ matrix.featureset }}\" = \"debug\" ]; then\n            echo \"== Debug build with all features enabled ==\"\n            meson setup --buildtype debug build -D c_std=gnu2x \\\n              -D xinerama=enabled -D randr=enabled -D xpm=enabled \\\n              -D native_kde=enabled \\\n              -D trace_events=true -D delay_embedding_confirmation=true \\\n              -D dump_window_information=true -D exit_gracefully=true\n          else\n            echo \"== Enabling feature ${{ matrix.featureset }} ==\"\n            meson setup --buildtype release build -D c_std=gnu2x \\\n              -D ${{ matrix.featureset }}=enabled\n          fi\n\n      - name: Build\n        run: meson compile -C build stalonetray\n\n      - name: Build manpage\n        run: meson compile -C build manpage\n\n  freebsd:\n    name: FreeBSD\n    runs-on: ubuntu-latest\n\n    strategy:\n      fail-fast: false\n      matrix:\n        version: [\"14.2\", \"14.3\"]\n\n    steps:\n      - name: Checkout source code\n        uses: actions/checkout@v5\n\n      - name: Disable man-db auto-update\n        run: |\n          echo \"set man-db/auto-update false\" | sudo debconf-communicate\n          sudo dpkg-reconfigure man-db\n          sudo rm -f /var/lib/man-db/auto-update\n\n      - name: Install and cache vbox dependencies\n        uses: awalsh128/cache-apt-pkgs-action@v1\n        with:\n          execute_install_scripts: true\n          packages: >\n            zstd libvirt-daemon-system virt-manager qemu-kvm libosinfo-bin axel\n            expect screen sshpass\n\n      - name: Build on FreeBSD VM\n        uses: vmactions/freebsd-vm@v1\n        with:\n          arch: amd64\n          release: ${{ matrix.version }}\n          prepare: |\n            mkdir -p /usr/local/etc/pkg/repos\n            repoFile=\"/usr/local/etc/pkg/repos/FreeBSD.conf\"\n\n            if [ ${{ matrix.version }} = \"15.0\" ]; then\n              repoURL=\"http://pkg.freebsd.org/\\${ABI}/latest\"\n            else\n              repoURL=\"pkg+http://pkg.freebsd.org/\\${ABI}/latest\"\n            fi\n\n            echo \"FreeBSD: { url: ${repoURL} }\" > \"$repoFile\"\n            IGNORE_OSVERSION=yes pkg update -f\n\n            pkg install -y pkgconf meson libX11 libXpm libXinerama libXrandr \\\n              docbook-xsl libxslt\n          run: |\n            echo \"== Basic build ==\"\n            meson setup --buildtype release build\n            meson compile -C build stalonetray\n            meson compile -C build manpage\n\n            for feature in xinerama randr xpm native_kde; do\n              echo \"== Building with $feature enabled ==\"\n              meson setup --wipe build -D $feature=enabled\n              meson compile -C build stalonetray\n              meson compile -C build manpage\n            done\n\n            echo \"== Building with all features enabled ==\"\n            meson setup --wipe build \\\n              -D xinerama=enabled -D randr=enabled -D xpm=enabled \\\n              -D native_kde=enabled\n            meson compile -C build stalonetray\n            meson compile -C build manpage\n\n  tests:\n    name: Tests\n    runs-on: ubuntu-latest\n    needs: ubuntu\n\n    steps:\n      - name: Checkout source code\n        uses: actions/checkout@v5\n\n      - name: Disable man-db auto-update\n        run: |\n          echo \"set man-db/auto-update false\" | sudo debconf-communicate\n          sudo dpkg-reconfigure man-db\n          sudo rm -f /var/lib/man-db/auto-update\n\n      - name: Install and cache dependencies\n        uses: awalsh128/cache-apt-pkgs-action@v1\n        with:\n          packages: >\n            xsltproc docbook-xsl libxpm-dev libx11-dev libxinerama-dev\n            libxrandr-dev libcmocka-dev meson\n\n      - name: Set up build directory\n        run: |\n          meson setup --buildtype release build -D c_std=gnu2x \\\n            -D xinerama=enabled -D randr=enabled -D xpm=enabled \\\n            -D native_kde=enabled -D tests=enabled\n\n      - name: Build\n        run: meson compile -C build\n\n      - name: Run tests\n        run: meson test -C build --print-errorlogs\n",
+            "byteSize": 5307
+          }
+        },
+        {
+          "name": "lint.yml",
+          "type": "blob",
+          "oid": "4aee5bcfd61be5fb20114d77e593e05827ae890c",
+          "object": {
+            "text": "name: Lint\n\non:\n  push:\n    branches:\n      - master\n  pull_request: {}\n\npermissions:\n  contents: read\n  pull-requests: read\n\njobs:\n  conventional-commits:\n    name: Conventional Commits\n    runs-on: ubuntu-latest\n\n    if: github.event_name == 'pull_request'\n\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n\n      - name: Check commit messages\n        uses: webiny/action-conventional-commits@v1.4.2\n        with:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          allowed-commit-types: \"feat,fix,chore,refactor,ci,docs,build\"\n\n  new-version:\n    name: Version Bump Check\n    runs-on: ubuntu-latest\n\n    if: github.event_name == 'pull_request'\n\n    outputs:\n      next-version: ${{ steps.next-version.outputs.version }}\n      has-next-version: ${{ steps.next-version.outputs.hasNextVersion }}\n\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n\n      - id: next-version\n        uses: thenativeweb/get-next-version@2.7.1\n\n      - name: Install meson\n        run: pip install 'meson>=1.5.0'\n\n      - name: Show the next version\n        run: |\n          mesonV=$(meson introspect meson.build --projectinfo | jq -r .version)\n          wantedV=\"${{ steps.next-version.outputs.version }}\"\n          shouldBump=\"${{ steps.next-version.outputs.hasNextVersion }}\"\n\n          echo \"Should bump version: $shouldBump\"\n          echo \"Next version: $wantedV\"\n          echo \"Current version on meson.build: $mesonV\"\n\n          if \"$shouldBump\" && [ \"$mesonV\" != \"$wantedV\" ]; then\n            echo \"::warning::Version not bumped. Expected $wantedV in meson.build but found $mesonV\"\n          elif \"$shouldBump\"; then\n            echo \"Version bump detected and matches meson.build\"\n          else\n            echo \"No version change detected, nothing to do\"\n          fi\n\n  meson-format:\n    name: Meson Format\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout source code\n        uses: actions/checkout@v5\n\n      - name: Install meson\n        run: pip install 'meson>=1.5.0'\n\n      - name: Run meson-format\n        run: meson format --recursive -q\n\n  clang-format:\n    name: Clang Format\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout source code\n        uses: actions/checkout@v5\n\n      - name: Install clang-format\n        run: pip install 'clang-format==22.*'\n\n      - name: Check formatting\n        run: clang-format --dry-run --Werror src/*.c src/*.h tests/*.c\n",
+            "byteSize": 2463
+          }
+        },
+        {
+          "name": "pull-request.yml",
+          "type": "blob",
+          "oid": "25b39fa3cee704e9a1cba9b6a118a6a093a1fc1d",
+          "object": {
+            "text": "name: Pull Request\n\non:\n  pull_request:\n    types:\n      - opened\n      - reopened\n      - edited\n\npermissions:\n  pull-requests: read\n\njobs:\n  conventional-title:\n    name: Title\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: amannn/action-semantic-pull-request@v6\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          types: |\n            feat\n            fix\n            chore\n            refactor\n            ci\n            docs\n            build\n",
+            "byteSize": 491
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "35eba77d810cfa2b711349ff300b589e2c9663f7",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    branches:\n      - master\n\nconcurrency:\n  group: merge-to-master\n  cancel-in-progress: false\n\npermissions:\n  contents: write\n\njobs:\n  new-version:\n    name: Get New Version\n    runs-on: ubuntu-latest\n\n    outputs:\n      next-version: ${{ steps.next-version.outputs.version }}\n      should-release: ${{ steps.gate.outputs.shouldRelease }}\n\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n\n      - id: next-version\n        uses: thenativeweb/get-next-version@2.7.1\n\n      - name: Install meson\n        run: pip install 'meson>=1.5.0'\n\n      - name: Decide whether to release\n        id: gate\n        run: |\n          mesonV=$(meson introspect meson.build --projectinfo | jq -r .version)\n          wantedV=\"${{ steps.next-version.outputs.version }}\"\n          shouldBump=\"${{ steps.next-version.outputs.hasNextVersion }}\"\n\n          echo \"Should bump version: $shouldBump\"\n          echo \"Next version: $wantedV\"\n          echo \"Current version on meson.build: $mesonV\"\n\n          if \"$shouldBump\" && [ \"$mesonV\" = \"$wantedV\" ]; then\n            echo \"Version bump present in meson.build; releasing\"\n            echo \"shouldRelease=true\" >> \"$GITHUB_OUTPUT\"\n          elif \"$shouldBump\"; then\n            echo \"::warning::Commits warrant $wantedV but meson.build is $mesonV; skipping release\"\n            echo \"shouldRelease=false\" >> \"$GITHUB_OUTPUT\"\n          else\n            echo \"No version change detected, nothing to do\"\n            echo \"shouldRelease=false\" >> \"$GITHUB_OUTPUT\"\n          fi\n\n  create-release:\n    name: Create\n    runs-on: ubuntu-latest\n\n    if: needs.new-version.outputs.should-release == 'true'\n    needs: [new-version]\n\n    steps:\n      - uses: actions/checkout@v5\n\n      - name: Build distribution tarball\n        run: |\n          echo \"set man-db/auto-update false\" | sudo debconf-communicate\n          sudo dpkg-reconfigure man-db\n          sudo rm -f /var/lib/man-db/auto-update\n          sudo apt-get update\n          sudo apt-get install -y \\\n            xsltproc docbook-xsl libxpm-dev libx11-dev libxinerama-dev \\\n            libxrandr-dev\n\n          pip install 'meson>=1.5.0'\n          meson setup --buildtype release _build -D c_std=gnu2x\n          meson dist -C _build\n\n      - uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ needs.new-version.outputs.next-version }}\n          generate_release_notes: true\n          files: \"_build/meson-dist/*\"\n",
+            "byteSize": 2477
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

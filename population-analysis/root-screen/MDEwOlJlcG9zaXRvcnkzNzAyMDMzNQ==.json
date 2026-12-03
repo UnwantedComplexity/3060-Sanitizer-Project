@@ -1,0 +1,107 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNzAyMDMzNQ==",
+    "nameWithOwner": "fcambus/logswan",
+    "url": "https://github.com/fcambus/logswan",
+    "stargazerCount": 390,
+    "pushedAt": "2026-07-01T22:16:30Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "0bb58238f620f2dc96cb65abe37f32e61f03ac96",
+        "tree": {
+          "oid": "7e7d3b909c699f8c70a835ffd31b42df8e84ab0d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "378eac25d311703f3f2cd456d8036da525cd0366"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "0f65e49a0343d562c0a72ecb90a1042a0a69b9b0"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "051e64b940597ac8125425902513c8daf92a89b8"
+        },
+        {
+          "name": "ChangeLog",
+          "type": "blob",
+          "oid": "c5b824877a15dca97d001ee151f1b8ad23d510c9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f74effb7b06d489096ccd511b1d1f0d1c22ccfcb"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4141ec78a7349b0e640a3020f52e8625101c6539"
+        },
+        {
+          "name": "THANKS",
+          "type": "blob",
+          "oid": "695ad537eba60997360f46dbed89176966fb5299"
+        },
+        {
+          "name": "compat",
+          "type": "tree",
+          "oid": "f3245ede7e541de5b31ef8ab6f9945244889d20a"
+        },
+        {
+          "name": "deps",
+          "type": "tree",
+          "oid": "4def6740ae05403ad16074b0e8c0e410687329a1"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "65dfa7b2e00b845dc5f6c9515869976dc7312e63"
+        },
+        {
+          "name": "logswan.spec",
+          "type": "blob",
+          "oid": "249d853b243603c0e36529b54fa330d473d47d1d"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "3756dfe2b5bb8e3f1ccca4ed0793f0cb3717338e"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "ee80d17caae11a0bb75b68206ac275f9c260a3a0"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "1a1cb84b3dbe22b8c115b29e46a2a9460989257a"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "#\n# Logswan 2.1.17\n# Copyright (c) 2015-2026, Frederic Cambus\n# https://www.logswan.org\n#\n# Created:      2015-05-31\n# Last Updated: 2025-03-24\n#\n# Logswan is released under the BSD 2-Clause license.\n# See LICENSE file for details.\n#\n# SPDX-License-Identifier: BSD-2-Clause\n#\n\ncmake_minimum_required(VERSION 3.10)\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\nset(CMAKE_C_EXTENSIONS OFF)\n\nproject(logswan C)\n\ninclude(CheckFunctionExists)\ninclude(GNUInstallDirs)\n\n# Conditional build options\nset(ENABLE_SECCOMP 0 CACHE BOOL \"Enable building with seccomp\")\n\n# Check if system has pledge and strtonum\nlist(APPEND CMAKE_REQUIRED_DEFINITIONS -D_OPENBSD_SOURCE)\ncheck_function_exists(pledge HAVE_PLEDGE)\ncheck_function_exists(strtonum HAVE_STRTONUM)\n\nif(ENABLE_SECCOMP)\n  # Check if system has seccomp\n  message(STATUS \"Looking for seccomp\")\n  find_path(SECCOMP NAMES \"linux/seccomp.h\")\n  if(SECCOMP)\n    message(STATUS \"Looking for seccomp - found\")\n    add_definitions(-DHAVE_SECCOMP)\n  else()\n    message(STATUS \"Looking for seccomp - not found\")\n  endif()\nendif(ENABLE_SECCOMP)\n\n# Additional include directories for compat functions + dependencies\ninclude_directories(\"compat\")\ninclude_directories(\"deps/hll\")\n\n# libmaxminddb\nfind_path(GEOIP2_INCLUDE_DIRS maxminddb.h)\nfind_library(GEOIP2_LIBRARIES NAMES maxminddb REQUIRED)\ninclude_directories(${GEOIP2_INCLUDE_DIRS})\n\n# Jansson\nfind_path(JANSSON_INCLUDE_DIRS jansson.h)\nfind_library(JANSSON_LIBRARIES NAMES jansson REQUIRED)\ninclude_directories(${JANSSON_INCLUDE_DIRS})\n\nset(DEPS deps/hll/hll.c deps/MurmurHash3/MurmurHash3.c)\nset(SRC src/logswan.c src/config.c src/continents.c src/countries.c\n    src/output.c src/parse.c)\n\nif(NOT HAVE_PLEDGE)\n  set(SRC ${SRC} compat/pledge.c)\nendif()\n\nif(NOT HAVE_STRTONUM)\n  set(SRC ${SRC} compat/strtonum.c)\nendif()\n\nset(GEOIP2DIR ${CMAKE_INSTALL_PREFIX}/share/dbip\n    CACHE PATH \"Path to GeoIP2 databases\")\nset(GEOIP2DB \"dbip-country-lite.mmdb\" CACHE PATH \"GeoIP2 database file\")\n\nadd_definitions(-D_GNU_SOURCE -Wall -Wextra -pedantic)\nadd_definitions(-DGEOIP2DIR=\"${GEOIP2DIR}/\")\nadd_definitions(-DGEOIP2DB=\"${GEOIP2DB}\")\nadd_executable(logswan ${SRC} ${DEPS})\n\ntarget_link_libraries(logswan ${GEOIP2_LIBRARIES} ${JANSSON_LIBRARIES} m)\n\ninstall(TARGETS logswan DESTINATION ${CMAKE_INSTALL_BINDIR})\ninstall(FILES man/logswan.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1/)\n\nenable_testing()\nadd_test(logswan logswan)\nadd_test(usage logswan -h)\nadd_test(version logswan -v)\nadd_test(processing logswan ${PROJECT_SOURCE_DIR}/tests/logswan.log)\nadd_test(invalid logswan ${PROJECT_SOURCE_DIR}/tests/invalid.log)\nadd_test(geolocation logswan -g -d ${PROJECT_SOURCE_DIR}/tests/logswan.mmdb\n         ${PROJECT_SOURCE_DIR}/tests/logswan.log)\n",
+      "byteSize": 2736
+    }
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "R_kgDOLHVsPg",
+    "nameWithOwner": "FreddyVRetro/ISA-PicoMEM",
+    "url": "https://github.com/FreddyVRetro/ISA-PicoMEM",
+    "stargazerCount": 429,
+    "pushedAt": "2026-10-06T09:57:46Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "be7b2e6031ae93bb75733c363489aa9171a7205c",
+        "tree": {
+          "oid": "35e891281037e7fc23f4275b0d0a595f18c2234d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0e3349d218b12e84fff09d66bc28ff3bad9ad85b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "9b4420d118a7b05ea4030ebf4d983d437f5db8c2"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "06ca82c1b00c8478d4ab5fd9d8e6689d0e763c67"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "258e4161087b30af83ca6c1b942f290eed764321"
+        },
+        {
+          "name": "drivers",
+          "type": "tree",
+          "oid": "345dd36bbe5c146aacb2b1381a33274d93b0c1c4"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "7e65abd3b2622c1d94466c6957dc601c98d94508"
+        },
+        {
+          "name": "hw",
+          "type": "tree",
+          "oid": "e08da573007e2a0c8c6a67261b08215d26211a66"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "abd1e5bb4fc72106573a0bbce911752e4256d7bb"
+        },
+        {
+          "name": "jpg",
+          "type": "tree",
+          "oid": "60ab4986fe9867c5b3b405075e87d63fe41be477"
+        },
+        {
+          "name": "pico_sdk_import.cmake",
+          "type": "blob",
+          "oid": "a0721d0d13d7bcef15e0cf6680570bb7ec422716"
+        },
+        {
+          "name": "pmbios",
+          "type": "tree",
+          "oid": "7bf72afad86d5793fa4b6e95a86bee6d221b4b02"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d7801c21bc29f41a9d8e512e344ab35f86c28412"
+        },
+        {
+          "name": "stl",
+          "type": "tree",
+          "oid": "5c9c943467f3cd300c66a86c6c450dd709b3b5dc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "80bdcd7b17f8d6e640fd8a4f5e22b78eca7fe256",
+          "object": {
+            "text": "name: Build\non: [push, pull_request]\njobs:\n    build-firmware:\n      runs-on: ubuntu-22.04\n      env: \n        BUILD_TYPE: \"Release\"\n        PICOSDK_VER: \"2.1.1\"\n        PICOEXTRA_VER: \"sdk-2.1.1\"\n        # The Pico-SDK will listen to these environment vars\n        PICOTOOL_FETCH_FROM_GIT_PATH: ${{github.workspace}}/pico/picotool\n        PICO_SDK_PATH: ${{github.workspace}}/pico/pico-sdk\n        PICO_EXTRAS_PATH: ${{github.workspace}}/pico/pico-extras\n        OUTPUT_DIR: ${{github.workspace}}/binaries\n      steps:\n      # Act is a utility for testing github actions locally. Only run when in act.\n      - name: Install Act dependencies\n        if: ${{ env.ACT }}\n        run: apt-get update && sudo apt-get install curl build-essential cmake -y\n\n      - name: Checkout repo with submodules\n        uses: actions/checkout@v4\n        with:\n            submodules: recursive\n\n      - name: Set up Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.13'\n          cache: 'pip' # caching pip dependencies\n\n      - name: Install Python dependencies\n        run: pip install sympy scipy more-itertools\n\n      - name: Install Arm GNU Toolchain (arm-none-eabi-gcc)\n        uses: carlosperate/arm-none-eabi-gcc-action@v1\n        with:\n          release: '14.2.Rel1'\n\n      # Since we reference stable versions of Pico-SDK and pico-extras, we can cache their downloads.\n      # If this were to reference changing branches (like \"master\"), this caching step must be removed!!!\n      - name: Cache Pico-SDK and Extras \n        id: cache-sdk\n        uses: actions/cache@v4\n        with:\n          path: ${{github.workspace}}/pico/\n          key: ${{ env.PICOSDK_VER }}-${{ env.PICOEXTRA_VER }}          \n\n      # If we did not find stuff in the cache, download it fresh.\n      # Use method recommended by Pico SDK docs: not a full recursive clone\n      - name: Clone Pico-SDK\n        if: steps.cache-sdk.outputs.cache-hit != 'true'\n        run: |\n          git clone -b \"$PICOSDK_VER\" --depth 1 https://github.com/raspberrypi/pico-sdk.git $PICO_SDK_PATH\n          cd $PICO_SDK_PATH\n          git submodule update --init --depth 1\n      - name: Clone Pico-Extras\n        if: steps.cache-sdk.outputs.cache-hit != 'true'\n        run: |\n          git clone -b \"$PICOEXTRA_VER\" --depth 1 https://github.com/raspberrypi/pico-extras.git $PICO_EXTRAS_PATH\n          cd $PICO_EXTRAS_PATH\n          git submodule update --init --depth 1\n\n      - name: Create Build Environment\n        run: cmake -E make_directory ${{github.workspace}}/build\n\n      - name: Build firmware \n        shell: bash\n        working-directory: ${{github.workspace}}/build\n        run: |\n          mkdir -p $OUTPUT_DIR\n          cmake $GITHUB_WORKSPACE/src -DCMAKE_BUILD_TYPE=$BUILD_TYPE\n          cmake --build . --config $BUILD_TYPE --parallel $(nproc)\n          cp picomem.uf2 $OUTPUT_DIR/picomem.uf2\n\n      # will generate PicoGUS Firmwares.zip as downloadable artifact with all .uf2 files\n      - name: Upload All Firmwares\n        uses: actions/upload-artifact@v4\n        with:\n          name: PicoMEM Firmwares\n          path: ${{env.OUTPUT_DIR}}\n\n    create-release:\n      if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')\n      runs-on: ubuntu-22.04\n      needs: [build-firmware]\n      env: \n        STAGING_DIR: ${{github.workspace}}/release-staging-dir\n      steps:\n      - name: Checkout repo\n        uses: actions/checkout@v4\n      - name: Copy README\n        run: |\n          mkdir -p $STAGING_DIR\n      - name: Get Tags\n        id: tag\n        uses: ildug/get-tag-action@v1\n      - name: Generate release body\n        run: |\n          awk '/^# v${{ steps.tag.outputs.version }}/{a=1;next}/^# /{a=0}a' src/CHANGELOG.md > release-body.md\n      - name: Download firmware artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: PicoMEM Firmware\n          path: ${{env.STAGING_DIR}}\n      - name: Install zip\n        uses: montudor/action-zip@v1\n      - name: Zip release\n        run: |\n          zip -9 -r ../picomem-v${{ steps.tag.outputs.version }}.zip .\n        working-directory: ${{env.STAGING_DIR}}\n      - name: Release\n        uses: softprops/action-gh-release@v1\n        with:\n          body_path: release-body.md\n          files: picomem-v${{ steps.tag.outputs.version }}.zip\n          draft: true\n",
+            "byteSize": 4353
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

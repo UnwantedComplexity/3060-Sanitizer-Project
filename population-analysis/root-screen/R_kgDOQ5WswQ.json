@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "R_kgDOQ5WswQ",
+    "nameWithOwner": "fliperama86/pico_hdmi",
+    "url": "https://github.com/fliperama86/pico_hdmi",
+    "stargazerCount": 142,
+    "pushedAt": "2026-10-22T05:33:35Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Unlicense"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d7e29514d5edfc1c0131a47731f6d724f541c79e",
+        "tree": {
+          "oid": "4106c3e7bd48045936070e1a0c0035f529f202ce"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "3c72a058ed7b9d43789b3aaf7bc981c23bd90794"
+        },
+        {
+          "name": ".clang-tidy",
+          "type": "blob",
+          "oid": "443a5a268b97e4e2e924897317eaf71034053b0e"
+        },
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "6983470b4760a73af9a25dc366f43161da14ea60"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2db4f119601a4a43d146c5aa6ba5fcdfc2802c65"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5c7f6b20f6f2889d833ce596ab82e693339d49ea"
+        },
+        {
+          "name": ".pre-commit-config.yaml",
+          "type": "blob",
+          "oid": "0f1209e64c035f1ad44df3ae6cc894d1a08dee58"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "0f12d996cc737a2f53d885d5577ec0c70e69de0e"
+        },
+        {
+          "name": "DESIGN-2.1.md",
+          "type": "blob",
+          "oid": "3725f44952ef22f0a1cb71c6eb53a61f35d5cbd1"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "fdddb29aa445bf3d6a5d843d6dd77e10a9f99657"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a2d6b25f06a1b1b8f7901a3896762b979a84dfb5"
+        },
+        {
+          "name": "build-sc",
+          "type": "tree",
+          "oid": "de1b7e7a34cbf1772c046e5c6dd5c1f30a4b1627"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "5bd19487d80cb7c0b17dfa589142b76a84189c9f"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "bb293b6a79ab6652bced6dea4c44c30a4c5fd1c2"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "b137f3c9cfa9fc185bb8d228d8f1d44eb60eaea6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "ddde273200ce0375c88173fe66ec2714ce97ca95"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "ebab553ed5a9cc1deaaff7b41e52b26503f3a4e2",
+          "object": {
+            "text": "name: Build and Release Bouncing Box\n\non:\n  pull_request:\n    branches: [main]\n  push:\n    branches: [main]\n  workflow_dispatch:\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event_name == 'push' && 'main-release' || github.ref }}\n  cancel-in-progress: ${{ github.event_name != 'push' }}\n\nenv:\n  PICO_SDK_REF: 98a542c1a62fb549ffb5d66a3e5892b06276b670\n  PICO_SDK_VERSION: 2.3.0\n\njobs:\n  build:\n    name: Build ${{ matrix.name }}\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: 480p non-RT\n            id: 480p-nonrt\n            source: examples/bouncing_box\n            executable: bouncing_box\n            asset: bouncing_box.uf2\n            cmake_args: \"\"\n          - name: 720p non-RT\n            id: 720p-nonrt\n            source: examples/bouncing_box\n            executable: bouncing_box\n            asset: bouncing_box_720p_nonrt.uf2\n            cmake_args: -DBOUNCING_BOX_720P=ON -DPICO_HDMI_RUNTIME_MODES=OFF\n          - name: 720p RT\n            id: 720p-rt\n            source: examples/bouncing_box_rt\n            executable: bouncing_box_rt\n            asset: bouncing_box_720p_rt.uf2\n            cmake_args: \"\"\n\n    steps:\n      - name: Checkout PicoHDMI\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Install ARM build dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y \\\n            cmake \\\n            gcc-arm-none-eabi \\\n            libusb-1.0-0-dev \\\n            libnewlib-arm-none-eabi \\\n            libstdc++-arm-none-eabi-newlib \\\n            ninja-build\n\n      - name: Checkout Pico SDK ${{ env.PICO_SDK_VERSION }}\n        uses: actions/checkout@v4\n        with:\n          repository: raspberrypi/pico-sdk\n          ref: ${{ env.PICO_SDK_REF }}\n          path: pico-sdk\n          submodules: recursive\n\n      - name: Configure ${{ matrix.name }}\n        env:\n          PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk\n        run: |\n          cmake \\\n            -S \"${{ matrix.source }}\" \\\n            -B \"build/${{ matrix.id }}\" \\\n            -G Ninja \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DPICO_BOARD=weact_studio_rp2350b_core \\\n            -DPICO_PLATFORM=rp2350-arm-s \\\n            -DPICO_HDMI_EXACT_AUDIO_PACING=ON \\\n            -DPICOTOOL_FORCE_FETCH_FROM_GIT=ON \\\n            ${{ matrix.cmake_args }}\n\n      - name: Build ${{ matrix.name }}\n        run: cmake --build \"build/${{ matrix.id }}\" --parallel\n\n      - name: Validate and stage release asset\n        env:\n          BUILD_DIR: build/${{ matrix.id }}\n          EXECUTABLE: ${{ matrix.executable }}\n          ASSET: ${{ matrix.asset }}\n        run: |\n          set -euo pipefail\n          test -s \"$BUILD_DIR/$EXECUTABLE.uf2\"\n          test -s \"$BUILD_DIR/$EXECUTABLE.elf\"\n          arm-none-eabi-size \"$BUILD_DIR/$EXECUTABLE.elf\"\n\n          mkdir -p release-assets\n          cp \"$BUILD_DIR/$EXECUTABLE.uf2\" \"release-assets/$ASSET\"\n          (\n            cd release-assets\n            sha256sum \"$ASSET\" > \"$ASSET.sha256\"\n          )\n\n      - name: Upload ${{ matrix.name }} artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: bouncing-box-${{ matrix.id }}\n          path: release-assets/\n          if-no-files-found: error\n          retention-days: 30\n\n  release:\n    name: Publish patch release\n    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n    needs: build\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n\n    steps:\n      - name: Checkout PicoHDMI history\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Download release assets\n        uses: actions/download-artifact@v4\n        with:\n          pattern: bouncing-box-*\n          path: release-assets\n          merge-multiple: true\n\n      - name: Select patch version\n        id: version\n        shell: bash\n        run: |\n          set -euo pipefail\n          git fetch --force --tags origin\n\n          existing_tag=\"$({\n            git tag --points-at \"$GITHUB_SHA\" --list 'v*' |\n              grep -E '^v[0-9]+\\.[0-9]+\\.[0-9]+$' || true\n          } | sort -V | tail -n 1)\"\n\n          if [[ -n \"$existing_tag\" ]]; then\n            tag=\"$existing_tag\"\n            previous_tag=\"$(git tag --list 'v*' --sort=-version:refname | grep -E '^v[0-9]+\\.[0-9]+\\.[0-9]+$' | grep -Fvx \"$tag\" | head -n 1 || true)\"\n          else\n            previous_tag=\"$(git tag --list 'v*' --sort=-version:refname | grep -E '^v[0-9]+\\.[0-9]+\\.[0-9]+$' | head -n 1 || true)\"\n            if [[ -z \"$previous_tag\" ]]; then\n              tag=\"v0.0.1\"\n            else\n              version=\"${previous_tag#v}\"\n              IFS=. read -r major minor patch <<< \"$version\"\n              tag=\"v${major}.${minor}.$((patch + 1))\"\n            fi\n\n            git config user.name \"github-actions[bot]\"\n            git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n            git tag -a \"$tag\" \"$GITHUB_SHA\" -m \"PicoHDMI $tag\"\n            git push origin \"$tag\"\n          fi\n\n          echo \"tag=$tag\" >> \"$GITHUB_OUTPUT\"\n          echo \"previous_tag=$previous_tag\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Generate release notes\n        env:\n          TAG: ${{ steps.version.outputs.tag }}\n          PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}\n        run: |\n          set -euo pipefail\n\n          {\n            echo \"Automated bouncing-box release from \\`main\\` commit \\`$GITHUB_SHA\\`.\"\n            echo\n            echo \"Built for \\`weact_studio_rp2350b_core\\` (RP2350B) with Pico SDK $PICO_SDK_VERSION.\"\n            echo\n            echo \"**Assets:**\"\n            echo \"- \\`bouncing_box.uf2\\`: 640x480 @ 60 Hz, non-RT path\"\n            echo \"- \\`bouncing_box_720p_nonrt.uf2\\`: 1280x720 @ 60 Hz, non-RT path, copy-to-RAM\"\n            echo \"- \\`bouncing_box_720p_rt.uf2\\`: 1280x720 @ 60 Hz, RT path, copy-to-RAM\"\n            echo\n            echo \"Exact-rational HDMI audio Data Island pacing is enabled. SHA-256 sidecars are included.\"\n\n            if [[ -n \"$PREVIOUS_TAG\" ]]; then\n              echo\n              echo \"**Changes since $PREVIOUS_TAG:**\"\n              git log --no-merges --pretty='- %s (`%h`)' \"$PREVIOUS_TAG..$GITHUB_SHA\"\n            fi\n          } > release-notes.md\n\n      - name: Publish GitHub release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          TAG: ${{ steps.version.outputs.tag }}\n        run: |\n          set -euo pipefail\n          mapfile -t assets < <(find release-assets -maxdepth 1 -type f -print | sort)\n          if [[ \"${#assets[@]}\" -ne 6 ]]; then\n            echo \"Expected three UF2s and three SHA-256 sidecars, found ${#assets[@]} files\" >&2\n            printf '%s\\n' \"${assets[@]}\" >&2\n            exit 1\n          fi\n\n          if gh release view \"$TAG\" >/dev/null 2>&1; then\n            gh release upload \"$TAG\" \"${assets[@]}\" --clobber\n            gh release edit \"$TAG\" --title \"$TAG\" --notes-file release-notes.md\n          else\n            gh release create \"$TAG\" \"${assets[@]}\" \\\n              --title \"$TAG\" \\\n              --notes-file release-notes.md \\\n              --verify-tag\n          fi\n",
+            "byteSize": 7233
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "option(PICO_HDMI_RUNTIME_MODES \"Use runtime video mode switching (video_output_rt)\" OFF)\noption(PICO_HDMI_RT_RUNTIME_MODE_ATTRS \"Allow runtime modes with different sync polarity and Data Island placement\" OFF)\noption(PICO_HDMI_DUMP_COMMAND_LISTS \"Print generated HDMI/HSTX command lists at startup\" OFF)\noption(PICO_HDMI_LINE_BUFFER_IN_SCRATCH_Y \"Place the HDMI active-line DMA buffer in scratch Y RAM\" OFF)\noption(PICO_HDMI_PRECOMPOSED_ACTIVE_LINES \"Enable precomposed HDMI active-line templates and native 16-bit scanout support\" OFF)\noption(PICO_HDMI_EXACT_AUDIO_PACING \"Pace audio Data Islands with an exact rational accumulator (eliminates fixed-point drift vs ACR)\" ON)\noption(PICO_HDMI_FRANK_PAD_CONFIG \"Use Frank-style HSTX pads: 2 mA drive, slow slew, input buffers disabled\" OFF)\noption(PICO_HDMI_EXPLICIT_AUDIO_CHANNEL_STATUS\n    \"EXPERIMENTAL: emit explicit IEC 60958 consumer PCM/48k channel-status bits in audio sample packets\" OFF)\n# FEASIBILITY SPIKE (default OFF): switch the video_output_rt.c active-line\n# scanout path from packed RGB565 (2 pixels/32-bit word) to one 32-bit\n# RGB888 word per pixel. Only affects the runtime (video_output_rt.c)\n# backend; the compile-time video_output.c backend is untouched.\noption(PICO_HDMI_PIXEL_FORMAT_RGB888\n    \"EXPERIMENTAL: active-line HSTX scanout uses one 32-bit RGB888 word per pixel instead of packed RGB565\" OFF)\n# FEASIBILITY SPIKE (default OFF): pipeline the active-line scanout for the\n# mode whose v_active_lines==720 (3x vertical scale, e.g. runtime 720p)\n# across two line buffers. The ISR only swaps a front/back index and queues a\n# deferred fill request at each 3-line group boundary; the actual (expensive)\n# scanline callback runs from the Core 1 background loop (thread context, not\n# the ISR), so it gets a full 3-line-period budget instead of 1. Other modes\n# (2x/4x) are unaffected even when this is on. See video_output_rt.c.\noption(PICO_HDMI_ACTIVE_LINE_DOUBLE_BUFFER\n    \"EXPERIMENTAL: pipeline the 3x (720p-class) active-line scanout across two buffers, decoupling the scanline callback from the per-line ISR deadline\" OFF)\nset(PICO_HDMI_HSTX_CLK_DIV \"\" CACHE STRING \"Override MODE_HSTX_CLK_DIV; empty keeps mode default\")\n\nif(PICO_HDMI_RUNTIME_MODES)\n    set(PICO_HDMI_VIDEO_OUTPUT_SRC src/video_output_rt.c)\nelse()\n    set(PICO_HDMI_VIDEO_OUTPUT_SRC src/video_output.c)\nendif()\n\nadd_library(pico_hdmi\n    ${PICO_HDMI_VIDEO_OUTPUT_SRC}\n    src/hstx_data_island_queue.c\n    src/hstx_packet.c\n    src/hstx_pins.c\n)\n\ntarget_include_directories(pico_hdmi PUBLIC\n    ${CMAKE_CURRENT_LIST_DIR}/include\n)\n\ntarget_link_libraries(pico_hdmi\n    pico_stdlib\n    hardware_clocks\n    hardware_dma\n    hardware_irq\n    hardware_gpio\n)\n\ntarget_compile_definitions(pico_hdmi PUBLIC\n    PICO_HDMI_LINE_BUFFER_IN_SCRATCH_Y=$<BOOL:${PICO_HDMI_LINE_BUFFER_IN_SCRATCH_Y}>\n    PICO_HDMI_PRECOMPOSED_ACTIVE_LINES=$<BOOL:${PICO_HDMI_PRECOMPOSED_ACTIVE_LINES}>\n    PICO_HDMI_EXACT_AUDIO_PACING=$<BOOL:${PICO_HDMI_EXACT_AUDIO_PACING}>\n    PICO_HDMI_FRANK_PAD_CONFIG=$<BOOL:${PICO_HDMI_FRANK_PAD_CONFIG}>\n    PICO_HDMI_PIXEL_FORMAT_RGB888=$<BOOL:${PICO_HDMI_PIXEL_FORMAT_RGB888}>\n)\n\ntarget_compile_definitions(pico_hdmi PRIVATE\n    PICO_HDMI_EXPLICIT_AUDIO_CHANNEL_STATUS=$<BOOL:${PICO_HDMI_EXPLICIT_AUDIO_CHANNEL_STATUS}>\n)\n\nif(PICO_HDMI_HSTX_CLK_DIV)\n    target_compile_definitions(pico_hdmi PUBLIC MODE_HSTX_CLK_DIV=${PICO_HDMI_HSTX_CLK_DIV})\nendif()\n\nif(PICO_HDMI_DUMP_COMMAND_LISTS)\n    target_compile_definitions(pico_hdmi PRIVATE PICO_HDMI_DUMP_COMMAND_LISTS=1)\nendif()\n\nif(PICO_HDMI_RT_RUNTIME_MODE_ATTRS)\n    target_compile_definitions(pico_hdmi PRIVATE PICO_HDMI_RT_RUNTIME_MODE_ATTRS=1)\nendif()\n\nif(PICO_HDMI_ACTIVE_LINE_DOUBLE_BUFFER)\n    target_compile_definitions(pico_hdmi PRIVATE PICO_HDMI_ACTIVE_LINE_DOUBLE_BUFFER=1)\nendif()\n",
+      "byteSize": 3802
+    }
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMjI5ODkyOTk=",
+    "nameWithOwner": "marbl/meryl",
+    "url": "https://github.com/marbl/meryl",
+    "stargazerCount": 195,
+    "pushedAt": "2026-07-21T21:07:43Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "3b3866ca23001b6c1e5edcaa7ea8a465fb89a5e6",
+        "tree": {
+          "oid": "aa5596a60b589ad42fcd731fdca646ec57a2e0c1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8ef7827e7b2489f309c37417ac597342f814b013"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "680f532578eb1a230ebf1351e8e36018999c2063"
+        },
+        {
+          "name": ".readthedocs.yml",
+          "type": "blob",
+          "oid": "76de2652205cce115546cb6576b1feee9c3dba6e"
+        },
+        {
+          "name": "README.licenses",
+          "type": "blob",
+          "oid": "fdd8c578dc4afe4e50dc9860f1155f9c2f0fbe5d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "920422426ae173c1b10ed37c171f6e5f0ba54b90"
+        },
+        {
+          "name": "documentation",
+          "type": "tree",
+          "oid": "eeabf5ca4163e72909e28ac876594698aa279ae6"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "ed9e389bea60e43d2362db0f72f901ce91d93d79"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "87e99823f7a9c76e3299ee59d015258bb175d755"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "f671a919bc958a65ba007f06949af736d3ca0c3a",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - 'v*'\n  workflow_dispatch:\n    inputs:\n      version:\n        description: 'Version string to embed in tarball names (e.g. 1.4.2). If empty, derived from the tag or commit.'\n        required: false\n        default: ''\n\npermissions:\n  contents: write   # needed to create the Release and upload assets\n\njobs:\n  # ---------------------------------------------------------------------------\n  # Derive a single version string used by every downstream job.\n  # ---------------------------------------------------------------------------\n  version:\n    runs-on: ubuntu-latest\n    outputs:\n      version: ${{ steps.v.outputs.version }}\n    steps:\n      - uses: actions/checkout@v5\n      - id: v\n        run: |\n          if [ -n \"${{ inputs.version }}\" ]; then\n            ver=\"${{ inputs.version }}\"\n          elif [ \"${GITHUB_REF_TYPE}\" = \"tag\" ]; then\n            ver=\"${GITHUB_REF_NAME#v}\"\n          else\n            ver=\"$(git describe --tags --always --dirty | sed 's/^v//')\"\n          fi\n          echo \"version=${ver}\" >> \"$GITHUB_OUTPUT\"\n          echo \"Building version: ${ver}\"\n\n  # ---------------------------------------------------------------------------\n  # Source-only tarball: src/ + scripts/ + README*, with submodules populated.\n  # ---------------------------------------------------------------------------\n  source:\n    needs: version\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          submodules: recursive\n\n      - name: Assemble source tree\n        run: |\n          ver=\"${{ needs.version.outputs.version }}\"\n          dir=\"meryl-${ver}\"\n          mkdir -p \"${dir}\"\n          cp -a src scripts \"${dir}/\"\n          cp -a README* \"${dir}/\" 2>/dev/null || true\n          # strip any accidental build output\n          rm -rf \"${dir}/src/../build\" \"${dir}\"/build 2>/dev/null || true\n          tar -cJf \"meryl-${ver}.tar.xz\" \"${dir}\"\n          ls -lh \"meryl-${ver}.tar.xz\"\n\n      - uses: actions/upload-artifact@v5\n        with:\n          name: meryl-source\n          path: meryl-*.tar.xz\n\n  # ---------------------------------------------------------------------------\n  # Linux binary tarballs, built inside manylinux2014 (glibc 2.17)\n  # for maximum portability across distros.\n  # ---------------------------------------------------------------------------\n  linux:\n    needs: version\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: amd64\n            runs_on: ubuntu-latest\n            image: quay.io/pypa/manylinux2014_x86_64\n          # arm64 needs glibc >= 2.28 because htscodecs' NEON detection uses\n          # HWCAP_ASIMD from <sys/auxv.h>, which is only defined on glibc >= 2.29.\n          # manylinux_2_28 (glibc 2.28 via redhat-lsb) still exposes it, and\n          # covers RHEL 8+, Ubuntu 20.04+, Debian 10+, i.e. every practical\n          # arm64 Linux host.\n          - arch: arm64\n            runs_on: ubuntu-24.04-arm\n            image: quay.io/pypa/manylinux_2_28_aarch64\n    runs-on: ${{ matrix.runs_on }}\n    # NOTE: we do NOT set `container:` at the job level. manylinux2014's glibc\n    # (2.17) is too old to run Node 24, which every actions/* uses now.\n    # Instead we run actions on the host and invoke the old-glibc container\n    # only for the compile itself. This keeps the produced binaries linkable\n    # against glibc >= 2.17 (RHEL 7+, Ubuntu 14.04+, Debian 8+, ...).\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          submodules: recursive\n          fetch-depth: 0   # full history + tags so version.pl can `git describe --tags`\n\n      - name: Show host info\n        run: |\n          uname -a\n          docker --version\n\n      - name: Hide .git for release builds\n        # version.pl chooses the \"release (no git)\" path only when .git is\n        # absent. Moving it out of the way produces a clean \"meryl 1.4.2\"\n        # string instead of the git-derived \"master +N changes (rXXXX hash)\".\n        # Only do this on tag builds; leave snapshots alone.\n        if: startsWith(github.ref, 'refs/tags/v')\n        run: mv .git dot-git-directory\n\n      - name: Build inside manylinux2014\n        run: |\n          docker run --rm \\\n            -v \"${PWD}:/work\" -w /work \\\n            -e MAKEFLAGS=\"-j $(nproc)\" \\\n            \"${{ matrix.image }}\" \\\n            bash -c '\n              set -e\n              # Optional dev libraries the meryl build probes with pkg-config.\n              yum install -y openssl-devel libcurl-devel xz-devel bzip2-devel zlib-devel >/dev/null\n              # Silence git \"dubious ownership\" complaints for snapshot builds\n              # that DO have a .git directory. Harmless when .git is absent.\n              git config --global --add safe.directory \"*\"\n              gcc --version\n              g++ --version\n              ldd --version | head -n1\n              cd src\n              gmake -j \"$(nproc)\"\n            '\n\n      - name: Assemble tarball\n        run: |\n          ver=\"${{ needs.version.outputs.version }}\"\n          dir=\"meryl-${ver}\"\n          # build/ was created by the container; may be owned by root\n          sudo chown -R \"$(id -u):$(id -g)\" build\n          rm -rf build/obj\n          mv build \"${dir}\"\n          cp -a README* \"${dir}/\" 2>/dev/null || true\n          tar -cJf \"meryl-${ver}.Linux-${{ matrix.arch }}.tar.xz\" \\\n              \"${dir}/README\"* \\\n              \"${dir}/bin\" \\\n              \"${dir}/lib\" \\\n              $( [ -d \"${dir}/share\" ] && echo \"${dir}/share\" )\n          ls -lh \"meryl-${ver}.Linux-${{ matrix.arch }}.tar.xz\"\n\n      - uses: actions/upload-artifact@v5\n        with:\n          name: meryl-linux-${{ matrix.arch }}\n          path: meryl-*.Linux-*.tar.xz\n\n  # ---------------------------------------------------------------------------\n  # macOS binary tarballs, native on Intel and Apple Silicon runners.\n  #\n  # macos-13 (Intel, macOS 13) was dropped: that runner pool is being\n  # retired and its queue is often multi-hour. We use `macos-15-intel`\n  # instead \u2014 Intel hardware running macOS 15, supported through Fall 2027.\n  #\n  # Caveats for the Intel build:\n  #   - Homebrew dylibs are single-arch, so this tarball is x86_64 only\n  #     (no universal binary).\n  #   - Ad-hoc-signed binaries are killed by Gatekeeper on MDM-managed\n  #     Macs regardless of arch; those users must build from source\n  #     (see scripts/build-release-action.md).\n  # ---------------------------------------------------------------------------\n  macos:\n    needs: version\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: amd64\n            runs_on: macos-15-intel   # Intel, macOS 15 (supported through Fall 2027)\n            deployment_target: '11.0'\n          - arch: arm64\n            runs_on: macos-14         # Apple Silicon\n            deployment_target: '11.0'\n    runs-on: ${{ matrix.runs_on }}\n    env:\n      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}\n      HOMEBREW_NO_REQUIRE_TAP_TRUST: '1'\n      HOMEBREW_NO_AUTO_UPDATE: '1'\n      HOMEBREW_NO_INSTALL_CLEANUP: '1'\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          submodules: recursive\n          fetch-depth: 0   # full history + tags so version.pl can `git describe --tags`\n\n      - name: Install build tools\n        run: brew install make gcc\n\n      - name: Locate Homebrew GCC (Intel only)\n        # meryl's src/Makefile scans Homebrew for gcc@N / llvm@N compilers\n        # in descending version order. The macos-15-intel runner image\n        # ships a preinstalled `llvm@18` whose libomp is missing / not\n        # linkable, so auto-detect picks it and the build fails with\n        #   ld: library 'omp' not found\n        # Short-circuit auto-detect on Intel by pointing CC/CXX at the\n        # brewed GCC. The arm64 runner's LLVM works fine, so leave it\n        # to auto-detect there.\n        if: matrix.arch == 'amd64'\n        run: |\n          set -euo pipefail\n          gcc_prefix=\"$(brew --prefix gcc)\"\n          cc=\"$(ls \"${gcc_prefix}\"/bin/gcc-[0-9]*  2>/dev/null | sort -V | tail -n1)\"\n          cxx=\"$(ls \"${gcc_prefix}\"/bin/g++-[0-9]* 2>/dev/null | sort -V | tail -n1)\"\n          if [ -z \"${cc}\" ] || [ -z \"${cxx}\" ]; then\n            echo \"Failed to locate Homebrew gcc/g++ under ${gcc_prefix}/bin\" >&2\n            ls -l \"${gcc_prefix}/bin\" >&2 || true\n            exit 1\n          fi\n          echo \"CC=${cc}\"   >> \"$GITHUB_ENV\"\n          echo \"CXX=${cxx}\" >> \"$GITHUB_ENV\"\n          \"${cxx}\" --version | head -n1\n\n      - name: Show toolchain\n        run: |\n          gmake --version | head -n1\n          if [ -n \"${CXX:-}\" ]; then\n            \"${CXX}\" --version | head -n1\n          else\n            clang --version | head -n1\n          fi\n\n      - name: Hide .git for release builds\n        # version.pl chooses the \"release (no git)\" path only when .git is\n        # absent. Moving it out of the way produces a clean \"meryl 1.4.2\"\n        # string instead of the git-derived \"master +N changes (rXXXX hash)\".\n        # Only do this on tag builds; leave snapshots alone.\n        if: startsWith(github.ref, 'refs/tags/v')\n        run: mv .git dot-git-directory\n\n      - name: Build\n        run: |\n          cd src\n          if [ -n \"${CC:-}\" ] && [ -n \"${CXX:-}\" ]; then\n            gmake -j \"$(sysctl -n hw.ncpu)\" CC=\"${CC}\" CXX=\"${CXX}\"\n          else\n            gmake -j \"$(sysctl -n hw.ncpu)\"\n          fi\n\n      - name: Statify (bundle dylibs)\n        run: |\n          cd build\n          python3 ../scripts/statifyOSX.py bin lib true true\n          python3 ../scripts/statifyOSX.py lib lib true true\n\n      - name: Assemble tarball\n        run: |\n          ver=\"${{ needs.version.outputs.version }}\"\n          dir=\"meryl-${ver}\"\n          rm -rf build/obj\n          mv build \"${dir}\"\n          cp -a README* \"${dir}/\" 2>/dev/null || true\n          # Homebrew installs dylibs mode 444; make them user-writable so end\n          # users can `xattr -dr com.apple.quarantine` after downloading.\n          chmod -R u+w \"${dir}\"\n          tar -cJf \"meryl-${ver}.Darwin-${{ matrix.arch }}.tar.xz\" \\\n              \"${dir}/README\"* \\\n              \"${dir}/bin\" \\\n              \"${dir}/lib\" \\\n              $( [ -d \"${dir}/share\" ] && echo \"${dir}/share\" )\n          ls -lh \"meryl-${ver}.Darwin-${{ matrix.arch }}.tar.xz\"\n\n      - uses: actions/upload-artifact@v5\n        with:\n          name: meryl-darwin-${{ matrix.arch }}\n          path: meryl-*.Darwin-*.tar.xz\n\n  # ---------------------------------------------------------------------------\n  # Collect all tarballs and publish a GitHub Release (only on tag pushes).\n  # ---------------------------------------------------------------------------\n  release:\n    needs: [version, source, linux, macos]\n    if: startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v5\n        with:\n          path: dist\n          merge-multiple: true\n\n      - name: List assets\n        run: ls -lh dist\n\n      - name: Compute checksums\n        run: |\n          cd dist\n          shasum -a 256 *.tar.xz | tee SHA256SUMS\n\n      - name: Publish release\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ github.ref_name }}\n          name: meryl ${{ needs.version.outputs.version }}\n          draft: true          # flip to false once you're happy\n          prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') }}\n          files: |\n            dist/*.tar.xz\n            dist/SHA256SUMS\n",
+            "byteSize": 11593
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

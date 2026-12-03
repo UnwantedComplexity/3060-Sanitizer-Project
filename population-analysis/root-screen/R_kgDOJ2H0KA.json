@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "R_kgDOJ2H0KA",
+    "nameWithOwner": "spicyjpeg/ps1-bare-metal",
+    "url": "https://github.com/spicyjpeg/ps1-bare-metal",
+    "stargazerCount": 361,
+    "pushedAt": "2026-11-05T21:35:09Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "01c20e130ad028ba5adb555a681b6a7bf414b27a",
+        "tree": {
+          "oid": "ea7f641560fb38d25855c366784b271041524f7d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "a98af587c82b1a51802fc2eba9b3d681e6fa08cf"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "93c80e10e07a6e9ff123a1ba6f806fab99057742"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "35b5b33c251efedcda55b5d4b81f244ef432a4c8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0c885718bd0686d7de8df8f2d425831749c4cea3"
+        },
+        {
+          "name": ".markdownlint.json",
+          "type": "blob",
+          "oid": "28e7052696d0e4936560123a35a2e0c2fa191e0d"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "b14dc9788bfca74c1ea9a3478cd38f2d75ebbd0e"
+        },
+        {
+          "name": "CMakePresets.json",
+          "type": "blob",
+          "oid": "5226a1e1abde784673cbf9c7adf4c3629f007966"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "5c2812d9e2a0ad87a7c4d47090deb0d4d4ddec59"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "660460aa308ae488d773f9aaee6320ad8c3d3f89"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "1c49db36a3ab3d0683f206189f7eb860959e1b49"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "ef05bd6f102abcd847b06b3fc43f6e2b035c531b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "cef2d97ff711b2fbbb45c75f4f39a55f44800984"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "cab9c67bcd07323ac6eeea4f00c27e5bd4c8645e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "16fc9cd630ff41853dea81417d1a3cec0b233ff3",
+          "object": {
+            "text": "# The GCC toolchain is stored in the GitHub Actions cache after being built. To\n# minimize build times, the toolchain build step is skipped if there is a cached\n# copy of the toolchain that has not expired.\n\nname: Build examples\non:   [ push, pull_request ]\n\njobs:\n  build:\n    name:    Run build\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Initialize toolchain cache\n      id:   cache\n      uses: actions/cache@v6\n      with:\n        key:  toolchain\n        path: gcc-mipsel-none-elf\n\n    - name: Fetch repo contents\n      uses: actions/checkout@v7\n      with:\n        path: ps1-bare-metal\n\n    - name: Install prerequisites\n      run: |\n        sudo apt-get update -y\n        sudo apt-get install -y --no-install-recommends ninja-build\n\n    - name: Set up Python virtual environment\n      run: |\n        python3 -m venv ps1-bare-metal/env\n        source ps1-bare-metal/env/bin/activate\n        pip3 install -r ps1-bare-metal/tools/requirements.txt\n\n    - name: Build GCC toolchain\n      if:   ${{ steps.cache.outputs.cache-hit != 'true' }}\n      run: |\n        ps1-bare-metal/.github/scripts/buildToolchain.sh gcc-mipsel-none-elf mipsel-none-elf\n\n    - name: Build examples\n      run: |\n        cd ps1-bare-metal\n        cmake --preset debug -DTOOLCHAIN_PATH=${{ github.workspace }}/gcc-mipsel-none-elf/bin\n        cmake --build build\n\n    - name: Upload build artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: build\n        path: ps1-bare-metal/build\n",
+            "byteSize": 1486
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# ps1-bare-metal - Copyright (C) 2023-2026 spicyjpeg\n# SPDX-License-Identifier: MIT\n\ncmake_minimum_required(VERSION 3.30)\n\n# Set the path to the toolchain file, which will configure CMake to use the MIPS\n# toolchain rather than its default compiler and proceed in turn to execute\n# setup.cmake.\nset(CMAKE_TOOLCHAIN_FILE \"${CMAKE_CURRENT_LIST_DIR}/cmake/toolchain.cmake\")\n\n# Tell CMake about the project. The VERSION, DESCRIPTION and HOMEPAGE_URL fields\n# are optional, but the project name and LANGUAGES field should be present.\nproject(\n\tps1-bare-metal\n\tLANGUAGES    C CXX ASM\n\tVERSION      1.0.0\n\tDESCRIPTION  \"PlayStation 1 bare-metal C examples\"\n\tHOMEPAGE_URL \"https://github.com/spicyjpeg/ps1-bare-metal\"\n)\n\n# Set up compiler flags and initialize the Python environment used to run the\n# scripts in the tools directory.\ninclude(cmake/setup.cmake)\ninclude(cmake/tools.cmake)\n\nif(\"${PSXAVENC_PATH}\" STREQUAL \"PSXAVENC_PATH-NOTFOUND\")\n\tset(skipAudioExamples ON)\n\tmessage(WARNING \"Unable to find psxavenc. All examples that require it for \\\naudio encoding will be skipped.\")\nendif()\n\n# Build a support library containing code common to all examples (standard C\n# library functions) and link it by default to every executable.\nadd_library(\n\tc STATIC\n\tsrc/libc/clz.s\n\tsrc/libc/crt0.c\n\tsrc/libc/cxxsupport.cpp\n\tsrc/libc/malloc.c\n\tsrc/libc/setjmp.s\n\tsrc/libc/stdio.c\n\tsrc/libc/string.c\n\tsrc/libc/string.s\n\tsrc/ps1/kernel.s\n\tsrc/vendor/arith64.c\n\tsrc/vendor/printf.c\n)\ntarget_include_directories(\n\tc PUBLIC\n\tsrc\n\tsrc/libc\n)\nlink_libraries(c)\n\n# Use the helpers defined in tools.cmake to generate bitmap, palette and audio\n# data for the assets used by some examples.\nconvertImage(assets/test16bpp.png 16 assets/test16bppTexture.dat)\nconvertImage(assets/test4bpp.png   4 assets/test4bppTexture.dat assets/test4bppPalette.dat)\nconvertImage(assets/font.png       4 assets/fontTexture.dat     assets/fontPalette.dat)\nconvertImage(assets/mipmap.png     8 assets/mipmapTexture.dat   assets/mipmapPalette.dat)\n\nif(NOT skipAudioExamples)\n\tconvertAudioSample(assets/test.wav 22050 assets/testSample.dat)\nendif()\n\n# Build the examples and embed the converted assets where appropriate. Multiple\n# examples use the font texture, so we'll define a helper to embed it.\nfunction(addFontTexture target)\n\taddBinaryFile(${target} fontTexture \"${PROJECT_BINARY_DIR}/assets/fontTexture.dat\")\n\taddBinaryFile(${target} fontPalette \"${PROJECT_BINARY_DIR}/assets/fontPalette.dat\")\nendfunction()\n\naddPS1Executable(example00_helloWorld                     src/00_helloWorld/main.c)\naddPS1Executable(example01_basicGraphics                  src/01_basicGraphics/main.c)\naddPS1Executable(example02_doubleBuffer  src/common/gpu.c src/02_doubleBuffer/main.c)\naddPS1Executable(example03_dmaChain      src/common/gpu.c src/03_dmaChain/main.c)\n\naddPS1Executable(example04_textures src/common/gpu.c src/04_textures/main.c)\naddBinaryFile   (example04_textures textureData \"${PROJECT_BINARY_DIR}/assets/test16bppTexture.dat\")\n\naddPS1Executable(example05_palettes src/common/gpu.c src/05_palettes/main.c)\naddBinaryFile   (example05_palettes textureData \"${PROJECT_BINARY_DIR}/assets/test4bppTexture.dat\")\naddBinaryFile   (example05_palettes paletteData \"${PROJECT_BINARY_DIR}/assets/test4bppPalette.dat\")\n\naddPS1Executable(example06_fonts src/common/gpu.c src/06_fonts/main.c)\naddFontTexture  (example06_fonts)\n\naddPS1Executable(example07_orderingTable src/common/gpu.c                                    src/07_orderingTable/main.c)\naddPS1Executable(example08_spinningCube  src/common/gpu.c src/common/trig.c                  src/08_spinningCube/main.c)\naddPS1Executable(example09_faceLighting  src/common/gpu.c src/common/gte.c src/common/trig.c src/09_faceLighting/main.c)\n\naddPS1Executable(example10_mipmaps src/common/gpu.c src/common/gte.c src/common/trig.c src/10_mipmaps/main.c)\naddBinaryFile   (example10_mipmaps textureData \"${PROJECT_BINARY_DIR}/assets/mipmapTexture.dat\")\naddBinaryFile   (example10_mipmaps paletteData \"${PROJECT_BINARY_DIR}/assets/mipmapPalette.dat\")\n\naddPS1Executable(example11_controllers src/common/font.c src/common/gpu.c src/11_controllers/main.c)\naddFontTexture  (example11_controllers)\n\nif(NOT skipAudioExamples)\n\taddPS1Executable     (example12_basicAudio src/common/font.c src/common/gpu.c src/12_basicAudio/main.c)\n\taddFontTexture       (example12_basicAudio)\n\taddBinaryFileWithSize(example12_basicAudio sampleData sampleLength \"${PROJECT_BINARY_DIR}/assets/testSample.dat\")\nendif()\n\naddPS1Executable(example13_cdromInit src/common/font.c src/common/gpu.c src/13_cdromInit/main.c)\naddFontTexture  (example13_cdromInit)\n\naddPS1Executable(\n\texample14_cdAudio\n\tsrc/common/cdrom.c\n\tsrc/common/font.c\n\tsrc/common/gpu.c\n\tsrc/common/sio0.c\n\tsrc/common/spu.c\n\tsrc/14_cdAudio/main.c\n)\naddFontTexture(example14_cdAudio)\n\naddPS1Executable(\n\texample15_cdromData\n\tsrc/common/cdrom.c\n\tsrc/common/font.c\n\tsrc/common/gpu.c\n\tsrc/common/sio0.c\n\tsrc/15_cdromData/main.c\n)\naddFontTexture(example15_cdromData)\n\naddPS1Executable(\n\texample16_iso9660\n\tsrc/common/cdrom.c\n\tsrc/common/font.c\n\tsrc/common/gpu.c\n\tsrc/common/sio0.c\n\tsrc/16_iso9660/main.c\n)\naddFontTexture(example16_iso9660)\n\naddPS1Executable(\n\texample17_fileLoading\n\tsrc/common/cdrom.c\n\tsrc/common/font.c\n\tsrc/common/gpu.c\n\tsrc/common/iso9660.c\n\tsrc/common/sio0.c\n\tsrc/17_fileLoading/main.c\n)\naddFontTexture(example17_fileLoading)\n",
+      "byteSize": 5368
+    }
+  }
+}

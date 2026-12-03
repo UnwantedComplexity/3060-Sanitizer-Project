@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "R_kgDOQ3O9zw",
+    "nameWithOwner": "SarahRoseLives/Pocket25",
+    "url": "https://github.com/SarahRoseLives/Pocket25",
+    "stargazerCount": 147,
+    "pushedAt": "2026-07-01T18:51:06Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "3510c702a214d8d243d7967ede1a7a80309028c3",
+        "tree": {
+          "oid": "7a3bdea20c2868024ef0ea28531d76a9a68817bf"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "51cccb0d529ec9fad4f765d24b61474c0cabaa24"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0eaff55c782e1925b83b87da6b1a4c26967f586d"
+        },
+        {
+          "name": "FUNDING.yml",
+          "type": "blob",
+          "oid": "17de872690e43940b44e2a1f02925506dc6dc577"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b2a9706694fa77ee6dda905f9be0f7b2298ae165"
+        },
+        {
+          "name": "analysis_options.yaml",
+          "type": "blob",
+          "oid": "a5744c1cfbe77ae2daba29c74156c617b5f09b77"
+        },
+        {
+          "name": "android",
+          "type": "tree",
+          "oid": "2d742c29daa09fd72c1bcd8a7fcfaa2df611732d"
+        },
+        {
+          "name": "example",
+          "type": "tree",
+          "oid": "fa8abd44384da23d9483b932161d129f70ee81be"
+        },
+        {
+          "name": "icon.png",
+          "type": "blob",
+          "oid": "f7179c33e6a0fd01c7202c1589bbd3facb568d08"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "e452a4b278ba5e8377f01cd26edcbd40a6e0d2cb"
+        },
+        {
+          "name": "linux",
+          "type": "tree",
+          "oid": "73b228771ec9f162059f53f81d21b2d74d946c8d"
+        },
+        {
+          "name": "pubspec.lock",
+          "type": "blob",
+          "oid": "e1bb6a0c640b6056845949e2484604886b1e55aa"
+        },
+        {
+          "name": "pubspec.yaml",
+          "type": "blob",
+          "oid": "0b2f3199ddbe5357190198656956cea806f09689"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "a02f264f24a9388f02c77dd44414b7256b339769"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "nightly-build.yml",
+          "type": "blob",
+          "oid": "472570f00d45f949a130ccdb0efde54843f01c68",
+          "object": {
+            "text": "name: Nightly Build\n\non:\n  schedule:\n    # Run at 4:00 AM UTC every day\n    - cron: '0 4 * * *'\n  workflow_dispatch: # Allow manual trigger\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    \n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n      \n      - name: Set up Java\n        uses: actions/setup-java@v4\n        with:\n          distribution: 'temurin'\n          java-version: '17'\n      \n      - name: Set up Flutter\n        uses: subosito/flutter-action@v2\n        with:\n          flutter-version: '3.38.1'\n          channel: 'stable'\n      \n      - name: Get current version\n        id: version\n        run: |\n          cd example\n          VERSION=$(grep \"^version:\" pubspec.yaml | sed 's/version: //' | sed 's/+.*//')\n          BUILD=$(grep \"^version:\" pubspec.yaml | sed 's/.*+//')\n          DATE=$(date +%Y%m%d)\n          NIGHTLY_VERSION=\"${VERSION}-nightly.${DATE}+${BUILD}\"\n          echo \"version=${VERSION}\" >> $GITHUB_OUTPUT\n          echo \"build=${BUILD}\" >> $GITHUB_OUTPUT\n          echo \"nightly_version=${NIGHTLY_VERSION}\" >> $GITHUB_OUTPUT\n          echo \"date=${DATE}\" >> $GITHUB_OUTPUT\n      \n      - name: Decode and setup keystore\n        run: |\n          cd example/android\n          echo \"${{ secrets.KEYSTORE_BASE64 }}\" | base64 -d > app/pocket25-release-key.jks\n          echo \"storePassword=${{ secrets.KEYSTORE_PASSWORD }}\" > key.properties\n          echo \"keyPassword=${{ secrets.KEY_PASSWORD }}\" >> key.properties\n          echo \"keyAlias=${{ secrets.KEY_ALIAS }}\" >> key.properties\n          echo \"storeFile=pocket25-release-key.jks\" >> key.properties\n      \n      - name: Update version for nightly\n        run: |\n          cd example\n          sed -i \"s/^version:.*$/version: ${{ steps.version.outputs.nightly_version }}/\" pubspec.yaml\n          echo \"Building nightly version: ${{ steps.version.outputs.nightly_version }}\"\n      \n      - name: Install dependencies\n        run: |\n          cd example\n          flutter pub get\n      \n      - name: Build APK\n        run: |\n          cd example\n          flutter build apk --release\n      \n      - name: Rename APK\n        run: |\n          cd example\n          cp build/app/outputs/flutter-apk/app-release.apk \\\n             build/app/outputs/flutter-apk/pocket25-nightly-${{ steps.version.outputs.date }}.apk\n      \n      - name: Create Release\n        uses: softprops/action-gh-release@v1\n        with:\n          tag_name: nightly-${{ steps.version.outputs.date }}\n          name: Nightly Build ${{ steps.version.outputs.date }}\n          body: |\n            ## \ud83c\udf19 Nightly Build - ${{ steps.version.outputs.date }}\n            \n            **Version:** ${{ steps.version.outputs.nightly_version }}\n            \n            This is an automated nightly build from the latest master branch.\n            \n            \u26a0\ufe0f **Warning:** Nightly builds are for testing purposes and may be unstable.\n            \n            ### Installation\n            Download and install the APK below.\n            \n            ### Changes\n            See commit history for latest changes.\n          files: |\n            example/build/app/outputs/flutter-apk/pocket25-nightly-${{ steps.version.outputs.date }}.apk\n          prerelease: true\n          draft: false\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      \n      - name: Clean up old nightly releases\n        uses: dev-drprasad/delete-older-releases@v0.3.2\n        with:\n          keep_latest: 7 # Keep last 7 nightly builds\n          delete_tag_pattern: nightly- # Only delete nightly tags\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 3629
+          }
+        },
+        {
+          "name": "release-build.yml",
+          "type": "blob",
+          "oid": "130cd60943092606a21e29391ee4e3bd2f920735",
+          "object": {
+            "text": "name: Release Build\n\non:\n  push:\n    tags:\n      - 'v*.*.*' # Trigger on version tags like v1.0.0\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    \n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n      \n      - name: Set up Java\n        uses: actions/setup-java@v4\n        with:\n          distribution: 'temurin'\n          java-version: '17'\n      \n      - name: Set up Flutter\n        uses: subosito/flutter-action@v2\n        with:\n          flutter-version: '3.38.1'\n          channel: 'stable'\n      \n      - name: Get version from tag\n        id: version\n        run: |\n          VERSION=${GITHUB_REF#refs/tags/v}\n          echo \"version=${VERSION}\" >> $GITHUB_OUTPUT\n          echo \"Building version: ${VERSION}\"\n      \n      - name: Decode and setup keystore\n        run: |\n          cd example/android\n          echo \"${{ secrets.KEYSTORE_BASE64 }}\" | base64 -d > app/pocket25-release-key.jks\n          echo \"storePassword=${{ secrets.KEYSTORE_PASSWORD }}\" > key.properties\n          echo \"keyPassword=${{ secrets.KEY_PASSWORD }}\" >> key.properties\n          echo \"keyAlias=${{ secrets.KEY_ALIAS }}\" >> key.properties\n          echo \"storeFile=pocket25-release-key.jks\" >> key.properties\n      \n      - name: Install dependencies\n        run: |\n          cd example\n          flutter pub get\n      \n      - name: Build APK\n        run: |\n          cd example\n          flutter build apk --release\n      \n      - name: Rename APK\n        run: |\n          cd example\n          cp build/app/outputs/flutter-apk/app-release.apk \\\n             build/app/outputs/flutter-apk/pocket25-v${{ steps.version.outputs.version }}.apk\n      \n      - name: Create Release\n        uses: softprops/action-gh-release@v1\n        with:\n          name: Pocket25 v${{ steps.version.outputs.version }}\n          body: |\n            ## \ud83d\ude80 Release v${{ steps.version.outputs.version }}\n            \n            ### Installation\n            Download the APK below and install on your Android device.\n            \n            ### What's New\n            See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/master/CHANGELOG.md) for details.\n            \n            ---\n            \n            Support development: [Patreon](https://patreon.com/sarahroselives) | [One-time donation](https://pocket25.com/donate.php)\n          files: |\n            example/build/app/outputs/flutter-apk/pocket25-v${{ steps.version.outputs.version }}.apk\n          draft: false\n          prerelease: false\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 2571
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

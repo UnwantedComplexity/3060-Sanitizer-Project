@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "R_kgDOGa6ReQ",
+    "nameWithOwner": "RBEnhanced/RB3Enhanced",
+    "url": "https://github.com/RBEnhanced/RB3Enhanced",
+    "stargazerCount": 102,
+    "pushedAt": "2026-10-11T15:19:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b4678376f503744f8be2f6b0fea3cb56227415f7",
+        "tree": {
+          "oid": "033efa28013522ba7202968d7a6afdff602bd09b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "af15dfdf45a7f3e6039ac1cffb6a93f4de692186"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "46bc31ad681c89dba81a467da55dd7c712d03234"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "30d272758699d4be9dc8c732ff56272c184db4d0"
+        },
+        {
+          "name": "BUILDING.md",
+          "type": "blob",
+          "oid": "e240e184796c90217e7e4365632b66ea1c69933d"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "9ec419e2fddd411655a9e0eb69f4120183d27444"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "581d732b70ecddf3ba18764629489f396b258b4e"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "a2bfab31b11c5a57198b4f9cdca796c67dfdd0ef"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3a0748da39a23a1a4a9ab95c307425ec7a2a305f"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "14826212fab595d9c7ffd467aacc37937cbc176e"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "3d474d1355a34c5f438d259d53cc96741c05069e"
+        },
+        {
+          "name": "rb3bslug.xml",
+          "type": "blob",
+          "oid": "375d79a8109540b1859c78f9877189dea6819810"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "5c5b696bc35b71c82d08510cbca5c4f06623f61e"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "e80fdb35767b3227cd2f35fad13f73c9a02acd99"
+        },
+        {
+          "name": "xex.xml",
+          "type": "blob",
+          "oid": "fa4b67eb85feb7d6df500be8e927b68675fab200"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "bd1f14779563e4a93fcc73c0244d2130a6c2459a",
+          "object": {
+            "text": "name: Build\n\non: [push]\n\njobs:\n  Wii:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n\n    container:\n      image: docker://devkitpro/devkitppc\n      options: --cpus 2\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v3\n        with:\n          fetch-depth: 0\n\n      - name: Install BrainSlug\n        run: | \n          git clone -b atof https://github.com/InvoxiPlayGames/brainslug-wii.git\n          cd brainslug-wii\n          make install\n          cd ..\n\n      - name: Compile (debug)\n        run: |\n          make clean\n          make wii -j2 DEBUG=1\n\n      - name: Upload binaries (debug)\n        uses: actions/upload-artifact@v4\n        with: \n          name: RB3Enhanced-Wii-Debug\n          path: out/RB3Enhanced.mod\n\n      - name: Compile (no-debug)\n        run: |\n          make clean\n          make wii -j2\n\n      - name: Upload binaries (no-debug)\n        uses: actions/upload-artifact@v4\n        with: \n          name: RB3Enhanced-Wii-NoDebug\n          path: out/RB3Enhanced.mod\n\n      - name: Compile (bank8-debug)\n        run: |\n          make clean\n          make wii -j2 DEBUG=1 BANK8=1\n\n      - name: Upload binaries (bank8-debug)\n        uses: actions/upload-artifact@v4\n        with: \n          name: RB3Enhanced-Wii-Bank8-Debug\n          path: out/RB3Enhanced.mod\n\n  Xbox:\n    if: github.repository == 'RBEnhanced/RB3Enhanced'\n    runs-on: windows-2022\n    timeout-minutes: 10\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v3\n        with:\n          fetch-depth: 0\n\n      - name: Download tools\n        env:\n          BUILD_TOOLS: ${{ secrets.BUILD_TOOLS_FILE }}\n        run: |\n          Invoke-WebRequest -OutFile tools.zip $Env:BUILD_TOOLS\n          7z x tools.zip -otools\n\n      - name: Compile (debug)\n        env:\n          XEDK: ${{ github.workspace }}/tools\n        run: |\n          make clean\n          make xbox -j2 DEBUG=1\n\n      - name: Upload binaries (debug)\n        uses: actions/upload-artifact@v4\n        with: \n          name: RB3Enhanced-Xbox-Debug\n          path: out/RB3Enhanced.dll\n\n      - name: Compile (no-debug)\n        env:\n          XEDK: ${{ github.workspace }}/tools\n        run: |\n          make clean\n          make xbox -j2\n\n      - name: Upload binaries (no-debug)\n        uses: actions/upload-artifact@v4\n        with: \n          name: RB3Enhanced-Xbox-NoDebug\n          path: out/RB3Enhanced.dll\n",
+            "byteSize": 2389
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

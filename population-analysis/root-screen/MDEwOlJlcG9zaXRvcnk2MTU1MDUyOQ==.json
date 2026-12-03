@@ -1,0 +1,137 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2MTU1MDUyOQ==",
+    "nameWithOwner": "flatpak/xdg-desktop-portal-gtk",
+    "url": "https://github.com/flatpak/xdg-desktop-portal-gtk",
+    "stargazerCount": 173,
+    "pushedAt": "2026-09-29T14:05:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-2.1"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "5409af76b4514e187bd2f29033fa0fadad54a5de",
+        "tree": {
+          "oid": "59a6ea5996a171b36feebe239f185ab4d6929fcb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4ec5e3944a2420f2ae89e25b2501d65f5ac96df9"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "063c904779befaec2a4a14deac68ce4827b2f941"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "4362b49151d7b34ef83b3067a8f9c9f877d72a0e"
+        },
+        {
+          "name": "NEWS.md",
+          "type": "blob",
+          "oid": "983496a704a171de98cc4e7b38fedbe5cfe660cb"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9a8d81992bfdaaf08d366d5a9b43a48da9a0c1a6"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "77a4533b9363d9755d24d8b7f1baeed22ff7a150"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "b26dfce5388064b944ad2b79d78e9413fdd321f9"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "a0876734e15561f99fca9a4bf8c3498271b51a9f"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "91ab8e2be23855a06b40e3476a119fd9d8da2726"
+        },
+        {
+          "name": "po",
+          "type": "tree",
+          "oid": "3448f53bbf6dff84dc539755f7cf7ae5037efd9a"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "5621026929f24b2ad323b5d427f6cc5989154a1b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "Containerfile",
+          "type": "blob",
+          "oid": "c50c439b915f0ff5cac836f85479615f187ee120",
+          "object": {
+            "text": "# This Containerfile builds the image that we use in all github workflows.\n# When this file is changed, or one needs to rebuild the image for another\n# reason, bump the `IMAGE_TAG` in the container.yml workflow.\n\nFROM ubuntu:latest\n\nRUN apt update\nRUN apt upgrade -y\n\n# Install dependencies\nRUN apt install -y --no-install-recommends \\\n    gcc clang \\\n    ca-certificates \\\n    desktop-file-utils \\\n    fuse3 \\\n    gettext \\\n    git \\\n    gtk-doc-tools \\\n    jq \\\n    libcap2-bin \\\n    libflatpak-dev \\\n    libfontconfig1-dev \\\n    libfuse3-dev \\\n    libgdk-pixbuf-2.0-dev \\\n    librsvg2-2 \\\n    librsvg2-common \\\n    libgstreamer-plugins-base1.0-dev \\\n    gstreamer1.0-plugins-good \\\n    libgstreamer-plugins-good1.0-dev \\\n    gstreamer1.0-tools \\\n    libgeoclue-2-dev \\\n    libglib2.0-dev \\\n    libgudev-1.0-dev \\\n    libjson-glib-dev \\\n    libpipewire-0.3-dev \\\n    libsystemd-dev \\\n    llvm \\\n    libclang-rt-18-dev \\\n    shared-mime-info \\\n    libglib2.0-dev \\\n    libgtk-3-dev \\\n    gsettings-desktop-schemas-dev \\\n    libgnome-desktop-3-dev \\\n    dbus-user-session \\\n    dbus-x11\n\n# Install meson\nRUN apt install -y --no-install-recommends meson\n\n# Install latest xdg-desktop-portal\nRUN git clone -b 1.20.0 https://github.com/flatpak/xdg-desktop-portal.git ./xdg-desktop-portal && \\\n    cd ./xdg-desktop-portal && \\\n    meson setup -Dsysconfdir=/etc -Dprefix=/usr -Dtests=disabled _build . && \\\n    meson compile -C _build && \\\n    meson install -C _build && \\\n    cd ..\n",
+            "byteSize": 1478
+          }
+        },
+        {
+          "name": "build-and-test.yml",
+          "type": "blob",
+          "oid": "67e4cc4529d80f9364d44690696c82f713c24054",
+          "object": {
+            "text": "env:\n  TESTS_TIMEOUT: 10 # in minutes\n\non:\n  workflow_call:\n    inputs:\n      image:\n        required: true\n        type: string\n      image_options:\n        required: true\n        type: string\n\njobs:\n  build-and-test:\n    name: Build and Test\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        compiler: ['gcc', 'clang']\n\n    container:\n      image: ${{ inputs.image }}\n      env:\n        CFLAGS: -Wp,-D_FORTIFY_SOURCE=2\n        CC: ${{ matrix.compiler }}\n        XDP_TEST_IN_CI: 1\n        G_MESSAGES_DEBUG: all\n      options: ${{ inputs.image_options }}\n\n    steps:\n      - name: Configure environment\n        run: |\n          git config --global --add safe.directory $GITHUB_WORKSPACE\n          echo XDG_DATA_DIRS=$GITHUB_WORKSPACE/tests/share:/usr/local/share:/usr/share | tee -a $GITHUB_ENV\n\n      - name: Check out xdg-desktop-portal-gtk\n        uses: actions/checkout@v4\n\n      - name: Build xdg-desktop-portal-gtk\n        run: |\n          meson setup _build\n          meson compile -C _build\n\n      - name: Run xdg-desktop-portal-gtk tests\n        run: timeout --signal=KILL -v ${TESTS_TIMEOUT}m meson test -C _build\n\n      - name: Install xdg-desktop-portal-gtk\n        run: meson install -C _build\n\n      - name: Create dist tarball\n        run: |\n          ls -la\n          timeout --signal=KILL -v ${TESTS_TIMEOUT}m meson dist -C _build\n\n      - name: Upload test logs\n        uses: actions/upload-artifact@v4\n        if: success() || failure()\n        with:\n          name: test logs (${{ matrix.compiler }}, ${{ matrix.sanitizer }})\n          path: |\n            _build/meson-logs/testlog.txt\n",
+            "byteSize": 1619
+          }
+        },
+        {
+          "name": "container.yml",
+          "type": "blob",
+          "oid": "0e0ed230b2eece7a68b789804533532bc5b6d2e4",
+          "object": {
+            "text": "env:\n  IMAGE_TAG: 20250321-1\n\non:\n  workflow_call:\n    outputs:\n      image:\n        description: \"The build image\"\n        value: ${{ jobs.build-container.outputs.image }}\n      image_options:\n        description: \"The options to use with the image\"\n        value: --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined --privileged\n\njobs:\n  build-container:\n    name: Create build container\n    runs-on: ubuntu-latest\n\n    outputs:\n      image: ${{ steps.check.outputs.image }}\n\n    steps:\n      - name: Login to GHCR\n        uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ github.token }}\n\n      - name: Check if image already exists on GHCR\n        id: check\n        run: |\n          ACTOR=\"${{ github.actor }}\"\n          OWNER=\"${{ github.repository_owner }}\"\n          image_actor=\"ghcr.io/${ACTOR,,}/xdg-desktop-portal-gtk:${{ env.IMAGE_TAG }}\"\n          image_owner=\"ghcr.io/${OWNER,,}/xdg-desktop-portal-gtk:${{ env.IMAGE_TAG }}\"\n\n          if docker manifest inspect \"${image_owner}\" >/dev/null ; then\n            echo \"exists=true\" >> \"$GITHUB_OUTPUT\"\n            echo \"image=${image_owner}\" >> \"$GITHUB_OUTPUT\"\n            exit 0\n          fi\n\n          if docker manifest inspect \"${image_actor}\" >/dev/null ; then\n            echo \"exists=true\" >> \"$GITHUB_OUTPUT\"\n            echo \"image=${image_actor}\" >> \"$GITHUB_OUTPUT\"\n            exit 0\n          fi\n\n          echo \"exists=false\" >> \"$GITHUB_OUTPUT\"\n          echo \"image=${image_owner}\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Build and push\n        if: ${{ steps.check.outputs.exists == 'false' }}\n        uses: docker/build-push-action@v5\n        with:\n          push: true\n          file: .github/workflows/Containerfile\n          tags: ${{ steps.check.outputs.image }}\n",
+            "byteSize": 1847
+          }
+        },
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "f9366336aabca53891304f450e436ef81556579f",
+          "object": {
+            "text": "name: CI\n\non: [push, pull_request]\n\njobs:\n  build-container:\n    name: Container\n    uses: ./.github/workflows/container.yml\n    permissions:\n      packages: write\n\n  build-and-test:\n    name: Build and Test\n    uses: ./.github/workflows/build-and-test.yml\n    needs: build-container\n    with:\n      image: ${{ needs.build-container.outputs.image }}\n      image_options: ${{ needs.build-container.outputs.image_options }}\n",
+            "byteSize": 422
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "dcf0fdbb5df23f27f14bb9dda113603447b9137c",
+          "object": {
+            "text": "name: Release new version\n\non:\n  push:\n    tags:\n      - '[0-9]+.[0-9]+.[0-9]+'\n\njobs:\n  build-container:\n    name: Container\n    uses: ./.github/workflows/container.yml\n    permissions:\n      packages: write\n\n  release:\n    name: Build and publish a release\n    runs-on: ubuntu-latest\n    needs: build-container\n    permissions:\n      contents: write\n\n    container:\n      image: ${{ needs.build-container.outputs.image }}\n      options: ${{ needs.build-container.outputs.image_options }}\n\n    steps:\n      - name: Configure environment\n        run: |\n          git config --global --add safe.directory $GITHUB_WORKSPACE\n\n      - name: Checkout the repository\n        uses: actions/checkout@v4\n\n      - name: Build xdg-desktop-portal-gtk\n        run: |\n          meson setup . _build\n          meson dist -C _build\n\n      - name: Extract release information\n        run: |\n          # Extract the release version\n          releaseVersion=`meson introspect --projectinfo _build/ | jq -r .version`\n          echo \"releaseVersion=$releaseVersion\" | tee -a $GITHUB_ENV\n          echo $releaseVersion\n\n          # Extract the changelog\n          {\n            echo \"releaseChangelog<<EOF\"\n            perl -0777nE 'print $& if /(?<=\\n\\n).*?(?=\\nChanges in)/sg' NEWS.md\n            echo \"\\nEOF\"\n          } | tee -a $GITHUB_ENV\n          echo $releaseChangelog\n\n      - name: Create release\n        uses: ncipollo/release-action@v1.15.0\n        with:\n          tag: ${{ env.releaseVersion }}\n          body: ${{ env.releaseChangelog }}\n          artifacts: _build/meson-dist/*\n",
+            "byteSize": 1572
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

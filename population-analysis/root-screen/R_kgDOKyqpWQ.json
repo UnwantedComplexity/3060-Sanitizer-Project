@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "R_kgDOKyqpWQ",
+    "nameWithOwner": "geoffreybennett/scarlett2",
+    "url": "https://github.com/geoffreybennett/scarlett2",
+    "stargazerCount": 142,
+    "pushedAt": "2026-06-15T06:56:51Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c8eba1425e7162fb76ce3df42090b6b10482cae1",
+        "tree": {
+          "oid": "7daae2ab0125f1830674a1fed935c6b5a465d5ed"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "27306393ea5fb1ec9e2d4b05bccf74f74af5be2b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0c3b26abe58d7796ec4b855e2b4aff10bf07eec3"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "d41c0bd98feb776ef7d81efbc1b5447e0284a187"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "c1b45fe1c9bf1ff5ead907fed9638c782ca02c4f"
+        },
+        {
+          "name": "PKGBUILD.template",
+          "type": "blob",
+          "oid": "5fd09f81dca4768298844b0e9374f9fe95295982"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e65fa19da740ed294c4cffee792dc95eadf3a35a"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "5779846b1d19312e483c1d14d33ea949e52e426d"
+        },
+        {
+          "name": "main.c",
+          "type": "blob",
+          "oid": "f8cf95fc77b756263b4e9b277a714cd4e9e1bb2d"
+        },
+        {
+          "name": "scarlett2-firmware.c",
+          "type": "blob",
+          "oid": "b72101b01b6d8072ad49c3fb414b49ff77fba0d0"
+        },
+        {
+          "name": "scarlett2-firmware.h",
+          "type": "blob",
+          "oid": "bf28ab66e0d6334a18eb794ac3d5af5e45461d4f"
+        },
+        {
+          "name": "scarlett2-ioctls.c",
+          "type": "blob",
+          "oid": "c5cdd6b870d6edb8072e8640a6bef7d3536916b0"
+        },
+        {
+          "name": "scarlett2-ioctls.h",
+          "type": "blob",
+          "oid": "0a257213134270e96ea44ca2f9113e46d49842ee"
+        },
+        {
+          "name": "scarlett2.h",
+          "type": "blob",
+          "oid": "d0ff38ffa1540315989dad604b6544b19e7e8bd5"
+        },
+        {
+          "name": "scarlett2.spec.template",
+          "type": "blob",
+          "oid": "f8ca9a8c2ccbd79a12128894135bdbebde52caf1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "9b901749aad492d350a264d03b1ba036d4fa29fc",
+          "object": {
+            "text": "name: Build Release Packages\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      version:\n        description: 'Version to build (e.g., 1.0-rc1)'\n        required: true\n        default: 'test'\n\npermissions:\n  contents: write\n\nenv:\n  APP_NAME: scarlett2\n  APP_VERSION: ${{ github.event.release.tag_name || github.event.inputs.version }}\n\njobs:\n  build-rpm:\n    runs-on: ubuntu-latest\n    container: fedora:latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Install build dependencies\n        run: dnf install -y rpm-build make gcc git alsa-lib-devel openssl-devel\n\n      - name: Build RPM\n        run: |\n          VERSION=$(echo \"${{ env.APP_VERSION }}\" | sed 's/-rc/~rc/g')\n          make rpm VERSION=\"$VERSION\"\n\n      - name: Find RPM\n        id: find-rpm\n        run: |\n          RPM_PATH=$(find ~/rpmbuild/RPMS -name '*.rpm' | head -1)\n          echo \"rpm_path=$RPM_PATH\" >> $GITHUB_OUTPUT\n          echo \"rpm_name=$(basename $RPM_PATH)\" >> $GITHUB_OUTPUT\n\n      - name: Upload RPM as artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: rpm-package\n          path: ${{ steps.find-rpm.outputs.rpm_path }}\n\n      - name: Upload RPM to release\n        if: github.event_name == 'release'\n        uses: actions/upload-release-asset@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ github.event.release.upload_url }}\n          asset_path: ${{ steps.find-rpm.outputs.rpm_path }}\n          asset_name: ${{ steps.find-rpm.outputs.rpm_name }}\n          asset_content_type: application/x-rpm\n\n  build-deb:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install build dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y make gcc libasound2-dev libssl-dev\n\n      - name: Build deb\n        run: make deb VERSION=${{ env.APP_VERSION }}\n\n      - name: Find deb\n        id: find-deb\n        run: |\n          DEB_PATH=$(ls ${{ env.APP_NAME }}_${{ env.APP_VERSION }}_*.deb | head -1)\n          echo \"deb_path=$DEB_PATH\" >> $GITHUB_OUTPUT\n          echo \"deb_name=$(basename $DEB_PATH)\" >> $GITHUB_OUTPUT\n\n      - name: Upload deb as artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: deb-package\n          path: ${{ steps.find-deb.outputs.deb_path }}\n\n      - name: Upload deb to release\n        if: github.event_name == 'release'\n        uses: actions/upload-release-asset@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ github.event.release.upload_url }}\n          asset_path: ${{ steps.find-deb.outputs.deb_path }}\n          asset_name: ${{ steps.find-deb.outputs.deb_name }}\n          asset_content_type: application/vnd.debian.binary-package\n",
+            "byteSize": 2868
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

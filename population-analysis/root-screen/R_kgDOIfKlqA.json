@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDOIfKlqA",
+    "nameWithOwner": "VeroFess/SbieHide",
+    "url": "https://github.com/VeroFess/SbieHide",
+    "stargazerCount": 121,
+    "pushedAt": "2026-07-14T06:23:52Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "a39fe742f3f6eb0843d8e4e37ed8b9df520187f8",
+        "tree": {
+          "oid": "63f2ff1b43f397bd66401dd9ff7e8550e328e82f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "aceed5eccbacc7e671f7d5dcaa033219e0910ed5"
+        },
+        {
+          "name": ".clang-format-ignore",
+          "type": "blob",
+          "oid": "b8c0516fe2010ed83cf3780e919759f5cd525e9e"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "0b72764d5f0f4224751399d1b84632cee294abd4"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "66a06624881266fdb2e5bad00a720006b8437472"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6750ce0748bb2c941721b76479c5f71b10efb214"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "34ed0a3939a27bd4edec0f11dc1781e887cdf67a"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "e0ee0550a351728212c8ea7b156f4c26271d04a2"
+        },
+        {
+          "name": ".vsconfig",
+          "type": "blob",
+          "oid": "5ceeb2b81bb51ca8e4d2e1035c4b7efc4a9b94a1"
+        },
+        {
+          "name": "Directory.Build.props",
+          "type": "blob",
+          "oid": "42d23c6b024f61ad1373e7385f65c3105fe5d628"
+        },
+        {
+          "name": "Directory.Build.targets",
+          "type": "blob",
+          "oid": "11abf6475232a8a9b3e8d13bdd0ba016f3cfe88c"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "8aa26455d23acf904be3ed9dfb3a3efe3e49245a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e54001d3166a30f229d45a349764354a9b1fb4fd"
+        },
+        {
+          "name": "SbieHide.sln",
+          "type": "blob",
+          "oid": "65aa4a2031076b416d50bacc45ab8c8d0ecd291f"
+        },
+        {
+          "name": "SbieHide",
+          "type": "tree",
+          "oid": "a4fca655d839f7b8999600a6a4978e408d33eb85"
+        },
+        {
+          "name": "SbieHideEx",
+          "type": "tree",
+          "oid": "743377340cc98b577837df06170d6aa12909daf6"
+        },
+        {
+          "name": "SbieHideExLoader",
+          "type": "tree",
+          "oid": "a209b7599cbc79bb57c216ee4dd331ad2265d6b8"
+        },
+        {
+          "name": "SbieTestConsole",
+          "type": "tree",
+          "oid": "34ad5c0c5cbadf808ebcc76d64e24b0629dfb0b8"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "22d27ad6962428ee59b3ef32581e468d7d9d8802"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "windows-build.yml",
+          "type": "blob",
+          "oid": "8ebc1aa38d8200b1eac0024442d29aa2c23ff025",
+          "object": {
+            "text": "name: Windows build\n\non:\n  pull_request:\n  workflow_dispatch:\n    inputs:\n      run_sandboxie:\n        description: Run runtime gates on a self-hosted runner labeled sandboxie\n        required: false\n        default: false\n        type: boolean\n  push:\n    branches: [master]\n  schedule:\n    - cron: '17 3 * * 1'\n\npermissions:\n  contents: read\n\njobs:\n  format:\n    name: First-party format check\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: microsoft/setup-msbuild@v2\n        with:\n          vs-version: '[18.0,19.0)'\n      - name: Check clang-format whitelist\n        shell: pwsh\n        run: ./scripts/check-format.ps1\n\n  build:\n    name: Release ${{ matrix.platform }}\n    runs-on: windows-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        platform: [x86, x64]\n    steps:\n      - uses: actions/checkout@v4\n      - uses: microsoft/setup-msbuild@v2\n        with:\n          vs-version: '[18.0,19.0)'\n\n      - name: Build clean solution\n        shell: pwsh\n        run: ./scripts/build.ps1 -Configuration Release -Platform ${{ matrix.platform }}\n\n      - name: Verify PE architecture and exports\n        shell: pwsh\n        run: ./scripts/test.ps1 -Configuration Release -Platform ${{ matrix.platform }} -SkipBuild -SkipSandbox\n\n      - name: Upload build outputs and logs\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: SbieHide-Release-${{ matrix.platform }}\n          if-no-files-found: warn\n          retention-days: 14\n          path: |\n            artifacts/bin/${{ matrix.platform }}/Release/**\n            artifacts/logs/SbieHide-Release-${{ matrix.platform }}.binlog\n\n  sandboxie-runtime:\n    name: Sandboxie ${{ matrix.platform }} runtime\n    if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_sandboxie) }}\n    runs-on: [self-hosted, Windows, X64, sandboxie]\n    strategy:\n      fail-fast: false\n      matrix:\n        platform: [x86, x64]\n    steps:\n      - uses: actions/checkout@v4\n      - uses: microsoft/setup-msbuild@v2\n        with:\n          vs-version: '[18.0,19.0)'\n      - name: Build and run Sandboxie smoke tests\n        shell: pwsh\n        run: ./scripts/test.ps1 -Configuration Release -Platform ${{ matrix.platform }}\n",
+            "byteSize": 2324
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

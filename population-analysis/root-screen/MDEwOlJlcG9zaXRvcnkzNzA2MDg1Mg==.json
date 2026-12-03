@@ -1,0 +1,208 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNzA2MDg1Mg==",
+    "nameWithOwner": "betaflight/betaflight",
+    "url": "https://github.com/betaflight/betaflight",
+    "stargazerCount": 11780,
+    "pushedAt": "2026-11-12T00:38:56Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "4b1520ef6e99353bfc9813fde385246179ae4197",
+        "tree": {
+          "oid": "f175e3cfe10f8622b821378895894fa53e2643e1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".coderabbit.yaml",
+          "type": "blob",
+          "oid": "6b06f043f25382ad4ba2ba6084b42ad1270c8877"
+        },
+        {
+          "name": ".devcontainer",
+          "type": "tree",
+          "oid": "4b9538f1ab0eb6508104e13c734047464ce45e29"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "372557fbd82dcc502dc89c1d4e3d5daa676a3a9b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4681e2c0a2db632ae4e3e64e59843eb22e017fec"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "116b753f6699096cdcf740c5b1d65f9c5788dbc9"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "01a8aa0823cc8d7c7b7356913d510b4d024ac8f0"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "d74781a80fc927efdc0bc2b7d6db7971908f61d6"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "4b4012d28232f02e4077db3857909ba88e5a072c"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "709ff058433e3197d26241999989f8506a2d3546"
+        },
+        {
+          "name": "DEFAULT_LICENSE.md",
+          "type": "blob",
+          "oid": "6c407a3a0f39d5fbc8e9fa506c40103499261542"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "d77a2334e89ce356a5f36d435cfcfc7bd95934bc"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a931d23acdd52062264bd8153b35347123987b7d"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "790d9eb796a3db87d58b2484c2dbfdcd41f90ec4"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "5c0b97a5774925fb6785f414fa63e94cb667bb0b"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "b772a467de931593cbc2c67f342d18c15ce2f24a"
+        },
+        {
+          "name": "mk",
+          "type": "tree",
+          "oid": "9a733fe6c64521b42f6069b25f983268a7d577dd"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "da2b11621592be1e79222c61be630f98274de16c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "auto-close.yml",
+          "type": "blob",
+          "oid": "8d0964f4bf9a7fe0d28ad958b05e9203b7edadd5",
+          "object": {
+            "text": "name: Auto close bad PR\nenv:\n  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\non:\n  pull_request_target:\n\npermissions:\n  pull-requests: write\n  issues: write\n\njobs:\n  close-pr:\n    runs-on: ubuntu-latest\n    steps:\n      - name: autoclose\n        shell: bash\n        if: github.head_ref == 'master'\n        run: gh pr close ${{github.event.pull_request.number}} --comment \"Auto-closing pull request because the source branch is named 'master'. Please create a feature branch instead. https://betaflight.com/docs/development#using-git-and-github\"\n",
+            "byteSize": 538
+          }
+        },
+        {
+          "name": "build-release.yml",
+          "type": "blob",
+          "oid": "5a6dc187c228fd26a44bc6bf05702e6826d7f4da",
+          "object": {
+            "text": "name: Release\n\non:\n  release:\n    types: [published]\n\njobs:\n  ci:\n    name: CI\n    uses: ./.github/workflows/ci.yml\n    with:\n      release_build: true\n\n  release:\n    permissions:\n      contents: write\n      actions: read\n    name: Release\n    needs: ci\n    runs-on: ubuntu-latest\n    steps:\n      - name: Fetch build artifacts\n        uses: actions/download-artifact@v5\n\n      - name: List downloaded artifacts\n        run: ls -al\n\n      - name: Attach assets to release\n        run: |\n          set -x\n          ASSETS=()\n          for asset in ./*/*.hex ./*/*.uf2; do\n            if [ -f \"$asset\" ]; then\n              ASSETS+=(\"$asset\")\n              echo \"$asset\"\n            fi\n          done\n          TAG_NAME=\"${GITHUB_REF##*/}\"\n          gh release upload \"${TAG_NAME}\" \"${ASSETS[@]}\" -R \"${GITHUB_REPOSITORY}\"\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 887
+          }
+        },
+        {
+          "name": "ci-sdk.yml",
+          "type": "blob",
+          "oid": "4cea7085527f2e280eba3c0d4606a49dd525a380",
+          "object": {
+            "text": "# Per-SDK CI Pipeline\n#\n# Reusable workflow that caches an SDK toolchain and builds all\n# targets belonging to that SDK.\n\nname: SDK Pipeline\n\non:\n  workflow_call:\n    inputs:\n      sdk:\n        description: 'SDK name (arm, pico_sdk, stm32h5, stm32n6, esp_idf, none)'\n        required: true\n        type: string\n      targets:\n        description: 'JSON array of build targets for this SDK'\n        required: true\n        type: string\n      tools-cache-key:\n        description: 'Base cache key for toolchain'\n        required: true\n        type: string\n      release_build:\n        description: 'Whether to build without commit hash in filenames'\n        default: false\n        required: false\n        type: boolean\n\njobs:\n  cache:\n    name: Cache (${{ inputs.sdk == 'none' && 'Generic' || inputs.sdk }})\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout code\n        if: inputs.sdk != 'none'\n        uses: actions/checkout@v5\n\n      - name: Get runner OS version\n        if: inputs.sdk != 'none'\n        id: runner-os\n        run: . /etc/os-release && echo \"version=${ID}-${VERSION_ID}\" >> $GITHUB_OUTPUT\n\n      - name: Cache tools\n        if: inputs.sdk != 'none'\n        uses: actions/cache@v5\n        id: cache-tools\n        with:\n          path: tools\n          key: ${{ inputs.tools-cache-key }}-${{ steps.runner-os.outputs.version }}-${{ inputs.sdk }}\n\n      - name: Restore ARM tools as base\n        if: inputs.sdk != 'none' && inputs.sdk != 'arm' && steps.cache-tools.outputs.cache-hit != 'true'\n        uses: actions/cache/restore@v5\n        with:\n          path: tools\n          key: ${{ inputs.tools-cache-key }}-${{ steps.runner-os.outputs.version }}-arm\n\n      - name: Get SDK cache info\n        if: inputs.sdk != 'arm' && inputs.sdk != 'none'\n        id: sdk-info\n        run: |\n          SUBMODULE=$(make SDK=${{ inputs.sdk }} platform-sdk-cache-paths-print 2>/dev/null | head -1)\n          if [ \"$SUBMODULE\" != \"tools\" ]; then\n            echo \"has-submodule=true\" >> $GITHUB_OUTPUT\n            echo \"paths<<EOF\" >> $GITHUB_OUTPUT\n            make SDK=${{ inputs.sdk }} platform-sdk-cache-paths-print >> $GITHUB_OUTPUT\n            echo \"EOF\" >> $GITHUB_OUTPUT\n            echo \"key=${{ runner.os }}-sdk-${{ inputs.sdk }}-$(make SDK=${{ inputs.sdk }} platform-sdk-cache-key-print)\" >> $GITHUB_OUTPUT\n          fi\n\n      - name: Cache platform SDK\n        if: steps.sdk-info.outputs.has-submodule == 'true'\n        uses: actions/cache@v5\n        id: cache-sdk\n        with:\n          path: ${{ steps.sdk-info.outputs.paths }}\n          key: ${{ steps.sdk-info.outputs.key }}\n\n      - name: Hydrate SDK\n        if: steps.sdk-info.outputs.has-submodule == 'true' && steps.cache-sdk.outputs.cache-hit != 'true'\n        run: make SDK=${{ inputs.sdk }} platform-sdk-hydrate\n\n      - name: Install tools\n        if: inputs.sdk != 'none' && steps.cache-tools.outputs.cache-hit != 'true'\n        run: make SDK=${{ inputs.sdk }} platform-tools-install\n\n  build:\n    name: Build (${{ matrix.target }})\n    needs: cache\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        target: ${{ fromJson(inputs.targets) }}\n    steps:\n      - name: Checkout code\n        if: matrix.target != 'None'\n        uses: actions/checkout@v5\n\n      - name: Init config submodule\n        if: matrix.target != 'None'\n        run: git submodule update --init -- src/config\n\n      - name: Get SDK cache info\n        if: matrix.target != 'None' && inputs.sdk != 'arm' && inputs.sdk != 'none'\n        id: sdk-info\n        run: |\n          SUBMODULE=$(make SDK=${{ inputs.sdk }} platform-sdk-cache-paths-print 2>/dev/null | head -1)\n          if [ \"$SUBMODULE\" != \"tools\" ]; then\n            echo \"has-submodule=true\" >> $GITHUB_OUTPUT\n            echo \"paths<<EOF\" >> $GITHUB_OUTPUT\n            make SDK=${{ inputs.sdk }} platform-sdk-cache-paths-print >> $GITHUB_OUTPUT\n            echo \"EOF\" >> $GITHUB_OUTPUT\n            echo \"key=${{ runner.os }}-sdk-${{ inputs.sdk }}-$(make SDK=${{ inputs.sdk }} platform-sdk-cache-key-print)\" >> $GITHUB_OUTPUT\n          fi\n\n      - name: Restore platform SDK from cache\n        if: matrix.target != 'None' && steps.sdk-info.outputs.has-submodule == 'true'\n        uses: actions/cache/restore@v5\n        id: cache-sdk\n        with:\n          path: ${{ steps.sdk-info.outputs.paths }}\n          key: ${{ steps.sdk-info.outputs.key }}\n\n      - name: Hydrate platform SDK (fallback)\n        if: matrix.target != 'None' && steps.sdk-info.outputs.has-submodule == 'true' && steps.cache-sdk.outputs.cache-hit != 'true'\n        run: make SDK=${{ inputs.sdk }} platform-sdk-hydrate\n\n      - name: Get runner OS version\n        if: matrix.target != 'None' && inputs.sdk != 'none'\n        id: runner-os\n        run: . /etc/os-release && echo \"version=${ID}-${VERSION_ID}\" >> $GITHUB_OUTPUT\n\n      - name: Restore toolchain from cache\n        if: matrix.target != 'None' && inputs.sdk != 'none'\n        uses: actions/cache/restore@v5\n        id: cache-tools\n        with:\n          path: tools\n          key: ${{ inputs.tools-cache-key }}-${{ steps.runner-os.outputs.version }}-${{ inputs.sdk }}\n\n      - name: Install tools (fallback)\n        if: matrix.target != 'None' && inputs.sdk != 'none' && steps.cache-tools.outputs.cache-hit != 'true'\n        run: make SDK=${{ inputs.sdk }} platform-tools-install\n\n      - name: Hydrate configuration\n        if: matrix.target != 'None'\n        run: make configs\n\n      - name: Build target (without revision)\n        if: matrix.target != 'None' && inputs.release_build == true\n        run: make EXTRA_FLAGS=-Werror ${{ matrix.target }}\n\n      - name: Build target (with revision)\n        if: matrix.target != 'None' && inputs.release_build == false\n        run: make EXTRA_FLAGS=-Werror ${{ matrix.target }}_rev\n\n      - name: Publish build artifacts\n        if: matrix.target != 'None'\n        uses: actions/upload-artifact@v6\n        with:\n          name: ${{ matrix.target }}\n          path: |\n            obj/*.hex\n            obj/*.uf2\n            obj/*_${{ matrix.target }}*\n          retention-days: 60\n",
+            "byteSize": 6106
+          }
+        },
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "61946bdecb256b996a426047cb17f005c3206eb1",
+          "object": {
+            "text": "# Builds Betaflight Firmware.\n#\n\nname: CI\n\non:\n  workflow_call:\n    inputs:\n      release_build:\n        description: 'Specifies if it is a build that should include commit hash in hex file names or not'\n        default: false\n        required: false\n        type: boolean\n\njobs:\n  setup:\n    name: Setup\n    runs-on: ubuntu-latest\n    outputs:\n      sdk-config: ${{ steps.sdk-config.outputs.matrix }}\n      tools-cache-key: ${{ steps.tools-key.outputs.key }}\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v5\n\n      - name: Init config submodule\n        run: git submodule update --init -- src/config\n\n      - name: Compute tools cache key\n        id: tools-key\n        run: echo \"key=${{ runner.os }}-tools-v2-${{ hashFiles('mk/tools.mk', 'src/platform/*/mk/*.mk') }}\" >> $GITHUB_OUTPUT\n\n      - name: Hydrate configuration\n        run: make configs\n\n      - name: Build SDK pipeline config\n        id: sdk-config\n        run: |\n          # Get grouped targets (sdk:target1 target2 ...)\n          grouped=$(make targets-ci-grouped-print)\n          declare -A sdk_targets\n          while IFS=: read -r sdk targets; do\n            sdk_targets[$sdk]=$(echo \"$targets\" | jq -R -c 'split(\" \")')\n          done <<< \"$grouped\"\n\n          # Get all registered SDKs + none\n          all_sdks=\"$(make platform-sdk-list-print) none\"\n\n          # Build matrix include array\n          json=\"[\"\n          first=true\n          for sdk in $all_sdks; do\n            targets=${sdk_targets[$sdk]:-'[\"None\"]'}\n            $first || json=\"$json,\"\n            json=\"$json{\\\"sdk\\\":\\\"$sdk\\\",\\\"targets\\\":$(echo \"$targets\" | jq -R -c .)}\"\n            first=false\n          done\n          json=\"$json]\"\n          echo \"matrix=$json\" >> \"$GITHUB_OUTPUT\"\n\n  sdk-pipeline:\n    name: ${{ matrix.sdk }}\n    needs: setup\n    strategy:\n      fail-fast: false\n      matrix:\n        include: ${{ fromJson(needs.setup.outputs.sdk-config) }}\n    uses: ./.github/workflows/ci-sdk.yml\n    with:\n      sdk: ${{ matrix.sdk }}\n      targets: ${{ matrix.targets }}\n      tools-cache-key: ${{ needs.setup.outputs.tools-cache-key }}\n      release_build: ${{ inputs.release_build }}\n\n  test:\n    name: Test\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n\n      - name: Install dependencies\n        run: sudo apt-get install -y libblocksruntime-dev clang-18\n\n      - name: Run sanity checks\n        run: make EXTRA_FLAGS=-Werror checks\n\n      - name: Run all unit tests\n        run: make EXTRA_FLAGS=-Werror test-all\n\n  result:\n    name: Complete\n    needs: [sdk-pipeline, test]\n    if: ${{ always() }}\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check SDK pipeline result\n        if: ${{ needs.sdk-pipeline.result != 'success' }}\n        run: exit 1\n\n      - name: Check test result\n        if: ${{ needs.test.result != 'success' }}\n        run: exit 1\n",
+            "byteSize": 2864
+          }
+        },
+        {
+          "name": "no-response.yml",
+          "type": "blob",
+          "oid": "7d7e099b8e4ce25336079b85065aa27a395b1884",
+          "object": {
+            "text": "name: No Response\n\non:\n  issue_comment:\n    types: [created]\n  schedule:\n    - cron: 0 4 * * *\n\npermissions:\n  issues: write\n\njobs:\n  no-response:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: lee-dohm/no-response@9bb0a4b5e6a45046f00353d5de7d90fb8bd773bb # v0.5.0\n        with:\n          daysUntilClose: 1\n          responseRequiredLabel: Missing Information\n          token: ${{ github.token }}\n",
+            "byteSize": 402
+          }
+        },
+        {
+          "name": "pr-cloud-comment.yml",
+          "type": "blob",
+          "oid": "faa07717c5b710d32c815b5776df3e13d5fa84c1",
+          "object": {
+            "text": "name: PR cloud build comment\non:\n  pull_request_target:\n    types: [opened]\n    branches:\n      - master\n      - '*-maintenance'\n\npermissions:\n  pull-requests: write\n\njobs:\n  comment-pr:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Add comment about cloud build\n        uses: thollander/actions-comment-pull-request@v2\n        with:\n          message: |\n            **Do you want to test this code? You can flash it directly from the Betaflight App:**\n            - Simply put `#${{ github.event.number }}` (this pull request number) in the `Select commit` field in the Firmware Flasher tab. If the select commit is missing you need to `Enable expert mode`, and select the latest unstable release (may need to show development releases).\n\n            _**WARNING:** It may be unstable. Use only for testing!_\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 867
+          }
+        },
+        {
+          "name": "pr.yml",
+          "type": "blob",
+          "oid": "c207e7e47be82df4d05cca13601109b74e6179e4",
+          "object": {
+            "text": "name: PR\n\non:\n  pull_request:\n    branches:\n      - master\n      - '*-maintenance'\n\njobs:\n  ci:\n    name: CI\n    uses: ./.github/workflows/ci.yml\n",
+            "byteSize": 146
+          }
+        },
+        {
+          "name": "push.yml",
+          "type": "blob",
+          "oid": "0adb3f3b13de3fe4b610710f33b7256ce25baf0b",
+          "object": {
+            "text": "name: Push\n\non:\n  push:\n    branches:\n      - master\n      - '*-maintenance'\n\njobs:\n  ci:\n    name: CI\n    uses: ./.github/workflows/ci.yml\n",
+            "byteSize": 140
+          }
+        },
+        {
+          "name": "stale.yaml",
+          "type": "blob",
+          "oid": "38b471bee437132eb047558691b4b2ddea246f96",
+          "object": {
+            "text": "name: Stale Issues and PRs\n\non:\n  schedule:\n    - cron: 30 4 * * *\n\npermissions:\n  issues: write\n  pull-requests: write\n\njobs:\n  stale:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/stale@v8\n      with:\n        exempt-all-milestones: true\n        days-before-stale: 30\n        days-before-close: 7\n\n        stale-issue-message: >\n          This issue has been automatically marked as stale because it\n          has not had recent activity. It will be closed if no further activity occurs\n          within a week.\n        close-issue-message: Issue closed automatically as inactive.\n        stale-issue-label: Inactive\n        exempt-issue-labels: BUG,Feature Request,Pinned\n\n        stale-pr-message: >\n          This pull request has been automatically marked as stale because it\n          has not had recent activity. It will be closed if no further activity occurs\n          within a week.\n        close-pr-message: Pull request closed automatically as inactive.\n        stale-pr-label: Inactive\n        exempt-pr-labels: Pinned\n",
+            "byteSize": 1044
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

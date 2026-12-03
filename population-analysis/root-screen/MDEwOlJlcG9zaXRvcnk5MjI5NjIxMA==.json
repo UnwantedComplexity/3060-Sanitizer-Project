@@ -1,0 +1,109 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5MjI5NjIxMA==",
+    "nameWithOwner": "berlin-open-wireless-lab/DAWN",
+    "url": "https://github.com/berlin-open-wireless-lab/DAWN",
+    "stargazerCount": 476,
+    "pushedAt": "2026-11-11T02:56:19Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "cf43b0f1d3c6abfa1e9b0d22a8c01c15668874db",
+        "tree": {
+          "oid": "4cd0b094d321a3aaa6983f791e7213746242d4e4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "195c01a0706a4f2ac6778855aa9af41fc2957df8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "78d53eb545bf783c5fa27961ec6950d2bff179a2"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "0301c0539c832c1097e9a075cb1d0475d7361dd0"
+        },
+        {
+          "name": "CONFIGURE.md",
+          "type": "blob",
+          "oid": "4f8371bfd57d399a4c431d0a6dc7c16663a475a1"
+        },
+        {
+          "name": "DEVELOPER.md",
+          "type": "blob",
+          "oid": "e124f6f6b2f089bd5d4d77e0b8b1cd4a4521ff07"
+        },
+        {
+          "name": "INSTALL.md",
+          "type": "blob",
+          "oid": "890fdd43eb399ee842cc12410913d2cbcb524d2f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8cdb8451d9b90c1d4000c6f22eb86471a4568be6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b5f39999774a8cba5f20674c4646cc53212377b6"
+        },
+        {
+          "name": "TESTING.md",
+          "type": "blob",
+          "oid": "cd7a2e5697213efb7766e987efa7eebccd1a7815"
+        },
+        {
+          "name": "dawn-config",
+          "type": "blob",
+          "oid": "4aa3ff58f41c58ca975cd07b3ef39be0262e2e15"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "58747642432cb75f237586f66b9ccf61ed38c817"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "289c6a764574fbe327027b472342fbe0c230aebb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "f6b4fe9b2720d28129fbdea1270d1a9486cc5e77",
+          "object": {
+            "text": "name: Build DAWN\n\non:\n  push:\n  pull_request:\n    types: [opened, synchronize, reopened]\n\njobs:\n  build:\n    name: Build DAWN\n    runs-on: ubuntu-latest\n\n    steps:\n      # Step 1: Checkout the repository\n      - uses: actions/checkout@v4\n        with:\n          path: dawn\n\n      # Step 2: Install dependencies and cache them\n      - name: Install dependencies\n        run: |\n          sudo apt update\n          sudo apt install -y \\\n            git subversion build-essential python3 gawk unzip \\\n            libncurses5-dev zlib1g-dev libssl-dev wget time \\\n            libncurses-dev zstd curl jq\n\n      # Step 3: Cache OpenWrt SDK\n      - name: Cache OpenWrt SDK\n        uses: actions/cache@v4\n        with:\n          path: /tmp/openwrt-sdk\n          key: openwrt-sdk-${{ runner.os }}-${{ hashFiles('**/openwrt-sdk-ath79-generic_*.tar.zst') }}\n          restore-keys: |\n            openwrt-sdk-${{ runner.os }}-\n\n      # Step 4: Determine the latest OpenWrt SDK version\n      - name: Determine latest OpenWrt SDK version\n        id: sdk_version\n        run: |\n          # Use curl to scrape the OpenWrt download server and extract the latest SDK tar file URL\n          SDK_URL=$(curl -s https://downloads.openwrt.org/snapshots/targets/ath79/generic/ | \\\n                    grep -oP 'href=\"openwrt-sdk-[^\"]+\\.tar\\.zst\"' | \\\n                    sort -V | tail -n 1 | \\\n                    sed 's/href=\"//' | sed 's/\"//')\n\n          echo \"Latest OpenWrt SDK URL: https://downloads.openwrt.org/snapshots/targets/ath79/generic/$SDK_URL\"\n\n          # Save the SDK URL into an environment variable so it can be used in the next steps\n          echo \"sdk_url=https://downloads.openwrt.org/snapshots/targets/ath79/generic/$SDK_URL\" >> $GITHUB_ENV\n\n      # Step 5: Download OpenWrt SDK if not cached\n      - name: Download OpenWrt SDK\n        run: |\n          if [ ! -d \"/tmp/openwrt-sdk\" ]; then\n            echo \"OpenWrt SDK not cached, downloading...\"\n            curl -L -o openwrt-sdk.tar.zst ${{ env.sdk_url }}\n            mkdir -p /tmp/openwrt-sdk\n            tar -I zstd -xvf openwrt-sdk.tar.zst -C /tmp/openwrt-sdk --strip-components=1\n          fi\n\n      # Step 6: Create config for DAWN\n      - name: Create config\n        run: |\n          cd /tmp/openwrt-sdk\n          make defconfig\n          echo \"CONFIG_SRC_TREE_OVERRIDE=y\" >> .config\n\n      # Step 7: Update and install feeds\n      - name: Update package feeds\n        run: |\n          cd /tmp/openwrt-sdk\n          ./scripts/feeds update -a\n          ./scripts/feeds install -a\n\n      # Step 8: Link DAWN source\n      - name: Link DAWN source\n        run: |\n          ln -s $GITHUB_WORKSPACE/dawn/.git /tmp/openwrt-sdk/feeds/packages/net/dawn/git-src\n\n      # Step 9: Compile DAWN package\n      - name: Compile DAWN\n        run: |\n          cd /tmp/openwrt-sdk\n          make package/dawn/{clean,compile} V=s\n\n      # Step 10: Archive build output\n      - uses: actions/upload-artifact@v4\n        with:\n          name: output\n          path: /tmp/openwrt-sdk/bin/packages/mips_24kc/packages\n",
+            "byteSize": 3055
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nPROJECT(dawn)\n\nADD_SUBDIRECTORY(src)",
+      "byteSize": 73
+    }
+  }
+}

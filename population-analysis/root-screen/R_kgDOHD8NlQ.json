@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDOHD8NlQ",
+    "nameWithOwner": "ycrash/yc-360-script",
+    "url": "https://github.com/ycrash/yc-360-script",
+    "stargazerCount": 143,
+    "pushedAt": "2026-11-10T06:31:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "3f8f6335c4ac19259a9f0fd6a812f65ede58f549",
+        "tree": {
+          "oid": "c1fdbb1be3ec7fdbe8fbdac47585cdbc60203a7c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "f19adba382531d3f79a921ae4b454271c6e3ca41"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "047d81a9b88496c7999ad09560c1eda3ca531824"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "612b552112c49113cb08d27cf180f889d93bace6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a8526ad67dfb58f72df81983909f7f626fb4ce21"
+        },
+        {
+          "name": ".gitleaks.toml",
+          "type": "blob",
+          "oid": "9d97e8377102c0f7b0fbffc92f5db02b527dd66d"
+        },
+        {
+          "name": ".golangci.yml",
+          "type": "blob",
+          "oid": "f331e606fac1eb19b4deec4e1976a048c1aae157"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "a2727af4aacd74b3869c621a9f2d24ac845c34bd"
+        },
+        {
+          "name": "Dockerfile.base.alpine",
+          "type": "blob",
+          "oid": "5e3b37ac54bceba94bd6545517796488a7f9543b"
+        },
+        {
+          "name": "Dockerfile.linux",
+          "type": "blob",
+          "oid": "a8f2e9290df36e703c92c6a44039a3eac577ff61"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "5e58a76916391e89345d6ac93bda2a2c772b925a"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "61cab132b3953df5602bf09bc8f0ccd407fdd9d6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b0a4a450bd9217cfe711e81d55a16ac8d3873682"
+        },
+        {
+          "name": "cmd",
+          "type": "tree",
+          "oid": "f9557ec57311819a8f1d5b0c214cde3a65815827"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "cf3c9ce88a6af4a05031d34cabb0cc591e800121"
+        },
+        {
+          "name": "go.mod",
+          "type": "blob",
+          "oid": "f26e6e8321b886def15500f755cf14944dcf21cb"
+        },
+        {
+          "name": "go.sum",
+          "type": "blob",
+          "oid": "7a1a342f6055d00db530c992363a3ff9db93954c"
+        },
+        {
+          "name": "internal",
+          "type": "tree",
+          "oid": "56f4864ef041069f763d1288fcd8bd475cc09f9f"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "6583266245a2f07cb6b8d47924642a871228f3ae"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "d838c531cbd7a90e33abd32a45fc4a5633485fe4",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: ['**']\n  pull_request:\n    branches: ['**']\n\njobs:\n  golangci-lint:\n    name: golangci-lint\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v6\n\n      - name: Set up Go\n        uses: actions/setup-go@v6\n        with:\n          go-version-file: 'go.mod'\n          cache: false  # golangci-lint-action handles its own caching\n\n      - name: Run golangci-lint\n        uses: golangci/golangci-lint-action@v9\n        with:\n          version: latest\n\n  gitleaks:\n    name: Secret scan\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v6\n\n      # Scans the checked-out tree rather than history: old commits still\n      # contain keys that were revoked server-side and cannot be rewritten.\n      - name: Run gitleaks\n        run: |\n          docker run --rm -v \"$PWD:/repo\" zricethezav/gitleaks:v8.30.1 \\\n            dir /repo --config /repo/.gitleaks.toml --redact --no-banner\n\n  resolve-go-version:\n    name: Resolve Go version\n    runs-on: ubuntu-latest\n    outputs:\n      go-version: ${{ steps.go-version.outputs.version }}\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v6\n\n      - name: Extract Go version from go.mod\n        id: go-version\n        run: echo \"version=$(grep '^go ' go.mod | awk '{print $2}')\" >> \"$GITHUB_OUTPUT\"\n\n  build:\n    name: Build (Alpine)\n    needs: resolve-go-version\n    runs-on: ubuntu-latest\n    container:\n      image: golang:${{ needs.resolve-go-version.outputs.go-version }}-alpine\n\n    steps:\n      - name: Install build dependencies\n        run: apk add --no-cache gcc musl-dev ncurses-dev ncurses-static git\n\n      - name: Checkout code\n        uses: actions/checkout@v6\n\n      - name: Build binary\n        run: |\n          cd cmd/yc\n          go build -buildvcs=false -ldflags=\"-s -w\" -o yc\n          ./yc -version\n\n  test:\n    name: Test (Alpine)\n    needs: resolve-go-version\n    runs-on: ubuntu-latest\n    container:\n      image: golang:${{ needs.resolve-go-version.outputs.go-version }}-alpine\n\n    steps:\n      - name: Install build and test dependencies\n        run: apk add --no-cache gcc musl-dev ncurses-dev ncurses-static git openjdk11\n\n      - name: Checkout code\n        uses: actions/checkout@v6\n\n      - name: Configure Java environment\n        run: |\n          echo \"JAVA_HOME=/usr/lib/jvm/default-jvm\" >> \"$GITHUB_ENV\"\n          echo \"/usr/lib/jvm/default-jvm/bin\" >> \"$GITHUB_PATH\"\n\n      - name: Download dependencies\n        run: go mod download\n\n      - name: Verify dependencies\n        run: go mod verify\n\n      - name: Run tests with coverage\n        run: |\n          go test -race -timeout 30m -buildvcs=false -coverprofile=coverage.out -covermode=atomic ./...\n\n      - name: Display coverage summary\n        run: |\n          go tool cover -func=coverage.out | tail -20\n          echo \"\"\n          echo \"=== Total Coverage ===\"\n          go tool cover -func=coverage.out | grep total\n\n\n",
+            "byteSize": 3002
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

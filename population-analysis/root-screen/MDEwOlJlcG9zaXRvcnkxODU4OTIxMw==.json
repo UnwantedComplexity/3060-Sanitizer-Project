@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxODU4OTIxMw==",
+    "nameWithOwner": "heterodb/pg-strom",
+    "url": "https://github.com/heterodb/pg-strom",
+    "stargazerCount": 1410,
+    "pushedAt": "2026-11-09T15:48:20Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "77f74448085468b9febfae403bc998ac8c2cfc0d",
+        "tree": {
+          "oid": "a0f7cab4b3f1459dc45d2cb51a951550c9d1384d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "44098a13f3d43638ee6af48df4a115b9cb52baad"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d035a5f69b68a450300a370bfe1a3aefe45d716d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "eec87ee82f9c8338da4bda1bee618fdea8de95e3"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "3dc6d342187924029b0b8ba74c69a5f3a04319ca"
+        },
+        {
+          "name": "Makefile.common",
+          "type": "blob",
+          "oid": "43837c73110b69985ebf1c526130008b5c6e6ada"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3ab4c8f055a2cd56f79327d59d8d4c4346060c3f"
+        },
+        {
+          "name": "README_JP.md",
+          "type": "blob",
+          "oid": "8a03c310ba77a335b8b456a3a9df6772d5339d05"
+        },
+        {
+          "name": "arrow-tools",
+          "type": "tree",
+          "oid": "b4a95700e2dc882c990431f4f1e7f91127bb91b2"
+        },
+        {
+          "name": "deadcode",
+          "type": "tree",
+          "oid": "da2504a6bef4745f6b25e2a1d0bae0703f6f81fe"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "81af32a9fc48fd1cae2dc49759385de88bbd406f"
+        },
+        {
+          "name": "files",
+          "type": "tree",
+          "oid": "c3cc4d2563e6ecf90d01650f12c4c697352cc022"
+        },
+        {
+          "name": "fluentd",
+          "type": "tree",
+          "oid": "6deca9a911a6f44ce7abaf23c49a78799a49f60f"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "96cbeb409249df9afed110703ab4b4e699cbe69c"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "546fb6d4ae4e2434f29e3609f2a600e51d7fa5cc"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "5039ec612f1a5e96df07b602a351a635738bcfec"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-check.yml",
+          "type": "blob",
+          "oid": "1ae8c2c5f9949c15d935bfca14843ff04bb13687",
+          "object": {
+            "text": "name: Build Check\n\n# Run build verification after PR approval.\n# Temporary: also run on PR creation/update.\non:\n  # pull_request:\n  #   types: [opened, synchronize, reopened]\n  pull_request_review:\n    types: [submitted]\n  push:\n    branches: [master]\n  workflow_dispatch:\n\npermissions:\n  contents: write\n  issues: write\n\njobs:\n  build:\n    name: Build with PostgreSQL ${{ matrix.build_pgver }}\n    # Temporary pull_request trigger disabled.\n    if: >\n      github.event_name == 'workflow_dispatch' ||\n      (github.event_name == 'push' && github.actor == 'kaigai') ||\n      (github.event_name == 'pull_request_review' &&\n       github.event.review.state == 'approved' &&\n       (github.event.review.author_association == 'OWNER' ||\n        github.event.review.author_association == 'MEMBER'))\n    # Temporary debug condition (disabled):\n    # if: true\n    runs-on: self-hosted\n    timeout-minutes: 20\n\n    strategy:\n      # List of PostgreSQL binary directory names under the configured root.\n      # To add more PostgreSQL versions, append entries here, e.g.:\n      #   - 19.0\n      #   - 17.10\n      matrix:\n        build_pgver:\n          - 16.13\n          - 17.9\n          - 18.3\n      fail-fast: false\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Build and install pg_strom\n        env:\n          PSQLBIN_ROOT: ${{ env.PSQLBIN_ROOT }}\n        run: |\n          PSQLBIN_ROOT=${PSQLBIN_ROOT:-/actions-runner/psqlbin}\n          PG_CONFIG=${PSQLBIN_ROOT}/pgbin-${{ matrix.build_pgver }}/bin/pg_config\n          if [ ! -x \"${PG_CONFIG}\" ]; then\n            echo \"pg_config not found: ${PG_CONFIG}\" >&2\n            exit 1\n          fi\n          PG_CONFIG=${PG_CONFIG} make -C src clean\n          PG_CONFIG=${PG_CONFIG} make -C src -j$(nproc) install\n\n      - name: Notify owner on failure\n        if: failure() && (github.event_name == 'pull_request_review' || github.event_name == 'push') && env.ACT != 'true'\n        uses: actions/github-script@v7\n        with:\n          script: |\n            const eventName = context.eventName;\n            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;\n\n            if (eventName === 'pull_request_review') {\n              const prAuthor = context.payload.pull_request.user.login;\n              const prNumber = context.payload.pull_request.number;\n              const body = [\n                `@${prAuthor} the build check failed for PostgreSQL ${{ matrix.build_pgver }} on PR #${prNumber}.`,\n                '',\n                `Run: ${runUrl}`,\n              ].join('\\n');\n\n              await github.rest.issues.createComment({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                issue_number: prNumber,\n                body,\n              });\n              return;\n            }\n\n            if (eventName === 'push') {\n              const pusher = context.actor;\n              const body = [\n                `@${pusher} the build check failed for PostgreSQL ${{ matrix.build_pgver }} on push to \\`${context.ref}\\`.`,\n                '',\n                `Run: ${runUrl}`,\n              ].join('\\n');\n\n              await github.rest.repos.createCommitComment({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                commit_sha: context.sha,\n                body,\n              });\n            }\n\n  regression:\n    name: Regression with PostgreSQL ${{ matrix.test_pgver }}\n    # Temporary pull_request trigger disabled.\n    if: >\n      github.event_name == 'workflow_dispatch' ||\n      (github.event_name == 'push' && github.actor == 'kaigai') ||\n      (github.event_name == 'pull_request_review' &&\n       github.event.review.state == 'approved' &&\n       (github.event.review.author_association == 'OWNER' ||\n        github.event.review.author_association == 'MEMBER'))\n    runs-on: self-hosted\n    timeout-minutes: 40\n    needs: build\n\n    strategy:\n      matrix:\n        test_pgver:\n          - 16.13\n          - 17.9\n          - 18.3\n      fail-fast: false\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Run pg_strom regression tests\n        run: |\n          bash test/automation_setup/run_ci_tests.sh --pgver ${{ matrix.test_pgver }} --timeout 1200\n\n      - name: Notify owner on regression failure\n        if: failure() && (github.event_name == 'pull_request_review' || github.event_name == 'push') && env.ACT != 'true'\n        uses: actions/github-script@v7\n        with:\n          script: |\n            const eventName = context.eventName;\n            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;\n\n            if (eventName === 'pull_request_review') {\n              const prAuthor = context.payload.pull_request.user.login;\n              const prNumber = context.payload.pull_request.number;\n              const body = [\n                `@${prAuthor} the regression check failed for PostgreSQL ${{ matrix.test_pgver }} on PR #${prNumber}.`,\n                '',\n                `Run: ${runUrl}`,\n              ].join('\\n');\n\n              await github.rest.issues.createComment({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                issue_number: prNumber,\n                body,\n              });\n              return;\n            }\n\n            if (eventName === 'push') {\n              const pusher = context.actor;\n              const body = [\n                `@${pusher} the regression check failed for PostgreSQL ${{ matrix.test_pgver }} on push to \\`${context.ref}\\`.`,\n                '',\n                `Run: ${runUrl}`,\n              ].join('\\n');\n\n              await github.rest.repos.createCommitComment({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                commit_sha: context.sha,\n                body,\n              });\n            }\n",
+            "byteSize": 5996
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

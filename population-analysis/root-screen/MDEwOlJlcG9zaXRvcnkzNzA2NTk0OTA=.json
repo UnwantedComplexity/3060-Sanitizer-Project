@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNzA2NTk0OTA=",
+    "nameWithOwner": "Aalto-CFD/DLBFoam",
+    "url": "https://github.com/Aalto-CFD/DLBFoam",
+    "stargazerCount": 104,
+    "pushedAt": "2026-10-28T09:59:54Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "OpenFOAM-dev",
+      "target": {
+        "oid": "ae07df75c5110dce33dd1abae71235b0d09d1d60",
+        "tree": {
+          "oid": "f4d4763fc561c09fd2fd68846b5833c6d148a711"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".githooks",
+          "type": "tree",
+          "oid": "447a685b842335a29615367a6b45d346acc111e1"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b3c8c9c6aa58e5af0b0bccf46619df73f4264ef2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4dee13fc311c59d7b3a55c0a09f5e5081a4f11ed"
+        },
+        {
+          "name": "Allwclean",
+          "type": "blob",
+          "oid": "823b84b9c77fc3754fa21cb0751726433b1a4886"
+        },
+        {
+          "name": "Allwmake",
+          "type": "blob",
+          "oid": "532f553233fa05a63a254e1a846777171f264f98"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "8b2a702e68f9b2ccc98c3f5ee997e6113064ef10"
+        },
+        {
+          "name": "etc",
+          "type": "tree",
+          "oid": "16eedd514cc30bb991e18f70ba779bd966d10549"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "8c2aa4ba9ee610f035d2d075fb011b6b6ab05562"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "ad43e0e4e15a54ac1ebf3e6162195dc48f55bd09"
+        },
+        {
+          "name": "tutorials",
+          "type": "tree",
+          "oid": "4d50a11148376cc1ace21d188b7101c16a72f1a9"
+        },
+        {
+          "name": "utilities",
+          "type": "tree",
+          "oid": "17713768a81a83cdf149987324996aca50f3f6f2"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "openfoam-dev-tagged.yaml",
+          "type": "blob",
+          "oid": "02f09f65898da6fa1d4523623aed7354d6a74190",
+          "object": {
+            "text": "name: DLBFoam OpenFOAM-dev test\n\nrun-name: Test DLBFoam against latest tagged OpenFOAM-dev\n\non:\n  push:\n    paths-ignore:\n      - README.md\n\n  pull_request:\n    paths-ignore:\n      - README.md\n\n  schedule:\n    - cron: \"0 10 * * 0\"\n      timezone: \"Europe/Helsinki\"\n\n  workflow_dispatch:\n\nconcurrency:\n  group: openfoam-dev-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  compile:\n    name: Compile with OpenFOAM-dev\n    runs-on: ubuntu-26.04\n\n    permissions:\n      contents: read\n\n    outputs:\n      openfoam_date: ${{ steps.openfoam-version.outputs.date }}\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v6\n\n      - name: Install OpenFOAM-dev and LAPACK\n        run: |\n          wget -qO- https://dl.openfoam.org/gpg.key \\\n            | sudo tee /etc/apt/trusted.gpg.d/openfoam.asc > /dev/null\n\n          sudo add-apt-repository -y \\\n            \"http://dl.openfoam.org/ubuntu main dev\"\n\n          sudo sed -i \\\n            \"s/^\\(deb\\).*\\(http:\\/\\/dl\\.openfoam\\.org\\/ubuntu\\)/\\1 [arch=amd64] \\2/\" \\\n            /etc/apt/sources.list.d/*dl_openfoam_org*list\n\n          sudo apt-get update\n          sudo apt-get install -y \\\n            openfoam-dev \\\n            liblapacke-dev\n\n      - name: Detect OpenFOAM-dev version\n        id: openfoam-version\n        run: |\n          PACKAGE_VERSION=$(dpkg-query -W -f='${Version}' openfoam-dev)\n\n          DATE=$(printf '%s\\n' \"$PACKAGE_VERSION\" \\\n            | grep -oE '[0-9]{8}' \\\n            | head -n1)\n\n          if [ -z \"$DATE\" ]; then\n            echo \"::error::Could not extract OpenFOAM-dev date from package version: $PACKAGE_VERSION\"\n            exit 1\n          fi\n\n          echo \"OpenFOAM-dev package: $PACKAGE_VERSION\"\n          echo \"OpenFOAM-dev date:    $DATE\"\n\n          echo \"date=$DATE\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Show OpenFOAM environment\n        run: |\n          source /opt/openfoam-dev/etc/bashrc\n\n          echo \"WM_PROJECT_VERSION=$WM_PROJECT_VERSION\"\n          echo \"WM_PROJECT_DIR=$WM_PROJECT_DIR\"\n          echo \"FOAM_USER_LIBBIN=$FOAM_USER_LIBBIN\"\n\n          which wmake\n          wmake -help >/dev/null\n\n      - name: Compile DLBFoam\n        run: |\n          source /opt/openfoam-dev/etc/bashrc\n\n          chmod +x Allwmake\n          ./Allwmake --platform STANDALONE\n\n      - name: Show compiled libraries\n        run: |\n          source /opt/openfoam-dev/etc/bashrc\n\n          echo \"Libraries under FOAM_USER_LIBBIN:\"\n          find \"$FOAM_USER_LIBBIN\" \\\n            -maxdepth 1 \\\n            -type f \\\n            -name '*.so' \\\n            -print 2>/dev/null || true\n\n          echo\n          echo \"Libraries generated inside repository:\"\n          find . \\\n            -type f \\\n            -name '*.so' \\\n            -print\n\n  update-badge:\n    name: Update OpenFOAM-dev badge\n    needs: compile\n\n    if: >\n      (github.event_name == 'push' ||\n       github.event_name == 'schedule' ||\n       github.event_name == 'workflow_dispatch') &&\n      github.ref_name == github.event.repository.default_branch\n\n    runs-on: ubuntu-26.04\n\n    permissions:\n      contents: write\n\n    steps:\n      - name: Checkout default branch\n        uses: actions/checkout@v6\n        with:\n          ref: ${{ github.event.repository.default_branch }}\n\n      - name: Update README badge\n        env:\n          OPENFOAM_DATE: ${{ needs.compile.outputs.openfoam_date }}\n        run: |\n          echo \"Updating OpenFOAM-dev badge to $OPENFOAM_DATE\"\n\n          sed -i -E \\\n            \"s#!\\[OpenFOAM dev\\]\\(https://img\\.shields\\.io/badge/[^)]*\\)#![OpenFOAM dev](https://img.shields.io/badge/OpenFOAM--dev-${OPENFOAM_DATE}-brightgreen)#\" \\\n            README.md\n\n          grep \"OpenFOAM dev\" README.md\n\n      - name: Commit badge change\n        env:\n          OPENFOAM_DATE: ${{ needs.compile.outputs.openfoam_date }}\n        run: |\n          if git diff --quiet -- README.md; then\n            echo \"OpenFOAM-dev badge is already up to date.\"\n            exit 0\n          fi\n\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n\n          git add README.md\n          git commit -m \"ci: update OpenFOAM-dev badge to ${OPENFOAM_DATE}\"\n          git push\n",
+            "byteSize": 4240
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

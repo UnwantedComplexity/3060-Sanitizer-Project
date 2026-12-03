@@ -1,0 +1,115 @@
+{
+  "repository": {
+    "id": "R_kgDOTFDmZQ",
+    "nameWithOwner": "CriDos/sandboxie_unlocker",
+    "url": "https://github.com/CriDos/sandboxie_unlocker",
+    "stargazerCount": 113,
+    "pushedAt": "2026-10-21T19:01:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d0cc2ab0b69c0e463df80e32d821f85cceb08901",
+        "tree": {
+          "oid": "d6763d3f6de3a24c9e7793a4ca7213e2299200b2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "4d707f08d58932e4950dcb83055dd01e0e141313"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e5a31fd980b1650863ace94e8a33d51cf7de95fd"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "37c430ab2760328fec843a44e4872aa4baf96115"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "a52c8a241864710684fcc4b1ff55ecf92971afce"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0a6af526d57550a2407896a57dc1501c595ee057"
+        },
+        {
+          "name": "_build.bat",
+          "type": "blob",
+          "oid": "e404df33b137eb274a10bc8a65f5cb016101e58a"
+        },
+        {
+          "name": "_msvc_env.bat",
+          "type": "blob",
+          "oid": "11b95113ca23522c92223c634a4c6a9f5a35faca"
+        },
+        {
+          "name": "_ptelive.bat",
+          "type": "blob",
+          "oid": "d92c5125a18d88e20ba1b3a81c04345760169d0d"
+        },
+        {
+          "name": "_tests.bat",
+          "type": "blob",
+          "oid": "619f26dad4dd5cb373a5c41b1a57fdfd07fc02e6"
+        },
+        {
+          "name": "dist",
+          "type": "tree",
+          "oid": "d5a09ba437d749a9e3b3508ef3a82c442b4d18c7"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "89a67833bfba210bccba519179aafa6c248246f9"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "41b02506149e35b1dccca07382c39c18ca1a9a4b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "f874726170df2f6aeb5610908e2c7afe6250e593",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches:\n      - main\n      - master\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: windows-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n\n      - name: Setup Developer Command Prompt\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: x64\n\n      - name: Build version.dll\n        shell: cmd\n        run: _build.bat ci\n\n      - name: Verify output\n        shell: pwsh\n        run: |\n          if (-not (Test-Path .\\dist\\version.dll)) {\n            throw \"dist\\version.dll was not produced.\"\n          }\n\n      - name: Run tests\n        shell: cmd\n        run: _tests.bat ci\n\n      - name: Upload build artifact\n        uses: actions/upload-artifact@v5\n        with:\n          name: version-dll\n          path: dist/version.dll\n          if-no-files-found: error\n          retention-days: 14\n\n  cppcheck:\n    runs-on: windows-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n\n      - name: Install Cppcheck\n        shell: cmd\n        run: choco install cppcheck -y --no-progress\n\n      - name: Run Cppcheck\n        shell: cmd\n        run: |\n          \"C:\\Program Files\\Cppcheck\\cppcheck.exe\" --enable=warning,style,performance,portability --std=c11 --platform=win64 --suppress=missingIncludeSystem --inline-suppr --error-exitcode=1 src\n",
+            "byteSize": 1384
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "b7380b560bfca8967bc19287ac975c3b10f078a7",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - \"v*\"\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"Release tag, for example v1.0.0\"\n        required: true\n        type: string\n\npermissions:\n  contents: write\n\njobs:\n  release:\n    runs-on: windows-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n        with:\n          fetch-depth: 0   # full history: the release body comes from the tagged commit message\n\n      - name: Setup Developer Command Prompt\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: x64\n\n      - name: Build version.dll\n        shell: cmd\n        run: _build.bat ci\n\n      - name: Verify output\n        shell: pwsh\n        run: |\n          if (-not (Test-Path .\\dist\\version.dll)) {\n            throw \"dist\\version.dll was not produced.\"\n          }\n\n      - name: Run tests\n        shell: cmd\n        run: _tests.bat ci\n\n      - name: Resolve release metadata\n        id: meta\n        shell: pwsh\n        run: |\n          if (\"${{ github.event_name }}\" -eq \"workflow_dispatch\") {\n            $tag = \"${{ github.event.inputs.tag }}\".Trim()\n          } else {\n            $tag = \"${{ github.ref_name }}\".Trim()\n          }\n\n          if ($tag.StartsWith(\"refs/tags/\")) {\n            $tag = $tag.Substring(\"refs/tags/\".Length)\n          }\n\n          if ([string]::IsNullOrWhiteSpace($tag)) {\n            throw \"Release tag is empty.\"\n          }\n\n          if (-not $tag.StartsWith(\"v\")) {\n            if ($tag -match \"^\\d+(\\.\\d+){1,3}$\") {\n              $tag = \"v$tag\"\n            } else {\n              throw \"Tag must be like v1.0.0 or 1.0.0.\"\n            }\n          }\n\n          \"tag=$tag\" >> $env:GITHUB_OUTPUT\n          \"name=sandboxie_unlocker $tag\" >> $env:GITHUB_OUTPUT\n\n      - name: Resolve release notes from commit message\n        id: notes\n        shell: pwsh\n        run: |\n          $tag = \"${{ steps.meta.outputs.tag }}\"\n          git fetch --tags --force origin 2>$null\n          $sha = (git rev-list -n 1 \"refs/tags/$tag\" 2>$null)\n          if (-not $sha) { throw \"Tag $tag not found in the repository.\" }\n          $sha = $sha.Trim()\n          $msg = ((git log -1 --format=%B $sha) -join \"`n\").Trim()\n          if ([string]::IsNullOrWhiteSpace($msg)) {\n            $msg = \"Release $tag\"\n          }\n          \"body<<RELEASE_BODY_EOF\" >> $env:GITHUB_OUTPUT\n          $msg >> $env:GITHUB_OUTPUT\n          \"RELEASE_BODY_EOF\" >> $env:GITHUB_OUTPUT\n\n      - name: Create release zip\n        id: zip\n        shell: pwsh\n        run: |\n          $tag = \"${{ steps.meta.outputs.tag }}\"\n          $zipName = \"sandboxie_unlocker_$tag.zip\"\n          Compress-Archive -Path .\\dist\\version.dll,.\\dist\\unlock.bat -DestinationPath $zipName\n          \"zip=$zipName\" >> $env:GITHUB_OUTPUT\n\n      - name: Upload workflow artifact\n        uses: actions/upload-artifact@v5\n        with:\n          name: version-dll-release\n          path: dist/version.dll\n          if-no-files-found: error\n          retention-days: 30\n\n      - name: Publish GitHub release\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ steps.meta.outputs.tag }}\n          name: ${{ steps.meta.outputs.name }}\n          body: ${{ steps.notes.outputs.body }}\n          files: ${{ steps.zip.outputs.zip }}\n          generate_release_notes: true\n          fail_on_unmatched_files: true\n",
+            "byteSize": 3367
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

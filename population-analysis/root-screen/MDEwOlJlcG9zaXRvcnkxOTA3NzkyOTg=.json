@@ -1,0 +1,109 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxOTA3NzkyOTg=",
+    "nameWithOwner": "zephyrproject-rtos/hal_stm32",
+    "url": "https://github.com/zephyrproject-rtos/hal_stm32",
+    "stargazerCount": 178,
+    "pushedAt": "2026-11-06T15:31:13Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "9dd7ccaefb5df6bf750d4d52cfd4b88eed2d0923",
+        "tree": {
+          "oid": "cc4c9e672b7c87be266aecfb60fe203d88c53994"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "37bede0426db0762f6fc4d7120b8d6a00ae4a49b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "64050fd090ae97444cb1ee6d8390a97053bf0829"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "ef2ffebd479dd81c2092987a205010046c7d7187"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d35dd1188edcfc6a2ac6a55051a4d307cd66382f"
+        },
+        {
+          "name": "LICENSES",
+          "type": "tree",
+          "oid": "37ed0ab8502df7cd125aa5b5bf61f560945f7951"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "d05717b7274058237d381362fb573d708dc8b0bf"
+        },
+        {
+          "name": "REUSE.toml",
+          "type": "blob",
+          "oid": "8a6dc8384bddf0f987b57da0d25e648c763b729e"
+        },
+        {
+          "name": "dts",
+          "type": "tree",
+          "oid": "ff47e32c66ab22b0a8d7c93d912638ad4345bace"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "50f3f83852622745bf729d4bf4ea55c2d5a1ca33"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "db0b0ecfc20b821edd34c8ad938e859cc7a9b58b"
+        },
+        {
+          "name": "stm32cube",
+          "type": "tree",
+          "oid": "bc2b5533d979a8b6914cb047f789f95acfa66b78"
+        },
+        {
+          "name": "zephyr",
+          "type": "tree",
+          "oid": "2bf3d5ca492ff5cf302a3141e1d38ee88f3f6a25"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "ec2927479f48f865af8ec1599488e61b30e33c90",
+          "object": {
+            "text": "name: Test\n\non: [push, pull_request]\n\njobs:\n  pinctrl-validation:\n    if: github.event_name == 'pull_request'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: check if pinctrl files were modified\n        id: changed\n        run: |\n          # Fetch the base commit so git diff can compare against it.\n          git fetch --no-tags --depth=1 origin \"${{ github.event.pull_request.base.sha }}\"\n\n          # Determine whether any pinctrl-relevant path changed:\n          #   - dts/**/*.dtsi      : generated pinctrl files\n          #   - dts/README.rst     : documents the HAL1 (STM32_open_pin_data) revision\n          #   - scripts/genpinctrl : the generation scripts themselves\n          pinctrl_changed=false\n          if ! git diff --quiet \"${{ github.event.pull_request.base.sha }}\" HEAD -- \\\n            ':(glob)dts/**/*.dtsi' \\\n            'dts/README.rst' \\\n            'scripts/genpinctrl'; then\n            pinctrl_changed=true\n          fi\n\n          # For HAL2-based series (those with a dfp/ subdirectory), a bump of the\n          # series README also requires regenerating the pinctrl files.\n          # HAL1-based series READMEs are unrelated to pinctrl generation and must\n          # not trigger this job unnecessarily.\n          if [ \"$pinctrl_changed\" = false ]; then\n            for readme in $(git diff --name-only \\\n                \"${{ github.event.pull_request.base.sha }}\" HEAD \\\n                -- ':(glob)stm32cube/*/README'); do\n              series_dir=$(dirname \"$readme\")\n              if [ -d \"$series_dir/dfp\" ]; then\n                pinctrl_changed=true\n                break\n              fi\n            done\n          fi\n\n          echo \"pinctrl=$pinctrl_changed\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Set up Python\n        if: steps.changed.outputs.pinctrl == 'true'\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n\n      - name: install dependencies\n        if: steps.changed.outputs.pinctrl == 'true'\n        run: |\n          pip3 install -r scripts/requirements.txt\n\n      - name: get expected STM32 Open Pin Data commit\n        if: steps.changed.outputs.pinctrl == 'true'\n        id: opendata\n        run: |\n          # Read the pinned STM32_open_pin_data commit hash from the \"Commit:\"\n          # field documented in dts/README.rst (the line immediately after the key).\n          commit=$(awk '/^Commit:/{getline; gsub(/^[[:space:]]+|[[:space:]]+$/, \"\", $0); print $0}' dts/README.rst)\n          if [ -z \"$commit\" ]; then\n            echo \"Failed to find STM32 Open Pin Data commit in dts/README.rst\"\n            exit 1\n          fi\n          echo \"commit=$commit\" >> \"$GITHUB_OUTPUT\"\n\n      - name: clone STM32 Open Pin Data\n        if: steps.changed.outputs.pinctrl == 'true'\n        run: |\n          git clone --depth 1 https://github.com/STMicroelectronics/STM32_open_pin_data.git /tmp/STM32_open_pin_data\n          git -C /tmp/STM32_open_pin_data fetch --depth 1 origin \"${{ steps.opendata.outputs.commit }}\"\n          git -C /tmp/STM32_open_pin_data checkout --detach \"${{ steps.opendata.outputs.commit }}\"\n\n      - name: clone STM32Cube DFP inputs\n        if: steps.changed.outputs.pinctrl == 'true'\n        run: |\n          mkdir -p /tmp/STM32Cube_DFP\n\n          # Each HAL2-capable series has a stm32cube/<series>/dfp/ directory.\n          # For each one, look up the pinned upstream commit from the series README,\n          # then resolve the DFP submodule URL and commit via the GitHub Contents API,\n          # and do a shallow clone of that exact commit.\n          for local_dfp in stm32cube/*/dfp; do\n            if [ ! -d \"$local_dfp\" ]; then\n              continue\n            fi\n\n            # Note how the DFP subdirectory is named \"stm32XXXXxx_dfp\":\n            # this is very important as this naming is expected by the\n            # genpinctrl_hal2.py script to identify the series.\n            cube_dir=$(dirname \"$local_dfp\")\n            cube_name=$(basename \"$cube_dir\")\n            cube_readme=\"$cube_dir/README\"\n            dfp_path=\"${cube_name}_dfp\"\n\n            # Read the STM32Cube repo URL and commit hash documented in the series README.\n            cube_url=$(awk '/^URL:/{getline; gsub(/^[[:space:]]+|[[:space:]]+$/, \"\", $0); print $0}' \"$cube_readme\")\n            cube_commit=$(awk '/^Commit:/{getline; gsub(/^[[:space:]]+|[[:space:]]+$/, \"\", $0); print $0}' \"$cube_readme\")\n            if [ -z \"$cube_url\" ] || [ -z \"$cube_commit\" ]; then\n              echo \"Failed to find STM32Cube URL or commit in $cube_readme\"\n              exit 1\n            fi\n\n            # Query the GitHub Contents API to get the DFP submodule URL and commit\n            # at the documented STM32Cube revision.\n            cube_repo=${cube_url#https://github.com/}\n            cube_repo=${cube_repo%.git}\n            api_url=\"https://api.github.com/repos/$cube_repo/contents/$dfp_path?ref=$cube_commit\"\n            curl -fsSL \\\n              -H \"Accept: application/vnd.github+json\" \\\n              -H \"Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}\" \\\n              -H \"X-GitHub-Api-Version: 2022-11-28\" \\\n              \"$api_url\" > /tmp/dfp.json\n\n            dfp_url=$(jq -r '.submodule_git_url // \"\"' /tmp/dfp.json)\n            dfp_commit=$(jq -r '.sha // \"\"' /tmp/dfp.json)\n            dfp_type=$(jq -r '.type // \"\"' /tmp/dfp.json)\n            if [ \"$dfp_type\" != \"submodule\" ] || [ -z \"$dfp_url\" ] || [ -z \"$dfp_commit\" ]; then\n              echo \"Failed to find DFP submodule information for $cube_name\"\n              exit 1\n            fi\n\n            # Shallow-clone the DFP repository at the exact resolved commit.\n            mkdir -p \"/tmp/STM32Cube_DFP/$dfp_path\"\n            git -C \"/tmp/STM32Cube_DFP/$dfp_path\" init -q\n            git -C \"/tmp/STM32Cube_DFP/$dfp_path\" remote add origin \"$dfp_url\"\n            git -C \"/tmp/STM32Cube_DFP/$dfp_path\" fetch --depth 1 origin \"$dfp_commit\"\n            git -C \"/tmp/STM32Cube_DFP/$dfp_path\" checkout --detach \"$dfp_commit\"\n          done\n\n      - name: regenerate pinctrl files (HAL1)\n        if: steps.changed.outputs.pinctrl == 'true'\n        run: |\n          python3 scripts/genpinctrl/genpinctrl.py -p /tmp/STM32_open_pin_data -o dts\n\n      - name: regenerate pinctrl files (HAL2)\n        if: steps.changed.outputs.pinctrl == 'true'\n        run: |\n          # Run generation script for each series, done one series at a time\n          # because genpinctrl_hal2.py operated on exactly one series per call.\n          for dir in /tmp/STM32Cube_DFP/*/; do\n            python3 scripts/genpinctrl/genpinctrl_hal2.py -p \"$dir\" -o dts\n          done\n\n      - name: restore documented pinctrl patches\n        if: steps.changed.outputs.pinctrl == 'true'\n        run: |\n          # The generation scripts also regenerate dts/README.rst; restore it so\n          # the patch-list parsing below reads the committed version, not the\n          # regenerated one.\n          git restore -- dts/README.rst\n\n          # Parse the \"Patch List:\" section from dts/README.rst to get the list\n          # of pinctrl files that are known to carry manual (non-generated) patches.\n          mapfile -t patched_patterns < <(\n            awk '\n              /^Patch List:/ { in_patch_list = 1; next }\n              in_patch_list && /^[[:space:]]*- Impacted files:/ { in_files = 1; next }\n              in_files && /^[[:space:]]*dts\\/.*-pinctrl\\.dtsi[[:space:]]*$/ {\n                gsub(/^[[:space:]]+|[[:space:]]+$/, \"\", $0);\n                print;\n                next;\n              }\n              in_files && /^[[:space:]]*$/ { in_files = 0 }\n            ' dts/README.rst\n          )\n\n          # Collect all pinctrl files that differ from the freshly regenerated output.\n          mapfile -t modified_pinctrl_files < <(\n            git diff --name-only -- ':(glob)dts/**/*-pinctrl.dtsi'\n          )\n\n          patched_files=()\n          missing_patterns=()\n\n          # For each documented patch entry, verify that regeneration actually\n          # produced a diff for that file (i.e. the patch is still relevant).\n          for pattern in \"${patched_patterns[@]}\"; do\n            matched=false\n\n            for modified_file in \"${modified_pinctrl_files[@]}\"; do\n              if [[ \"$modified_file\" == $pattern ]]; then\n                patched_files+=(\"$modified_file\")\n                matched=true\n              fi\n            done\n\n            if [ \"$matched\" = false ]; then\n              missing_patterns+=(\"$pattern\")\n            fi\n          done\n\n          # Abort if a documented patch entry no longer matches any regenerated diff:\n          # the patch may have been upstreamed or its file path may be stale.\n          if [ \"${#missing_patterns[@]}\" -gt 0 ]; then\n            echo \"Documented pinctrl patch entries did not match any regenerated diff:\"\n            printf '  - %s\\n' \"${missing_patterns[@]}\"\n            echo\n            echo \"The documented patch may no longer be needed, or its impacted\"\n            echo \"file path/pattern may be stale. Update dts/README.rst before\"\n            echo \"rerunning the pinctrl validation.\"\n            exit 1\n          fi\n\n          # Restore the committed (patched) version of each manually-patched file\n          # so that the final diff check ignores intentional divergences.\n          if [ \"${#patched_files[@]}\" -gt 0 ]; then\n            git restore -- \"${patched_files[@]}\"\n          fi\n\n      - name: validate generated files are up to date\n        if: steps.changed.outputs.pinctrl == 'true'\n        run: |\n          if ! git diff --quiet -- dts; then\n            echo \"Pinctrl validation failed.\"\n            echo\n            echo \"The workflow regenerated pinctrl files from the documented\"\n            echo \"input revisions and script configuration, taking the documented\"\n            echo \"Patch List into account.\"\n            echo \"The generated files differ from the committed batch of\"\n            echo \"-pinctrl.dtsi files, which should not be the case.\"\n            echo\n            echo \"Unexpected files still modified after regeneration:\"\n            git --no-pager diff --name-status -- dts\n            echo\n            echo \"Generated pinctrl diff summary:\"\n            git --no-pager diff --stat -- ':(glob)dts/**/*.dtsi'\n            echo\n            echo \"This usually means the generated pinctrl files are incomplete,\"\n            echo \"were generated from the wrong source revision, or include an\"\n            echo \"undocumented manual change.\"\n            exit 1\n          fi\n\n  build:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        python-version: ['3.12', '3.13', '3.14']\n    steps:\n      - uses: actions/checkout@v1\n      - name: Set up Python\n        uses: actions/setup-python@v1\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: install dependencies\n        run: |\n          pip3 install -r scripts/requirements.txt\n          pip3 install -r scripts/requirements-test.txt\n          pip3 install -r scripts/requirements-dev.txt\n      - name: lint scripts\n        run: flake8 --config scripts/.flake8 scripts\n      - name: run script tests\n        run: |\n          pytest scripts/tests \\\n            --cov=scripts \\\n            --cov-config scripts/.coveragerc \\\n            --cov-report term \\\n            --cov-report html \\\n            -vv\n      - name: store coverage report\n        uses: actions/upload-artifact@v4\n        with:\n          name: coverage-${{ matrix.python-version }}\n          path: htmlcov\n",
+            "byteSize": 11541
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# Makefile - STM32Cube SDK\n#\n# Copyright (c) 2020 Linaro Limited\n#\n# SPDX-License-Identifier: Apache-2.0\n\nadd_subdirectory_ifdef(CONFIG_HAS_STM32CUBE stm32cube)\nadd_subdirectory_ifdef(CONFIG_HAS_STM32LIB lib)\n",
+      "byteSize": 209
+    }
+  }
+}

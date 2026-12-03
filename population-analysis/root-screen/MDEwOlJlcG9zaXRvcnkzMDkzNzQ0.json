@@ -1,0 +1,77 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMDkzNzQ0",
+    "nameWithOwner": "falsovsky/FiSH-irssi",
+    "url": "https://github.com/falsovsky/FiSH-irssi",
+    "stargazerCount": 128,
+    "pushedAt": "2026-10-19T18:07:38Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "eb22c84329ac3791fb3ea2c4f040b9d6381468f0",
+        "tree": {
+          "oid": "7e74dea466deef77304bdcc7a13f48269283a667"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9ae480d397cd2fa2e55348e37db8bb19097af5ea"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "258c952714d5a3e735c2d346e9899b8bf3c82b64"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "d9da0626875610675db0f654bc7772ee975f862b"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "5849c136cb7f287829046c1d495f2a131e5d8f06"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f9f18cd59a7586116357ace41166d12fb5070a4e"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "fffcb8d1f8699745707ce04356680408283c4021"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4d32005744bead4f501a2d797c1f34ea13b8d868"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a0f9e6f97c0afb3eb7f563eebaec298a044e11ec"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "CMAKE_MINIMUM_REQUIRED(VERSION 3.5)\n\nPROJECT(FiSH-irssi C)\n\nSET(VERSION_MAJOR 1)\nSET(VERSION_MINOR 5)\n\nSET(FISH_VERSION ${VERSION_MAJOR}.${VERSION_MINOR})\n\nINCLUDE (CheckIncludeFiles)\nINCLUDE (GNUInstallDirs)\n\n# Look for some headers\nCHECK_INCLUDE_FILES(stdint.h HAVE_STDINT)\nif(NOT HAVE_STDINT)\n    # SunOS 5.8 doesnt have stdint.h but inttypes.h can replace it\n    CHECK_INCLUDE_FILES(inttypes.h HAVE_INTTYPES)\nendif()\n\n# Look for pkg-config\nFIND_PACKAGE(PkgConfig REQUIRED)\n\n# Look for glib2\nPKG_CHECK_MODULES(GLIB_PKG REQUIRED glib-2.0)\nif(GLIB_PKG_FOUND)\n    INCLUDE_DIRECTORIES(${GLIB_PKG_INCLUDE_DIRS})\n    LINK_DIRECTORIES(${GLIB_PKG_LIBRARY_DIRS})\n    MESSAGE(STATUS \"Using glib-2.0 ${GLIB_PKG_VERSION}\")\nENDIF()\n\n# Look for OpenSSL\nPKG_CHECK_MODULES(OPENSSL REQUIRED openssl)\nif(OPENSSL_FOUND)\n    INCLUDE_DIRECTORIES(${OPENSSL_INCLUDE_DIRS})\n    LINK_DIRECTORIES(${OPENSSL_LIBRARY_DIRS})\n    MESSAGE(STATUS \"Using OpenSSL ${OPENSSL_VERSION}\")\nENDIF()\n\n# Sets a variable that the user can set with \n# cmake -DIRSSI_INCLUDE_DIR:PATH=/path/to/irssi/includes .\nSET(IRSSI_INCLUDE_DIR \"\" CACHE PATH \"Path to irssi include files\")\n\n# Tries to find the irssi include files in the most common places,\n# and in the user defined directory\nFIND_PATH(IRSSI_INCLUDE_PATH\n    NAMES irssi-config.h src/common.h\n    PATHS /usr/include/irssi /usr/local/include/irssi ${IRSSI_INCLUDE_DIR}\n)\n\n# Bail out if the required irssi files werent found\nIF(NOT IRSSI_INCLUDE_PATH)\n    MESSAGE(SEND_ERROR \"Could not detect the irssi include files. Please run:\\n# cmake -DIRSSI_INCLUDE_DIR:PATH=/path/to/irssi/includes .\")\n    RETURN()\nENDIF()\n\nMESSAGE(STATUS \"irssi includes were found on ${IRSSI_INCLUDE_PATH}\")\n\n# Add the weirdo irssi includes directories\nINCLUDE_DIRECTORIES(${IRSSI_INCLUDE_PATH} ${IRSSI_INCLUDE_PATH}/src ${IRSSI_INCLUDE_PATH}/src/fe-common/core ${IRSSI_INCLUDE_PATH}/src/core)\n\nMESSAGE(STATUS \"The module will be installed by default to ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/irssi/modules\")\nMESSAGE(STATUS \"You can change it with 'cmake -DCMAKE_INSTALL_PREFIX:PATH=/usr .'\")\n\n# Generate a version based on the git version\nIF(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/.git)\n    FIND_PACKAGE(Git)\n    IF(GIT_FOUND)\n        EXECUTE_PROCESS(\n            COMMAND ${GIT_EXECUTABLE} rev-list --count HEAD\n            WORKING_DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}\"\n            OUTPUT_VARIABLE \"FISH_GIT_REVISION\"\n            ERROR_QUIET\n            OUTPUT_STRIP_TRAILING_WHITESPACE)\n        EXECUTE_PROCESS(\n            COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD\n            WORKING_DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}\"\n            OUTPUT_VARIABLE \"FISH_GIT_HASH\"\n            ERROR_QUIET\n            OUTPUT_STRIP_TRAILING_WHITESPACE)\n        SET(FISH_VERSION r${FISH_GIT_REVISION}-${FISH_GIT_HASH})\n    ENDIF(GIT_FOUND)\nENDIF(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/.git)\n\nADD_SUBDIRECTORY(src)\n\nINSTALL(FILES README DESTINATION share/doc/FiSH-irssi)\n",
+      "byteSize": 2954
+    }
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "R_kgDOKg9a_Q",
+    "nameWithOwner": "radareorg/r2ai",
+    "url": "https://github.com/radareorg/r2ai",
+    "stargazerCount": 537,
+    "pushedAt": "2026-11-06T15:38:46Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "9077de916214d53c3b4c72302707ba213e2ece78",
+        "tree": {
+          "oid": "bd549efac3946d56375737e3b9de06bdf480e22a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a66948caa77640bd3d4c3db33e97a97628350b2d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e1c7857219cc95efa3b12844405ce89a5e84c583"
+        },
+        {
+          "name": "Attic",
+          "type": "tree",
+          "oid": "e4aa3e73040059cb886ebade3574099ce028a95d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "3da72e196a8ad0c6c178b5c67904ee5cc941273b"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "ddd44123ce0192b725f6635e491c8f8d00827878"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "55e2cd85b2381dbe25efb78083eb3b080cc0ba63"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "94fe62c2740fdca94618a4f448e6c2575f123592"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "c1df4a7c18c36449c04ecc8621bef4e2ece0344c"
+        },
+        {
+          "name": "decai",
+          "type": "tree",
+          "oid": "73eb3e67e0e72c92b5f38e7bebc81d801df5f3a7"
+        },
+        {
+          "name": "dist",
+          "type": "tree",
+          "oid": "5953fff266640cf9f9a39e9b1b17a76d0bc99e17"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "69747c0c3c4491020418d3a776fa08c2be8df08f"
+        },
+        {
+          "name": "openapiproxy",
+          "type": "tree",
+          "oid": "d17168dd57b3d9b3a7e9d7d81f30f4707b120644"
+        },
+        {
+          "name": "prompts",
+          "type": "tree",
+          "oid": "aaab4980a9aa822ad522fba86a0546ec9f2dbfed"
+        },
+        {
+          "name": "r2plugin",
+          "type": "tree",
+          "oid": "b67834a273026d3b5958b8c96866990270fc4041"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "41192d5ee55b6f25386c583482b177a257d52e8a"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "1210131f89ed745f6f01d1251b982c2fbf2d896e"
+        },
+        {
+          "name": "version.sh",
+          "type": "blob",
+          "oid": "60a83d17befe4cec7eda2a9a2cd4ebdd4cd960f1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "858e01b62f1b29f3de0b20167f3007ac5a5e4453",
+          "object": {
+            "text": "name: CI and Release\n\nenv:\n  R2V: 6.2.6\n\non:\n  push:\n    branches:\n      - '**'\n    tags:\n      - '[0-9]*'\n#  pull_request:\n\njobs:\n  build:\n    name: Build (${{ matrix.os }} / ${{ matrix.build_system }})\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-24.04, macos-latest, windows-latest]\n        build_system: [make, meson]\n        exclude:\n          - os: windows-latest\n            build_system: make\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Setup Meson/Ninja\n        if: matrix.build_system == 'meson'\n        run: |\n          python -m pip install --upgrade pip\n          pip install meson ninja\n\n      - name: Install radare2\n        id: r2\n        uses: radareorg/github-actions@v3\n        with:\n          version: ${{ env.R2V }}\n\n      - name: Build with Make\n        if: matrix.build_system == 'make'\n        run: make -C src\n\n      - name: Build with Meson (Unix)\n        if: matrix.build_system == 'meson' && matrix.os != 'windows-latest'\n        run: |\n          cd src\n          meson setup build || meson configure build\n          meson compile -C build\n\n      - name: Build with Meson (Windows)\n        if: matrix.build_system == 'meson' && matrix.os == 'windows-latest'\n        shell: powershell\n        run: |\n          cd src\n          $prefix = \"${{ steps.r2.outputs.prefix }}\"\n          meson setup build --backend ninja --prefix=\"$prefix\" -Dr2_prefix=\"$prefix\"\n          if ($LASTEXITCODE -ne 0) { meson configure build }\n          meson compile -C build\n\n  bindist:\n    name: Build r2pm binary (${{ matrix.os }})\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]\n    runs-on: ${{ matrix.os }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Install radare2\n        uses: radareorg/github-actions@v3\n        with:\n          version: ${{ env.R2V }}\n\n      - name: Package r2pm binary\n        run: make -C src bindist\n\n      - name: Upload r2pm binary artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: bindist-${{ matrix.os }}\n          path: r2ai-*.zip\n          if-no-files-found: error\n\n  windows-bindist:\n    name: Build r2pm binary (Windows)\n    runs-on: windows-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Setup Meson/Ninja\n        run: |\n          python -m pip install --upgrade pip\n          pip install meson ninja\n\n      - name: Install radare2\n        id: r2\n        uses: radareorg/github-actions@v3\n        with:\n          version: ${{ env.R2V }}\n\n      - name: Build with Meson\n        shell: powershell\n        run: |\n          cd src\n          $prefix = \"${{ steps.r2.outputs.prefix }}\"\n          meson setup build --backend ninja --prefix=\"$prefix\" -Dr2_prefix=\"$prefix\"\n          if ($LASTEXITCODE -ne 0) { meson configure build }\n          meson compile -C build\n\n      - name: Package r2pm binary\n        shell: pwsh\n        run: |\n          New-Item -ItemType Directory -Force -Path bindist\\plugins,bindist\\bin,bindist\\prompts | Out-Null\n          Get-ChildItem src\\build\\ -Filter \"*r2ai*.dll\" -ErrorAction SilentlyContinue | Copy-Item -Destination bindist\\plugins\n          Get-ChildItem src\\..\\build\\ -Filter \"*r2ai*.dll\" -ErrorAction SilentlyContinue | Copy-Item -Destination bindist\\plugins\n          Copy-Item src\\build\\r2ai.exe bindist\\bin\n          Copy-Item prompts\\*.r2ai.md bindist\\prompts\n          $rv = (& radare2 -qv).Trim()\n          Compress-Archive -Path bindist\\* -DestinationPath \"r2ai-$rv-windows-x86-64.zip\" -Force\n\n      - name: Upload r2pm binary artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: windows-bindist\n          path: r2ai-*.zip\n          if-no-files-found: error\n\n  release:\n    name: Create Release\n    needs: [bindist, windows-bindist]\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Verify tag is on master\n        run: |\n          git fetch origin master:refs/remotes/origin/master\n          if ! git branch -r --contains ${GITHUB_SHA} | grep -q \"origin/master\"; then\n            echo \"Tag commit is not on origin/master \u2014 skipping release.\"\n            exit 0\n          fi\n\n      - name: Download r2pm binary artifacts\n        uses: actions/download-artifact@v8\n        with:\n          pattern: '*bindist*'\n          path: release-artifacts\n          merge-multiple: true\n\n      - name: Add decai.r2.js to release artifacts\n        run: cp decai/decai.r2.js release-artifacts/\n\n      - name: Create GitHub Release\n        uses: softprops/action-gh-release@v3\n        with:\n          files: |\n            release-artifacts/*.zip\n            release-artifacts/decai.r2.js\n          generate_release_notes: true",
+            "byteSize": 4935
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

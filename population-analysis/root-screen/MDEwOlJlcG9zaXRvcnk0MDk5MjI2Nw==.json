@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MDk5MjI2Nw==",
+    "nameWithOwner": "Mange/rtl8192eu-linux-driver",
+    "url": "https://github.com/Mange/rtl8192eu-linux-driver",
+    "stargazerCount": 1436,
+    "pushedAt": "2026-09-06T08:30:21Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "realtek-4.4.x",
+      "target": {
+        "oid": "c629cc972a0d878c930d19c4a9309c27c1e61f92",
+        "tree": {
+          "oid": "78bd91ae40239c7156e7a25533d01000fdd371d7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9c4c7d630aeeacf6d10b77fc25cf6aa391395f8c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "548c4ed58e8d62eab5d8290a129f47587f076903"
+        },
+        {
+          "name": "Kconfig",
+          "type": "blob",
+          "oid": "ea9ece05251543f26a7badb07492c2377add24ee"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "7720c102e33b8a9150ccd11934ad7e519c8e98e6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a5c253eda8ddd4c9e3d1f0d5dd1b116a1925fcfb"
+        },
+        {
+          "name": "clean",
+          "type": "blob",
+          "oid": "87664218b88910a300bbaddafa272db0a91de57c"
+        },
+        {
+          "name": "core",
+          "type": "tree",
+          "oid": "ffa55cab12976868a213a8d26c931e0d547f6a37"
+        },
+        {
+          "name": "dkms.conf",
+          "type": "blob",
+          "oid": "c2a2ecea995d54856bc74caf90512809dc74a4f0"
+        },
+        {
+          "name": "hal",
+          "type": "tree",
+          "oid": "4ae41d42138b9e38c1a2207cba883066c019d00f"
+        },
+        {
+          "name": "ifcfg-wlan0",
+          "type": "blob",
+          "oid": "20dcbec2b1ae4a5f7979e887f74b7c23be2bcace"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "44124bfaab3d6e20b7cbf1d4995e8fc87e6b8921"
+        },
+        {
+          "name": "os_dep",
+          "type": "tree",
+          "oid": "80978857c95940448df518ee517af7f556d9f5f3"
+        },
+        {
+          "name": "platform",
+          "type": "tree",
+          "oid": "b15d8bdcbc5ac8e0fe07104a694222d6498ae9f5"
+        },
+        {
+          "name": "runwpa",
+          "type": "blob",
+          "oid": "f825e8bdb123a7d95a3ddcc1134c0f19661cfb28"
+        },
+        {
+          "name": "wlan0dhcp",
+          "type": "blob",
+          "oid": "60433829cfe662dbe2d3451095838b2c2adb6efb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "58718587223f92f60b2e8eeb93a3aeffd75ab1ee",
+          "object": {
+            "text": "name: Build\n\non: [pull_request]\n\njobs:\n  commontasks:\n    runs-on: ubuntu-latest\n    outputs:\n      matrix: ${{ steps.set-matrix.outputs.matrix }}\n    steps:\n      - uses: actions/checkout@v2\n      - name: Avoid 0x0BDA\n        #Find devices that not use 0x0BDA instead of const USB_VENDOR_ID_REALTEK\n        run: grep -c -i \"0x0BDA\" os_dep/linux/usb_intf.c | grep -w 1\n      - name: Find duplicates\n        #Find devices that not use 0x0BDA instead of const USB_VENDOR_ID_REALTEK\n        run: grep -i \"{USB_DEVICE(\" os_dep/linux/usb_intf.c | cut -d ')' -f1 | sort | uniq -cd | wc -c | grep -w 0\n      - name: Get kernel matrix\n        id: set-matrix\n        run: |\n          JSON=$(curl -s https://www.kernel.org/releases.json)\n          VERSIONSARRAY=$(echo $JSON | jq -c '[.releases[] | {version: .version, moniker: .moniker} | select(.moniker != \"linux-next\") | .version]')\n          echo ::set-output name=matrix::${VERSIONSARRAY}\n  build:\n    needs: commontasks\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        kernel_version: ${{fromJson(needs.commontasks.outputs.matrix)}}\n        # kernel_version: [6.1-rc1]\n    steps:\n      - name: Download kernel packages\n        run: |\n          KERNEL_URL=https://kernel.ubuntu.com/~kernel-ppa/mainline/\n          KERNEL_URL_DETAILS=$(wget --quiet -O - ${KERNEL_URL}v${{matrix.kernel_version}}/ | grep -A8 \"Build for amd64\\|Test amd64\")\n          ALL_DEB=$(echo \"$KERNEL_URL_DETAILS\" |  grep -m1 'all.deb' | cut -d '\"' -f 2)\n          AMD64_DEB=$(echo \"$KERNEL_URL_DETAILS\" | grep -m1 \"amd64.deb\" | cut -d '\"' -f 2)\n          [  -z \"$ALL_DEB\" ] && exit 1\n          [  -z \"$AMD64_DEB\" ] && exit 2\n          wget -nv ${KERNEL_URL}v${{matrix.kernel_version}}/$AMD64_DEB\n          wget -nv ${KERNEL_URL}v${{matrix.kernel_version}}/$ALL_DEB\n          echo \"KVER=$(echo $ALL_DEB | cut -d '_' -f 2 | rev | cut -c14- | rev)-generic\" >> $GITHUB_ENV\n      - name: install deb packages\n        run: sudo dpkg --force-all -i *.deb\n      - name: update GCC\n        run: |\n          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-14 14\n          sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-14 14\n      - uses: actions/checkout@v2\n      - name: build kernel ${{ matrix.kernel_version }}\n        run: make KVER=$KVER CC=cc\n",
+            "byteSize": 2329
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "R_kgDOHZakaQ",
+    "nameWithOwner": "bucanero/apollo-vita",
+    "url": "https://github.com/bucanero/apollo-vita",
+    "stargazerCount": 135,
+    "pushedAt": "2026-10-30T13:02:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e5bb9b4282fbc1d58e665152a8ebeb1ec24e3aa2",
+        "tree": {
+          "oid": "c13aa853a48b5074119c9d79eb0568342da4e78f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "674e562e817c432266326e4ee31d1932d391fcb3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c8c1fa41771b206af3380aaff633ce758bdda14d"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "2dd178f3bbef587a737e703320c0af2af5f342b6"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "dee8119c81d42e47fbea0c303ab451436f6e2565"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "9dd59d494c8e2eefa05aa968c7cb590b6bcd28dc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "21d0a8c92cd21f45720e3ac4dfaad8fdec656351"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "59c04be85756140e8d84c177b36465a725fcd8d0"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "59e056dabb2bbbbbda3fef1777e355826b3a43f8"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "3db257b8957fa556668fef3257b92dd66b203f44"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "b6eefbd2f520eb60e0573909c5fb0679feef8725"
+        },
+        {
+          "name": "sce_sys",
+          "type": "tree",
+          "oid": "e2c592d4ebd85745feeb0f80207fb94f4abc3866"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "46c856c9011da4cf521f9c9a8720c489ef721170"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "f9ae5486d69199b888061d3ee3e27d780ce80de3",
+          "object": {
+            "text": "name: Build package\n\non: [ push, pull_request, workflow_dispatch ]\n\njobs:\n  build_pkg:\n    runs-on: ubuntu-latest\n    steps:\n\n    - name: Checkout\n      uses: actions/checkout@v4\n\n    - name: Checkout apollo-lib\n      uses: actions/checkout@v4\n      with:\n        repository: bucanero/apollo-lib\n        path: apollo-lib\n\n    - name: Checkout dbglogger\n      uses: actions/checkout@v4\n      with:\n        repository: bucanero/dbglogger\n        path: dbglogger\n\n    - name: Checkout vdpm\n      uses: actions/checkout@v4\n      with:\n        repository: vitasdk/vdpm\n        path: vdpm\n\n    - name: Set env vars\n      run: |\n        echo \"sha_name=$(echo ${GITHUB_SHA} | cut -c1-8)\" >> $GITHUB_ENV\n        echo \"VITASDK=${GITHUB_WORKSPACE}/vitasdk\" >> $GITHUB_ENV\n\n      # install latest vita sdk\n    - name: Download Vita SDK\n      working-directory: vdpm\n      run: |\n        ./bootstrap-vitasdk.sh\n        echo \"${VITASDK}/bin\" >> $GITHUB_PATH\n\n      # pin the library repository to a known-good package release\n    - name: Pin SDK package release\n      env:\n        PACKAGES_RELEASE: packages-2026.08-snapshot-20261015.55.1\n        PACKAGES_DB_SHA256: f4799192253cff2dccef74c26d7cf8c566934740db4bbf4d5ed5d339708f584f\n      run: |\n        server=\"https://github.com/vitasdk/vitasdk-autobuild/releases/download/${PACKAGES_RELEASE}\"\n        curl -fsSL -o vita.db \"${server}/vita.db\"\n        echo \"${PACKAGES_DB_SHA256}  vita.db\" | sha256sum -c -\n        mv vita.db ${VITASDK}/var/lib/pacman/sync/vita.db\n        sed -i \"/^\\[vita\\]$/{n;s|^Server = .*|Server = ${server}|}\" ${VITASDK}/etc/pacman.conf\n        grep -qxF \"Server = ${server}\" ${VITASDK}/etc/pacman.conf\n\n    - name: Install SDK libraries\n      env:\n        VDPM_NONINTERACTIVE: 1\n      run: |\n        vdpm install zlib zstd bzip2 libpng freetype taihen sdl2 openssl curl \\\n          unrar polarssl un7zip libxml2 libxmp-lite mini18n\n        sed -i '65s/.*/INTERFACE_LINK_LIBRARIES \"\\$<LINK_ONLY:OpenSSL::SSL>;\\$<LINK_ONLY:OpenSSL::Crypto>;\\$<LINK_ONLY:ZLIB::ZLIB>;${_IMPORT_PREFIX}\\/lib\\/libzstd.a\"/' ${VITASDK}/arm-vita-eabi/lib/cmake/CURL/CURLTargets.cmake\n\n    - name: Install zip\n      run: |\n        curl -sL https://libzip.org/download/libzip-1.9.2.tar.gz | tar xz -C ./\n        cd libzip-1.9.2\n        cmake -DCMAKE_TOOLCHAIN_FILE=${VITASDK}/share/vita.toolchain.cmake -DBUILD_SHARED=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TOOLS=OFF -DBUILD_REGRESS=OFF -DBUILD_DOC=OFF -DENABLE_LZMA=OFF -DENABLE_ZSTD=OFF .\n        make\n        cp zipconf.h ${VITASDK}/arm-vita-eabi/include/zipconf.h\n        cp lib/zip.h ${VITASDK}/arm-vita-eabi/include/zip.h\n        cp lib/libzip.a ${VITASDK}/arm-vita-eabi/lib/libzip.a\n\n    - name: Install dbglogger\n      working-directory: dbglogger\n      run: |\n        make -f Makefile.vita install\n\n    - name: Install apollo-lib\n      working-directory: apollo-lib\n      run: |\n        make -f Makefile.vita install\n\n    - name: Build Apollo App Package\n      run: |\n        cmake .\n        make createzip\n        make\n\n    - name: Push package artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: apollo-vita-build_${{ env.sha_name }}\n        path: apollo-vita.vpk\n        if-no-files-found: error\n",
+            "byteSize": 3207
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.5)\n\nif(NOT DEFINED CMAKE_TOOLCHAIN_FILE)\n  if(DEFINED ENV{VITASDK})\n    set(CMAKE_TOOLCHAIN_FILE \"$ENV{VITASDK}/share/vita.toolchain.cmake\" CACHE PATH \"toolchain file\")\n  else()\n    message(FATAL_ERROR \"Please define VITASDK to point to your SDK path!\")\n  endif()\nendif()\n\nproject(apollo-vita)\ninclude(\"${VITASDK}/share/vita.cmake\" REQUIRED)\n\nfind_package(SDL2 REQUIRED)\nfind_package(CURL REQUIRED)\nfind_package(OpenSSL REQUIRED)\n\nset(VITA_APP_NAME \"Apollo Save Tool\")\nset(VITA_TITLEID  \"NP0APOLLO\")\nset(VITA_VERSION  \"02.40\")\n\noption(APOLLO_ENABLE_LOGGING \"enables debug logging over udp multicast\" OFF)\n\nif(APOLLO_ENABLE_LOGGING)\n  set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -DAPOLLO_ENABLE_LOGGING\")\nendif()\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -std=gnu11\")\nset(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -std=c++11\")\n\n# newlib objects carry no .note.GNU-stack, so binutils >= 2.39 warns that the\n# stack is implicitly executable. PT_GNU_STACK means nothing to the Vita\n# loader; state the permission explicitly to keep the link output quiet.\nset(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} -Wl,-z,noexecstack\")\n\ninclude_directories(\n  include\n  ${VITASDK}/arm-vita-eabi/include/freetype2\n  ${VITASDK}/arm-vita-eabi/include/libxml2\n)\n\nlink_directories(\n  libs\n)\n\n# From vita shell CMakeLists - credits TheFlow\nFUNCTION(ADD_RESOURCES out_var)\n    SET(result)\n    FOREACH(in_f ${ARGN})\n        SET(out_f \"${CMAKE_CURRENT_BINARY_DIR}/${in_f}.o\")\n        GET_FILENAME_COMPONENT(out_dir ${out_f} DIRECTORY)\n        ADD_CUSTOM_COMMAND(OUTPUT ${out_f}\n                COMMAND ${CMAKE_COMMAND} -E make_directory ${out_dir}\n                COMMAND ${CMAKE_LINKER} -r -b binary -o ${out_f} ${in_f}\n                DEPENDS ${in_f}\n                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n                COMMENT \"Building resource ${out_f}\"\n                VERBATIM\n                )\n        LIST(APPEND result ${out_f})\n    ENDFOREACH()\n    SET(${out_var} \"${result}\" PARENT_SCOPE)\nENDFUNCTION()\n\nfile(GLOB res_files RELATIVE\n  ${CMAKE_SOURCE_DIR}\n  data/*.png\n  data/*.jpg\n  data/*.s3m\n  data/*.bin\n)\nadd_resources(apollo_res ${res_files})\n\nadd_executable(${PROJECT_NAME}\n  ${apollo_res}\n  source/common.c\n  source/dialog.c\n  source/draw.c\n  source/exec_cmd.c\n  source/http.c\n  source/libfont.c\n  source/main.c\n  source/menu_about.c\n  source/menu_cheats.c\n  source/menu_options.c\n  source/menu_main.c\n  source/menu_hex.c\n  source/saves.c\n  source/settings.c\n  source/sfo.c\n  source/sqlite3.c\n  source/ttf_fonts.c\n  source/util.c\n  source/vitapad.c\n  source/zip_util.c\n  source/kirk_engine.c\n  source/psp_decrypter.c\n  source/vmp_resign.c\n  source/key_zrif.c\n  source/ps1card.c\n  source/dccard.c\n  source/dcsave.c\n  source/dcvmu.c\n  source/ciso.c\n)\n\ntarget_link_libraries(${PROJECT_NAME}\n  SDL2::SDL2\n  ${CURL_LIBRARIES}\n  ${OPENSSL_LIBRARIES}\n  SceAppUtil_stub\n  SceSqlite_stub\n  SceRegistryMgr_stub\n  SceVshBridge_stub\n  SceNotificationUtil_stub\n  VitaShellUser_stub_weak\n  taihen_stub\n  apollo\n  polarssl\n  dbglogger\n  freetype\n  png\n  pthread\n  unrar\n  zip\n  un7zip\n  stdc++\n  xmp-lite\n  mini18n\n  xml2\n  bz2\n  z\n)\n\nvita_create_self(${PROJECT_NAME}.self ${PROJECT_NAME} UNSAFE)\nvita_create_vpk(${PROJECT_NAME}.vpk ${VITA_TITLEID} ${PROJECT_NAME}.self\n  VERSION ${VITA_VERSION}\n  NAME ${VITA_APP_NAME}\n  FILE sce_sys/icon0.png sce_sys/icon0.png\n  FILE sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png\n  FILE sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png\n  FILE sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml\n  FILE data/appdata.zip cache/appdata.zip\n  FILE data/langs/lang_es.po data/lang_es.po\n  FILE data/langs/lang_it.po data/lang_it.po\n  FILE data/langs/lang_ja.po data/lang_ja.po\n  FILE data/langs/lang_pt.po data/lang_pt.po\n  FILE data/langs/lang_ru.po data/lang_ru.po\n  FILE data/langs/lang_fr.po data/lang_fr.po\n  FILE data/langs/lang_de.po data/lang_de.po\n  FILE data/langs/lang_ko.po data/lang_ko.po\n  FILE data/langs/lang_zh_cn.po data/lang_zh_cn.po\n  FILE data/langs/lang_zh_tw.po data/lang_zh_tw.po\n  FILE libs/user.suprx sce_module/user.suprx\n  FILE libs/kernel.skprx sce_module/kernel.skprx\n)\n\nadd_custom_target(createzip\n  COMMAND @echo \"Downloading appdata.zip ...\"\n  COMMAND @rm -fr ${CMAKE_SOURCE_DIR}/data/appdata.zip\n  COMMAND @curl -L \"https://bucanero.github.io/apollo-patches/PSV/apollo-vita-update.zip\" > ${CMAKE_SOURCE_DIR}/data/appdata.zip\n)\n\nadd_custom_target(send\n  COMMAND @echo \"Uploading to ftp://$$PSVITAIP:1337/ux0:/app/${VITA_TITLEID}/eboot.bin ...\"\n  COMMAND @curl -T ${PROJECT_NAME}.self ftp://$$PSVITAIP:1337/ux0:/app/${VITA_TITLEID}/eboot.bin\n  DEPENDS ${PROJECT_NAME}.self\n)\n",
+      "byteSize": 4711
+    }
+  }
+}

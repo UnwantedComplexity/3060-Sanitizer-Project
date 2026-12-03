@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "R_kgDORduqLg",
+    "nameWithOwner": "timbrs/amneziawg-mikrotik-c",
+    "url": "https://github.com/timbrs/amneziawg-mikrotik-c",
+    "stargazerCount": 482,
+    "pushedAt": "2026-11-11T12:40:30Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "50ba1d9dc841fd3c7638b815d671b4a6a005fbb6",
+        "tree": {
+          "oid": "cfb34f28e08799338ecc0f189860b82a2133ad85"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c3aaf7c87655a51af0c5cbc2311f6487bc794f99"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8599d32fe63dce0824cec3021a6fa4edcc140187"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "f96054f35f0847ca4119c868062162f3a73ac618"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "fd3684c25c30a13ad8475a5742ec67122f2240ed"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "0f75284c5e2c33f7a7545611e7fcb0ecd0d84688"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "84b237f37bb4679e48831de706bd49ee203daafc"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "37fa5d7feced6d8bb68163fd701cfb4eb4b87a3c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d73982d3cd7c6414ab53938f175a4e99bfac81b1"
+        },
+        {
+          "name": "README_en.md",
+          "type": "blob",
+          "oid": "681718b51f36a3ccee3db0dae0639a23e2bcbad4"
+        },
+        {
+          "name": "bench",
+          "type": "tree",
+          "oid": "ef026935b3ac20a1335a3752f7c5753bb2e3ce72"
+        },
+        {
+          "name": "build-c.sh",
+          "type": "blob",
+          "oid": "3cb4493cbc75008e96e143f62ab47dac5ed89b5e"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "1780d44151e1d50c5a1ad448748b0639d38426e0"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "422101b078d8e1da56dc39280ac8c6e060cd1b6d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "aeacd8bbe59720a113c34e84270d5fea66c95c9e"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "a481a04fe2bbc2bde098e901c0df4b0e38e519e0"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "5a468bb8ab401638a045ec6e4f17d03fa51d5d2a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "docker-publish.yml",
+          "type": "blob",
+          "oid": "8fbe9da56494163ed850bf561383524e8a4c4e5c",
+          "object": {
+            "text": "name: Publish Docker image\n\non:\n  push:\n    tags: ['v*']\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  packages: write\n\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - id: ver\n        run: echo \"version=$(git describe --tags --always)\" >> \"$GITHUB_OUTPUT\"\n\n      - uses: docker/setup-qemu-action@v3\n\n      - uses: docker/setup-buildx-action@v3\n\n      - uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - id: meta\n        uses: docker/metadata-action@v5\n        with:\n          images: ghcr.io/${{ github.repository_owner }}/awg-proxy\n          tags: |\n            type=semver,pattern={{version}}\n            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}\n\n      # RouterOS parses the OCI index itself and chokes on the unknown/unknown\n      # attestation manifests buildx adds by default, so provenance/sbom stay off.\n      - uses: docker/build-push-action@v6\n        with:\n          context: .\n          platforms: linux/amd64,linux/arm64,linux/arm/v7\n          push: true\n          provenance: false\n          sbom: false\n          build-args: |\n            VERSION=${{ steps.ver.outputs.version }}\n          tags: ${{ steps.meta.outputs.tags }}\n          labels: ${{ steps.meta.outputs.labels }}\n\n      # armv5 ships as its own single-arch tag: debian:bookworm-slim is no longer\n      # published for that platform, so the build has to name arm32v5/debian\n      # explicitly (same trick as build-c.sh:base_for) and cannot join the index above.\n      - id: meta-armv5\n        uses: docker/metadata-action@v5\n        with:\n          images: ghcr.io/${{ github.repository_owner }}/awg-proxy\n          flavor: |\n            latest=false\n          tags: |\n            type=semver,pattern={{version}},suffix=-armv5\n            type=raw,value=latest-armv5,enable=${{ startsWith(github.ref, 'refs/tags/') }}\n\n      - uses: docker/build-push-action@v6\n        with:\n          context: .\n          platforms: linux/arm/v5\n          push: true\n          provenance: false\n          sbom: false\n          build-args: |\n            VERSION=${{ steps.ver.outputs.version }}\n            BASE=arm32v5/debian:bookworm-slim\n          tags: ${{ steps.meta-armv5.outputs.tags }}\n          labels: ${{ steps.meta-armv5.outputs.labels }}\n",
+            "byteSize": 2459
+          }
+        },
+        {
+          "name": "pages.yml",
+          "type": "blob",
+          "oid": "c578cac04fb0304b236abe9568738d1033627883",
+          "object": {
+            "text": "name: Deploy GitHub Pages\n\non:\n  push:\n    branches: [main]\n    paths: ['docs/**']\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: false\n\njobs:\n  deploy:\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/configure-pages@v5\n      - uses: actions/upload-pages-artifact@v3\n        with:\n          path: docs\n      - id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 592
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "a539ed7859ba11aa40fa8940962ca35d66529b27",
+          "object": {
+            "text": "name: Release artifacts\n\n# Builds the release assets and attaches them to the GitHub release for the tag.\n# Build only \u2014 no test step of any kind runs here.\non:\n  push:\n    tags: ['v*']\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: 'Existing tag to build and attach artifacts to (e.g. v1.2.5)'\n        required: true\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: release-${{ github.event.inputs.tag || github.ref_name }}\n  cancel-in-progress: false\n\njobs:\n  artifacts:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          ref: ${{ github.event.inputs.tag || github.ref }}\n\n      - id: ver\n        run: echo \"version=$(git describe --tags --always)\" >> \"$GITHUB_OUTPUT\"\n\n      # QEMU covers arm64/armv7/armv5; buildx keeps its layer cache between the\n      # twelve builds, so each platform actually compiles once.\n      - uses: docker/setup-qemu-action@v3\n      - uses: docker/setup-buildx-action@v3\n\n      # 4 static binaries + 4 OCI images (RouterOS 7.21+) + 4 classic Docker\n      # tarballs (RouterOS 7.20 LT) \u2014 the same set build-c.sh produces locally.\n      - name: Build artifacts\n        run: VERSION=${{ steps.ver.outputs.version }} ./build-c.sh\n\n      - name: Attach to release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          TAG: ${{ github.event.inputs.tag || github.ref_name }}\n        run: |\n          # The release is normally created by hand with its own notes; only\n          # fall back to generated ones when the tag was pushed without one.\n          gh release view \"$TAG\" >/dev/null 2>&1 \\\n            || gh release create \"$TAG\" --title \"$TAG\" --generate-notes\n          gh release upload \"$TAG\" builds/* --clobber\n",
+            "byteSize": 1752
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

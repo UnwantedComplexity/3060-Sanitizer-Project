@@ -1,0 +1,128 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3ODYzOTc5OA==",
+    "nameWithOwner": "ARM-software/CMSIS-FreeRTOS",
+    "url": "https://github.com/ARM-software/CMSIS-FreeRTOS",
+    "stargazerCount": 656,
+    "pushedAt": "2026-09-01T13:22:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "c3e5dc3c4531f02f47ed54cd05df0b3e16465155",
+        "tree": {
+          "oid": "5d858b80286a60c5297ab207eb8d2e4893aa1c6a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".ci",
+          "type": "tree",
+          "oid": "b5afb1f25173f2e271677957da121ef25b301a4e"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "cc49994774ca96ffc00fd344b9b4ebbc31840a97"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "46e3b15125399eee29d443c8661da80e745ef8f4"
+        },
+        {
+          "name": "ARM.CMSIS-FreeRTOS.pdsc",
+          "type": "blob",
+          "oid": "22be3aa6118d388364be8e140a4b2653fd6ad1e3"
+        },
+        {
+          "name": "CMSIS",
+          "type": "tree",
+          "oid": "94e0a653f525aaeebce50f4eaf0c4322351170c7"
+        },
+        {
+          "name": "Documentation",
+          "type": "tree",
+          "oid": "8e3021066f4bc4cc9e42eceaa29435189390f88c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e1f1b1bea0da20dae280648e73644c016769a589"
+        },
+        {
+          "name": "Overview",
+          "type": "tree",
+          "oid": "77c26f1621ecaf68912b7adb27046406394dba82"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d131476e7aa2cb07732a9d983ac8fa6500e9c6e3"
+        },
+        {
+          "name": "Source",
+          "type": "tree",
+          "oid": "522b33544c18bc36723a8f99b00099bf07c4fe46"
+        },
+        {
+          "name": "gen_pack.sh",
+          "type": "blob",
+          "oid": "de70e7ba1eb601f4e2df0eaf2b3b9e55fffb449d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "Build_Examples.yml",
+          "type": "blob",
+          "oid": "3deac3c9846afe401f82e89ed8afa1626c02c1ce",
+          "object": {
+            "text": "name: Build examples\non:\n  workflow_dispatch:\n  pull_request:\n    paths: \n      - .github/workflows/Build_Examples.yml\n      - CMSIS/RTOS2/FreeRTOS/Examples/**/*\n      - CMSIS/RTOS2/FreeRTOS/Include/**/*\n      - CMSIS/RTOS2/FreeRTOS/Source/**/*\n      - Source/**/*\n      - ARM.CMSIS-FreeRTOS.pdsc\n  push:\n    branches: [main]\n  \nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  examples:\n    strategy:\n      fail-fast: true\n      matrix:\n        compiler: [AC6, GCC, CLANG]\n\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install LLVM dependencies and tools\n        working-directory: /home/runner\n        run: |\n          sudo apt-get update\n          sudo apt-get install libtinfo6\n\n      - name: Prepare vcpkg env\n        uses: ARM-software/cmsis-actions/vcpkg@main\n        with:\n          config: ./.ci/vcpkg-configuration.json\n\n      - name: Activate Arm tool license\n        uses: ARM-software/cmsis-actions/armlm@v1\n        with:\n          server: https://mdk-preview.keil.arm.com\n          product: KEMDK-COM0\n\n      - uses: ammaraskar/gcc-problem-matcher@master\n\n      - name: Register local pack\n        run: |\n          cpackget rm ARM.CMSIS-FreeRTOS || echo \"Ok\"\n          cpackget add ./ARM.CMSIS-FreeRTOS.pdsc\n\n      - name: Build exmples\n        working-directory: ./CMSIS/RTOS2/FreeRTOS/Examples\n        run: |\n          cbuild Examples.csolution.yml --packs --update-rte --toolchain ${{ matrix.compiler }}\n\n      - name: Deactivate Arm tool license\n        if: always()\n        run: |\n          armlm deactivate --product KEMDK-COM0\n",
+            "byteSize": 1641
+          }
+        },
+        {
+          "name": "cmsis_rv2.yml",
+          "type": "blob",
+          "oid": "c82b417561d90a29a989615aeadbb672e52e4a55",
+          "object": {
+            "text": "name: RTOS2 Validation\n\non:\n  workflow_dispatch:\n  pull_request:\n  push:\n    branches: [main]\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\npermissions:\n  contents: read\n\nenv:\n  CMSIS_PACK_ROOT: ${{ github.workspace }}/.packs\n  ARM_UBL_ACTIVATION_CODE: ${{ secrets.ARM_UBL_ACTIVATION_CODE }}\n\njobs:\n  build-and-run:\n    strategy:\n      fail-fast: true\n      matrix:\n        compiler: [AC6, GCC, Clang]\n\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout CMSIS-FreeRTOS\n        uses: actions/checkout@v7\n        with:\n          path: CMSIS-FreeRTOS\n          fetch-depth: 0\n\n      - name: Checkout CMSIS_6\n        uses: actions/checkout@v7\n        with:\n          repository: ARM-software/CMSIS_6\n          path: CMSIS_6\n\n      - name: Checkout CMSIS-RTOS2_Validation\n        uses: actions/checkout@v7\n        with:\n          repository: ARM-software/CMSIS-RTOS2_Validation\n          path: CMSIS-RTOS2_Validation\n\n      - name: Checkout Cortex_DFP\n        uses: actions/checkout@v7\n        with:\n          repository: ARM-software/Cortex_DFP\n          path: Cortex_DFP\n  \n      - name: Setup Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: '3.13'\n\n      - name: Python requirements\n        run: |\n          pip install -r ./CMSIS-RTOS2_Validation/Project/requirements.txt\n\n      - name: Setup vcpkg environment\n        uses: ARM-software/cmsis-actions/vcpkg@v1\n        with:\n          config: ./CMSIS-RTOS2_Validation/.ci/vcpkg-configuration.json\n\n      - name: Activate Arm tool license\n        uses: ARM-software/cmsis-actions/armlm@v1\n        with:\n          server: https://mdk-preview.keil.arm.com\n          product: KEMDK-COM0\n\n      - name: Register local packs\n        run: |\n          cpackget init https://www.keil.com/pack/index.pidx\n          cpackget rm ARM::CMSIS ARM::CMSIS-FreeRTOS ARM::Cortex_DFP || echo \"Ok\"\n          cpackget add ./CMSIS_6/ARM.CMSIS.pdsc\n          cpackget add ./CMSIS-FreeRTOS/ARM.CMSIS-FreeRTOS.pdsc\n          cpackget add ./Cortex_DFP/ARM.Cortex_DFP.pdsc\n          cpackget add -an ARM.CMSIS-RTX\n\n      - uses: ammaraskar/gcc-problem-matcher@master\n        if: matrix.compiler == 'GCC'\n\n      - name: Build\n        working-directory: ./CMSIS-RTOS2_Validation/Project\n        run: |\n          echo \"Build test projects ...\"\n          ./build.py --verbose -r FreeRTOS -c ${{ matrix.compiler }} build || echo \"::warning::=== Some configurations failed to build! ===\"\n\n      - name: Execute\n        working-directory: ./CMSIS-RTOS2_Validation/Project\n        run: |\n          echo \"Run test projects ...\"\n          ./build.py --verbose -r FreeRTOS -c ${{ matrix.compiler }} run || echo \"::warning::==== Some configurations failed to run! ===\"\n\n      - name: Deactivate Arm tool license\n        if: always()\n        working-directory: ./CMSIS-RTOS2_Validation/Project\n        run: |\n          if [[ -n \"${{ env.ARM_UBL_ACTIVATION_CODE }}\" ]]; then\n            armlm deactivate --code ${{ env.ARM_UBL_ACTIVATION_CODE }}\n          else\n            armlm deactivate --product KEMDK-COM0\n          fi\n\n      - name: Upload Test Reports\n        if: ${{ !cancelled() }}\n        uses: actions/upload-artifact@v7\n        with:\n          name: test-results-${{ matrix.compiler }}\n          path: ./CMSIS-RTOS2_Validation/Project/*.junit\n\n\n  publish-test-results:\n    needs: [build-and-run]\n    runs-on: ubuntu-latest\n    if: github.event_name == 'pull_request'\n    permissions:\n      checks: write\n      pull-requests: write\n    env:\n      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n    steps:\n      - name: Download Test Reports\n        uses: actions/download-artifact@v8\n        with:\n          path: artifacts\n\n      - name: Publish Test Results\n        if: ${{ env.GITHUB_TOKEN }}\n        uses: EnricoMi/publish-unit-test-result-action/linux@v2\n        with:\n          files: \"artifacts/**/*.junit\"\n",
+            "byteSize": 3922
+          }
+        },
+        {
+          "name": "gh-pages.yml",
+          "type": "blob",
+          "oid": "b85075dd339107b57df5099333c98473cfdfc717",
+          "object": {
+            "text": "# Simple workflow for deploying static content to GitHub Pages\nname: Deploy static content to GitHub Pages\n\non:\n  # Runs on pushes targeting the default branch\n  push:\n    branches: [gh-pages]\n\n  # Allows you to run this workflow manually from the Actions tab\n  workflow_dispatch:\n\n# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\n# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.\n# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.\nconcurrency:\n  group: \"pages\"\n  cancel-in-progress: false\n\njobs:\n  # Single deploy job since we're just deploying\n  deploy:\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Setup Pages\n        uses: actions/configure-pages@v6\n\n      - name: Upload artifact\n        uses: actions/upload-pages-artifact@v5\n        with:\n          # Upload entire repository\n          path: '.'\n\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v5\n",
+            "byteSize": 1262
+          }
+        },
+        {
+          "name": "pack.yml",
+          "type": "blob",
+          "oid": "ec71ad1e7a3fbd040263c3d0251d293a7555e8b9",
+          "object": {
+            "text": "name: Build pack\non:\n  workflow_dispatch:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n  release:\n    types: [published]\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  pack:\n    name: Generate pack\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n\n      - name: Fetch tags\n        if: github.event_name == 'release'\n        run: |\n          git fetch --tags --force\n\n      - uses: Open-CMSIS-Pack/gen-pack-action@main\n        with:\n          doxygen-version: 1.13.2                                 # default\n          packchk-version: 1.3.95                                 # default\n          gen-doc-script: ./Documentation/Doxygen/gen_doc.sh      # skipped by default\n          doc-path: ./Documentation/html                          # skipped by default\n          gen-pack-script: ./gen_pack.sh --no-preprocess          # skipped by default\n          gen-pack-output: ./output                               # skipped by default\n          gh-pages-branch: gh-pages                               # default\n",
+            "byteSize": 1148
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

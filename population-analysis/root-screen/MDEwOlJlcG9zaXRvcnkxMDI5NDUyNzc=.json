@@ -1,0 +1,127 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDI5NDUyNzc=",
+    "nameWithOwner": "oov/aviutl_psdtoolkit",
+    "url": "https://github.com/oov/aviutl_psdtoolkit",
+    "stargazerCount": 123,
+    "pushedAt": "2026-09-11T16:02:44Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "243f801d7d2d806c89d02732f81f2fddf0b3945d",
+        "tree": {
+          "oid": "6a4eddc468aa4eb4b589f85d1a33b0743d6d6eeb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "e03c79c1c17d1f632ca1df4245698afd51ad6f71"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "89eb67a94da13241e4831e7c617c235b7ee0fa2f"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ab683299589ca46470133dab8c964151448aa302"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "38cb083734be8420286e89f73747b50b27629aca"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "955efff897a79b6f84cb98ed71d1c50cbd2e6bdd"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "88c03819eafb3edcb7aee497741fdb1123b67b8d"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "62a186e3b17e689d807cb3612127bc7c558a1729"
+        },
+        {
+          "name": "CMakePresets.json",
+          "type": "blob",
+          "oid": "2c161c614e7bfc5c67c7747de6b46dcff4609566"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "7e1b2c88c9bfb5e508e3d299110be0b5f952f1b2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e458220c3fb0f52d70b61680c17d48cb66cfb952"
+        },
+        {
+          "name": "build.bash",
+          "type": "blob",
+          "oid": "18922be7dbf6a10f71eb65c69da64a60c0eff6e9"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a273e0b918d624b68766e26c936ad1ca8cabd62e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ghpages-updater.yml",
+          "type": "blob",
+          "oid": "e39b7e5e10b378199b9c73065f3c18552cb83211",
+          "object": {
+            "text": "name: ghpages-updater\n\non:\n  release:\n    types:\n      - published\n  workflow_dispatch:\n\njobs:\n  update-docs:\n    runs-on: ubuntu-latest\n    steps:\n      - name: setup\n        run: |\n          sudo apt install -y cmake ninja-build\n      - name: Get the version\n        run: |\n          echo \"tag=${GITHUB_REF/refs\\/tags\\//}\" >> $GITHUB_OUTPUT\n      - uses: actions/checkout@v7\n        with:\n          path: ./repo\n      - name: Build docs\n        run: |\n          cd repo\n          mkdir build\n          cd build\n          rm -rf CMakeCache.txt && cmake -GNinja -DBUILD_DOCS=1 -DCMAKE_BUILD_TYPE=Release .. && cmake --build .\n          cd ..\n          mv build/bin/PSDToolKitDocs ../docs\n          git checkout --orphan gh-pages\n          git rm -rf '*'\n          mv ../docs/* ./\n          rm -rf build\n          touch .nojekyll\n          git add .\n          git config --local user.email \"actions@github.com\"\n          git config --local user.name \"GitHub Actions\"\n          git commit -m docs\n          git push -f origin gh-pages\n",
+            "byteSize": 1033
+          }
+        },
+        {
+          "name": "releaser.yml",
+          "type": "blob",
+          "oid": "2dd4dc821921b4fe7c9fd373da445b72ce41b2ec",
+          "object": {
+            "text": "name: releaser\n\non:\n  push:\n    tags:\n      - \"v[0-9]+.[0-9]+.[0-9]+alpha[0-9]+\"\n      - \"v[0-9]+.[0-9]+.[0-9]+beta[0-9]+\"\n      - \"v[0-9]+.[0-9]+.[0-9]+rc[0-9]+\"\n      - \"v[0-9]+.[0-9]+.[0-9]+\"\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          submodules: recursive\n      - name: Get the version\n        id: get_version\n        shell: bash\n        run: |\n          echo \"tag=${GITHUB_REF/refs\\/tags\\//}\" >> $GITHUB_OUTPUT\n      - name: Build\n        shell: bash\n        run: |\n          docker run --net host --rm -i -v .:/root/repo -w /root/repo ubuntu:22.04 /bin/bash -c 'apt update && apt install -y git curl unzip && git config --system --add safe.directory \"*\" && LANG=\"C.UTF-8\" TZ=\"JST-9\" bash build.bash --skip-tests --zip'\n          sudo mv build/Release/dist/Release_package.zip build/Release/dist/psdtoolkit_${{ steps.get_version.outputs.tag }}.zip\n          sudo mv build/Release/dist/Release_package_en.zip build/Release/dist/psdtoolkit_${{ steps.get_version.outputs.tag }}_enpatched.zip\n      - name: Create Release\n        id: create_release\n        uses: softprops/action-gh-release@v1\n        with:\n          tag_name: ${{ steps.get_version.outputs.tag }}\n          draft: true\n          prerelease: false\n          files: build/Release/dist/*\n          body: |\n            ### \u6ce8\u610f\u4e8b\u9805\n            \n            - **\u62e1\u5f35\u7de8\u96c6 0.93rc1 \u306f\u4f7f\u308f\u306a\u3044\u3067\u304f\u3060\u3055\u3044**\u3002\u62e1\u5f35\u7de8\u96c6\u5074\u306e\u30d0\u30b0\u306e\u5f71\u97ff\u3067\u6b63\u5e38\u306b\u52d5\u4f5c\u3057\u307e\u305b\u3093\u3002\n            - PSDToolKit \u306f\u73fe\u5728 \u30d9\u30fc\u30bf\u7248 \u3067\u3059\u3002\u30d0\u30fc\u30b8\u30e7\u30f3\u30a2\u30c3\u30d7\u306e\u969b\u306b\u306f **\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u3092\u5f37\u304f\u63a8\u5968** \u3057\u307e\u3059\u3002\n\n            ### \u30c0\u30a6\u30f3\u30ed\u30fc\u30c9\n            \n            - [psdtoolkit_${{ steps.get_version.outputs.tag }}.zip](https://github.com/oov/aviutl_psdtoolkit/releases/download/${{ steps.get_version.outputs.tag }}/psdtoolkit_${{ steps.get_version.outputs.tag }}.zip)\n            - [psdtoolkit_${{ steps.get_version.outputs.tag }}_enpatched.zip](https://github.com/oov/aviutl_psdtoolkit/releases/download/${{ steps.get_version.outputs.tag }}/psdtoolkit_${{ steps.get_version.outputs.tag }}_enpatched.zip) (for English patched AviUtl)\n            \n            #### \u89e3\u51cd\u3057\u305f\u30d5\u30a1\u30a4\u30eb\u304c\u6587\u5b57\u5316\u3051\u3059\u308b\u5834\u5408\n            \n            \u304a\u4f7f\u3044\u306e\u89e3\u51cd\u30bd\u30d5\u30c8\u304c\u539f\u56e0\u3067\u3059\u3002\n            zip \u30d5\u30a1\u30a4\u30eb\u3092\u53f3\u30af\u30ea\u30c3\u30af\u3057\u3001\u30e1\u30cb\u30e5\u30fc\u304b\u3089 `\u30d7\u30ed\u30b0\u30e9\u30e0\u304b\u3089\u958b\u304f` \u2192 `\u30a8\u30af\u30b9\u30d7\u30ed\u30fc\u30e9\u30fc` \u3092\u9078\u3093\u3067\u30d5\u30a1\u30a4\u30eb\u3092\u53d6\u308a\u51fa\u3057\u3066\u304f\u3060\u3055\u3044\u3002\n            \n            ### \u30d0\u30fc\u30b8\u30e7\u30f3\u30a2\u30c3\u30d7\u624b\u9806\n            \n            \u4f7f\u7528\u4e2d\u306e\u30d0\u30fc\u30b8\u30e7\u30f3|\u30d0\u30fc\u30b8\u30e7\u30f3\u30a2\u30c3\u30d7\u624b\u9806\n            ---|---\n            0.2beta14\u4ee5\u964d|\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u3057\u305f\u4e0a\u3067\u3001\u5168\u3066\u306e\u30d5\u30a1\u30a4\u30eb\u3092\u4e0a\u66f8\u304d\u3057\u3066\u304f\u3060\u3055\u3044\u3002\n            0.2beta13|\u73fe\u5728\u306e\u74b0\u5883\u304b\u3089 `PSDToolKit\\\u53e3\u30d1\u30af\u6e96\u5099 \u8a2d\u5b9a\u4e0a\u66f8\u304d.exa` \u3092\u524a\u9664\u3057\u3001\u5168\u3066\u306e\u30d5\u30a1\u30a4\u30eb\u3092\u4e0a\u66f8\u304d\u3057\u3066\u304f\u3060\u3055\u3044\u3002\n            \u305d\u308c\u4ee5\u524d|\u4e0a\u66f8\u304d\u3067\u304d\u306a\u3044\u305f\u3081\u3001\u4ee5\u524d\u5c0e\u5165\u3057\u305f PSDToolKit \u3092\u524a\u9664\u3059\u308b\u304b\u3001\u3042\u308b\u3044\u306f\u74b0\u5883\u3092\u65b0\u898f\u306b\u4f5c\u308a\u76f4\u3057\u3066\u304f\u3060\u3055\u3044\u3002\n            \n            ### \u5909\u66f4\u70b9\n            \n            - \uff0a\uff0a\uff0a\uff0a\n            \n            ### \u904e\u53bb\u306e\u30d0\u30fc\u30b8\u30e7\u30f3\u3068\u306e\u4e92\u63db\u6027\u306b\u3064\u3044\u3066\n            \n            #### v0.2.0beta61 \u4ee5\u964d\n            \n            \u3044\u304f\u3064\u304b\u306e\u554f\u984c\u3092\u4fee\u6b63\u3059\u308b\u305f\u3081\u3001\u30ec\u30a4\u30e4\u30fc\u5408\u6210\u5468\u308a\u306e\u30d7\u30ed\u30b0\u30e9\u30e0\u3092\u5b8c\u5168\u306b\u66f8\u304d\u76f4\u3057\u307e\u3057\u305f\u3002\n            \u3082\u3057\u660e\u3089\u304b\u306a\u554f\u984c\u3092\u767a\u898b\u3055\u308c\u305f\u5834\u5408\u306f Twitter \u306a\u3069\u3067\u3054\u5831\u544a\u3044\u305f\u3060\u3051\u308b\u3068\u5b09\u3057\u3044\u3067\u3059\u3002\n            \n            #### v0.2.0beta57 \u4ee5\u964d\n            \n            `AudioMixer.auf` \u306f\u5358\u4f53\u914d\u5e03\u7248\u3092\u540c\u68b1\u3059\u308b\u5f62\u306b\u306a\u308a\u3001\u5408\u308f\u305b\u3066\u4e00\u90e8\u306e\u4ed5\u69d8\u304c\u5909\u66f4\u306b\u306a\u308a\u307e\u3057\u305f\u3002\n            `\u30c1\u30e3\u30f3\u30cd\u30eb\u30b9\u30c8\u30ea\u30c3\u30d7` \u3092\u4f7f\u7528\u3057\u3066\u3044\u308b\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u30d5\u30a1\u30a4\u30eb\u3067\u306f\u4e00\u90e8\u518d\u8a2d\u5b9a\u304c\u5fc5\u8981\u306b\u306a\u308b\u5834\u5408\u304c\u3042\u308a\u307e\u3059\u3002\n            \n            #### v0.2beta50 \u4ee5\u964d\n            \n            Krita \u3067\u751f\u6210\u3057\u305f PSD \u30d5\u30a1\u30a4\u30eb\u7528\u306e `*.anm` \u30d5\u30a1\u30a4\u30eb\u306f\u3001\u30d0\u30b0\u4fee\u6b63\u306e\u5f71\u97ff\u3067 v0.2beta50 \u4ee5\u964d\u3067\u52d5\u304b\u306a\u304f\u306a\u308a\u307e\u3057\u305f\u3002\n            \u304a\u624b\u6570\u3067\u3059\u304c\u3001\u3053\u306e\u75c7\u72b6\u304c\u767a\u751f\u3057\u305f\u5834\u5408\u306f `*.anm` \u30d5\u30a1\u30a4\u30eb\u3092\u4f5c\u308a\u76f4\u3057\u3066\u304f\u3060\u3055\u3044\u3002\n            Krita \u3092\u4f7f\u7528\u3057\u3066\u3044\u306a\u3044\u5834\u5408\u306f\u5f71\u97ff\u3042\u308a\u307e\u305b\u3093\u3002\n",
+            "byteSize": 4416
+          }
+        },
+        {
+          "name": "test-build.yml",
+          "type": "blob",
+          "oid": "4495f20660154b788a2e61b161aa37bf8d9b097c",
+          "object": {
+            "text": "name: test-build\n\non:\n  pull_request:\n  push:\n    branches:\n      - main\n\njobs:\n  build:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          submodules: recursive\n      - name: Build\n        shell: bash\n        run: |\n          bash -x build.bash\n",
+            "byteSize": 292
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(psdtoolkit NONE)\nenable_testing()\n\nset(EXPORT_DIR_NAME \"bin\" CACHE STRING \"export directory\")\nif (\"${EXPORT_DIR_NAME}\" STREQUAL \"\")\n  set(EXPORT_DIR_NAME \"bin\" CACHE STRING \"export directory\" FORCE)\nendif()\nset(EXPORT_DIR \"${PROJECT_BINARY_DIR}/${EXPORT_DIR_NAME}\")\nif(\"${BUILD_DLL}\" STREQUAL \"1\")\n  add_subdirectory(src/c)\nendif()\nif(\"${BUILD_EXE}\" STREQUAL \"1\")\n  add_subdirectory(src/go)\nendif()\nif(\"${BUILD_DOCS}\" STREQUAL \"1\")\n  add_subdirectory(src/docs)\nendif()\n\nif(\"${BUILD_PACKAGE}\" STREQUAL \"1\")\n  set(EXA_SUFFIX \".exa\" CACHE STRING \"suffix for *.exa file names\")\n\n  set(GCMZ_VER \"v0.4.5\")\n  add_custom_target(extract_gcmzdrops COMMAND\n    ${CMAKE_COMMAND}\n    -Dlocal_dir=\"${PROJECT_BINARY_DIR}\"\n    -Durl=\"https://github.com/oov/aviutl_gcmzdrops/releases/download/${GCMZ_VER}/gcmzdrops_${GCMZ_VER}.zip\"\n    -Ddir=\"gcmzdrops\"\n    -P \"${CMAKE_SOURCE_DIR}/src/cmake/extract-zip.cmake\"\n  )\n  set(AXR_VER \"v0.3.1\")\n  add_custom_target(extract_audiomixer COMMAND\n    ${CMAKE_COMMAND}\n    -Dlocal_dir=\"${PROJECT_BINARY_DIR}\"\n    -Durl=\"https://github.com/oov/aviutl_audiomixer/releases/download/${AXR_VER}/AudioMixer_${AXR_VER}.zip\"\n    -Ddir=\"audiomixer\"\n    -P \"${CMAKE_SOURCE_DIR}/src/cmake/extract-zip.cmake\"\n  )\n  set(FORCEPSER_VER \"v1.6.0beta7\")\n  add_custom_target(extract_forcepser COMMAND\n    ${CMAKE_COMMAND}\n    -Dlocal_dir=\"${PROJECT_BINARY_DIR}\"\n    -Durl=\"https://github.com/oov/forcepser/releases/download/${FORCEPSER_VER}/forcepser_${FORCEPSER_VER}.zip\"\n    -Ddir=\"forcepser\"\n    -P \"${CMAKE_SOURCE_DIR}/src/cmake/extract-zip.cmake\"\n  )\n  set(RAMPREVIEW_VER \"v0.3rc7\")\n  add_custom_target(extract_rampreview COMMAND\n    ${CMAKE_COMMAND}\n    -Dlocal_dir=\"${PROJECT_BINARY_DIR}\"\n    -Durl=\"https://github.com/oov/aviutl_rampreview/releases/download/${RAMPREVIEW_VER}/rampreview_${RAMPREVIEW_VER}.zip\"\n    -Ddir=\"rampreview\"\n    -P \"${CMAKE_SOURCE_DIR}/src/cmake/extract-zip.cmake\"\n  )\n  add_custom_target(extract_cachetext COMMAND\n    ${CMAKE_COMMAND}\n    -Dcharset=\"sjis\"\n    -Dlocal_dir=\"${PROJECT_BINARY_DIR}\"\n    -Durl=\"https://github.com/oov/aviutl_cachetext/releases/download/v0.8/CacheText20210119.zip\"\n    -Ddir=\"cachetext\"\n    -P \"${CMAKE_SOURCE_DIR}/src/cmake/extract-zip.cmake\"\n  )\n  set(EXTRAM2_VER \"v0.1.0beta8\")\n  add_custom_target(extract_extram2 COMMAND\n    ${CMAKE_COMMAND}\n    -Dlocal_dir=\"${PROJECT_BINARY_DIR}\"\n    -Durl=\"https://github.com/oov/aviutl_extram2/releases/download/${EXTRAM2_VER}/extram2_${EXTRAM2_VER}.zip\"\n    -Ddir=\"extram2\"\n    -P \"${CMAKE_SOURCE_DIR}/src/cmake/extract-zip.cmake\"\n  )\n  add_custom_target(copy_alias\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/README.md\" \"${EXPORT_DIR}/PSDToolKit.txt\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/exa/TalkDetector${EXA_SUFFIX}\" \"${EXPORT_DIR}/PSDToolKit/\u53e3\u30d1\u30af\u6e96\u5099.exa\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/exa/Phoneme${EXA_SUFFIX}\" \"${EXPORT_DIR}/PSDToolKit/\u53e3\u30d1\u30af\u6e96\u5099\uff08\u97f3\u7d20\u306e\u307f\uff09.exa\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/exa/Subtitle${EXA_SUFFIX}\" \"${EXPORT_DIR}/PSDToolKit/\u5b57\u5e55\u8868\u793a.exa\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/exa/SubtitleFast${EXA_SUFFIX}\" \"${EXPORT_DIR}/PSDToolKit/\u5b57\u5e55\u8868\u793a\uff08\u30ad\u30e3\u30c3\u30b7\u30e5\uff09.exa\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/exa/PrepSubtitle${EXA_SUFFIX}\" \"${EXPORT_DIR}/PSDToolKit/\u5b57\u5e55\u6e96\u5099.exa\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/exa/MultiPurposeSlider${EXA_SUFFIX}\" \"${EXPORT_DIR}/PSDToolKit/\u591a\u76ee\u7684\u30b9\u30e9\u30a4\u30c0\u30fc.exa\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/exa/WordWrapText${EXA_SUFFIX}\" \"${EXPORT_DIR}/PSDToolKit/\u81ea\u52d5\u6298\u308a\u8fd4\u3057\u30c6\u30ad\u30b9\u30c8.exa\"\n  )\n  add_custom_target(copy_script\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/PSDToolKit.lua\" \"${EXPORT_DIR}/script/PSDToolKit/PSDToolKit.lua\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/PSDToolKitRedirect.lua\" \"${EXPORT_DIR}/script/PSDToolKit.lua\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/Cache2Redirect.lua\" \"${EXPORT_DIR}/script/PSDToolKit/Cache2.lua\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/json.lua\" \"${EXPORT_DIR}/script/PSDToolKit/json.lua\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/@PSD.anm\" \"${EXPORT_DIR}/script/PSDToolKit/@PSD.anm\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/@PSDToolKit.anm\" \"${EXPORT_DIR}/script/PSDToolKit/@PSDToolKit.anm\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/@PSDToolKit.obj\" \"${EXPORT_DIR}/script/PSDToolKit/@PSDToolKit.obj\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/@subobj.anm\" \"${EXPORT_DIR}/script/PSDToolKit/@subobj.anm\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/default.lua\" \"${EXPORT_DIR}/script/PSDToolKit/default.lua\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/setting.lua-template\" \"${EXPORT_DIR}/script/PSDToolKit/setting.lua-template\"\n  )\n  add_custom_target(copy_gcmz_script\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/GCMZDrops/psd.lua\" \"${EXPORT_DIR}/GCMZDrops/psdtoolkit_psd.lua\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/GCMZDrops/wav.lua\" \"${EXPORT_DIR}/GCMZDrops/psdtoolkit_wav.lua\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/GCMZDrops/srt.lua\" \"${EXPORT_DIR}/GCMZDrops/psdtoolkit_srt.lua\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/GCMZDrops/lab.lua\" \"${EXPORT_DIR}/GCMZDrops/psdtoolkit_lab.lua\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/exa/lipsync${EXA_SUFFIX}\" \"${EXPORT_DIR}/script/PSDToolKit/exa/lipsync.exa\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/exa/subtitle${EXA_SUFFIX}\" \"${EXPORT_DIR}/script/PSDToolKit/exa/subtitle.exa\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/exa/wav${EXA_SUFFIX}\" \"${EXPORT_DIR}/script/PSDToolKit/exa/wav.exa\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/exa/srt${EXA_SUFFIX}\" \"${EXPORT_DIR}/script/PSDToolKit/exa/srt.exa\"\n    COMMAND ${CMAKE_COMMAND} -E copy \"${PROJECT_SOURCE_DIR}/src/lua/exa/lab${EXA_SUFFIX}\" \"${EXPORT_DIR}/script/PSDToolKit/exa/lab.exa\"\n  )\n  add_custom_target(make_package ALL\n    COMMAND ${CMAKE_COMMAND} -E copy_directory \"${PROJECT_BINARY_DIR}/gcmzdrops\" \"${EXPORT_DIR}\"\n    COMMAND ${CMAKE_COMMAND} -E copy_directory \"${PROJECT_BINARY_DIR}/audiomixer\" \"${EXPORT_DIR}\"\n    COMMAND ${CMAKE_COMMAND} -E copy_directory \"${PROJECT_BINARY_DIR}/forcepser\" \"${EXPORT_DIR}/\u304b\u3093\u3057\u304f\u3093\"\n    COMMAND ${CMAKE_COMMAND} -E copy_directory \"${PROJECT_BINARY_DIR}/rampreview\" \"${EXPORT_DIR}\"\n    COMMAND ${CMAKE_COMMAND} -E copy_directory \"${PROJECT_BINARY_DIR}/cachetext\" \"${EXPORT_DIR}\"\n    COMMAND ${CMAKE_COMMAND} -E copy_directory \"${PROJECT_BINARY_DIR}/extram2\" \"${EXPORT_DIR}\"\n  )\n  add_dependencies(make_package\n    extract_gcmzdrops\n    extract_audiomixer\n    extract_forcepser\n    extract_rampreview\n    extract_cachetext\n    extract_extram2\n    copy_alias\n    copy_script\n    copy_gcmz_script\n  )\nendif()\n",
+      "byteSize": 7245
+    }
+  }
+}

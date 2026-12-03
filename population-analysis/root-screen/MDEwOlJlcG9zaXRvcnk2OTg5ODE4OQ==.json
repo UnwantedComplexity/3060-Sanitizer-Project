@@ -1,0 +1,147 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2OTg5ODE4OQ==",
+    "nameWithOwner": "mity/md4c",
+    "url": "https://github.com/mity/md4c",
+    "stargazerCount": 1504,
+    "pushedAt": "2026-10-19T20:32:04Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "f9e5eb232b95b737373ae706648cb75bd259ed1a",
+        "tree": {
+          "oid": "436672862b6456246526673a1758228deab68c4a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7e38ecb16f7947094994ea56e8bb1c8a5afd1121"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "171cf818de6cd66c5e64dc6b3b6c9ecde490befe"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "83f996c9e8404b2591e4896d49505dfda41b2b81"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "dfc23fb8ae929caa9c02c2c1731da3c717171f47"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "3baef6a38a10ed88ca55bb149907296ab7ff3462"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d147b3e7710c2c4b777abc8aa3db471d84517a16"
+        },
+        {
+          "name": "idf_component.yml",
+          "type": "blob",
+          "oid": "11b3be5a7cb74051277e56bbc845c7760b9e9a90"
+        },
+        {
+          "name": "idf_component.yml.in",
+          "type": "blob",
+          "oid": "55bd93de62618c49a1bb601f227f6c6945fd1e74"
+        },
+        {
+          "name": "library.json",
+          "type": "blob",
+          "oid": "a60eeaf5681984303c9f7fdb0f07b548d9c514ec"
+        },
+        {
+          "name": "library.json.in",
+          "type": "blob",
+          "oid": "4e575000e32589abd8341d4ea735e78925bc8d9b"
+        },
+        {
+          "name": "library.properties",
+          "type": "blob",
+          "oid": "e47a8316994ea5545b20c45241906caccd2e4d21"
+        },
+        {
+          "name": "library.properties.in",
+          "type": "blob",
+          "oid": "65118d4bbecbdbc702698170da26a123f8261234"
+        },
+        {
+          "name": "md2html",
+          "type": "tree",
+          "oid": "e0d2ff942ff687b41681c75fd3806dccb3a93267"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "2fbedbcd49f8b511b8fefba447471b26a6b319e5"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "4ad54e1433149b7210d3c83db8992a1b7853e9b2"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "d7a15d3b37531f73f70b9c4e3a69a3039d008110"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci-build.yml",
+          "type": "blob",
+          "oid": "3737514981c49ef3a925f6099a0a45cb6bcc3f68",
+          "object": {
+            "text": "name: Build and Test\n\non:\n  - pull_request\n  - push\n\njobs:\n  # Linux builds.\n  #\n  # gcc sometimes warns (e.g. about potentially uninitialized variables) only\n  # when some optimizations are enabled. So we build Debug as well as Release\n  # on Linux. The Debug build also collects and uploads test coverage.\n  linux-debug:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Configure\n        run: CFLAGS='--coverage -Werror' cmake -DCMAKE_BUILD_TYPE=Debug -G 'Unix Makefiles' .\n      - name: Build\n        run: make VERBOSE=1\n      - name: Test\n        run: python3 ./scripts/run-tests.py\n      - name: Create coverage report\n        run: |\n          sudo apt-get install -y lcov\n          lcov --directory . --capture --branch-coverage --output-file coverage.info\n          lcov --list coverage.info --branch-coverage\n      - name: Upload coverage report\n        uses: codecov/codecov-action@v4\n        with:\n          token: ${{ secrets.CODECOV_TOKEN }}\n\n  linux-release:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Configure\n        run: CFLAGS='--coverage -Werror' cmake -DCMAKE_BUILD_TYPE=Release -G 'Unix Makefiles' .\n      - name: Build\n        run: make VERBOSE=1\n      - name: Test\n        run: python3 ./scripts/run-tests.py\n\n  # Windows builds.\n  #\n  # We do both 32 and 64-bit builds. Also note 32-bit does Debug build while\n  # 64-bit one does Release build. (Full matrix would likely be an overkill.)\n  windows-32-debug:\n    runs-on: windows-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Dev command prompt\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: x86\n      - name: Configure\n        run: cmake -DCMAKE_BUILD_TYPE=Debug -G \"NMake Makefiles\" .\n      - name: Build\n        run: nmake\n      - name: Test\n        run: python .\\scripts\\run-tests.py\n\n  windows-64-release:\n    runs-on: windows-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Dev command prompt\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: x64\n      - name: Configure\n        run: cmake -DCMAKE_BUILD_TYPE=Release -G \"NMake Makefiles\" .\n      - name: Build\n        run: nmake\n      - name: Test\n        run: python .\\scripts\\run-tests.py\n",
+            "byteSize": 2367
+          }
+        },
+        {
+          "name": "ci-embedded.yml",
+          "type": "blob",
+          "oid": "e7c15ca50812f8ddf9912f3ffe6a71e79163df17",
+          "object": {
+            "text": "name: Build Embedded\n\non:\n  push:\n    paths:\n      - '**.c'\n      - '**.h'\n      - 'CMakeLists.txt'\n      - 'library.json*'\n      - 'library.properties*'\n      - 'idf_component.yml*'\n      - '.github/workflows/**'\n  pull_request:\n    paths:\n      - '**.c'\n      - '**.h'\n      - 'CMakeLists.txt'\n      - 'library.json*'\n      - 'library.properties*'\n      - 'idf_component.yml*'\n      - '.github/workflows/**'\n  workflow_dispatch:\n\njobs:\n  espidf:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Cache ESP-IDF docker image\n        id: idf-cache\n        uses: actions/cache@v4\n        with:\n          path: ~/.cache/esp-idf-docker\n          key: esp-idf-release-v5.5\n\n      - name: Pull and save ESP-IDF image\n        if: steps.idf-cache.outputs.cache-hit != 'true'\n        run: |\n          docker pull espressif/idf:release-v5.5\n          mkdir -p ~/.cache/esp-idf-docker\n          docker save -o ~/.cache/esp-idf-docker/idf.tar espressif/idf:release-v5.5\n\n      - name: Load ESP-IDF image\n        if: steps.idf-cache.outputs.cache-hit == 'true'\n        run: docker load -i ~/.cache/esp-idf-docker/idf.tar\n\n      - name: Scaffold project and build md4c as a component\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: release-v5.5\n          target: esp32\n          command: |\n            idf.py create-project smoke \\\n              && mkdir -p smoke/components \\\n              && ln -s ../.. smoke/components/md4c \\\n              && cd smoke \\\n              && idf.py build\n\n  platformio:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        framework: [espidf, arduino]\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/cache@v4\n        with:\n          path: |\n            ~/.cache/pip\n            ~/.platformio/.cache\n          key: ${{ runner.os }}-pio-${{ matrix.framework }}\n          restore-keys: |\n            ${{ runner.os }}-pio-\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n\n      - name: Install PlatformIO Core\n        run: pip install --upgrade platformio\n\n      - name: Compile md4c with the ${{ matrix.framework }} framework\n        run: >-\n          pio ci test/embedded/smoke.cpp --board=esp32dev --lib=.\n          -O framework=${{ matrix.framework }}\n          ${{ matrix.framework == 'espidf' && '-O build_unflags=-fuse-cxa-atexit' || '' }}",
+            "byteSize": 2404
+          }
+        },
+        {
+          "name": "ci-fuzz.yml",
+          "type": "blob",
+          "oid": "3a4484525805dc895a5fb21d8c3fb91621c2b339",
+          "object": {
+            "text": "name: Fuzz Test\non:\n  pull_request:\n    paths:\n      - '**.c'\n      - '**.h'\njobs:\n  Fuzzing:\n    runs-on: ubuntu-latest\n    permissions:\n      security-events: write\n    steps:\n    - name: Build Fuzzers\n      id: build\n      uses: google/oss-fuzz/infra/cifuzz/actions/build_fuzzers@master\n      with:\n        oss-fuzz-project-name: 'md4c'\n        language: c\n    - name: Run Fuzzers\n      uses: google/oss-fuzz/infra/cifuzz/actions/run_fuzzers@master\n      with:\n        oss-fuzz-project-name: 'md4c'\n        fuzz-seconds: 600\n        minimize-crashes: true\n        output-sarif: true\n        parallel-fuzzing: true\n    - name: Upload Crash\n      uses: actions/upload-artifact@v7\n      if: failure() && steps.build.outcome == 'success'\n      with:\n        name: artifacts\n        path: ./out/artifacts   \n    - name: Upload Sarif\n      if: always() && steps.build.outcome == 'success'\n      uses: github/codeql-action/upload-sarif@v4\n      with:\n        # Path to SARIF file relative to the root of the repository\n        sarif_file: cifuzz-sarif/results.sarif\n        checkout_path: cifuzz-sarif\n",
+            "byteSize": 1098
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.14)\n\n# ESP-IDF build system does not support CMake's project() command, \n# so we need to check if we're building as part of an ESP-IDF \n# project or standalone.\nif(IDF_TARGET)\n    idf_component_register(\n        SRC_DIRS \"src\"\n        INCLUDE_DIRS \"src\"\n    )\nendif()\n\nif(NOT IDF_TARGET)\n    project(MD4C\n        VERSION \"0.6.0\"\n        HOMEPAGE_URL \"https://github.com/mity/md4c\"\n        LANGUAGES C\n    )\n\n    # Some embedded platforms need the following files to exist even before\n    # CMake's configure time. Hence we have them directly in the repo, but lets\n    # at least check, they're up to date.\n    #\n    # If not, after a review of the generated one in the build dir need to be\n    # committed as replacement of the respective pre-generated one. Unless we\n    # do some really significant change like directory restructuring or introduce\n    # some lib dependencies, it should be just about keeping the version in sync\n    # between these files.\n    configure_file(idf_component.yml.in    idf_component.yml.expected    @ONLY)\n    configure_file(library.json.in         library.json.expected         @ONLY)\n    configure_file(library.properties.in   library.properties.expected   @ONLY)\n\n    function(CheckPregeneratedFile rel_path)\n        execute_process(\n            COMMAND ${CMAKE_COMMAND} -E compare_files --ignore-eol\n            ${CMAKE_CURRENT_SOURCE_DIR}/${rel_path}\n            ${CMAKE_CURRENT_BINARY_DIR}/${rel_path}.expected\n            RESULT_VARIABLE compare_result\n        )\n        if(NOT compare_result EQUAL 0)\n            message(FATAL_ERROR \"The pre-generated ${rel_path} file is not up to date.\")\n        endif()\n    endfunction()\n\n    CheckPregeneratedFile(idf_component.yml)\n    CheckPregeneratedFile(library.json)\n    CheckPregeneratedFile(library.properties)\n\n    # Some heuristics for what targets (and how) we actually build:\n    set(BUILD_SHARED_LIBS_default ON)\n    set(BUILD_HTML_LIBRARY_default ON)\n    set(BUILDMD2HTML_EXECUTABLE_default ON)\n    if(WIN32)\n        # On Windows, given there is no standard lib install dir etc., we\n        # rather by default build static lib.\n        set(BUILD_SHARED_LIBS_default OFF)\n    endif()\n    if(NOT PROJECT_IS_TOP_LEVEL)\n        # When we're embedded into a bigger project, most likely the outer\n        # project only needs the libs.\n        set(BUILDMD2HTML_EXECUTABLE_default OFF)\n    endif()\n\n    # Allow the user to override the defaults:\n    option(\n        BUILD_SHARED_LIBS\n        \"Build using shared libraries\"\n        ${BUILD_SHARED_LIBS_default}\n    )\n    option(\n        BUILD_HTML_LIBRARY\n        \"Whether to compile the libmd-html library\"\n        ${BUILD_HTML_LIBRARY_default}\n    )\n    option(\n        BUILD_MD2HTML_EXECUTABLE\n        \"Whether to compile the md2html command line tool (requires libmd-html)\"\n        ${BUILDMD2HTML_EXECUTABLE_default}\n    )\n\n    if(BUILD_MD2HTML_EXECUTABLE AND NOT BUILD_HTML_LIBRARY)\n        message(FATAL_ERROR \"BUILD_MD2HTML_EXECUTABLE requires BUILD_HTML_LIBRARY=ON\")\n    endif()\n\n\n    set(CMAKE_CONFIGURATION_TYPES Debug Release RelWithDebInfo MinSizeRel)\n    if(NOT CMAKE_BUILD_TYPE)\n        set(CMAKE_BUILD_TYPE $ENV{CMAKE_BUILD_TYPE})\n\n        if(NOT CMAKE_BUILD_TYPE)\n            set(CMAKE_BUILD_TYPE \"Release\")\n        endif()\n    endif()\n\n    if(CMAKE_C_COMPILER_ID MATCHES GNU|Clang)\n        add_compile_options(-Wall -Wextra -Wshadow)\n\n        # We enforce -Wdeclaration-after-statement because Qt project needs to\n        # build MD4C with Integrity compiler which chokes whenever a declaration\n        # is not at the beginning of a block.\n        add_compile_options(-Wdeclaration-after-statement)\n    elseif(MSVC)\n        # Disable warnings about the so-called unsecured functions:\n        add_compile_definitions(_CRT_SECURE_NO_WARNINGS)\n        add_compile_options(/W3)\n\n        # Specify proper C runtime library:\n        string(REGEX REPLACE \"/M[DT]d?\" \"\" CMAKE_C_FLAGS_DEBUG \"${CMAKE_C_FLAGS_DEBUG}\")\n        string(REGEX REPLACE \"/M[DT]d?\" \"\" CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE}\")\n        string(REGEX REPLACE \"/M[DT]d?\" \"\" CMAKE_C_FLAGS_RELWITHDEBINFO \"{$CMAKE_C_FLAGS_RELWITHDEBINFO}\")\n        string(REGEX REPLACE \"/M[DT]d?\" \"\" CMAKE_C_FLAGS_MINSIZEREL \"${CMAKE_C_FLAGS_MINSIZEREL}\")\n        set(CMAKE_C_FLAGS_DEBUG \"${CMAKE_C_FLAGS_DEBUG} /MTd\")\n        set(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE} /MT\")\n        set(CMAKE_C_FLAGS_RELWITHDEBINFO \"${CMAKE_C_FLAGS_RELEASE} /MT\")\n        set(CMAKE_C_FLAGS_MINSIZEREL \"${CMAKE_C_FLAGS_RELEASE} /MT\")\n    endif()\n\n    include(GNUInstallDirs)\n\n    add_subdirectory(src)\n    add_subdirectory(md2html)\nendif()\n",
+      "byteSize": 4669
+    }
+  }
+}

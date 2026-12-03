@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "R_kgDOVHqJ-A",
+    "nameWithOwner": "aikatore/recvx-enhanced-port",
+    "url": "https://github.com/aikatore/recvx-enhanced-port",
+    "stargazerCount": 259,
+    "pushedAt": "2026-11-09T15:44:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "3342bbc9c7b272079bd0c7949a8232a7df206aa2",
+        "tree": {
+          "oid": "45fa80a6d12d96ab5ccfb8a93d9ca4be9b4319ab"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "229bbafa8370bfc41f0d4a4b8b105f4b5bf85886"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ee2a45eb445c1e5077700264ec1ad5c7abf95c1a"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "ea7f1a911b3b4ff11b920a6f19afb030c04baa82"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "e08b20f95268fb57cc9deadced5ea71bfd6d09ce"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "2d6a8d14474f528743834791a9ead8b7d1e167dd"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "433a6fb9d96a2d393477655cadbd37cf554cbc58"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "26b88602406d8ae7653d03cdb4cac1137cc826ab"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9f4ea965412eab5b53845639f5064d19fef935e7"
+        },
+        {
+          "name": "THIRD_PARTY_NOTICES.md",
+          "type": "blob",
+          "oid": "ad08676691d5d13c8e5358a2fa1713a1a54ee22b"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "a6456ab8977ebd92036014a5a1cad85035db014f"
+        },
+        {
+          "name": "decomp",
+          "type": "commit",
+          "oid": "7d537158a9219f9f407ce59cc6dd65e18418d4dc"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "8da0eedbacd99b1fa4911e1bafabeb0244bbe627"
+        },
+        {
+          "name": "pc",
+          "type": "tree",
+          "oid": "829280f8f5e9751d778b2a81bee6fe794fd9bb40"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "74af326a182acd98d0f33f89c13709e22057fbbc",
+          "object": {
+            "text": "# Builds Linux (i686), Windows (i686, mingw-w64 cross build) and the co-op server, runs the tests,\n# packages the release archives (pc/tools/package.sh) and, for a v* tag, publishes a GitHub release.\nname: build\n\non:\n  push:\n    branches: [main]\n    tags: ['v*']\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n\ndefaults:\n  run:\n    shell: bash   # explicit: -e and pipefail\n\njobs:\n  linux-i686:\n    runs-on: ubuntu-24.04\n    env:\n      CCACHE_DIR: ${{ github.workspace }}/.ccache\n      CCACHE_MAXSIZE: 500M\n      CMAKE_C_COMPILER_LAUNCHER: ccache     # CMake reads these as the default launchers\n      CMAKE_CXX_COMPILER_LAUNCHER: ccache\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          submodules: recursive   # decomp + its header submodules; the mwcc submodule is `update = none` and skipped\n      - name: Install dependencies\n        timeout-minutes: 10   # a hung apt mirror fails the job instead of blocking it for hours\n        run: |\n          sudo dpkg --add-architecture i386\n          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update\n          # SDL is built from source and dlopen()s these at run time; the :i386 -dev packages give it\n          # the headers and sonames of the backends (X11, Wayland, ALSA, PipeWire, ...); libpulse-dev:i386\n          # is left out: it pulls libglib2.0-dev:i386, which conflicts with the runner's amd64 GLib tools\n          # (PulseAudio systems still play through ALSA's pulse plugin)\n          sudo apt-get install -y --no-install-recommends gcc-multilib g++-multilib ninja-build ccache nftables \\\n            libx11-dev:i386 libxext-dev:i386 libxcursor-dev:i386 libxi-dev:i386 libxfixes-dev:i386 \\\n            libxrandr-dev:i386 libxss-dev:i386 libxtst-dev:i386 libxkbcommon-dev:i386 \\\n            libwayland-dev:i386 libdecor-0-dev:i386 libgl-dev:i386 libegl-dev:i386 \\\n            libasound2-dev:i386 libpipewire-0.3-dev:i386 libudev-dev:i386 libdbus-1-dev:i386\n      - uses: actions/cache@v6\n        with:\n          path: .ccache\n          key: ccache-${{ github.job }}-${{ github.sha }}\n          restore-keys: ccache-${{ github.job }}-\n      - name: Configure\n        run: |\n          cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/linux-i686.cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo | tee configure.log\n          # a game without these would only open the dummy video/audio drivers\n          for b in 'Video drivers:.*wayland' 'Video drivers:.*x11' 'Audio drivers:.*alsa' 'Audio drivers:.*pipewire'; do\n            grep -q \"$b\" configure.log || { echo \"::error::SDL backend missing: $b\"; exit 1; }\n          done\n      - name: Build\n        run: cmake --build build && ccache -s\n      - name: Check the glibc floor (2.34)\n        run: |\n          max=$(objdump -T build/pc/recvx | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)\n          echo \"newest glibc symbol: $max\"\n          [ \"$(printf '%s\\n' \"$max\" GLIBC_2.34 | sort -V | tail -n 1)\" = GLIBC_2.34 ]\n      - name: Test\n        # tests needing the disc image skip themselves; rdv_paths/rdv_nat run in the server job\n        run: ctest --test-dir build --output-on-failure -j4 -E 'rdv_paths|rdv_nat'\n      - name: Package\n        run: pc/tools/package.sh dist --linux build\n      - uses: actions/upload-artifact@v7\n        with:\n          name: linux-i686\n          path: |\n            dist/*.tar.gz\n          if-no-files-found: error\n\n  windows-x86:\n    runs-on: ubuntu-24.04\n    env:\n      CCACHE_DIR: ${{ github.workspace }}/.ccache\n      CCACHE_MAXSIZE: 500M\n      CMAKE_C_COMPILER_LAUNCHER: ccache     # CMake reads these as the default launchers\n      CMAKE_CXX_COMPILER_LAUNCHER: ccache\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          submodules: recursive\n      - name: Install dependencies\n        timeout-minutes: 10   # a hung apt mirror fails the job instead of blocking it for hours\n        # Ubuntu's mingw-w64 (GCC 13, msvcrt) with POSIX threads; the local reference build uses\n        # Arch's mingw-w64-gcc (GCC 16, UCRT): see docs/BUILDING.md \"Continuous integration\"\n        run: |\n          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update\n          sudo apt-get install -y --no-install-recommends g++-mingw-w64-i686-posix gcc-mingw-w64-i686-posix \\\n            binutils-mingw-w64-i686 mingw-w64-i686-dev ninja-build ccache zip\n          sudo update-alternatives --set i686-w64-mingw32-gcc /usr/bin/i686-w64-mingw32-gcc-posix\n          sudo update-alternatives --set i686-w64-mingw32-g++ /usr/bin/i686-w64-mingw32-g++-posix\n      - uses: actions/cache@v6\n        with:\n          path: .ccache\n          key: ccache-${{ github.job }}-${{ github.sha }}\n          restore-keys: ccache-${{ github.job }}-\n      - name: Configure\n        run: cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DMINGW_PREFIX=/usr -DCMAKE_BUILD_TYPE=RelWithDebInfo\n      - name: Build\n        run: cmake --build build --target recvx && ccache -s\n      - name: Package\n        run: MINGW_PREFIX=/usr pc/tools/package.sh dist --windows build\n      - uses: actions/upload-artifact@v7\n        with:\n          name: windows-x86\n          path: dist/*.zip\n          if-no-files-found: error\n\n  server:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7   # pc/server builds without the decomp\n      - name: Install dependencies\n        timeout-minutes: 10   # a hung apt mirror fails the job instead of blocking it for hours\n        run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends nftables\n      - name: Build\n        run: |\n          cmake -S pc/server -B build-server -DCMAKE_BUILD_TYPE=Release\n          cmake --build build-server\n          build-server/recvx-server --version\n      - name: Test\n        # rdv_paths: a local server and two clients; rdv_nat: NAT types in user namespaces (skips itself where not allowed)\n        run: ctest --test-dir build-server --output-on-failure\n      - name: Package\n        run: pc/tools/package.sh dist --server build-server\n      - uses: actions/upload-artifact@v7\n        with:\n          name: server\n          path: dist/*.tar.gz\n          if-no-files-found: error\n\n  release:\n    if: startsWith(github.ref, 'refs/tags/v')\n    needs: [linux-i686, windows-x86, server]\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v7   # CHANGELOG.md, README.md and pc/tools/package.sh for the notes\n      - uses: actions/download-artifact@v8\n        with:\n          path: dist\n          merge-multiple: true\n      - name: Release notes and checksums\n        run: |\n          ver=$(sed -n 's/^project(recvx_pc VERSION \\([0-9.]*\\).*/\\1/p' CMakeLists.txt)\n          case \"${GITHUB_REF_NAME#v}\" in\n            \"$ver\"|\"$ver\"-*) ;;\n            *) echo \"::error::tag $GITHUB_REF_NAME does not match the CMake version $ver\"; exit 1 ;;\n          esac\n          pc/tools/package.sh dist\n      - name: Create the release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GH_REPO: ${{ github.repository }}\n        run: |\n          pre=\n          case \"$GITHUB_REF_NAME\" in *-rc*|v0.*) pre=--prerelease ;; esac\n          gh release create \"$GITHUB_REF_NAME\" $pre --verify-tag --title \"recvx-enhanced-port ${GITHUB_REF_NAME#v}\" \\\n            --notes-file dist/RELEASE_NOTES.md dist/*.tar.gz dist/*.zip dist/SHA256SUMS\n      - name: Post the changelog to Discord (secret DISCORD_WEBHOOK; skipped without it)\n        env:\n          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}\n        run: |\n          ver=${GITHUB_REF_NAME#v}\n          awk -v v=\"$ver\" '/^## /{p = index($0, v) > 0; next} p' CHANGELOG.md > dist/discord_notes.md\n          python3 .github/scripts/discord_release.py dist/discord_notes.md \"recvx-enhanced-port $ver\" \\\n            \"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME\"\n",
+            "byteSize": 8067
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\nproject(recvx_pc VERSION 0.7.6 LANGUAGES C CXX)   # the release version (pc/server reads it from here too)\ninclude(cmake/version.cmake)\n\n# The decomp's data files and code assume the EE's 32-bit pointers. Phase 1\n# targets x86-32; a 64-bit build needs the 32-bit-window memory model first.\nif(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)\n    message(FATAL_ERROR \"recvx_pc must currently be built as 32-bit. \"\n                        \"Linux: -DCMAKE_TOOLCHAIN_FILE=cmake/linux-i686.cmake; Windows: -A Win32\")\nendif()\n\nif(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n    set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING \"Debug, Release, RelWithDebInfo, MinSizeRel\" FORCE)   # not -O0\nendif()\n\n# Linux: run on older glibc than the build machine's (cmake/glibc_compat.h/.c, docs/BUILDING.md \"Running on older distributions (glibc)\")\nif(CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n    option(RECVX_GLIBC_COMPAT \"Bind glibc symbols to versions up to 2.34\" ON)\n    if(RECVX_GLIBC_COMPAT)\n        add_compile_options(\"$<$<COMPILE_LANGUAGE:C,CXX>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/cmake/glibc_compat.h>\")\n        add_library(glibc_compat OBJECT cmake/glibc_compat.c)\n        target_compile_options(glibc_compat PRIVATE -std=gnu11 -Wall)   # C11 + POSIX, not C23/_GNU_SOURCE (see the file)\n    endif()\nendif()\n\nset(RECVX_DECOMP_DIR \"${CMAKE_CURRENT_SOURCE_DIR}/decomp\" CACHE PATH \"recvx-decomp checkout\")\n\nenable_testing()\nadd_subdirectory(pc)\n",
+      "byteSize": 1471
+    }
+  }
+}

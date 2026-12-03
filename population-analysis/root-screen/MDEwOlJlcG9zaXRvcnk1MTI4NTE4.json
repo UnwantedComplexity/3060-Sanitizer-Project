@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1MTI4NTE4",
+    "nameWithOwner": "WizardMac/ReadStat",
+    "url": "https://github.com/WizardMac/ReadStat",
+    "stargazerCount": 309,
+    "pushedAt": "2026-11-11T21:54:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "dev",
+      "target": {
+        "oid": "f1f68265303e3592c811fc103cd5002eb69fbf7c",
+        "tree": {
+          "oid": "f8d329601ce869700015080ffebdfde145b46772"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f0002b02bf32f908638bb2cd40119fc22583fe48"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f4ca3daf197e94263dcf9af7b8f708a29c2ade5c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "2e12343c1183277ae05c304fae47e9e1f234dd12"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "6af6516c6a181d01233cc2e8cdac093ce1afdf79"
+        },
+        {
+          "name": "NEWS",
+          "type": "blob",
+          "oid": "2f4dfcf0a849393d69a36a518014b16df811b4d2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "2471dd69f63900848cc62cd2669143bb0efec820"
+        },
+        {
+          "name": "VS17",
+          "type": "tree",
+          "oid": "f3bce2497e2a2d7796fd515fc2f07d0c0b94d831"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "8fca1d98865333afd70e0d05e080048deb540734"
+        },
+        {
+          "name": "config.rpath",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "0f24f9294b2ab6b096800c87c9abf2cd8844620f"
+        },
+        {
+          "name": "fuzz",
+          "type": "tree",
+          "oid": "a5ffe91b5e9df16a7f9b1adc92ec036d18618fce"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "0ad5c10d74fec9bada666cd78a38b58774550829"
+        },
+        {
+          "name": "resources",
+          "type": "tree",
+          "oid": "cd9cfa32451bef509bc12b902a2e5dc554a97b3a"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "f6adae3517419a5a45889d3582466a1c69b6bb14"
+        },
+        {
+          "name": "variablemetadata_schema.json",
+          "type": "blob",
+          "oid": "f4a43ddcbcf9f083573e5f51e0c1753ab773b073"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "895e574e6e0dda45b9facc2a08dedf5dedfce0b3",
+          "object": {
+            "text": "name: build\non: [ push, pull_request ]\njobs:\n  linux:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        compiler: [ clang, gcc, gcc-11, gcc-12, gcc-13, gcc-14 ]\n    steps:\n      - name: Add repository\n        run: sudo apt-add-repository -y \"ppa:ubuntu-toolchain-r/test\"\n      - name: Install packages\n        run: sudo apt install gcc-11 gcc-12 gcc-13 gcc-14\n      - uses: actions/checkout@v6\n      - name: Autoconf\n        run: autoreconf -i -f\n      - name: Configure\n        run: ./configure\n        env:\n          CC: ${{ matrix.compiler }}\n      - name: Make\n        run: make\n      - name: Run tests\n        id: make-check\n        run: make check\n        continue-on-error: true\n      - name: Upload test log\n        if: steps.make-check.outcome == 'failure'\n        uses: actions/upload-artifact@v7\n        with:\n          name: test-suite-log-linux-${{ matrix.compiler }}\n          path: test-suite.log\n          retention-days: 5\n      - name: Generate corpus\n        run: make generate_corpus\n      - name: Fail if tests failed\n        if: steps.make-check.outcome == 'failure'\n        run: exit 1\n  macos:\n    runs-on: macos-latest\n    strategy:\n      matrix:\n        compiler: [ clang, gcc ]\n    steps:\n      - name: Install packages\n        run: brew install automake libtool\n      - uses: actions/checkout@v6\n      - name: Autoconf\n        run: autoreconf -i -f\n      - name: Configure\n        run: ./configure\n        env:\n          CC: ${{ matrix.compiler }}\n      - name: Make\n        run: make\n      - name: Run tests\n        id: make-check\n        run: make check\n        continue-on-error: true\n      - name: Upload test log\n        if: steps.make-check.outcome == 'failure'\n        uses: actions/upload-artifact@v7\n        with:\n          name: test-suite-log-macos-${{ matrix.compiler }}\n          path: test-suite.log\n          retention-days: 5\n      - name: Generate corpus\n        run: make generate_corpus\n      - name: Fail if tests failed\n        if: steps.make-check.outcome == 'failure'\n        run: exit 1\n  windows_msys:\n    runs-on: windows-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - msystem: MSYS\n            packages: autotools base-devel gcc libiconv-devel zlib-devel\n          - msystem: MINGW64\n            packages: autotools base-devel mingw-w64-x86_64-gcc mingw-w64-x86_64-libiconv mingw-w64-x86_64-zlib\n          - msystem: UCRT64\n            packages: autotools base-devel mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libiconv mingw-w64-ucrt-x86_64-zlib\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n      - uses: msys2/setup-msys2@v2\n        with:\n          msystem: ${{ matrix.msystem }}\n          update: true\n          install: ${{ matrix.packages }}\n      - uses: actions/checkout@v6\n      - name: Autoconf\n        run: autoreconf -i -f\n      - name: Configure\n        run: ./configure\n      - name: Make\n        run: make\n      - name: Test\n        id: make-check\n        run: make check\n        continue-on-error: true\n      - name: Upload test log\n        if: steps.make-check.outcome == 'failure'\n        uses: actions/upload-artifact@v7\n        with:\n          name: test-suite-log-windows-${{ matrix.msystem }}\n          path: test-suite.log\n          retention-days: 5\n      - name: Fail if tests failed\n        if: steps.make-check.outcome == 'failure'\n        run: exit 1\n  windows_msvc:\n    runs-on: windows-latest\n    env:\n      VCPKG_BINARY_SOURCES: \"clear;files,${{ github.workspace }}\\\\vcpkg-cache,readwrite\"\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Compute vcpkg cache key\n        id: vcpkg-key\n        shell: pwsh\n        run: |\n          $commit = git -C \"$env:VCPKG_INSTALLATION_ROOT\" rev-parse --short HEAD\n          \"key=vcpkg-${{ runner.os }}-$env:ImageVersion-$commit\" >> $env:GITHUB_OUTPUT\n\n      - name: Cache vcpkg binaries\n        uses: actions/cache@v6\n        with:\n          path: ${{ github.workspace }}/vcpkg-cache\n          key: ${{ steps.vcpkg-key.outputs.key }}\n          restore-keys: vcpkg-${{ runner.os }}-\n\n      - name: Install dependencies\n        run: |\n          vcpkg install gettext libiconv libcsv libxlsxwriter zlib --triplet x64-windows\n          vcpkg integrate install\n\n      - name: Setup MSBuild\n        uses: microsoft/setup-msbuild@v3\n\n      - name: Fix library filename and paths for MSVC\n        shell: pwsh\n        run: |\n          $libDir = \"$env:VCPKG_INSTALLATION_ROOT\\installed\\x64-windows\\lib\"\n\n          if (Test-Path \"$libDir\\iconv.lib\") {\n              Copy-Item \"$libDir\\iconv.lib\" \"$libDir\\libiconv.lib\" -Force\n          }\n  \n          # Depending on the zlib port version, the import library is named\n          # z.lib, zlib1.lib or zlibd.lib/zlib1d.lib; the projects link\n          # against zlib.lib/zlibd.lib\n          if (Test-Path \"$libDir\\z.lib\") {\n              Copy-Item \"$libDir\\z.lib\" \"$libDir\\zlib.lib\" -Force\n          }\n          if (Test-Path \"$libDir\\zd.lib\") {\n              Copy-Item \"$libDir\\zd.lib\" \"$libDir\\zlibd.lib\" -Force\n          }\n          if (Test-Path \"$libDir\\zlib1.lib\") {\n              Copy-Item \"$libDir\\zlib1.lib\" \"$libDir\\zlib.lib\" -Force\n          }\n          if (Test-Path \"$libDir\\zlib1d.lib\") {\n              Copy-Item \"$libDir\\zlib1d.lib\" \"$libDir\\zlibd.lib\" -Force\n          }\n  \n          if (-not (Test-Path \"$libDir\\zlib.lib\")) {\n              Write-Host \"##vso[task.logissue type=error]zlib.lib not found in $libDir after fix step\"\n              Get-ChildItem $libDir -Filter *.lib | Select-Object -ExpandProperty Name\n              exit 1\n          }\n\n      - name: Build\n        run: |\n          MSBuild ./VS17/ReadStat.sln /p:Configuration=Release /p:Platform=x64 /nologo\n     \n      - name: Test\n        shell: pwsh\n        run: |\n          # pwsh only fails the step on the last command's exit code, so\n          # check each executable explicitly\n          $failed = @()\n          ./VS17/x64/Release/ReadStat_App.exe --version\n          if ($LASTEXITCODE -ne 0) { $failed += \"ReadStat_App\" }\n          $tests = @(\"double_decimals\", \"dta_days\", \"sav_date\", \"readstat\")\n          foreach ($test in $tests) {\n            Write-Host \"Running $test...\"\n            & \"./VS17/x64/Release/ReadStat_Test_$test.exe\"\n            if ($LASTEXITCODE -ne 0) {\n              Write-Host \"::error::$test exited with code $LASTEXITCODE\"\n              $failed += $test\n            }\n          }\n          if ($failed.Count -gt 0) {\n            Write-Host \"Failed: $($failed -join ', ')\"\n            exit 1\n          }\n",
+            "byteSize": 6561
+          }
+        },
+        {
+          "name": "codecov.yml",
+          "type": "blob",
+          "oid": "95482f1c33631b640588952111401633af1f1222",
+          "object": {
+            "text": "name: Codecov\non: [ push, pull_request ]\njobs:\n  codecov:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Install packages\n        run: sudo apt install gettext\n      - uses: actions/checkout@v6\n      - name: Autoconf\n        run: autoreconf -i -f\n      - name: Configure\n        run: ./configure --enable-code-coverage\n      - name: Make\n        run: make\n      - name: Run tests\n        run: make check\n      - name: Generate corpus\n        run: make generate_corpus\n      - name: Move coverage files\n        run: mv src/.libs/*.gc* .\n      - name: Move more coverage files\n        run: mv src/*/.libs/*.gc* .\n      - name: Upload coverage files\n        run: bash <(curl -s https://codecov.io/bash)\n",
+            "byteSize": 705
+          }
+        },
+        {
+          "name": "fuzz.yml",
+          "type": "blob",
+          "oid": "1ca72b8e080b6093f4577eccabbbacfa5e975806",
+          "object": {
+            "text": "name: CIFuzz\non: [pull_request]\njobs:\n  Fuzzing:\n    runs-on: ubuntu-latest\n    steps:\n    - name: Build Fuzzers\n      uses: google/oss-fuzz/infra/cifuzz/actions/build_fuzzers@master\n      with:\n        oss-fuzz-project-name: 'readstat'\n        dry-run: false\n    - name: Run Fuzzers\n      uses: google/oss-fuzz/infra/cifuzz/actions/run_fuzzers@master\n      with:\n        oss-fuzz-project-name: 'readstat'\n        fuzz-seconds: 600\n        dry-run: false\n    - name: Upload Crash\n      uses: actions/upload-artifact@v7\n      if: failure()\n      with:\n        name: artifacts\n        path: ./out/artifacts\n        overwrite: true\n",
+            "byteSize": 629
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

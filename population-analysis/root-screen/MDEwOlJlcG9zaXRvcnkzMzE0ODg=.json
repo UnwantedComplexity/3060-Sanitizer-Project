@@ -1,0 +1,94 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMzE0ODg=",
+    "nameWithOwner": "wdas/ptex",
+    "url": "https://github.com/wdas/ptex",
+    "stargazerCount": 742,
+    "pushedAt": "2026-10-26T17:32:49Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "01fabe4a857683c08b7c9368f617e850292c0ec3",
+        "tree": {
+          "oid": "9abcd3612dac222d58477f21a25bc24eea8a2eb7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ddddadca41fc93a12eaf1468b5314fd92f64ae6f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ba41a33f45d143cc3e0b6156b4c00ac683bfe80a"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "5050d2a4dd92e349784bc2ab34c1b3e6a454d2dc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "6b29b9ca9315378dfe75bc4a22b7eb658d164202"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "24a2837d3d124153704bb390e3237ded6c35e66e"
+        },
+        {
+          "name": "Ptex.spec.in",
+          "type": "blob",
+          "oid": "2e24e3400c5b83a559ad894f5df8d831e83931c4"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "283dbaa5f5937db4927999405f7344813f429957"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "def25043982dc03b9e98f16611b5297f2efad0dd"
+        },
+        {
+          "name": "tags.yaml",
+          "type": "blob",
+          "oid": "2965afb21bebb9430bdc2a965e2c02a9abe1b62b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "dd77e5bf58d243c76f230ea4d058f5354378ae08",
+          "object": {
+            "text": "name: C/C++ CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n\njobs:\n  build-linux-unix:\n    strategy:\n      matrix:\n        os: [ubuntu]\n        config: [Debug, RelWithDebInfo, Release]\n        standard: [c++17, c++20]\n    name: ${{matrix.os}}-${{matrix.config}}-${{matrix.standard}}\n    runs-on: ${{matrix.os}}-latest\n\n    steps:\n    - uses: actions/checkout@v2\n    - name: Install dependencies\n      run: sudo apt update && sudo apt install -y cmake make ninja-build libdeflate-dev\n    - name: Build\n      run: |\n        make \\\n          BUILD_TYPE=${{matrix.config}} \\\n          BUILD_SHARED_LIBS=ON \\\n          BUILD_STATIC_LIBS=ON \\\n          VERBOSE=1 \\\n          prefix=/usr \\\n          all\n      env:\n        CXXFLAGS_STD: ${{matrix.standard}}\n    - name: Install\n      run: make install DESTDIR=$PWD/dist prefix=/usr VERBOSE=1\n      env:\n        CXXFLAGS_STD: ${{matrix.standard}}\n    - name: Test\n      run: make test DESTDIR=$PWD/dist prefix=/usr VERBOSE=1\n      env:\n        CXXFLAGS_STD: ${{matrix.standard}}\n\n  build-windows:\n    runs-on: windows-latest\n    strategy:\n      matrix:\n        architecture: [x64]\n        config: [Debug, RelWithDebInfo, Release]\n        standard: [c++17, c++20]\n    name: windows-${{matrix.architecture}}-${{matrix.config}}-${{matrix.standard}}\n\n    steps:\n    - uses: actions/checkout@v2\n    - name: Get libdeflate\n      run: vcpkg install libdeflate:${{matrix.architecture}}-windows\n    - name: CMake configure\n      run: cmake -D CMAKE_INSTALL_PREFIX=/dist -D CMAKE_BUILD_TYPE=${{matrix.config}} \"-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake\" -D PTEX_BUILD_SHARED_LIBS=ON -D PTEX_BUILD_STATIC_LIBS=OFF -A ${{matrix.architecture}} .\n      env:\n        CXXFLAGS_STD: ${{matrix.standard}}\n    - name: Build\n      run: cmake --build . --config ${{matrix.config}} --target install\n      env:\n        CXXFLAGS_STD: ${{matrix.standard}}\n    - name: Test\n      run: echo TODO -- ctest --verbose --force-new-ctest-process --build-config ${{matrix.config}}\n",
+            "byteSize": 2059
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10.0)\nproject(Ptex LANGUAGES CXX)\n\noption(PTEX_BUILD_STATIC_LIBS \"Enable building Ptex static libraries\" ON)\noption(PTEX_BUILD_SHARED_LIBS \"Enable building Ptex shared libraries\" ON)\noption(PTEX_BUILD_DOCS \"Enable building Ptex documentation (require Doxygen)\" ON)\noption(PRMAN_15_COMPATIBLE_PTEX \"Enable PRMan 15 compatibility\" OFF)\n\n# The C++ standard can set either through the environment or by specifyign\n# CMAKE_CXX_STANDARD when configuring the project using \"cmake\".\nif (NOT DEFINED CMAKE_CXX_STANDARD)\n    # export CXXFLAGS_STD=c++17 in the environment to enable C++17.\n    if (DEFINED ENV{CXXFLAGS_STD})\n        string(SUBSTRING \"$ENV{CXXFLAGS_STD}\" 3 -1 cxx_standard)\n        set(CMAKE_CXX_STANDARD \"${cxx_standard}\")\n    else ()\n        set(CMAKE_CXX_STANDARD 17)\n    endif ()\nendif()\nset(CMAKE_CXX_EXTENSIONS OFF)\nset(CMAKE_CXX_VISIBILITY_PRESET hidden)\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\nset(CMAKE_FIND_PACKAGE_RESOLVE_SYMLINKS ON)\nset(CMAKE_INSTALL_MESSAGE LAZY)\nset(CMAKE_POSITION_INDEPENDENT_CODE ON)\nset(CMAKE_THREAD_PREFER_PTHREAD ON)\nset(THREADS_PREFER_PTHREAD_FLAG ON)\n\ninclude(GNUInstallDirs)\n\ninclude(CTest)\nenable_testing()\n\n# Setup platform-specific threading flags.\nfind_package(Threads REQUIRED)\n\nfind_package(libdeflate REQUIRED)\n\nif (NOT DEFINED PTEX_SHA)\n    # Query git for current commit ID\n    execute_process(\n        COMMAND git rev-parse HEAD\n        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}\n        OUTPUT_VARIABLE PTEX_SHA\n        OUTPUT_STRIP_TRAILING_WHITESPACE)\nendif ()\n\nif (NOT DEFINED PTEX_VER)\n    # Get the version string from a \"version\" file or from git\n    if (EXISTS \"${PROJECT_SOURCE_DIR}/version\")\n        file(STRINGS \"${PROJECT_SOURCE_DIR}/version\" PTEX_VER)\n    else ()\n        execute_process(\n            COMMAND git describe --match=v[0-9]*.[0-9]* --first-parent HEAD\n            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}\n            OUTPUT_VARIABLE PTEX_VER\n            OUTPUT_STRIP_TRAILING_WHITESPACE)\n    endif ()\nendif ()\n# Provide a fallback version when the Git repository is unavailable.\nif (NOT PTEX_VER)\n    set(PTEX_VER \"v2.4.X\")\nendif()\n\n# Transform PTEX_VER into PTEX_MAJOR_VERSION and PTEX_MINOR_VERSION\nstring(REPLACE \"v\" \"\" PTEX_VER_STRIPPED ${PTEX_VER})  # strip leading \"v\"\nstring(REPLACE \".\" \";\" PTEX_VER_LIST ${PTEX_VER_STRIPPED})\nlist(LENGTH PTEX_VER_LIST PTEX_VER_LENGTH)\nif (${PTEX_VER_LENGTH} LESS 2)\n    message(FATAL_ERROR \"Could not determine the Ptex library version\")\nendif ()\n\n# The version variables are used to generate PtexVersion.h\nlist(GET PTEX_VER_LIST 0 PTEX_MAJOR_VERSION)\nlist(GET PTEX_VER_LIST 1 PTEX_MINOR_VERSION)\n\nif (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n    # Detect the build type from the $FLAVOR environment variable\n    # Default to optimized Release builds when unspecified.\n    if (\"$ENV{FLAVOR}\" MATCHES \"debug\")\n        set(CMAKE_BUILD_TYPE \"Debug\" CACHE STRING \"type of build\" FORCE)\n    elseif (\"$ENV{FLAVOR}\" MATCHES \"profile\")\n        set(CMAKE_BUILD_TYPE \"RelWithDebInfo\" CACHE STRING \"type of build\" FORCE)\n    else ()\n        set(CMAKE_BUILD_TYPE \"Release\" CACHE STRING \"type of build\" FORCE)\n    endif ()\nendif ()\n\nif (NOT WIN32)\n    add_compile_options(-Wall -Wextra -pedantic -Wvolatile)\nendif ()\n\n# Disable dead store and dead code elimination when using GCC 15 or newer. This may be a\n# compiler bug. \"rtest\" segfaults when these optimizations are enabled.\nif (CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL \"15\")\n    add_compile_options(-fno-tree-dce -fno-tree-dse)\nendif()\n\nif (MSVC)\n    add_definitions(\n        # forcing value to bool 'true' or 'false' (performance warning)\n        /wd4800\n        # conversion from 'double' to 'float', possible loss of data\n        /wd4244\n        /D_CRT_SECURE_NO_WARNINGS\n    )\nendif()\n\n# Set the default Ptex library to use for tools and tests.\nif (PTEX_BUILD_STATIC_LIBS)\n    set(PTEX_LIBRARY Ptex_static)\nelse()\n    set(PTEX_LIBRARY Ptex_dynamic)\nendif()\n\nif (${PRMAN_15_COMPATIBLE_PTEX})\n    add_definitions(-DPTEX_NO_LARGE_METADATA_BLOCKS)\nendif ()\n\ninclude_directories(src/ptex)\n\nadd_subdirectory(src/ptex)\nadd_subdirectory(src/utils)\nadd_subdirectory(src/tests)\nif (PTEX_BUILD_DOCS)\n    add_subdirectory(src/doc)\nendif ()\nadd_subdirectory(src/build)\n",
+      "byteSize": 4316
+    }
+  }
+}

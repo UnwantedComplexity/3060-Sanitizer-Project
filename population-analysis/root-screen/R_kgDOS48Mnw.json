@@ -1,0 +1,91 @@
+{
+  "repository": {
+    "id": "R_kgDOS48Mnw",
+    "nameWithOwner": "joelewis012/CSIght",
+    "url": "https://github.com/joelewis012/CSIght",
+    "stargazerCount": 181,
+    "pushedAt": "2026-07-12T07:43:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "aaf7af7b094fe1a9bcc3a6bcaf3fcafab2a292d6",
+        "tree": {
+          "oid": "4990c04ada662e4467cee5e54c8901ded1446b50"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6c26bfdfff015186a55d8ab6f151cd05cd19a709"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "a8e91c165739fc2bc808f2088118093e180880e0"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "ea49a3ff91f1ae424fe85d21fc59d436e175e4af"
+        },
+        {
+          "name": "FLASH_INSTRUCTIONS.md",
+          "type": "blob",
+          "oid": "91c70439caae6f3e8eb66fe98c8fe21bb928464d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "ca84ba706960cc66f45d65df07837b264c60701a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "371027c6c70ae092512536f34ffef2bd6deeb908"
+        },
+        {
+          "name": "csight_logo.svg",
+          "type": "blob",
+          "oid": "073981af51154c42834c424c8082631ffec4de3e"
+        },
+        {
+          "name": "esp32",
+          "type": "tree",
+          "oid": "1775dd153a4af654553bcc1c7ff597c345231054"
+        },
+        {
+          "name": "flipper",
+          "type": "tree",
+          "oid": "75763621142e1a2113e10dea221a15e5bda4908c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compile.yml",
+          "type": "blob",
+          "oid": "8bbb3a277adf8df4ca7b5c1cce17dfd0182d5d5d",
+          "object": {
+            "text": "name: CSIght Build\n\non:\n  push:\n    branches: [main]\n    tags: ['v*']\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n\n  # \u2500\u2500\u2500 ESP32 Firmware builds \u2014 one job per chip target \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  build-esp32-firmware:\n    name: ESP32 Firmware (${{ matrix.target }})\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - target: esp32\n            idf_version: v5.2.1\n            name: ESP32-WROOM-32 / NodeMCU / 3-in-1 boards\n          - target: esp32s2\n            idf_version: v5.2.1\n            name: FZ WiFi Dev Board / Adafruit Feather S2 / LOLIN S2 Mini\n          - target: esp32s3\n            idf_version: v5.2.1\n            name: ESP32-S3 DevKit / XIAO-S3 / TinyS3\n          - target: esp32c3\n            idf_version: v5.2.1\n            name: ESP32-C3 Mini / XIAO-C3\n          - target: esp32c6\n            idf_version: v5.2.1\n            name: ESP32-C6 DevKit / XIAO-C6\n          - target: esp32c5\n            idf_version: v5.5.2\n            name: ESP32-C5 DevKit (best CSI; requires IDF v5.5.2+)\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build firmware for ${{ matrix.target }}\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: ${{ matrix.idf_version }}\n          target: ${{ matrix.target }}\n          path: esp32\n          command: idf.py build\n\n      - name: Collect firmware files\n        run: |\n          mkdir -p fw-out\n          cp esp32/build/bootloader/bootloader.bin           fw-out/ || true\n          cp esp32/build/partition_table/partition-table.bin fw-out/ || true\n          cp esp32/build/csight_esp32.bin                    fw-out/ || true\n          cp esp32/build/flash_args                          fw-out/ || true\n          echo \"=== Built for ${{ matrix.target }} ===\" && ls -la fw-out/\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: csight-firmware-${{ matrix.target }}\n          path: fw-out/\n          if-no-files-found: error\n\n  # \u2500\u2500\u2500 Flipper FAP \u2014 Official \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  build-fap-official:\n    name: Flipper FAP (Official)\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install uFBT\n        run: pip3 install ufbt\n\n      - name: Update SDK and build\n        working-directory: flipper\n        run: |\n          ufbt update --channel release\n          ufbt\n          find dist/ -type f 2>/dev/null || echo \"No dist folder\"\n          find . -name \"*.fap\" 2>/dev/null || echo \"No FAP found\"\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: csight-official\n          path: flipper/dist/**/*.fap\n          if-no-files-found: error\n\n  # \u2500\u2500\u2500 Flipper FAP \u2014 Momentum \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  build-fap-momentum:\n    name: Flipper FAP (Momentum)\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install uFBT\n        run: pip3 install ufbt\n\n      - name: Update SDK and build\n        working-directory: flipper\n        run: |\n          ufbt update --index-url https://up.momentum-fw.dev/firmware/directory.json --channel release\n          ufbt\n          find dist/ -type f 2>/dev/null || echo \"No dist folder\"\n          find . -name \"*.fap\" 2>/dev/null || echo \"No FAP found\"\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: csight-momentum\n          path: flipper/dist/**/*.fap\n          if-no-files-found: error\n\n  # \u2500\u2500\u2500 Flipper FAP \u2014 Unleashed \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  build-fap-unleashed:\n    name: Flipper FAP (Unleashed)\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install uFBT\n        run: pip3 install ufbt\n\n      - name: Update SDK and build\n        working-directory: flipper\n        run: |\n          ufbt update --index-url https://up.unleashedflip.com/directory.json --channel release\n          ufbt\n          find dist/ -type f 2>/dev/null || echo \"No dist folder\"\n          find . -name \"*.fap\" 2>/dev/null || echo \"No FAP found\"\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: csight-unleashed\n          path: flipper/dist/**/*.fap\n          if-no-files-found: error\n\n  # \u2500\u2500\u2500 Package release ZIP \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  package:\n    name: Package Release\n    needs: [build-esp32-firmware, build-fap-official, build-fap-momentum, build-fap-unleashed]\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Download all artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: artifacts/\n\n      - name: Show artifact contents\n        run: find artifacts/ -type f | sort\n\n      - name: Build release ZIP\n        run: |\n          # Flipper FAPs\n          mkdir -p release/CSIght/flipper/official\n          mkdir -p release/CSIght/flipper/momentum\n          mkdir -p release/CSIght/flipper/unleashed\n\n          find artifacts/csight-official  -name \"*.fap\" -exec cp {} release/CSIght/flipper/official/  \\; || true\n          find artifacts/csight-momentum  -name \"*.fap\" -exec cp {} release/CSIght/flipper/momentum/  \\; || true\n          find artifacts/csight-unleashed -name \"*.fap\" -exec cp {} release/CSIght/flipper/unleashed/ \\; || true\n\n          # ESP32 firmware \u2014 one folder per chip target\n          for TARGET in esp32 esp32s2 esp32s3 esp32c3 esp32c6 esp32c5; do\n            mkdir -p \"release/CSIght/esp32/$TARGET\"\n            if [ -d \"artifacts/csight-firmware-$TARGET\" ]; then\n              cp artifacts/csight-firmware-$TARGET/* \"release/CSIght/esp32/$TARGET/\" || true\n            fi\n          done\n\n          # Docs\n          cp README.md FLASH_INSTRUCTIONS.md LICENSE release/CSIght/\n\n          VERSION=\"${GITHUB_REF_NAME:-dev}\"\n          ZIP=\"CSIght-${VERSION}.zip\"\n          cd release && zip -r \"../$ZIP\" CSIght/\n          cd ..\n          ls -lh \"$ZIP\"\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: CSIght-release\n          path: CSIght-*.zip\n          if-no-files-found: error\n\n      - name: Create GitHub Release\n        if: startsWith(github.ref, 'refs/tags/v')\n        uses: softprops/action-gh-release@v2\n        with:\n          files: CSIght-*.zip\n          generate_release_notes: false\n",
+            "byteSize": 6846
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

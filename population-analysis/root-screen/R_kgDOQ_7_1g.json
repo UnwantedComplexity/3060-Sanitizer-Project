@@ -1,0 +1,149 @@
+{
+  "repository": {
+    "id": "R_kgDOQ_7_1g",
+    "nameWithOwner": "luketanti/CyberFoil",
+    "url": "https://github.com/luketanti/CyberFoil",
+    "stargazerCount": 387,
+    "pushedAt": "2026-10-31T20:51:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "50445b7bedc21b79d4744e3bec95ae75d24a405d",
+        "tree": {
+          "oid": "5f17747f113db0b2c0cbb0294d1c80885ce4ab13"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d36e5be0cb816cf26e223990e814f406ca28aaec"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "dd8d6b635f3d977ab3b6d2ffe6b3223f01d31eba"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "576354477aaef2884077ba41e9d6fbbf0c236ee4"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "e05e2a8d322b38fe0a89dccfab281ba6b0d9d917"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a8380468ed92ad56afbe32c1d919eee9623fb0b4"
+        },
+        {
+          "name": "Tinfoil.LICENSE",
+          "type": "blob",
+          "oid": "ac79b3290da5709526842d71897e10f4c5b7aa1d"
+        },
+        {
+          "name": "awoo.LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "787bd71ef2f213992171bae9e2b32a69d45c882a"
+        },
+        {
+          "name": "external",
+          "type": "tree",
+          "oid": "8602b9038de739c36113928e2ac8e6a263c17b1a"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "4a830f221f6a764cad5357b8f2bbd5e5a6fd552a"
+        },
+        {
+          "name": "lib.LICENSE",
+          "type": "blob",
+          "oid": "1ff7180c7d6b258bf5510199971d9ad82e9ebbbf"
+        },
+        {
+          "name": "libusbhsfs.LICENSE",
+          "type": "blob",
+          "oid": "e6339cab607eddef714bc7d35a415b4c068dc34f"
+        },
+        {
+          "name": "romfs",
+          "type": "tree",
+          "oid": "4f6a0f93644e9ad28798b52e69012089d0f73b44"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "3f59b47668caee323730bf54b3f0c59aec3a56b5"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "c2b482d74764962c6d8586568678fb77f29973dd"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "52656dda0676dbb832a531451e83b40191fb30a6"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cyberfoil-build-dev.yml",
+          "type": "blob",
+          "oid": "dd25040ede208e33520a7ea154bd0b65dc83c12b",
+          "object": {
+            "text": "name: Build CyberFoil (development)\n\non:\n  push:\n    branches:\n      - development\n  pull_request:\n    branches:\n      - development\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container:\n      image: devkitpro/devkita64:latest\n\n    steps:\n      - name: Checkout (with submodules)\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n          fetch-depth: 0\n\n      - name: Download prebuilt lib.a from CyberFoil_Blob release\n        shell: bash\n        env:\n          BLOB_REPO_TOKEN: ${{ secrets.BLOB_REPO_TOKEN }}\n        run: |\n          set -euo pipefail\n          if [ -z \"${BLOB_REPO_TOKEN:-}\" ]; then\n            echo \"WARNING: Missing secret BLOB_REPO_TOKEN; continuing without prebuilt/lib.a\"\n            exit 0\n          fi\n\n          owner=\"${GITHUB_REPOSITORY_OWNER}\"\n          blob_repo=\"CyberFoil_Blob\"\n          asset_name=\"lib.a\"\n          api_release=\"https://api.github.com/repos/${owner}/${blob_repo}/releases/latest\"\n\n          release_json=\"$(curl -fsSL \\\n            -H \"Authorization: Bearer ${BLOB_REPO_TOKEN}\" \\\n            -H \"Accept: application/vnd.github+json\" \\\n            \"${api_release}\")\"\n\n          asset_id=\"$(python3 -c 'import json,sys; d=json.load(sys.stdin); n=\"lib.a\"; print(next((str(a[\"id\"]) for a in d.get(\"assets\",[]) if a.get(\"name\")==n), \"\"))' <<< \"${release_json}\")\"\n          if [ -z \"${asset_id}\" ]; then\n            echo \"WARNING: Asset ${asset_name} not found in latest ${blob_repo} release; continuing without prebuilt/lib.a\"\n            exit 0\n          fi\n\n          mkdir -p prebuilt\n          curl -fsSL -L \\\n            -H \"Authorization: Bearer ${BLOB_REPO_TOKEN}\" \\\n            -H \"Accept: application/octet-stream\" \\\n            \"https://api.github.com/repos/${owner}/${blob_repo}/releases/assets/${asset_id}\" \\\n            -o prebuilt/lib.a\n\n          if [ ! -s prebuilt/lib.a ]; then\n            echo \"WARNING: Downloaded prebuilt/lib.a is missing or empty; continuing without prebuilt/lib.a\"\n            rm -f prebuilt/lib.a\n          fi\n\n      - name: Build\n        shell: bash\n        run: |\n          set -euo pipefail\n          start_ts=$(date +%s)\n          dkp-pacman -S --noconfirm --needed switch-ntfs-3g switch-lwext4\n          make -j\"$(nproc)\"\n\n          end_ts=$(date +%s)\n          duration=$((end_ts - start_ts))\n\n          if [ -f \"./cyberfoil.nro\" ]; then\n            nro_status=\"present\"\n            nro_size=$(stat -c%s \"./cyberfoil.nro\" 2>/dev/null || stat -f%z \"./cyberfoil.nro\")\n          else\n            nro_status=\"missing\"\n            nro_size=\"0\"\n          fi\n\n          {\n            echo \"## Build Summary\"\n            echo \"- Commit: ${GITHUB_SHA}\"\n            echo \"- Runner: $(uname -a)\"\n            echo \"- Duration: ${duration}s\"\n            echo \"- Output: cyberfoil.nro (${nro_status}, ${nro_size} bytes)\"\n          } >> \"${GITHUB_STEP_SUMMARY}\"\n\n      - name: Upload cyberfoil.nro artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: cyberfoil-dev-nro\n          path: ./cyberfoil.nro\n          if-no-files-found: error\n",
+            "byteSize": 3108
+          }
+        },
+        {
+          "name": "cyberfoil-build-master.yml",
+          "type": "blob",
+          "oid": "9ca10c13672abc816051492228b8c69bb027d2c6",
+          "object": {
+            "text": "name: Build CyberFoil (master)\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n    branches:\n      - master\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container:\n      image: devkitpro/devkita64:latest\n\n    steps:\n      - name: Checkout (with submodules)\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n          fetch-depth: 0\n\n      - name: Download prebuilt lib.a from CyberFoil_Blob release\n        shell: bash\n        env:\n          BLOB_REPO_TOKEN: ${{ secrets.BLOB_REPO_TOKEN }}\n        run: |\n          set -euo pipefail\n          if [ -z \"${BLOB_REPO_TOKEN:-}\" ]; then\n            echo \"WARNING: Missing secret BLOB_REPO_TOKEN; continuing without prebuilt/lib.a\"\n            exit 0\n          fi\n\n          owner=\"${GITHUB_REPOSITORY_OWNER}\"\n          blob_repo=\"CyberFoil_Blob\"\n          asset_name=\"lib.a\"\n          api_release=\"https://api.github.com/repos/${owner}/${blob_repo}/releases/latest\"\n\n          release_json=\"$(curl -fsSL \\\n            -H \"Authorization: Bearer ${BLOB_REPO_TOKEN}\" \\\n            -H \"Accept: application/vnd.github+json\" \\\n            \"${api_release}\")\"\n\n          asset_id=\"$(python3 -c 'import json,sys; d=json.load(sys.stdin); n=\"lib.a\"; print(next((str(a[\"id\"]) for a in d.get(\"assets\",[]) if a.get(\"name\")==n), \"\"))' <<< \"${release_json}\")\"\n          if [ -z \"${asset_id}\" ]; then\n            echo \"WARNING: Asset ${asset_name} not found in latest ${blob_repo} release; continuing without prebuilt/lib.a\"\n            exit 0\n          fi\n\n          mkdir -p prebuilt\n          curl -fsSL -L \\\n            -H \"Authorization: Bearer ${BLOB_REPO_TOKEN}\" \\\n            -H \"Accept: application/octet-stream\" \\\n            \"https://api.github.com/repos/${owner}/${blob_repo}/releases/assets/${asset_id}\" \\\n            -o prebuilt/lib.a\n\n          if [ ! -s prebuilt/lib.a ]; then\n            echo \"WARNING: Downloaded prebuilt/lib.a is missing or empty; continuing without prebuilt/lib.a\"\n            rm -f prebuilt/lib.a\n          fi\n\n      - name: Build\n        shell: bash\n        run: |\n          set -euo pipefail\n          start_ts=$(date +%s)\n          dkp-pacman -S --noconfirm --needed switch-ntfs-3g switch-lwext4\n          make -j\"$(nproc)\" RELEASE=1\n\n          end_ts=$(date +%s)\n          duration=$((end_ts - start_ts))\n\n          if [ -f \"./cyberfoil.nro\" ]; then\n            nro_status=\"present\"\n            nro_size=$(stat -c%s \"./cyberfoil.nro\" 2>/dev/null || stat -f%z \"./cyberfoil.nro\")\n          else\n            nro_status=\"missing\"\n            nro_size=\"0\"\n          fi\n\n          {\n            echo \"## Build Summary\"\n            echo \"- Commit: ${GITHUB_SHA}\"\n            echo \"- Runner: $(uname -a)\"\n            echo \"- Duration: ${duration}s\"\n            echo \"- Output: cyberfoil.nro (${nro_status}, ${nro_size} bytes)\"\n          } >> \"${GITHUB_STEP_SUMMARY}\"\n\n      - name: Upload cyberfoil.nro artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: cyberfoil-master-nro\n          path: ./cyberfoil.nro\n          if-no-files-found: error\n",
+            "byteSize": 3106
+          }
+        },
+        {
+          "name": "cyberfoil-build-release.yml",
+          "type": "blob",
+          "oid": "3a38038c03abf68430fe1f3978d6a5f8627f1bb5",
+          "object": {
+            "text": "name: Build CyberFoil (release)\n\non:\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container:\n      image: devkitpro/devkita64:latest\n\n    steps:\n      - name: Checkout (with submodules)\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n          fetch-depth: 0\n\n      - name: Download prebuilt lib.a from CyberFoil_Blob release\n        shell: bash\n        env:\n          BLOB_REPO_TOKEN: ${{ secrets.BLOB_REPO_TOKEN }}\n        run: |\n          set -euo pipefail\n          if [ -z \"${BLOB_REPO_TOKEN:-}\" ]; then\n            echo \"WARNING: Missing secret BLOB_REPO_TOKEN; continuing without prebuilt/lib.a\"\n            exit 0\n          fi\n\n          owner=\"${GITHUB_REPOSITORY_OWNER}\"\n          blob_repo=\"CyberFoil_Blob\"\n          asset_name=\"lib.a\"\n          api_release=\"https://api.github.com/repos/${owner}/${blob_repo}/releases/latest\"\n\n          release_json=\"$(curl -fsSL \\\n            -H \"Authorization: Bearer ${BLOB_REPO_TOKEN}\" \\\n            -H \"Accept: application/vnd.github+json\" \\\n            \"${api_release}\")\"\n\n          asset_id=\"$(python3 -c 'import json,sys; d=json.load(sys.stdin); n=\"lib.a\"; print(next((str(a[\"id\"]) for a in d.get(\"assets\",[]) if a.get(\"name\")==n), \"\"))' <<< \"${release_json}\")\"\n          if [ -z \"${asset_id}\" ]; then\n            echo \"WARNING: Asset ${asset_name} not found in latest ${blob_repo} release; continuing without prebuilt/lib.a\"\n            exit 0\n          fi\n\n          mkdir -p prebuilt\n          curl -fsSL -L \\\n            -H \"Authorization: Bearer ${BLOB_REPO_TOKEN}\" \\\n            -H \"Accept: application/octet-stream\" \\\n            \"https://api.github.com/repos/${owner}/${blob_repo}/releases/assets/${asset_id}\" \\\n            -o prebuilt/lib.a\n\n          if [ ! -s prebuilt/lib.a ]; then\n            echo \"WARNING: Downloaded prebuilt/lib.a is missing or empty; continuing without prebuilt/lib.a\"\n            rm -f prebuilt/lib.a\n          fi\n\n      - name: Build + verify expected NRO name/location\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          dkp-pacman -S --noconfirm --needed switch-ntfs-3g switch-lwext4\n          make -j\"$(nproc)\" RELEASE=1\n\n          # Your Makefile outputs ./cyberfoil.nro (TARGET := cyberfoil)\n          if [ ! -f \"./cyberfoil.nro\" ]; then\n            echo \"ERROR: Expected ./cyberfoil.nro not found\"\n            echo \"Debug: any .nro files present?\"\n            find . -type f -name '*.nro' -print -exec ls -l {} \\; || true\n            exit 1\n          fi\n\n          # Ensure there aren't multiple .nro files\n          COUNT=\"$(find . -type f -name '*.nro' | wc -l | tr -d ' ')\"\n          if [ \"$COUNT\" -ne 1 ]; then\n            echo \"ERROR: Expected exactly 1 .nro file, found $COUNT\"\n            find . -type f -name '*.nro' -print -exec ls -l {} \\;\n            exit 1\n          fi\n\n      - name: Package cyberfoil.zip (switch/cyberfoil/cyberfoil.nro)\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          rm -rf dist cyberfoil.zip\n          mkdir -p dist/switch/cyberfoil\n          cp -v ./cyberfoil.nro dist/switch/cyberfoil/cyberfoil.nro\n\n          # Create the zip using Python (no dependency on 'zip' being installed)\n          python3 - <<'PY'\n          import os, zipfile\n          zip_name = \"cyberfoil.zip\"\n          base_dir = \"dist\"\n          with zipfile.ZipFile(zip_name, \"w\", compression=zipfile.ZIP_DEFLATED) as z:\n              for root, _, files in os.walk(os.path.join(base_dir, \"switch\")):\n                  for f in files:\n                      full_path = os.path.join(root, f)\n                      arcname = full_path[len(base_dir)+1:]  # strip \"dist/\"\n                      z.write(full_path, arcname)\n          print(\"Created\", zip_name)\n          PY\n\n          echo \"---- package ----\"\n          ls -lah cyberfoil.zip\n          python3 - <<'PY'\n          import zipfile\n          with zipfile.ZipFile(\"cyberfoil.zip\") as z:\n              print(\"\\n\".join(z.namelist()))\n          PY\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: CyberFoil\n          path: cyberfoil.zip\n          if-no-files-found: error\n\n      - name: Publish GitHub Release (auto notes)\n        uses: softprops/action-gh-release@v2\n        with:\n          files: cyberfoil.zip\n          generate_release_notes: true\n",
+            "byteSize": 4390
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

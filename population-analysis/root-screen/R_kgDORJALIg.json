@@ -1,0 +1,97 @@
+{
+  "repository": {
+    "id": "R_kgDORJALIg",
+    "nameWithOwner": "lidongyooo/GumTrace",
+    "url": "https://github.com/lidongyooo/GumTrace",
+    "stargazerCount": 479,
+    "pushedAt": "2026-05-11T09:06:49Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d1ca75dee5310e3dd53e90c115a82b829ff13c0a",
+        "tree": {
+          "oid": "835d35d8106cec9a23401a317a0fbfa939758bd9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4eabb3de113e1b980ff5a96ead01039db9cd9fea"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f78e9a7049c6c1a2be845ec80b05cfb2745e56f6"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "36dd88b18f94b28dd5ac9a7b8616a6bce7049b23"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7a29566da307250d3fc306e486a59562df46d7c5"
+        },
+        {
+          "name": "build_android.sh",
+          "type": "blob",
+          "oid": "5d41e677f2d4845147f961b04b59895eee3136a2"
+        },
+        {
+          "name": "build_ios.sh",
+          "type": "blob",
+          "oid": "68d44f81e84e4a59c6be9441847318570da202ba"
+        },
+        {
+          "name": "example.js",
+          "type": "blob",
+          "oid": "fd45272a9a736860f6aeddd34cb58616c12a8281"
+        },
+        {
+          "name": "example_ios.js",
+          "type": "blob",
+          "oid": "528219ffa6e440b358c0b154580c7eb45ef1f837"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "0571eb45b30ad50062eaf8b1d672cf8828cfa669"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2cc0c62caa9f41a713d5862514d8b38a6298622a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "8a3e4488ecb0f801b4b29cf0043e8dd557fff7b7",
+          "object": {
+            "text": "name: ci\n\non:\n  push:\n    branches:\n      - main\n    tags-ignore:\n      - '**'\n    paths-ignore:\n      - 'LICENSE'\n      - '**.md'\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: gumtrace-latest-release\n  cancel-in-progress: false\n\njobs:\n  build-android:\n    name: Build Android\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Setup NDK\n        id: setup-ndk\n        uses: nttld/setup-ndk@v1\n        with:\n          ndk-version: r29\n\n      - name: Build Android library\n        env:\n          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}\n        run: |\n          set -euo pipefail\n          rm -rf build_android\n          ./build_android.sh\n\n      - name: Package Android library\n        run: |\n          set -euo pipefail\n          mkdir -p dist\n          install -m 0644 build_android/libGumTrace.so dist/GumTrace-android-arm64-v8a.so\n\n      - name: Upload Android artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: gumtrace-android-arm64-v8a\n          path: dist/GumTrace-android-arm64-v8a.so\n          if-no-files-found: error\n\n  build-ios:\n    name: Build iOS\n    runs-on: macOS-15\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Configure iOS build\n        run: |\n          set -euo pipefail\n          rm -rf build_ios\n          cmake -S . -B build_ios -G Xcode \\\n            -DCMAKE_SYSTEM_NAME=iOS \\\n            -DCMAKE_OSX_SYSROOT=iphoneos \\\n            -DCMAKE_OSX_ARCHITECTURES=arm64 \\\n            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0\n\n      - name: Build iOS library\n        run: |\n          set -euo pipefail\n          cmake --build build_ios --config Release\n\n      - name: Package iOS library\n        run: |\n          set -euo pipefail\n          IOS_LIB=\"$(find build_ios -name 'libGumTrace.dylib' -print -quit)\"\n          test -n \"$IOS_LIB\"\n          mkdir -p dist\n          install -m 0644 \"$IOS_LIB\" dist/GumTrace-ios-arm64.dylib\n\n      - name: Upload iOS artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: gumtrace-ios-arm64\n          path: dist/GumTrace-ios-arm64.dylib\n          if-no-files-found: error\n\n  publish-release:\n    name: Publish Latest Release\n    runs-on: ubuntu-24.04\n    needs:\n      - build-android\n      - build-ios\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n\n      - name: Download Android artifact\n        uses: actions/download-artifact@v8\n        with:\n          name: gumtrace-android-arm64-v8a\n          path: dist\n\n      - name: Download iOS artifact\n        uses: actions/download-artifact@v8\n        with:\n          name: gumtrace-ios-arm64\n          path: dist\n\n      - name: Publish assets to latest release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          set -euo pipefail\n\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n          git tag -f latest \"${GITHUB_SHA}\"\n          git push origin refs/tags/latest --force\n\n          cat > release-notes.md <<'EOF'\n          Automated binary build for GumTrace.\n\n          Assets:\n          - GumTrace-android-arm64-v8a.so\n          - GumTrace-ios-arm64.dylib\n          EOF\n\n          if gh release view latest >/dev/null 2>&1; then\n            gh release edit latest \\\n              --title \"Latest Build\" \\\n              --notes-file release-notes.md \\\n              --latest\n          else\n            gh release create latest \\\n              --verify-tag \\\n              --title \"Latest Build\" \\\n              --notes-file release-notes.md \\\n              --latest\n          fi\n\n          gh release upload latest \\\n            dist/GumTrace-android-arm64-v8a.so \\\n            dist/GumTrace-ios-arm64.dylib \\\n            --clobber\n",
+            "byteSize": 3910
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(GumTrace CXX)\n\nset(CMAKE_CXX_STANDARD 11)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\n\ninclude_directories(${CMAKE_SOURCE_DIR}/libs)\ninclude_directories(${CMAKE_SOURCE_DIR})\n\nset(GUMTRACE_SOURCES\n        src/main.cpp\n        src/GumTrace.cpp\n        src/Utils.cpp\n        src/CallbackContext.cpp\n        src/FuncPrinter.cpp\n)\n\nadd_library(GumTrace SHARED\n        ${GUMTRACE_SOURCES}\n)\n\nif(ANDROID)\n    message(STATUS \"Configuring for Android\")\n\n    set(ANDROID_SYSROOT_INCLUDE \"${CMAKE_SYSROOT}/usr/include\")\n\n    target_include_directories(GumTrace SYSTEM PUBLIC .\n            ${ANDROID_SYSROOT_INCLUDE})\n\n    target_link_libraries(GumTrace PRIVATE ${CMAKE_SOURCE_DIR}/libs/FridaGum-Android-17.8.3-fix.a)\n    target_link_libraries(GumTrace PRIVATE log dl m z)\n\nelse()\n    message(STATUS \"Configuring for iOS\")\n\n    enable_language(OBJCXX)\n\n    execute_process(\n            COMMAND xcode-select -p\n            OUTPUT_VARIABLE DEVELOPER_DIR\n            OUTPUT_STRIP_TRAILING_WHITESPACE\n    )\n    if(NOT DEVELOPER_DIR)\n        message(FATAL_ERROR \"Unable to locate Xcode developer directory\")\n    endif()\n\n    set(CMAKE_XCODE_DEVELOPER_DIR ${DEVELOPER_DIR})\n\n    execute_process(\n            COMMAND /usr/bin/env DEVELOPER_DIR=${DEVELOPER_DIR} xcrun --sdk iphoneos --show-sdk-path\n            OUTPUT_VARIABLE IOS_SDK_PATH\n            OUTPUT_STRIP_TRAILING_WHITESPACE\n    )\n\n    set(CMAKE_OSX_SYSROOT ${IOS_SDK_PATH})\n    message(STATUS \"iOS SDK Path: ${IOS_SDK_PATH}\")\n\n    set_source_files_properties(${GUMTRACE_SOURCES} PROPERTIES LANGUAGE OBJCXX)\n\n    target_include_directories(GumTrace SYSTEM PUBLIC .)\n\n    set_target_properties(GumTrace PROPERTIES\n            LINKER_LANGUAGE OBJCXX\n            OBJCXX_STANDARD 11\n            OBJCXX_STANDARD_REQUIRED YES\n            BUNDLE FALSE\n            FRAMEWORK FALSE\n            XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED \"NO\"\n            XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED \"NO\"\n            XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER \"\"\n            MACOSX_BUNDLE FALSE\n    )\n\n    target_compile_options(GumTrace PRIVATE\n            -isysroot ${IOS_SDK_PATH}\n            -arch arm64\n            -miphoneos-version-min=12.0\n            -fvisibility=hidden\n            -Wno-unused-command-line-argument\n    )\n\n    target_link_options(GumTrace PRIVATE\n            -isysroot ${IOS_SDK_PATH}\n            -arch arm64\n            -miphoneos-version-min=12.0\n    )\n\n    target_link_libraries(GumTrace\n            ${CMAKE_SOURCE_DIR}/libs/FridaGum-IOS-17.8.3-fix.a\n            \"-framework Foundation\"\n            \"-framework CoreFoundation\"\n    )\nendif()\n",
+      "byteSize": 2624
+    }
+  }
+}

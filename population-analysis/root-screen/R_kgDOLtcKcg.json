@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "R_kgDOLtcKcg",
+    "nameWithOwner": "DosX-dev/obfus.h",
+    "url": "https://github.com/DosX-dev/obfus.h",
+    "stargazerCount": 1888,
+    "pushedAt": "2026-11-11T17:34:08Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b66c3fb4e2179e074489c068d31dcd3e6e58a292",
+        "tree": {
+          "oid": "3ddb7bf390233f85521dba6399ab7c373f3f0f9a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "8dba2e27fa996167149616c56774a40c7a63eae3"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "754d1e01490f4f35c823cf57b6d9334c7aa928dd"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "32f4137e4e6af46003413239293109a390ee24b4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b9fdd2beb84d5edf644dffb64182a4de34dd6225"
+        },
+        {
+          "name": ".prettierrc.json",
+          "type": "blob",
+          "oid": "37d024f71ded982e1140df3752f3563305b52092"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "2ebeb0fc6e7301934fd61faa80ee050ba9ad6c2f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "98fd6eb114f460b9cc9c6ddbc41d26330210c289"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c1ad84dadaed404fe112cc17fc575cd05e7ade90"
+        },
+        {
+          "name": "experiments",
+          "type": "tree",
+          "oid": "e7bb7e6832f7d2558e26387270225c9571fbccbd"
+        },
+        {
+          "name": "gamification",
+          "type": "tree",
+          "oid": "227bba94ed11bfa7e3150911d1bd34ab63d0fe36"
+        },
+        {
+          "name": "include-updater",
+          "type": "tree",
+          "oid": "06807df856b870ccb95d2452d380a3662f55b8ed"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "a33239d87bc90fc9c21273a29b37f3c99d1463f9"
+        },
+        {
+          "name": "pics",
+          "type": "tree",
+          "oid": "d5e698a5f70158e4fac50176b9703ebb3293112e"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "12624afe84fc633093293582ad1f5ad79f3e2770"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "daily-crackme.yml",
+          "type": "blob",
+          "oid": "51ff3524a83cd3c1f312bfc86df7ce482f64dcf1",
+          "object": {
+            "text": "name: Daily Crackmes\non:\n    workflow_dispatch:\n        inputs:\n            mode:\n                description: 'Preview verifies the runner without updating releases or Git'\n                type: choice\n                required: true\n                default: preview\n                options:\n                    - preview\n                    - publish\n            advance_from_round:\n                description: 'Publish one extra round today, only if this is still the current round number; leave empty normally'\n                type: string\n                required: false\n                default: ''\n    schedule:\n        # Main run at 13:00 Moscow; off-hour retries until 23:52.\n        - cron: '0 10 * * *'\n        - cron: '7,22,37,52 10-20 * * *'\npermissions:\n    contents: read\nconcurrency:\n    group: daily-crackme-publication\n    cancel-in-progress: false\njobs:\n    preview:\n        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'preview'\n        runs-on: windows-2022\n        timeout-minutes: 20\n        env:\n            CRACKME_FAST_VERIFICATION: '1'\n        permissions:\n            contents: read\n        steps:\n            - uses: actions/checkout@v7\n            - uses: actions/setup-node@v7\n              with:\n                  node-version: '24'\n            - name: Test generator and publication recovery\n              working-directory: gamification\n              env:\n                  CRACKME_QUICK_TESTS: '1'\n              run: npm test\n            - name: Verify complete local preparation on the Windows runner\n              working-directory: gamification\n              env:\n                  GITHUB_TOKEN: ${{ github.token }}\n              run: node cli.js preview --out out/runner-preview\n            # Deliberately no release updates, commits, secret inputs or artifact uploads.\n    daily:\n        # Leave this repository variable UNSET until the owner approves both GUI and generator.\n        if: vars.CRACKME_PUBLICATION_APPROVED == 'v1' && (github.event_name == 'schedule' || inputs.mode == 'publish')\n        runs-on: windows-2022\n        timeout-minutes: 20\n        env:\n            CRACKME_FAST_VERIFICATION: '1'\n        permissions:\n            contents: write\n        steps:\n            - uses: actions/checkout@v7\n            - uses: actions/setup-node@v7\n              with:\n                  node-version: '24'\n            - name: Prepare, verify and publish today's round\n              working-directory: gamification\n              run: node cli.js daily --publish ${{ github.event_name == 'workflow_dispatch' && '--now' || '' }}\n              env:\n                  CRACKME_PUBLICATION_APPROVED: ${{ vars.CRACKME_PUBLICATION_APPROVED }}\n                  CRACKME_ADVANCE_FROM_ROUND: ${{ inputs.advance_from_round }}\n                  CRACKME_MASTER_KEY: ${{ secrets.CRACKME_MASTER_KEY }}\n                  GITHUB_TOKEN: ${{ github.token }}\n            # Do not upload the working directory: it contains private generated source/answers.\n",
+            "byteSize": 2997
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

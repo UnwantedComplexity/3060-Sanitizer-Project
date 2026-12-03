@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3MjI1ODQ1Ng==",
+    "nameWithOwner": "superjer/tinyc.games",
+    "url": "https://github.com/superjer/tinyc.games",
+    "stargazerCount": 376,
+    "pushedAt": "2026-07-16T22:29:33Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "dea4eff44ee8e62d82dd80f3105992b1db718b96",
+        "tree": {
+          "oid": "3c356c584daf77bdfb2b523028bb7b4763cadbbe"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-tidy",
+          "type": "blob",
+          "oid": "258cbc4e9d424df16fb2846b1e0705543e1b2733"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "255d7d2281c242bcf99e136c5c1f15d2e10cdec2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6ee9646dc8576638861045c399f9c6a2266f9595"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "935e35921342fd7226e1b769778d7e8312eea0ad"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "ef71ed416f49f10599bdc3036baa78b4a0f18cc3"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "a68c144fc27d36139935c4e5c673d1ffd869a1a8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f46d45c046ca45d81ee940efac659566586b48f4"
+        },
+        {
+          "name": "blocko-game",
+          "type": "tree",
+          "oid": "b7a35d0e684b9c83e619ac105e4f14d3ed952873"
+        },
+        {
+          "name": "common",
+          "type": "tree",
+          "oid": "49356e66157b42a8c9f607c18ce07b78081f2da2"
+        },
+        {
+          "name": "flappy-game",
+          "type": "tree",
+          "oid": "834089c1d73513dca882ac1d42b80adb77ad7288"
+        },
+        {
+          "name": "maker-game",
+          "type": "tree",
+          "oid": "a8fd6e9dae6e33c241d79c4ad75635c9ea09dc93"
+        },
+        {
+          "name": "noise-demo",
+          "type": "tree",
+          "oid": "a0da7a6fc44a6b2b66fd0eafba319bcbc2711c17"
+        },
+        {
+          "name": "tet-game",
+          "type": "tree",
+          "oid": "31faf676ccb3f8b04ae07ceef5a3027d50133e62"
+        },
+        {
+          "name": "zel-game",
+          "type": "tree",
+          "oid": "0e7208cc247cf341fac62f07af67c54b2c4adec5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "148127d8c4fdaaf01a96a43b380d0cf80d499dd5",
+          "object": {
+            "text": "name: build\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  build:\n    name: ${{ matrix.os }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, windows-latest, macos-latest]\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install dependencies (Linux)\n        if: runner.os == 'Linux'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y \\\n            libvulkan-dev glslang-tools libfreetype-dev \\\n            libasound2-dev libpulse-dev libpipewire-0.3-dev \\\n            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \\\n            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \\\n            libwayland-dev libdecor-0-dev libdrm-dev libgbm-dev \\\n            libgl1-mesa-dev libegl1-mesa-dev libdbus-1-dev libudev-dev\n\n      - name: Install dependencies (macOS)\n        if: runner.os == 'macOS'\n        run: |\n          brew install vulkan-headers vulkan-loader molten-vk glslang\n          echo \"CMAKE_PREFIX_PATH=$(brew --prefix)\" >> \"$GITHUB_ENV\"\n\n      - name: Resolve Vulkan SDK version (Windows)\n        if: runner.os == 'Windows'\n        id: vulkan-version\n        shell: pwsh\n        run: |\n          $ver = (Invoke-WebRequest -UseBasicParsing https://vulkan.lunarg.com/sdk/latest/windows.txt).Content.Trim()\n          \"version=$ver\" >> $env:GITHUB_OUTPUT\n          \"VULKAN_SDK=C:\\VulkanSDK\\$ver\" >> $env:GITHUB_ENV\n\n      - name: Cache Vulkan SDK (Windows)\n        if: runner.os == 'Windows'\n        id: vulkan-cache\n        uses: actions/cache@v4\n        with:\n          path: C:\\VulkanSDK\n          key: vulkan-sdk-${{ steps.vulkan-version.outputs.version }}\n\n      - name: Install Vulkan SDK (Windows)\n        if: runner.os == 'Windows' && steps.vulkan-cache.outputs.cache-hit != 'true'\n        shell: pwsh\n        run: |\n          $ver = \"${{ steps.vulkan-version.outputs.version }}\"\n          Invoke-WebRequest -UseBasicParsing \"https://sdk.lunarg.com/sdk/download/$ver/windows/vulkansdk-windows-X64-$ver.exe\" -OutFile vulkan_sdk.exe\n          Start-Process -Wait .\\vulkan_sdk.exe -ArgumentList '--accept-licenses','--default-answer','--confirm-command','install'\n\n      - name: Configure\n        run: cmake -B build -DCMAKE_BUILD_TYPE=Release\n\n      - name: Build\n        run: cmake --build build --config Release --parallel 4\n\n      - name: Upload binaries\n        uses: actions/upload-artifact@v4\n        with:\n          name: tinyc-games-${{ matrix.os }}\n          path: |\n            build/blocko*\n            build/tet*\n            build/flappy*\n            build/maker*\n            build/zel*\n            build/noise*\n            build/*.dll\n            build/shaders/*.spv\n          if-no-files-found: error\n",
+            "byteSize": 2760
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.11)\nproject(TinyCGames C)\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\n\n# emit compile_commands.json so clangd/clang-tidy pick up the real flags\n# (-fopenmp, include dirs); without it clangd can't find <omp.h> and floods\n# the editor with a bogus parse-error cascade.\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n\n# Multi-config generators (Visual Studio, Xcode) default to per-config output\n# dirs like build/Debug; keep executables in the build root, next to shaders/\nset(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})\nforeach(CONFIG ${CMAKE_CONFIGURATION_TYPES})\n  string(TOUPPER ${CONFIG} CONFIG_UPPER)\n  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${CONFIG_UPPER} ${CMAKE_BINARY_DIR})\nendforeach()\n\ninclude(FetchContent)\n\nset(ONLY_LIBS ON)\nset(SDL_TEST_LIBRARY OFF)\n\n# SDL3_ttf's vendored freetype (used when no system freetype exists, e.g.\n# Windows) declares a cmake_minimum_required too old for CMake 4+\nset(CMAKE_POLICY_VERSION_MINIMUM 3.5)\n\nmessage(STATUS \"fetching SDL3 from github\")\nFetchContent_Declare(\n  SDL3\n  GIT_REPOSITORY https://github.com/libsdl-org/SDL.git\n  GIT_TAG release-3.2.8\n)\nFetchContent_MakeAvailable(SDL3)\n\nmessage(STATUS \"fetching SDL3_ttf from github\")\nFetchContent_Declare(\n  SDL3_ttf\n  GIT_REPOSITORY https://github.com/libsdl-org/SDL_ttf.git\n  GIT_TAG prerelease-3.1.2\n)\nFetchContent_MakeAvailable(SDL3_ttf)\n\nfind_library(MATH_LIBRARY m)\nfind_package(OpenMP) # optional: Apple Clang has none; blocko falls back to NO_OMPH\nfind_package(Vulkan REQUIRED)\n\n# glslangValidator ships with the Vulkan SDK\nfind_program(GLSLANG_VALIDATOR glslangValidator\n  HINTS $ENV{VULKAN_SDK}/bin $ENV{VULKAN_SDK}/Bin)\nif(NOT GLSLANG_VALIDATOR)\n  message(FATAL_ERROR \"glslangValidator not found - install the Vulkan SDK \"\n    \"(https://vulkan.lunarg.com) and make sure its bin directory is in PATH \"\n    \"or VULKAN_SDK is set\")\nendif()\n\n# Bake the full glslangValidator path (and shader/source dirs) into\n# build-config.h. The in-game F5 hot-reload shells out to glslangValidator, and\n# on Windows the Vulkan SDK's bin dir is not on PATH, so a bare command name\n# fails silently and the reload keeps the old shader. Emit the resolved path\n# here (after find_program) so the runtime uses it verbatim.\nconfigure_file(\n  ${CMAKE_CURRENT_SOURCE_DIR}/common/build-config.h.in\n  ${CMAKE_CURRENT_BINARY_DIR}/build-config.h\n  @ONLY\n)\n\nadd_executable(flappy flappy-game/flappy.c)\nadd_executable(tet tet-game/tet.c)\nadd_executable(blocko blocko-game/blocko.c)\nadd_executable(maker maker-game/maker.c)\nadd_executable(zel zel-game/zel.c)\nadd_executable(noise noise-demo/noise_demo.c)\n\ntarget_include_directories(flappy PRIVATE ${CMAKE_BINARY_DIR})\ntarget_include_directories(tet PRIVATE ${CMAKE_BINARY_DIR})\ntarget_include_directories(blocko PRIVATE ${CMAKE_BINARY_DIR})\ntarget_include_directories(maker PRIVATE ${CMAKE_BINARY_DIR})\ntarget_include_directories(zel PRIVATE ${CMAKE_BINARY_DIR})\ntarget_include_directories(noise PRIVATE ${CMAKE_BINARY_DIR})\n\ntarget_link_libraries(flappy PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf)\ntarget_link_libraries(tet PRIVATE SDL3::SDL3 Vulkan::Vulkan)\ntarget_link_libraries(blocko PRIVATE SDL3::SDL3 Vulkan::Vulkan)\nif(WIN32)\n  target_link_libraries(blocko PRIVATE ws2_32) # winsock for net.c\nendif()\nif(OpenMP_C_FOUND)\n  target_link_libraries(blocko PRIVATE OpenMP::OpenMP_C)\nelse()\n  message(STATUS \"OpenMP not found - building blocko without it (NO_OMPH)\")\n  target_compile_definitions(blocko PRIVATE NO_OMPH)\nendif()\ntarget_link_libraries(maker PRIVATE SDL3::SDL3)\ntarget_link_libraries(zel PRIVATE SDL3::SDL3)\ntarget_link_libraries(noise PRIVATE SDL3::SDL3 Vulkan::Vulkan)\n\nif(MATH_LIBRARY)\n  target_link_libraries(tet PUBLIC ${MATH_LIBRARY})\n  target_link_libraries(blocko PUBLIC ${MATH_LIBRARY})\n  target_link_libraries(zel PUBLIC ${MATH_LIBRARY})\n  target_link_libraries(noise PUBLIC ${MATH_LIBRARY})\nendif()\n\n# Create shader output directory\nfile(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/shaders)\n\nset(SHADER_FILES\n  blocko-game/shaders/main.vert\n  blocko-game/shaders/main.frag\n  blocko-game/shaders/mob.vert\n  blocko-game/shaders/mob_shadow.vert\n  blocko-game/shaders/shadow.vert\n  blocko-game/shaders/shadow.frag\n  blocko-game/shaders/shadow_solid.frag\n  blocko-game/shaders/cursor.vert\n  blocko-game/shaders/cursor.frag\n  common/tinyc.games/shaders/font.vert\n  common/tinyc.games/shaders/font.frag\n  tet-game/shaders/tet.vert\n  tet-game/shaders/tet.frag\n  noise-demo/shaders/noise.vert\n  noise-demo/shaders/noise.frag\n)\n\n# Use add_custom_command with OUTPUT for proper dependency tracking\nforeach(SHADER ${SHADER_FILES})\n  get_filename_component(SHADER_NAME ${SHADER} NAME)\n  set(COMPILED_SHADER ${CMAKE_BINARY_DIR}/shaders/${SHADER_NAME}.spv)\n  add_custom_command(\n    OUTPUT ${COMPILED_SHADER}\n    COMMAND ${GLSLANG_VALIDATOR} --quiet -V ${CMAKE_SOURCE_DIR}/${SHADER} -o ${COMPILED_SHADER}\n    DEPENDS ${CMAKE_SOURCE_DIR}/${SHADER}\n    COMMENT \"Compiling shader: ${SHADER}\"\n  )\n  list(APPEND COMPILED_SHADER_FILES ${COMPILED_SHADER})\nendforeach()\n\n# Target that depends on all compiled shaders\nadd_custom_target(shaders DEPENDS ${COMPILED_SHADER_FILES})\nadd_dependencies(blocko shaders)\nadd_dependencies(tet shaders)\nadd_dependencies(noise shaders)\n\nif(WIN32)\n  macro(copy_dlls target)\n    add_custom_command(\n      TARGET ${target} POST_BUILD\n      COMMAND \"${CMAKE_COMMAND}\" -E copy $<TARGET_FILE:SDL3::SDL3-shared> ${CMAKE_BINARY_DIR}\n      VERBATIM\n    )\n    add_custom_command(\n      TARGET ${target} POST_BUILD\n      COMMAND \"${CMAKE_COMMAND}\" -E copy $<TARGET_FILE:SDL3_ttf::SDL3_ttf-shared> ${CMAKE_BINARY_DIR}\n      VERBATIM\n    )\n  endmacro()\n\n  copy_dlls(flappy)\n  copy_dlls(tet)\n  copy_dlls(blocko)\n  copy_dlls(maker)\n  copy_dlls(zel)\n  copy_dlls(noise)\nendif()\n",
+      "byteSize": 5756
+    }
+  }
+}

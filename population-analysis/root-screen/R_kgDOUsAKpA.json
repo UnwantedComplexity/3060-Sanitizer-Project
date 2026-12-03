@@ -1,0 +1,145 @@
+{
+  "repository": {
+    "id": "R_kgDOUsAKpA",
+    "nameWithOwner": "sciaschi/CBFD-Recompiled",
+    "url": "https://github.com/sciaschi/CBFD-Recompiled",
+    "stargazerCount": 338,
+    "pushedAt": "2026-11-04T17:29:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "ed1b8bb7f3f036334124ec27eb28efa64e400178",
+        "tree": {
+          "oid": "62e95d577a206ab810b9548868de400b2cb6589b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "9dd5cac29b346b2e1ad6a3e566800530912a7baf"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b98c24e9bb28b9ca9e1e7b9d31ab47b683df33fe"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d83d33472a3ddd3ea4ff6978c35c0c51fb65c7b2"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "a87cc01ad91ff3ce5c4bd4651ce4ba37d315925f"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "340afeefc254432796bca1074f4d9256539141f5"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "81f450b358a1456e4a5717a43adccb929fa4bd99"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c1d0c4a4bd97c71f02e1fdadd8718842727e308b"
+        },
+        {
+          "name": "build.cmd",
+          "type": "blob",
+          "oid": "af738514072f2d43eae05c6b6c692f021bf94740"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "4f46dd1e36db0ba158abefd02d8ef8a656af00e9"
+        },
+        {
+          "name": "conker.toml",
+          "type": "blob",
+          "oid": "decf772d6566a64b9b562de43994c148ddddc472"
+        },
+        {
+          "name": "conker",
+          "type": "tree",
+          "oid": "119ef04dd9120a4d716dcac98893f8d818ea239b"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "9abe2f35867d3d42fb098f11411d00e35abbf9bf"
+        },
+        {
+          "name": "host",
+          "type": "tree",
+          "oid": "ea719f5a950368af644ec943789c1c3ce6774da0"
+        },
+        {
+          "name": "mods",
+          "type": "tree",
+          "oid": "8235995fc7a17ae2f3e2c92afa33c83a4039ed1d"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "19d34ab3b20988ae308815b5ea9f2005d5c49b61"
+        },
+        {
+          "name": "recomp",
+          "type": "tree",
+          "oid": "f67e6ea1df4246941d3bdd4574174781f3de3136"
+        },
+        {
+          "name": "requirements.txt",
+          "type": "blob",
+          "oid": "a9c784ee73a6ec9cf38e7d4018095b43ac374c70"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "e819d3f2ba37a47262a25fe453fab4ec444090a2"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "34ad603fdd2cf62b062584d325dcf72d5585b730",
+          "object": {
+            "text": "# Builds the game on Windows, Linux and macOS for every push, so a change that breaks one\n# of them is found when it's pushed rather than when a release is tagged. Nothing is\n# packaged or kept: release.yml makes the packages.\n#\n# It needs the ROM the same way release.yml does, from the ROM_REPO and ROM_REPO_TOKEN\n# secrets (see the setup there). Where they aren't set, as in a fork, the builds are\n# skipped rather than failed. It has no pull request trigger, so the ROM token is never\n# exposed to code from forks.\n#\n# Like release.yml, it uses no third-party actions: git and the GitHub CLI only.\nname: build\n\non:\n  push:\n    branches: ['**']\n    paths-ignore: ['**.md']\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: build-${{ github.ref }}\n  cancel-in-progress: true\n\nenv:\n  GIT_TERMINAL_PROMPT: '0'\n\njobs:\n  rom:\n    runs-on: ubuntu-latest\n    outputs:\n      available: ${{ steps.check.outputs.available }}\n    steps:\n      - name: Check the ROM secrets are set\n        id: check\n        env:\n          ROM_REPO: ${{ secrets.ROM_REPO }}\n          ROM_REPO_TOKEN: ${{ secrets.ROM_REPO_TOKEN }}\n        run: |\n          if [ -n \"$ROM_REPO\" ] && [ -n \"$ROM_REPO_TOKEN\" ]; then\n            echo \"available=true\" >> \"$GITHUB_OUTPUT\"\n          else\n            echo \"::notice::ROM_REPO and ROM_REPO_TOKEN aren't set, so the builds are skipped (see release.yml).\"\n          fi\n\n  windows:\n    needs: rom\n    if: needs.rom.outputs.available == 'true'\n    runs-on: windows-latest\n    timeout-minutes: 150\n    steps:\n      - name: Checkout\n        shell: bash\n        run: |\n          git clone -q --no-checkout \"https://github.com/$GITHUB_REPOSITORY\" .\n          git checkout -q \"$GITHUB_SHA\"\n\n      - name: Get the ROM\n        shell: bash\n        env:\n          ROM_REPO: ${{ secrets.ROM_REPO }}\n          ROM_REPO_TOKEN: ${{ secrets.ROM_REPO_TOKEN }}\n        run: git clone -q --depth 1 \"https://x-access-token:$ROM_REPO_TOKEN@github.com/$ROM_REPO.git\" rom-src\n\n      - name: Build\n        shell: cmd\n        run: build.cmd rom-src\\baserom.us.z64\n\n  linux:\n    needs: rom\n    if: needs.rom.outputs.available == 'true'\n    runs-on: ubuntu-24.04\n    timeout-minutes: 150\n    steps:\n      - name: Checkout\n        run: |\n          git clone -q --no-checkout \"https://github.com/$GITHUB_REPOSITORY\" .\n          git checkout -q \"$GITHUB_SHA\"\n\n      - name: Get the ROM\n        env:\n          ROM_REPO: ${{ secrets.ROM_REPO }}\n          ROM_REPO_TOKEN: ${{ secrets.ROM_REPO_TOKEN }}\n        run: git clone -q --depth 1 \"https://x-access-token:$ROM_REPO_TOKEN@github.com/$ROM_REPO.git\" rom-src\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y git python3 cmake ninja-build clang lld pkg-config libsdl2-dev libdbus-1-dev libfreetype-dev\n\n      - name: Build\n        run: ./build.sh rom-src/baserom.us.z64 < /dev/null\n\n      # As release.yml does, so a mod that stops building is found before a release.\n      - name: Build the mods\n        run: for toml in mods/*/mod.toml; do sh mods/build_mod.sh \"$(dirname \"$toml\")\"; done\n\n  macos:\n    needs: rom\n    if: needs.rom.outputs.available == 'true'\n    # The same runner as release.yml, so a build that passes here builds there too.\n    runs-on: macos-15\n    timeout-minutes: 150\n    steps:\n      - name: Checkout\n        run: |\n          git clone -q --no-checkout \"https://github.com/$GITHUB_REPOSITORY\" .\n          git checkout -q \"$GITHUB_SHA\"\n\n      - name: Get the ROM\n        env:\n          ROM_REPO: ${{ secrets.ROM_REPO }}\n          ROM_REPO_TOKEN: ${{ secrets.ROM_REPO_TOKEN }}\n        run: git clone -q --depth 1 \"https://x-access-token:$ROM_REPO_TOKEN@github.com/$ROM_REPO.git\" rom-src\n\n      - name: Install dependencies\n        run: |\n          brew install cmake ninja pkg-config sdl2 freetype dylibbundler\n          # Xcode 26 and later download the Metal compiler separately.\n          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain\n\n      - name: Build\n        run: ./build.sh rom-src/baserom.us.z64 < /dev/null\n",
+            "byteSize": 4099
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "d4fffa1c93357db61246e43f3b53d8e182a89306",
+          "object": {
+            "text": "# Builds ready-to-play Windows, Linux and macOS packages, and a zip of the included mods.\n# Players still supply their own ROM: they pick it in the launcher the first time. The\n# packages contain no ROM and no assets.\n#\n# Building needs the ROM (the game's code is recompiled from it), so the workflow reads it\n# from a private repository, the way BanjoRecomp's does. Setup, once:\n#   1. Make a private repository holding only baserom.us.z64 (the US ROM) at its root.\n#   2. Make a fine-grained personal access token with read-only \"Contents\" access to that\n#      repository alone.\n#   3. In this repository's Settings > Secrets and variables > Actions, add the secrets\n#      ROM_REPO (owner/name of the private repository) and ROM_REPO_TOKEN (the token).\n#\n# A pushed tag like V0.2.0 builds the packages into a draft release, which is published\n# once all of them have built. Run by hand from the Actions tab, it makes a draft \"Test build\"\n# release instead (drafts are only visible to the repository's collaborators). It has no\n# pull request trigger, so the ROM token is never exposed to code from forks.\n#\n# It uses no third-party actions (the repository only allows its owner's): git and the\n# GitHub CLI, both installed on GitHub's runners.\nname: release\n\non:\n  push:\n    tags: ['v*', 'V*']\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: release-${{ github.ref }}\n  cancel-in-progress: true\n\nenv:\n  GH_TOKEN: ${{ github.token }}\n  GIT_TERMINAL_PROMPT: '0'\n\njobs:\n  prepare:\n    runs-on: ubuntu-latest\n    outputs:\n      tag: ${{ steps.tag.outputs.tag }}\n    steps:\n      # The launcher shows the version in host/src/main.cpp and mods are checked against it,\n      # so a release whose tag says otherwise would ship a build that misreports itself.\n      - name: Check the tag matches the version in the source\n        if: github.ref_type == 'tag'\n        run: |\n          git clone -q --depth 1 --branch \"$GITHUB_REF_NAME\" \"https://github.com/$GITHUB_REPOSITORY\" src\n          # recomp::Version{ 0, 1, 1 } is 0.1.1, and a suffix is appended as written:\n          # recomp::Version{ 0, 2, 0, \"-rc1\" } is 0.2.0-rc1.\n          version=$(sed -nE 's/.*project_version = recomp::Version\\{ *([0-9]+), *([0-9]+), *([0-9]+)(, *\"([^\"]*)\")? *\\}.*/\\1.\\2.\\3\\5/p' src/host/src/main.cpp)\n          if [ -z \"$version\" ]; then\n            echo \"::error::couldn't find project_version in host/src/main.cpp\"\n            exit 1\n          fi\n          if [ \"${GITHUB_REF_NAME#[vV]}\" != \"$version\" ]; then\n            echo \"::error::the tag $GITHUB_REF_NAME doesn't match version $version in host/src/main.cpp: update one of them, and tag again\"\n            exit 1\n          fi\n          echo \"Tag $GITHUB_REF_NAME matches version $version\"\n\n      - name: Create the draft release\n        id: tag\n        run: |\n          if [ \"$GITHUB_REF_TYPE\" = tag ]; then\n            tag=$GITHUB_REF_NAME\n            title=\"Conker's Bad Fur Day: Recompiled $tag\"\n            gh release create \"$tag\" --repo \"$GITHUB_REPOSITORY\" --draft --verify-tag --title \"$title\" --notes \"Building...\"\n          else\n            tag=test-build-$GITHUB_RUN_NUMBER\n            gh release create \"$tag\" --repo \"$GITHUB_REPOSITORY\" --draft --target \"$GITHUB_SHA\" \\\n              --title \"Test build $GITHUB_RUN_NUMBER\" --notes \"Test build of $GITHUB_SHA (not published).\"\n          fi\n          echo \"tag=$tag\" >> \"$GITHUB_OUTPUT\"\n\n  windows:\n    needs: prepare\n    runs-on: windows-latest\n    timeout-minutes: 150\n    steps:\n      - name: Checkout\n        shell: bash\n        run: |\n          git clone -q --no-checkout \"https://github.com/$GITHUB_REPOSITORY\" .\n          git checkout -q \"$GITHUB_SHA\"\n\n      - name: Get the ROM\n        shell: bash\n        env:\n          ROM_REPO: ${{ secrets.ROM_REPO }}\n          ROM_REPO_TOKEN: ${{ secrets.ROM_REPO_TOKEN }}\n        run: git clone -q --depth 1 \"https://x-access-token:$ROM_REPO_TOKEN@github.com/$ROM_REPO.git\" rom-src\n\n      - name: Build\n        shell: cmd\n        run: build.cmd rom-src\\baserom.us.z64\n\n      - name: Package\n        shell: pwsh\n        run: |\n          $out = \"package\\ConkerRecompiled\"\n          New-Item -ItemType Directory -Force $out | Out-Null\n          $build = \"host\\build-win\"\n          Copy-Item \"$build\\ConkerRecomp.exe\", \"$build\\SDL2.dll\", \"$build\\dxcompiler.dll\", \"$build\\dxil.dll\" $out\n          Copy-Item -Recurse \"$build\\assets\" \"$out\\assets\"\n          Copy-Item .github\\release\\README.txt, LICENSE $out\n          # The licenses (LICENSES.txt): the runtime's GPL version 3 covers the program as a whole.\n          Copy-Item .github\\release\\LICENSES.txt $out\n          Copy-Item tools\\N64ModernRuntime\\COPYING \"$out\\LICENSE-GPL-3.0.txt\"\n          Compress-Archive -Path \"$out\\*\" -DestinationPath \"package\\ConkerRecompiled-${{ needs.prepare.outputs.tag }}-Windows.zip\"\n\n      - name: Upload to the release\n        shell: bash\n        run: gh release upload \"${{ needs.prepare.outputs.tag }}\" package/*.zip --repo \"$GITHUB_REPOSITORY\" --clobber\n\n  linux:\n    needs: prepare\n    runs-on: ubuntu-24.04\n    timeout-minutes: 150\n    steps:\n      - name: Checkout\n        run: |\n          git clone -q --no-checkout \"https://github.com/$GITHUB_REPOSITORY\" .\n          git checkout -q \"$GITHUB_SHA\"\n\n      - name: Get the ROM\n        env:\n          ROM_REPO: ${{ secrets.ROM_REPO }}\n          ROM_REPO_TOKEN: ${{ secrets.ROM_REPO_TOKEN }}\n        run: git clone -q --depth 1 \"https://x-access-token:$ROM_REPO_TOKEN@github.com/$ROM_REPO.git\" rom-src\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y git python3 cmake ninja-build clang lld pkg-config libsdl2-dev libdbus-1-dev libfreetype-dev\n\n      - name: Build\n        run: ./build.sh rom-src/baserom.us.z64 < /dev/null\n\n      # The included mods, for every platform: a .nrm is the same file on all of them, and\n      # built here as mods/build_mod.sh doesn't run on Windows.\n      - name: Build the mods\n        run: |\n          mkdir -p package/mods\n          for toml in mods/*/mod.toml; do\n            sh mods/build_mod.sh \"$(dirname \"$toml\")\"\n            cp \"$(dirname \"$toml\")\"/build/*.nrm package/mods/\n          done\n          cp .github/release/MODS.txt package/mods/README.txt\n          (cd package/mods && zip -q \"../ConkerRecompiled-${{ needs.prepare.outputs.tag }}-Mods.zip\" *)\n\n      - name: Package\n        run: |\n          out=package/ConkerRecompiled\n          mkdir -p \"$out\"\n          cp host/build/ConkerRecomp \"$out/\"\n          strip \"$out/ConkerRecomp\"\n          cp -r host/build/assets \"$out/assets\"\n          cp .github/release/README.txt LICENSE \"$out/\"\n          # The licenses (LICENSES.txt): the runtime's GPL version 3 covers the program as a whole.\n          cp .github/release/LICENSES.txt \"$out/\"\n          cp tools/N64ModernRuntime/COPYING \"$out/LICENSE-GPL-3.0.txt\"\n          tar -czf \"package/ConkerRecompiled-${{ needs.prepare.outputs.tag }}-Linux.tar.gz\" -C package ConkerRecompiled\n\n      - name: Upload to the release\n        run: gh release upload \"${{ needs.prepare.outputs.tag }}\" package/*.tar.gz package/*-Mods.zip --repo \"$GITHUB_REPOSITORY\" --clobber\n\n  macos:\n    needs: prepare\n    # Apple Silicon. macOS 15 rather than the newest, as the app (and the Homebrew\n    # libraries bundled in it) can't run on a macOS older than the one it's built on.\n    runs-on: macos-15\n    timeout-minutes: 150\n    steps:\n      - name: Checkout\n        run: |\n          git clone -q --no-checkout \"https://github.com/$GITHUB_REPOSITORY\" .\n          git checkout -q \"$GITHUB_SHA\"\n\n      - name: Get the ROM\n        env:\n          ROM_REPO: ${{ secrets.ROM_REPO }}\n          ROM_REPO_TOKEN: ${{ secrets.ROM_REPO_TOKEN }}\n        run: git clone -q --depth 1 \"https://x-access-token:$ROM_REPO_TOKEN@github.com/$ROM_REPO.git\" rom-src\n\n      - name: Install dependencies\n        run: |\n          brew install cmake ninja pkg-config sdl2 freetype dylibbundler\n          # Xcode 26 and later download the Metal compiler separately.\n          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain\n\n      - name: Build\n        run: ./build.sh rom-src/baserom.us.z64 < /dev/null\n\n      - name: Package\n        run: |\n          out=package/ConkerRecompiled\n          mkdir -p \"$out\"\n          sh host/package_macos.sh \"$out\"\n          cp .github/release/README.txt LICENSE \"$out/\"\n          # The licenses (LICENSES.txt): the runtime's GPL version 3 covers the program as a whole.\n          cp .github/release/LICENSES.txt \"$out/\"\n          cp tools/N64ModernRuntime/COPYING \"$out/LICENSE-GPL-3.0.txt\"\n          # Plain files only (no ._ extended-attribute entries); the signature is in the app itself.\n          ditto -c -k --norsrc --noextattr --noacl --keepParent \"$out\" \"package/ConkerRecompiled-${{ needs.prepare.outputs.tag }}-macOS.zip\"\n\n      - name: Upload to the release\n        run: gh release upload \"${{ needs.prepare.outputs.tag }}\" package/*.zip --repo \"$GITHUB_REPOSITORY\" --clobber\n\n  publish:\n    needs: [prepare, windows, linux, macos]\n    if: github.ref_type == 'tag'\n    runs-on: ubuntu-latest\n    steps:\n      - name: Publish the release\n        run: |\n          git clone -q --depth 1 --branch \"$GITHUB_REF_NAME\" \"https://github.com/$GITHUB_REPOSITORY\" src\n          gh release edit \"$GITHUB_REF_NAME\" --repo \"$GITHUB_REPOSITORY\" --draft=false --notes-file src/.github/release/notes.md\n",
+            "byteSize": 9437
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "R_kgDOHrcUaw",
+    "nameWithOwner": "NSMBW-Community/NSMBW-Decomp",
+    "url": "https://github.com/NSMBW-Community/NSMBW-Decomp",
+    "stargazerCount": 155,
+    "pushedAt": "2026-10-29T07:38:24Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "58fe6985e3ca55261beb543fe7558f66c3ddd7c4",
+        "tree": {
+          "oid": "a8c83be12ce11749d3d085d7d3f7d21e920612cd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "21a01da5062353d445ae77512e0adc2829c0f35d"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a70471bffe521051b169de605179aa190d2c4476"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f116ff41698f932dc7e7829ac41a97d33f6622a1"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "6dd07b5d5c20a9a314b6197607dfe3155d0cb678"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "7884b2226f5d4ece31a970a93e744c68853794ae"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "063ff89b6dbd21c021570591190cbc8cf96e58da"
+        },
+        {
+          "name": "alias_db.txt",
+          "type": "blob",
+          "oid": "82fa41ecd7ad47efc60b08ddf8d2ad21f03a39b8"
+        },
+        {
+          "name": "build_modded.py",
+          "type": "blob",
+          "oid": "8b4945057decf535d4d6bde030f6881e21e72990"
+        },
+        {
+          "name": "compilers",
+          "type": "tree",
+          "oid": "d564d0bc3dd917926892c55e3706cc116d5b165e"
+        },
+        {
+          "name": "configure.py",
+          "type": "blob",
+          "oid": "e7fb5a680574fa06b8b352ea8680e6e4e2363cb8"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "121f62da9847cb988fae70ead051f669229f3fe2"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "7230fd0a82b1141d9c040ca5f26f6d7024e2327e"
+        },
+        {
+          "name": "original",
+          "type": "tree",
+          "oid": "d564d0bc3dd917926892c55e3706cc116d5b165e"
+        },
+        {
+          "name": "prepare_objdiff.py",
+          "type": "blob",
+          "oid": "f9994cc5662b402a3704fb92b6563dca9281091c"
+        },
+        {
+          "name": "progress.py",
+          "type": "blob",
+          "oid": "d6da1e3b032a7114add5e356c31fa67f5225eff9"
+        },
+        {
+          "name": "slices",
+          "type": "tree",
+          "oid": "26ff62af55fb3a2f9bdf871d655e31c958d5252b"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "de408d15551856a626404e22850688094ec4aa2a"
+        },
+        {
+          "name": "syms.txt",
+          "type": "blob",
+          "oid": "d5e2d3eb3e84e81f026289a1f771a106ef28827f"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "976f6c4d0fcb018b7d71a6a829ea6e2838672800"
+        },
+        {
+          "name": "website",
+          "type": "tree",
+          "oid": "d3f72d8770d9611af0faeeb2a486c3976a3814d9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "f5f5296ede818c9dcda6821219c1ee9f0f3ebbed",
+          "object": {
+            "text": "name: Build and Publish\n\non: [push, pull_request_target]\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\njobs:\n  ci:\n    runs-on: windows-2022\n    steps:\n      - name: Get merge commit SHA\n        if: github.ref == 'refs/heads/master' && github.event_name == 'pull_request_target'\n        uses: actions/github-script@v7\n        id: pr\n        with:\n          script: |\n            const { data: pullRequest } = await github.rest.pulls.get({\n              ...context.repo,\n              pull_number: context.payload.pull_request.number,\n            });\n            return pullRequest\n\n      - name: Checkout repo (PR)\n        if: github.ref == 'refs/heads/master' && github.event_name == 'pull_request_target'\n        uses: actions/checkout@v4\n        with:\n          ref: ${{fromJSON(steps.pr.outputs.result).merge_commit_sha}}\n\n      - name: Checkout repo (non-PR)\n        if: github.event_name != 'pull_request_target'\n        uses: actions/checkout@v4\n\n      - name: Setup python\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.14'\n\n      - run: pip install ninja\n\n      - name: Download and decrypt blob\n        env:\n          BLOB_PASSPHRASE: ${{ secrets.BLOB_PASSPHRASE }}\n          BLOB_URL: ${{ secrets.BLOB_URL }}\n        run: |\n          if ([string]::IsNullOrEmpty($env:BLOB_URL)) {\n            Write-Error \"BLOB_URL is empty. Please visit https://rootcubed.dev/decomp-token to generate a token.\"\n            exit 1\n          }\n          $ProgressPreference = \"SilentlyContinue\"\n          Invoke-WebRequest \"$env:BLOB_URL\" -OutFile .\\gh-actions-blob.zip.gpg\n          gpg --pinentry-mode loopback -d --cipher-algo AES256 --yes --passphrase \"$env:BLOB_PASSPHRASE\" -o .\\gh-actions-blob.zip .\\gh-actions-blob.zip.gpg\n\n      - name: Extract blob data to the needed directories\n        run: |\n          Expand-Archive .\\gh-actions-blob.zip\n          Remove-Item -Recurse -Force compilers\n          Remove-Item -Recurse -Force original\n          Move-Item gh-actions-blob\\compilers .\n          Move-Item gh-actions-blob\\original .\n\n      - name: Build binaries\n        run: python configure.py && ninja\n\n      - name: Run progress script\n        run: python progress.py --verify-bin --progress-summary\n\n      - name: Run DTK and objdiff to generate progress file for decomp.dev\n        run: |\n          pip install pyyaml\n          python prepare_objdiff.py\n          Invoke-WebRequest 'https://github.com/encounter/objdiff/releases/download/v2.7.1/objdiff-cli-windows-x86_64.exe' -OutFile objdiff-cli.exe\n          ./objdiff-cli.exe report generate | Out-File -Append -Encoding UTF8 ./bin/report.json\n\n      - name: Upload progress artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: SMNP01-report\n          path: bin/report.json\n          if-no-files-found: error\n\n\n  generate_docs:\n    runs-on: ubuntu-22.04\n    steps:\n      - name: Checkout repo\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          submodules: true\n\n      - name: Setup python\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n\n      - name: Generate documentation\n        run: |\n          sudo apt-get install -y graphviz fonts-freefont-ttf\n          curl https://www.doxygen.nl/files/doxygen-1.15.0.linux.bin.tar.gz --output doxygen-1.15.0.linux.bin.tar.gz\n          tar xzf doxygen-1.15.0.linux.bin.tar.gz\n          cd doxygen-1.15.0\n          sudo make install\n          cd ..\n          doxygen\n\n      - name: Run progress script to create artifacts\n        env:\n          PROGRESS_URL: 'https://nsmbw-community.github.io/NSMBW-Decomp/progress.csv'\n        run: |\n          curl $PROGRESS_URL --output progress.csv\n          python progress.py --progress-csv progress.csv\n          python progress.py --create-badges\n\n      - name: Copy website files\n        run: |\n          mkdir -p out/website/\n          cp -v website/*.* out/website/\n          cp -a -v doxygen/. out/website/docs\n          cp progress.csv out/website/\n          cp *.json out/website/\n\n      - name: Upload artifact\n        uses: actions/upload-pages-artifact@v3\n        with:\n          path: out/website\n\n  deploy:\n    needs: generate_docs\n    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request_target'\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-22.04\n    steps:\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 4554
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

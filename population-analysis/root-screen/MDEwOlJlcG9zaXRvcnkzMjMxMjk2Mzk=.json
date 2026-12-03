@@ -1,0 +1,176 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMjMxMjk2Mzk=",
+    "nameWithOwner": "rotorflight/rotorflight-firmware",
+    "url": "https://github.com/rotorflight/rotorflight-firmware",
+    "stargazerCount": 168,
+    "pushedAt": "2026-11-11T16:13:37Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "24fce9c6b23950957276d039d4ba501408c1ece2",
+        "tree": {
+          "oid": "59c3df2c2310ac759bec1b8b3777f4d40753051f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".coderabbit.yaml",
+          "type": "blob",
+          "oid": "050e8cc9b862e5fcb63291ebcf9e0049c2031bab"
+        },
+        {
+          "name": ".cursorrules",
+          "type": "blob",
+          "oid": "25dd0b2c2472680018d1a70adbb2552764b8f56e"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "372557fbd82dcc502dc89c1d4e3d5daa676a3a9b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4a45b4181cc53aaa000c17c1485daacedc906dc2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8a6e74d6c02d333d4cde05ee1d23eec27d9a0f3a"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "0fd3121a861a5a8b3e54ac095daae1886d144221"
+        },
+        {
+          "name": "Changes.md",
+          "type": "blob",
+          "oid": "c1844255d7b313b07c9fef359472420d95c12d4c"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "f9c30f491ce378c747d18c17244c6d98c2364ac4"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "f9988fbdfe340d1e9e2a3237d36c1da424a6de60"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7fa7f6ebf0bc81b4c59d47c2a69c776b7639346f"
+        },
+        {
+          "name": "Releases.md",
+          "type": "blob",
+          "oid": "d2c64008ff1179b666c78464b08a3ba7c5fce653"
+        },
+        {
+          "name": "docker-compose.yml",
+          "type": "blob",
+          "oid": "69d629325a8ff7b394845a0a00691d3b93d673f9"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "4d131926573cd969ca24f20978fabd6a2c33b18a"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "3288f0c938db3833d9cdd8d32fd86e3c4db2bd75"
+        },
+        {
+          "name": "make",
+          "type": "tree",
+          "oid": "217477f77570102bfd094c123b19d41786b4c7cc"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "7f66b2cc89249ff23fb4557d1f58bc2c5fc34a81"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "history.yml",
+          "type": "blob",
+          "oid": "806ce4aa8daf019d7084b15376e8a2eaf12ee973",
+          "object": {
+            "text": "name: History\n\non:\n  push:\n    tags:\n      - 'history/*'\n\njobs:\n\n  build:\n\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Check out repository\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 500\n\n    - name: Delete tag\n      run: git push origin :${GITHUB_REF}\n\n    - name: Install ARM tools\n      run: make arm_sdk_install\n\n    - name: Set build variables\n      run: |\n        echo \"GIT_VER=${GITHUB_REF##*/}\" >> ${GITHUB_ENV}\n        echo \"GIT_TAG=${GITHUB_REF##refs/tags/}\" >> ${GITHUB_ENV}\n        cat ${GITHUB_ENV}\n\n    - name: Machine details\n      run: |\n        free\n        cat /proc/cpuinfo  | grep -E '^(processor)|(vendor_id)|(model name)|(cpu MHz)|(cache size)'\n\n    - name: Build git history\n      run: |\n        testbuild()\n        {\n            echo \"Building $1\"\n            ( nice make TARGET=$1 JFLAG='-j2' || echo '**FAILURE**' ) 2>&1 > $2.$1.out\n            grep -E -H -i '(warning:)|(error:)' $2.$1.out || true\n            grep -E -H '( RAM:)|( ITCM_RAM:)|( DTCM_RAM:)|( FLASH1:)|( AXIM_FLASH1:)' $2.$1.out || true\n        }\n\n        N=${GIT_VER%%-*}\n        M=${GIT_VER##*-}\n\n        while [[ $N -lt $M ]]\n        do\n            RESULT=$(printf '%04d' $N)\n\n            git checkout ${GITHUB_REF}~$N --force --detach\n\n            rm -fr obj\n\n            testbuild STM32H743 ${RESULT} &\n            testbuild STM32F745 ${RESULT} &\n            testbuild STM32F7X2 ${RESULT} &\n            testbuild STM32F411 ${RESULT} &\n            testbuild STM32F405 ${RESULT} &\n            testbuild STM32G47X ${RESULT} &\n            testbuild MATEKH743 ${RESULT} &\n            testbuild MATEKF722 ${RESULT} &\n            testbuild MATEKF411 ${RESULT} &\n            testbuild MATEKF405 ${RESULT} &\n\n            wait\n\n            let N+=1\n        done\n\n        ! grep -F -H '**FAILURE**' *.out\n\n    - name: Upload Artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: rotorflight-history-${{ env.GIT_VER }}\n        path: 0*.out\n",
+            "byteSize": 1975
+          }
+        },
+        {
+          "name": "pr.yml",
+          "type": "blob",
+          "oid": "22dda86f3e5454b231d31b31123ff5e0d624a67b",
+          "object": {
+            "text": "name: PR-CI\n\non:\n  pull_request:\n    branches:\n      - 'master'\n      - 'RF-*'\n\nenv:\n\n  TARGETS: unified MATEKF405 MATEKF411 MATEKF722 MATEKH743\n\njobs:\n\n  ci-build:\n\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Check out repository\n      uses: actions/checkout@v4\n\n    - name: Install ARM tools\n      run: make arm_sdk_install\n\n    - name: Set build variables\n      run: |\n        PR=${GITHUB_REF}\n        PR=${PR%%/merge}\n        PR=${PR##*/}\n        echo \"GIT_PR=${PR}\" >> ${GITHUB_ENV}\n        echo \"GIT_VER=PR${PR}-${GITHUB_SHA:0:7}\" >> ${GITHUB_ENV}\n        cat ${GITHUB_ENV}\n\n    - name: Build HEX files for multiple targets\n      run: make ${{ env.TARGETS }} FC_VER_SUFFIX=\"${{ env.GIT_VER }}\" FLASH_CONFIG_ERASE=yes\n\n    - name: Move HEX\n      run: mv -v obj/*STM32*.hex .\n\n    - name: Upload Artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: rotorflight-${{ env.GIT_VER }}\n        path: rotorflight*.hex\n\n",
+            "byteSize": 945
+          }
+        },
+        {
+          "name": "push.yml",
+          "type": "blob",
+          "oid": "8bafce3447a730f45f070df64b5203c3c4b0050c",
+          "object": {
+            "text": "name: Push-CI\n\non:\n  push:\n    branches:\n      - 'master'\n      - 'RF-*'\n\nenv:\n\n  TARGETS: unified MATEKF405 MATEKF411 MATEKF722 MATEKH743\n\njobs:\n\n  ci-build:\n\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Check out repository\n      uses: actions/checkout@v4\n\n    - name: Install ARM tools\n      run: make arm_sdk_install\n\n    - name: Set build variables\n      run: |\n        echo \"GIT_VER=CI-${GITHUB_SHA:0:7}\" >> ${GITHUB_ENV}\n        cat ${GITHUB_ENV}\n\n    - name: Build HEX files for multiple targets\n      run: make ${{ env.TARGETS }} FC_VER_SUFFIX=\"${{ env.GIT_VER }}\" FLASH_CONFIG_ERASE=yes\n\n    - name: Move HEX\n      run: mv -v obj/*STM32*.hex .\n\n    - name: Upload Artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: rotorflight-${{ env.GIT_VER }}\n        path: rotorflight*.hex\n\n",
+            "byteSize": 818
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "f06d60ddfa61bdde9e87690a8c74b0622c22879e",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - 'release/*'\n\njobs:\n\n  build:\n\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Check out repository\n      uses: actions/checkout@v4\n\n    - name: Install ARM tools\n      run: make arm_sdk_install\n\n    - name: Set build variables\n      run: |\n        GIT_VER=${GITHUB_REF##*/}\n        GIT_TAG=${GITHUB_REF##refs/tags/}\n        if [[ ${GIT_VER} =~ ^[0-9]+[.][0-9]+[.][0-9]+[-][A-Za-z0-9]+ ]]\n        then\n          GIT_PRE=\"${GIT_VER##*-}\"\n          GH_TYPE='Release Candidate'\n        else\n          GIT_PRE=''\n          GH_TYPE='Release'\n        fi\n        echo \"GIT_VER=${GIT_VER}\" >> ${GITHUB_ENV}\n        echo \"GIT_TAG=${GIT_TAG}\" >> ${GITHUB_ENV}\n        echo \"GIT_PRE=${GIT_PRE}\" >> ${GITHUB_ENV}\n        echo \"GH_TYPE=${GH_TYPE}\" >> ${GITHUB_ENV}\n        cat ${GITHUB_ENV}\n\n    - name: Build HEX files for unified targets\n      run: make unified FC_VER_SUFFIX=\"${{ env.GIT_PRE }}\" FLASH_CONFIG_ERASE=yes\n\n    - name: Create Release\n      run: |\n        .github/scripts/extract-release-notes.py \"${{ env.GIT_VER }}\" Releases.md > Notes.md\n        gh release create ${{ env.GIT_TAG }} --notes-file Notes.md --title \"Rotorflight ${{ env.GH_TYPE }} ${{ env.GIT_VER }}\" obj/*.hex\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n",
+            "byteSize": 1289
+          }
+        },
+        {
+          "name": "snapshot.yml",
+          "type": "blob",
+          "oid": "48772cdbaa0ae991fc5e598d9bc277eb2f416cc2",
+          "object": {
+            "text": "name: Snapshot\n\non:\n  push:\n    tags:\n      - 'snapshot/*'\n\njobs:\n\n  build:\n\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Check out repository\n      uses: actions/checkout@v4\n\n    - name: Install ARM tools\n      run: make arm_sdk_install\n\n    - name: Set build variables\n      run: |\n        GIT_VER=${GITHUB_REF##*/}\n        GIT_TAG=${GITHUB_REF##refs/tags/}\n        if [[ ${GIT_VER} =~ ^[0-9]+[.][0-9]+[.][0-9]+[-][A-Za-z0-9]+ ]]\n        then\n          GIT_PRE=\"${GIT_VER##*-}\"\n        else\n          GIT_PRE=\"${GIT_VER}\"\n        fi\n        echo \"GIT_VER=${GIT_VER}\" >> ${GITHUB_ENV}\n        echo \"GIT_TAG=${GIT_TAG}\" >> ${GITHUB_ENV}\n        echo \"GIT_PRE=${GIT_PRE}\" >> ${GITHUB_ENV}\n        cat ${GITHUB_ENV}\n\n    - name: Build HEX files for unified targets\n      run: make unified FC_VER_SUFFIX=\"${{ env.GIT_PRE }}\" FLASH_CONFIG_ERASE=yes\n\n    - name: Create Snapshot\n      run: |\n        .github/scripts/extract-release-notes.py \"${{ env.GIT_VER }}\" Releases.md > Notes.md\n        gh release create ${{ env.GIT_TAG }} --prerelease --notes-file Notes.md --title \"Rotorflight Snapshot ${{ env.GIT_VER }}\" obj/*.hex\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n",
+            "byteSize": 1188
+          }
+        },
+        {
+          "name": "testing.yml",
+          "type": "blob",
+          "oid": "a5c2af6e82d169ae80317c2c6e41adc14dc71a8c",
+          "object": {
+            "text": "name: Testing\n\non:\n  push:\n    tags:\n      - 'testing/*'\n\njobs:\n\n  build:\n\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Check out repository\n      uses: actions/checkout@v4\n\n    - name: Install ARM tools\n      run: make arm_sdk_install\n\n    - name: Set build variables\n      run: |\n        echo \"GIT_VER=${GITHUB_REF##*/}\" >> ${GITHUB_ENV}\n        echo \"GIT_TAG=${GITHUB_REF##refs/tags/}\" >> ${GITHUB_ENV}\n        cat ${GITHUB_ENV}\n\n    - name: Machine details\n      run: |\n        free\n        cat /proc/cpuinfo  | grep -E '^(processor)|(vendor_id)|(model name)|(cpu MHz)|(cache size)'\n\n    - name: Build HEX files for unified targets\n      run: make unified FC_VER_SUFFIX=\"${{ env.GIT_VER }}\" FLASH_CONFIG_ERASE=yes\n\n    - name: Move HEX\n      run: mv -v obj/*.hex .\n\n    - name: Upload Artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: rotorflight-test-${{ env.GIT_VER }}\n        path: rotorflight*.hex\n\n    - name: Delete tag\n      run: git push origin :${GITHUB_REF}\n\n",
+            "byteSize": 1004
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

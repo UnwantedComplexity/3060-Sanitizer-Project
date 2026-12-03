@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "R_kgDOU6SiIQ",
+    "nameWithOwner": "arjaythedev/twelve-dollar-server-challenge",
+    "url": "https://github.com/arjaythedev/twelve-dollar-server-challenge",
+    "stargazerCount": 778,
+    "pushedAt": "2026-11-12T01:58:55Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "8b20e650f3a8bdc9a20cefa1d154ba555e8566e5",
+        "tree": {
+          "oid": "7209b70e39a342fc8be7246eb81c5d7b65995c4c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5f0ca4d696390cc9785080e2557e319cceeaf173"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ad07ad0ff25a1fc9f9e39a101336daef998bb237"
+        },
+        {
+          "name": "LEADERBOARD.md",
+          "type": "blob",
+          "oid": "34471d91e0bbbd3a9080cb23c01fc2f157754e06"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "312b0edf8358f33994a4dc29fc517a3a85f9ab92"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "101a072f70b005da2d860068bd3c665a18eaff68"
+        },
+        {
+          "name": "SPEC.md",
+          "type": "blob",
+          "oid": "c1280dbe2bdab8423bd77ec9d87b561af2f65211"
+        },
+        {
+          "name": "bench",
+          "type": "tree",
+          "oid": "244433f92bb57de89677fc91657205bc6a730f02"
+        },
+        {
+          "name": "benchmarks",
+          "type": "tree",
+          "oid": "4fc2be9e84f5f843afed77cf90d9a0b177139d0b"
+        },
+        {
+          "name": "schema.sql",
+          "type": "blob",
+          "oid": "191a3e11f4ceadfcb052d95e5624718eb71f1836"
+        },
+        {
+          "name": "seed",
+          "type": "tree",
+          "oid": "cdb0fffce3a2be629ac264294d25a6fb80e3a982"
+        },
+        {
+          "name": "submissions",
+          "type": "tree",
+          "oid": "9e7e1fc1e59d359d5a8b6f4baa7ed324733ccc65"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "ba3c5c63924906dfcfe769f4a6e2bb4acb1fcc42"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "f46a8249e5b43f85e0face91b3881436f266f216",
+          "object": {
+            "text": "# Runs every submission a pull request adds or changes through test/run.sh on a clean Ubuntu 24.04.\nname: test submissions\non:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:   # re-tests every submission\npermissions:\n  contents: read\n\njobs:\n  find:\n    runs-on: ubuntu-24.04\n    outputs:\n      dirs: ${{ steps.dirs.outputs.dirs }}\n    steps:\n      - uses: actions/checkout@v4\n        with: { fetch-depth: 0 }\n      - id: dirs\n        run: |\n          if [ \"${{ github.event_name }}\" = pull_request ]; then\n            changed=$(git diff --name-only \"origin/${{ github.base_ref }}...HEAD\")\n          elif [ \"${{ github.event_name }}\" = push ] && git rev-parse -q --verify HEAD~1 >/dev/null; then\n            changed=$(git diff --name-only HEAD~1 HEAD)\n          else\n            changed=$(ls -d submissions/*/ 2>/dev/null | sed 's#/$#/x#')\n          fi\n          # a change outside submissions/ (spec, tests, seed) re-tests every submission\n          if echo \"$changed\" | grep -qv '^submissions/'; then changed=$(ls -d submissions/*/ 2>/dev/null | sed 's#/$#/x#'); fi\n          dirs=$(echo \"$changed\" | awk -F/ '$1==\"submissions\" && NF>2 {print $1\"/\"$2}' | sort -u | while read -r d; do [ -d \"$d\" ] && echo \"$d\"; done)\n          echo \"dirs=$(echo \"$dirs\" | jq -R . | jq -sc 'map(select(length>0))')\" >> \"$GITHUB_OUTPUT\"\n          echo \"testing: $dirs\"\n\n  test:\n    needs: find\n    if: needs.find.outputs.dirs != '[]'\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        dir: ${{ fromJson(needs.find.outputs.dirs) }}\n    steps:\n      - uses: actions/checkout@v4\n      - name: tools\n        run: sudo apt-get update -qq && sudo apt-get install -y -qq sqlite3 jq curl openssl\n      - name: seed\n        run: bash seed/make-seed.sh\n      - name: install.sh\n        run: sudo bash ${{ matrix.dir }}/install.sh\n      - name: build, start, test\n        run: bash test/run.sh ${{ matrix.dir }}\n",
+            "byteSize": 1936
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

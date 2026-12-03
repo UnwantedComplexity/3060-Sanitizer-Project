@@ -1,0 +1,146 @@
+{
+  "repository": {
+    "id": "R_kgDOHn0uQA",
+    "nameWithOwner": "lindbergh-loader/lindbergh-loader",
+    "url": "https://github.com/lindbergh-loader/lindbergh-loader",
+    "stargazerCount": 247,
+    "pushedAt": "2026-08-12T13:26:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "0af606d845b70339c335785c0eba68b47b78df3c",
+        "tree": {
+          "oid": "92cc65337c885776ac9cb3155ada1fd532620119"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "2b56939e3a7d235b2ab60b6064ba74b5041dcdc1"
+        },
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "b960f0a4a1fb45d95326df536e5581ce86628f77"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8caf401e3f95340f0aa286ec7dc7fc8f35511426"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "05d82368a6ff2391b808e9df6bfe8d8d1c57e980"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "ba5ed1ec06ac4205b6c250ade1e970c29bdf8351"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e30f256d2c0dac9a18e899cda646596426c814b3"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "296ca3a2c518c4b68b6c055d102b87ef1ab0aeba"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "7cdbe0b482f604a06a0988dad8877ae8d9257f7d"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "da45e317aadfa8f041fac2f2d5d8e08a3559159d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9c33e9312de1eedd6ca28f3f53b155c4f9c6c567"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "650b5a2f612f55d8045a7897b7899615193c6bca"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "b7f24a419332da91b3d218896c63897c50997486"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "4ebf0641b4ab326e9adf658d7c8c8721652bf0cd"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "6581cf7d54dc248b6c60515c4f9f6db465ac600d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "appimage-build.yml",
+          "type": "blob",
+          "oid": "f90b9ee2e9538e10aee5ccff2b8111bf7be5d24f",
+          "object": {
+            "text": "name: \ud83d\udc27 Linux AppImage\n\non:\n  workflow_call:\n\njobs:\n  linux-appimage:\n    name: \"Build\"\n    runs-on: ubuntu-22.04\n    timeout-minutes: 30\n    steps:\n    - name: Checkout code\n      uses: actions/checkout@v4\n\n    - name: Download version.h artifact\n      uses: actions/download-artifact@v4\n      with:\n        name: version-file\n        path: src/lindbergh/\n\n    - name: Cache APT packages\n      uses: actions/cache@v4\n      with:\n        path: /var/cache/apt/archives\n        key: ${{ runner.os }}-apt-${{ hashFiles('**/install-packages.sh') }}\n        restore-keys: |\n          ${{ runner.os }}-apt-\n\n    - name: Install Packages\n      run: scripts/appimage/install-packages.sh\n\n    - name: Pack ID Libs\n      run: scripts/appimage/id-libs.sh\n\n    - name: Install Kisak\n      run: scripts/appimage/install-kisak.sh\n\n    - name: Build Deps\n      run: scripts/appimage/build-deps.sh\n\n    - name: Pack Libs\n      run: scripts/appimage/pack-libs.sh\n\n    - name: Compile Build\n      shell: bash\n      run: |\n        make\n        scripts/appimage/make-appimage.sh\n\n    - name: Compress build directory\n      run: tar -czvf build.tar.gz -C ./build .\n\n    - name: Upload build.tar.gz artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: \"linux-build\" \n        path: \"build.tar.gz\"\n\n    - name: Upload AppImage\n      uses: actions/upload-artifact@v4\n      with:\n        name: \"linux-appimage\"\n        path: \"lindbergh-loader.AppImage\"\n\n    - name: Upload SDL3 and FAudio\n      uses: actions/upload-artifact@v4\n      with:\n        name: SDL3-FAudio-ID\n        path: |\n          libs/libs.tar\n          libs/includes.tar\n          libs/lib32ID.tar\n",
+            "byteSize": 1662
+          }
+        },
+        {
+          "name": "flatpak-build.yml",
+          "type": "blob",
+          "oid": "70b4795e2017cb75bc21788956e70b5276cd712e",
+          "object": {
+            "text": "name: \ud83d\udce6 Linux Flatpak\n\non:\n  workflow_call:\n  workflow_dispatch:\n\njobs:\n  linux-flatpak-build:\n    name: \"Build\"\n\n    runs-on: ubuntu-latest\n    container:\n      image:  ghcr.io/flathub-infra/flatpak-github-actions:kde-6.8\n      options: --privileged\n    timeout-minutes: 60\n    steps:\n    - name: Checkout code\n      uses: actions/checkout@v4\n\n    - name: Download version.h artifact\n      uses: actions/download-artifact@v4\n      with:\n        name: version-file\n        path: src/lindbergh/\n\n    - name: Download SDL3 libs\n      uses: actions/download-artifact@v4\n      with:\n        name: SDL3-FAudio-ID\n        path: libs/\n\n    # Work around container ownership issue\n    - name: Set Safe Directory\n      shell: bash\n      run: git config --global --add safe.directory \"*\"\n\n    - name: Build Flatpak\n      uses: flathub-infra/flatpak-github-actions/flatpak-builder@master\n      with:\n        bundle: lindbergh-loader.flatpak\n        upload-artifact: false\n        manifest-path: scripts/flatpak/com.github.lindberghloader.yml\n        build-bundle: true\n        verbose: true\n        branch: stable\n        cache: true\n        restore-cache: true\n        cache-key: flatpak-${{ hashFiles('scripts/flatpak/*.yaml') }}\n\n    - name: Upload Flatpak\n      uses: actions/upload-artifact@v4\n      with:\n        name: \"linux-flatpak\"\n        path: \"lindbergh-loader.flatpak\"\n",
+            "byteSize": 1374
+          }
+        },
+        {
+          "name": "linux-build.yml",
+          "type": "blob",
+          "oid": "eb9ff4a3ed18416f2a308fe4741489b875d031ee",
+          "object": {
+            "text": "name: Build and Release Lindbergh\n\non:\n  workflow_call:\n\njobs:\n  build-and-release:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n\n      - name: Download version.h artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: version-file\n          path: src/lindbergh/\n\n      - name: Download SDL3 libs\n        uses: actions/download-artifact@v4\n        with:\n          name: SDL3-FAudio-ID\n          path: libs/\n\n      # Set up Docker Buildx\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v2\n\n      # Build the Docker image\n      - name: Build Docker image\n        run: |\n          docker build --target lindbergh-build -t lindbergh-loader .\n\n      # Extract build artifacts\n      - name: Extract build artifacts\n        run: |\n          docker create --name lindbergh-builder lindbergh-loader\n          docker cp lindbergh-builder:/output ./build\n          docker rm lindbergh-builder\n\n      # Compress the build directory\n      - name: Compress build directory\n        run: tar -czvf build.tar.gz -C ./build .\n\n      # Archive the build directory as an artifact for debugging\n      - name: Archive build directory\n        uses: actions/upload-artifact@v4\n        with:\n          name: linux-build\n          path: build.tar.gz\n\n",
+            "byteSize": 1335
+          }
+        },
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "1fd29f64704d77526843a0c3fd2a3ceb85b9f32a",
+          "object": {
+            "text": "name: Automated Builds\n\non:\n  workflow_dispatch:\n  pull_request:\n    branches:\n      - master\n    paths-ignore:\n      - '**.md'\n      - '.github/ISSUE_TEMPLATE/*'\n      - '.docs/changelog'\n  push:\n    branches:\n      - master\n    paths-ignore:\n      - '**.md'\n      - '.github/ISSUE_TEMPLATE/*'\n      - '.docs/changelog'\n\njobs:\n  prepare-source:\n    name: \u2699\ufe0f Prepare Source\n    runs-on: ubuntu-22.04\n    outputs:\n      release_version: ${{ steps.get_version.outputs.RELEASE_VERSION }}\n      release_tag: ${{ steps.get_version.outputs.RELEASE_TAG }}\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n\n      - name: Extract Version and Update version.h\n        id: get_version\n        run: |\n          CHANGELOG_FILE=\"./docs/changelog\"\n          VERSION_FILE=\"src/lindbergh/version.h\"\n          if [[ ! -f \"$CHANGELOG_FILE\" ]]; then\n            echo \"Error: Changelog file '$CHANGELOG_FILE' not found.\"\n            exit 1\n          fi\n          VERSION=$(awk '/^## \\[/ { match($0, /\\[([^]]+)\\]/, arr); print arr[1]; exit }' \"$CHANGELOG_FILE\")\n          if [[ -z \"$VERSION\" ]]; then\n            echo \"Error: Could not find version in '$CHANGELOG_FILE'. Expected format like '## [X.Y.Z]' near the top.\"\n            exit 1\n          fi\n          echo \"Found version: $VERSION\"\n          MAJOR=$(echo $VERSION | cut -d. -f1)\n          MINOR=$(echo $VERSION | cut -d. -f2)\n          UPDATE=$(echo $VERSION | cut -d. -f3)\n          if [ -z \"$UPDATE\" ]; then\n            UPDATE=0\n          fi\n          if [[ ! -f \"$VERSION_FILE\" ]]; then\n            echo \"Error: Version file '$VERSION_FILE' not found.\"\n            exit 1\n          fi\n          sed -i \"s/\\(#define MAJOR_VERSION \\).*/\\1$MAJOR/\" \"$VERSION_FILE\"\n          sed -i \"s/\\(#define MINOR_VERSION \\).*/\\1$MINOR/\" \"$VERSION_FILE\"\n          sed -i \"s/\\(#define UPDATE_VERSION \\).*/\\1$UPDATE/\" \"$VERSION_FILE\"\n          echo \"Updated $VERSION_FILE with version $MAJOR.$MINOR.$UPDATE\"\n          echo \"RELEASE_VERSION=$VERSION\" >> $GITHUB_OUTPUT\n          echo \"RELEASE_TAG=v$VERSION\" >> $GITHUB_OUTPUT\n\n      - name: Upload version.h artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: version-file\n          path: src/lindbergh/version.h\n\n  linux-appimage:\n    name: \ud83d\udce6 Linux AppImage\n    needs: prepare-source\n    uses: \"./.github/workflows/appimage-build.yml\"\n\n  linux-flatpak:\n    name: \ud83d\udce6 Linux Flatpak\n    needs: [prepare-source, linux-appimage]\n    uses: \"./.github/workflows/flatpak-build.yml\"\n\n  create-release:\n    name: \ud83d\udce4 Create Release and Notify\n    needs: [linux-flatpak, linux-appimage, prepare-source]\n    runs-on: ubuntu-22.04\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Download Artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: ./artifacts/\n\n      - name: Display Downloaded Artifacts\n        run: find ./artifacts/\n\n      - name: Parse Changelog and Save to File\n        id: changelog\n        run: |\n            VERSION='${{ needs.prepare-source.outputs.release_version }}'\n            awk -v version=\"$VERSION\" '\n              $0 ~ \"^## \\\\[\" version \"\\\\]\" { in_section=1; next }\n              /^## / && in_section { exit }\n              in_section { print }\n            ' ./docs/changelog > RELEASENOTES.md\n            echo \"notes_file=RELEASENOTES.md\" >> $GITHUB_OUTPUT\n\n\n      - name: Create Release with GitHub CLI\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          gh release create ${{ needs.prepare-source.outputs.release_tag }} \\\n            --title \"Build ${{ needs.prepare-source.outputs.release_tag }}\" \\\n            --notes-file ${{ steps.changelog.outputs.notes_file }} \\\n            ./artifacts/linux-build/build.tar.gz \\\n            ./artifacts/linux-appimage/lindbergh-loader.AppImage \\\n            ./artifacts/linux-flatpak/lindbergh-loader.flatpak\n\n      - name: Notify Discord of New Release\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          # Fetch the asset details\n          ASSETS_JSON=$(gh release view ${{ needs.prepare-source.outputs.release_tag }} --json assets)\n          \n          # Extract each URL\n          FLATPAK_URL=$(echo \"$ASSETS_JSON\" | jq -r '.assets[] | select(.name==\"lindbergh-loader.flatpak\") | .url')\n          APPIMAGE_URL=$(echo \"$ASSETS_JSON\" | jq -r '.assets[] | select(.name==\"lindbergh-loader.AppImage\") | .url')\n          TAR_URL=$(echo \"$ASSETS_JSON\" | jq -r '.assets[] | select(.name==\"build.tar.gz\") | .url')\n          \n          # Get the changelog body (no need to escape it for jq)\n          CHANGELOG_BODY=$(cat ${{ steps.changelog.outputs.notes_file }} | head -c 2000)\n          \n          # Use jq to build the JSON payload and pipe it to curl\n          jq -n \\\n            --arg content \"New lindbergh loader build **v${{ needs.prepare-source.outputs.release_version }}** has been released!\" \\\n            --arg changelog \"$CHANGELOG_BODY\" \\\n            --arg flatpak_url \"$FLATPAK_URL\" \\\n            --arg appimage_url \"$APPIMAGE_URL\" \\\n            --arg tar_url \"$TAR_URL\" \\\n            '{\n              \"username\": \"Build Bot\",\n              \"content\": $content,\n              \"embeds\": [{\n                \"description\": $changelog,\n                \"color\": 5814783,\n                \"fields\": [\n                  {\n                    \"name\": \"Downloads\",\n                    \"value\": \"[Flatpak](\\($flatpak_url))\\n[AppImage](\\($appimage_url))\\n[Build Tarball](\\($tar_url))\"\n                  }\n                ]\n              }]\n            }' | curl -X POST -H \"Content-Type: application/json\" -d @- \"${{ secrets.DISCORD_WEBHOOK_URL }}\"",
+            "byteSize": 5726
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(Lindbergh)\n\n# Set compiler and linker\nset(CMAKE_C_COMPILER gcc)\nset(CMAKE_CXX_COMPILER g++)\nset(CMAKE_LINKER g++)\n\n# Define output directories\nset(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/build)\nset(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/build)\nset(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/build)\n\n# Source files for various targets\nfile(GLOB LIND_OBJS \"src/lindbergh/*.c\" \"src/lindbergh/shaderWork/*.c\")\nlist(FILTER LIND_OBJS EXCLUDE REGEX \"src/lindbergh/lindbergh.c\")\n\nfile(GLOB XDIFF_SRCS \"src/libxdiff/xdiff/*.c\")\n\n# Custom compiler and linker flags\nset(LINDBERGH_EXE -m32 -DCOMPILING_LINDBERGH_ELF)\nset(LINDBERGH_C_FLAGS -g -fPIC -m32 -Wall -Werror -Wno-unused-variable -Wno-unused-function -D_GNU_SOURCE)\n#SET(CMAKE_C_FLAGS_DEBUG -g)\nSET(CMAKE_C_FLAGS_RELEASE -O3)\nset(LIBXDIFF_C_FLAGS -DHAVE_CONFIG_H -fPIC -m32)\nset(LIBSEGAAPI_C_FLAGS -m32 -fPIC -shared)\nset(LIBSEGAAPI_LINKER_FLAGS -m32 -Wl,-Bstatic -lFAudio -Wl,-Bdynamic -lm)\nset(SHARED_LINKER_FLAGS -m32 -Wl,-z,defs -rdynamic -static-libstdc++ -static-libgcc -lc -ldl -lGL -lglut -lX11 -lXcursor -lSDL3 -lSDL3_ttf -lSDL3_image -ludev -lm -lpthread -shared -lstdc++ -nostdlib)\n\n# Build executable for lindbergh\nadd_executable(lindyloader src/lindbergh/lindbergh.c src/lindbergh/iniParser.c src/lindbergh/sdlInput.c src/lindbergh/controlIniGen.c src/lindbergh/log.c src/lindbergh/jvs.c src/lindbergh/config.c src/lindbergh/evdevInput.c src/lindbergh/gameData.c src/lindbergh/configIni.c)\nset_target_properties(lindyloader PROPERTIES OUTPUT_NAME \"lindbergh\")\n# set_target_properties(lindyloader PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} LINK_FLAGS \"-m32 -lm -lSDL3\")\ntarget_compile_options(lindyloader PRIVATE ${LINDBERGH_EXE})\n# target_link_libraries(lindyloader \"-m32 -lm -sdl3\")\ntarget_link_libraries(lindyloader PRIVATE lindbergh m SDL3)\n\n# Build static library libxdiff.a with its own flags\nadd_library(xdiff STATIC ${XDIFF_SRCS})\nset_target_properties(xdiff PROPERTIES OUTPUT_NAME xdiff ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_ARCHIVE_OUTPUT_DIRECTORY} LINK_FLAGS \"-m32\")\ntarget_compile_options(xdiff PRIVATE ${LIBXDIFF_C_FLAGS})\n\n# Build shared library lindbergh.so\nadd_library(lindbergh SHARED ${LIND_OBJS})\nset_target_properties(lindbergh PROPERTIES PREFIX \"\")\ntarget_link_libraries(lindbergh xdiff ${SHARED_LINKER_FLAGS})\ntarget_compile_options(lindbergh PRIVATE ${LINDBERGH_C_FLAGS})\n\n# Build shared library libsegaapi.so\nadd_library(segaapi SHARED src/libsegaapi/libsegaapi.c)\ntarget_link_libraries(segaapi ${LIBSEGAAPI_LINKER_FLAGS})\ntarget_compile_options(segaapi PRIVATE ${LIBSEGAAPI_C_FLAGS})\n\n# Build shared library libkswapapi.so\nadd_library(kswapapi SHARED src/libkswapapi/libkswapapi.c)\ntarget_link_libraries(kswapapi ${SHARED_LINKER_FLAGS})\ntarget_compile_options(kswapapi PRIVATE ${LINDBERGH_C_FLAGS})\n\n# Build shared library libposixtime.so\nadd_library(posixtime SHARED src/libposixtime/libposixtime.c)\nset_target_properties(posixtime PROPERTIES OUTPUT_NAME posixtime LINK_FLAGS \"-m32\")\nadd_custom_command(TARGET posixtime POST_BUILD\n    COMMAND ln -s -f libposixtime.so ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libposixtime.so.1\n    COMMAND ln -s -f libposixtime.so ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libposixtime.so.2.4)\ntarget_compile_options(posixtime PRIVATE ${LINDBERGH_C_FLAGS})\n\n# Example: List of extra files and directories to remove during 'make clean'\nset(MY_EXTRA_CLEAN_STUFF\n    \"${CMAKE_BINARY_DIR}/build/libposixtime.so.1\"          # A specific log file\n    \"${CMAKE_BINARY_DIR}/build/libposixtime.so.2.4\"  # A directory with generated reports\n)\n\nset_directory_properties(PROPERTIES ADDITIONAL_CLEAN_FILES \"${MY_EXTRA_CLEAN_STUFF}\")\n",
+      "byteSize": 3721
+    }
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNjAzMzEwNQ==",
+    "nameWithOwner": "moonlight-stream/moonlight-common-c",
+    "url": "https://github.com/moonlight-stream/moonlight-common-c",
+    "stargazerCount": 586,
+    "pushedAt": "2026-11-11T21:39:34Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d5b38a3ac63927a11bebd8337df024f11eba34d5",
+        "tree": {
+          "oid": "85a1ce12e8fba7213ff9019afab6d52a4d5bc9a6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3849e6807df30121338e5db82122edea21aa567d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "275532a60c98bbe7bc7e257fc0971260fb6d5275"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "85bc355650aabffd01cec6ffc956d9a18f9cf44d"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "db836421df8ae4972f526d9561dee6d1b98e7e23"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "03dfa3ef8f18c254968ccccd2df010f74d6344eb"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "63d5788bdcd0f599a268b7b31f4004830b83e8ea"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "6440d434bcb50d56a815b9e2509bc48cbd684835"
+        },
+        {
+          "name": "enet",
+          "type": "commit",
+          "oid": "aca87840b57f045a1f7f9299e4b1b9b8e2a5e2f1"
+        },
+        {
+          "name": "nanors",
+          "type": "commit",
+          "oid": "a9b1636f9c98dbfdd0daeaf6982ccd24d1c30f29"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d51474741ebb59c6257d3e0d0a3bdf48d12e9551"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "59abe74b5f94f4c38f004004d460b8500383a31c",
+          "object": {
+            "text": "---\nname: CI\n\non:\n  pull_request:\n    branches:\n      - master\n    types:\n      - opened\n      - synchronize\n      - reopened\n  push:\n\nconcurrency:\n  group: \"${{ github.workflow }}-${{ github.ref }}\"\n  cancel-in-progress: true\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # TODO: Win32 build cannot find OpenSSL\n          # - os: windows-latest\n          #   cmake_args: -A Win32\n          - os: windows-latest\n            cmake_args: -A x64\n          - os: windows-11-arm\n            cmake_args: -A ARM64\n          - os: macos-latest\n            build_target: macos\n            cmake_args: -DOPENSSL_ROOT_DIR=/usr/local/opt/openssl\n          - os: ubuntu-latest\n            cc: clang\n            cxx: clang++\n          - os: ubuntu-latest\n            cc: gcc\n            cxx: g++\n          - os: ubuntu-24.04-arm\n            cc: clang\n            cxx: clang++\n          - os: ubuntu-24.04-arm\n            cc: gcc\n            cxx: g++\n          - os: ubuntu-latest\n            cc: clang\n            cxx: clang++\n            cmake_args: -DUSE_MBEDTLS=ON\n            prebuild_cmd: sudo apt install -y libmbedtls-dev\n          - os: ubuntu-latest\n            cc: gcc\n            cxx: g++\n            cmake_args: -DUSE_MBEDTLS=ON\n            prebuild_cmd: sudo apt install -y libmbedtls-dev\n    runs-on: ${{ matrix.os }}\n    name: Build\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Prebuild\n        if: matrix.prebuild_cmd\n        run: |\n          eval \"${{ matrix.prebuild_cmd }}\"\n\n      - name: Build Debug\n        run: |\n          mkdir build_debug\n          cmake ${{ matrix.cmake_args }} -DCMAKE_BUILD_TYPE=Debug -B build_debug -S .\n          cmake --build build_debug --config Debug\n\n      - name: Build Release\n        run: |\n          mkdir build_release\n          cmake ${{ matrix.cmake_args }} -DCMAKE_BUILD_TYPE=Release -B build_release -S .\n          cmake --build build_release --config Release\n",
+            "byteSize": 2037
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "8b5bc86179fc0df6cfc76b5846b5dd9215ab565e",
+          "object": {
+            "text": "---\nname: \"CodeQL\"\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n    branches:\n      - master\n  schedule:\n    - cron: '43 20 * * 3'\n\njobs:\n  analyze:\n    name: Analyze\n    # Runner size impacts CodeQL analysis time. To learn more, please see:\n    #   - https://gh.io/recommended-hardware-resources-for-running-codeql\n    #   - https://gh.io/supported-runners-and-hardware-resources\n    #   - https://gh.io/using-larger-runners\n    # Consider using larger runners for possible analysis time improvements.\n    runs-on: ${{ (matrix.language == 'swift' && 'macos-latest') || 'ubuntu-latest' }}\n    timeout-minutes: ${{ (matrix.language == 'swift' && 120) || 60 }}\n    permissions:\n      actions: read\n      contents: read\n      security-events: write\n\n    strategy:\n      fail-fast: false\n      matrix:\n        language:\n          - cpp\n        # CodeQL supports [ 'cpp', 'csharp', 'go', 'java', 'javascript', 'python', 'ruby', 'swift' ]\n        # Use only 'java' to analyze code written in Java, Kotlin or both\n        # Use only 'javascript' to analyze code written in JavaScript, TypeScript or both\n        # Learn more about CodeQL language support at https://aka.ms/codeql-docs/language-support\n\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v3\n      with:\n        submodules: 'recursive'\n\n    # Initializes the CodeQL tools for scanning.\n    - name: Initialize CodeQL\n      uses: github/codeql-action/init@v2\n      with:\n        build-mode: none\n        languages: ${{ matrix.language }}\n        # If you wish to specify custom queries, you can do so here or in a config file.\n        # By default, queries listed here will override any specified in a config file.\n        # Prefix the list here with \"+\" to use these queries and those in the config file.\n\n        # For more details on CodeQL's query packs, refer to: https://docs.github.com/en/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/configuring-code-scanning#using-queries-in-ql-packs\n        # queries: security-extended,security-and-quality\n\n\n    # Autobuild attempts to build any compiled languages (C/C++, C#, Go, Java, or Swift).\n    # If this step fails, then you should remove it and run the build manually (see below)\n    - name: Autobuild\n      # CodeQL now supports no build mode for C++\n      # See: https://github.blog/changelog/2025-06-03-codeql-can-be-enabled-at-scale-on-c-c-repositories-in-public-preview-using-build-free-scanning/\n      if: false\n      uses: github/codeql-action/autobuild@v2\n\n    # \u2139\ufe0f Command-line programs to run using the OS shell.\n    # \ud83d\udcda See https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun\n\n    #   If the Autobuild fails above, remove it and uncomment the following three lines.\n    #   modify them (or add more) to build your code if your project, please refer to the EXAMPLE below for guidance.\n\n    # - run: |\n    #     echo \"Run, Build Application using script\"\n    #     ./location_of_script_within_repo/buildscript.sh\n\n    - name: Perform CodeQL Analysis\n      uses: github/codeql-action/analyze@v2\n      with:\n        category: \"/language:${{matrix.language}}\"\n",
+            "byteSize": 3217
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "\ncmake_minimum_required(VERSION 3.1...4.0)\nproject(moonlight-common-c LANGUAGES C)\n\nstring(TOUPPER \"x${CMAKE_BUILD_TYPE}\" BUILD_TYPE)\nset(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)\n\noption(USE_MBEDTLS \"Use MbedTLS instead of OpenSSL\" OFF)\noption(CODE_ANALYSIS \"Run code analysis during compilation\" OFF)\n\nSET(CMAKE_C_STANDARD 11)\n\nset(CMAKE_POSITION_INDEPENDENT_CODE_BACKUP ${CMAKE_POSITION_INDEPENDENT_CODE})\nset(CMAKE_POSITION_INDEPENDENT_CODE ON)\nadd_subdirectory(enet)\nset(CMAKE_POSITION_INDEPENDENT_CODE ${CMAKE_POSITION_INDEPENDENT_CODE_BACKUP})\nunset(CMAKE_POSITION_INDEPENDENT_CODE_BACKUP)\n\naux_source_directory(src SRC_LIST)\nlist(APPEND SRC_LIST\n  nanors/rs.c\n  nanors/deps/obl/oblas_common.c\n  nanors/deps/obl/oblas_lite.c\n)\n\n# Build shared library by default, but allows user override\nif (NOT DEFINED BUILD_SHARED_LIBS)\n  set(BUILD_SHARED_LIBS ON)\n  set(BUILD_SHARED_LIBS_OVERRIDE ON)\nendif()\n\nadd_library(moonlight-common-c ${SRC_LIST})\n\nif (BUILD_SHARED_LIBS_OVERRIDE)\n  unset(BUILD_SHARED_LIBS)\n  unset(BUILD_SHARED_LIBS_OVERRIDE)\nendif()\n\ntarget_link_libraries(moonlight-common-c PRIVATE enet)\n\nif(MSVC)\n  target_compile_options(moonlight-common-c PRIVATE /W3 /wd4100 /wd4232 /wd5105 /WX /experimental:c11atomics)\n  target_link_libraries(moonlight-common-c PRIVATE ws2_32.lib winmm.lib)\nelseif(MINGW)\n  target_link_libraries(moonlight-common-c PRIVATE -lws2_32 -lwinmm)\nelse()\n  target_compile_options(moonlight-common-c PRIVATE -Wall -Wextra -Wno-unused-parameter -Werror)\n  if (CODE_ANALYSIS AND CMAKE_C_COMPILER_ID STREQUAL \"GNU\")\n    target_compile_options(moonlight-common-c PRIVATE -fanalyzer)\n  endif()\nendif()\n\nif (USE_MBEDTLS)\n  target_compile_definitions(moonlight-common-c PRIVATE USE_MBEDTLS)\n  find_package(MbedTLS QUIET)\n  if (MBEDTLS_FOUND)\n    target_link_libraries(moonlight-common-c PRIVATE ${MBEDCRYPTO_LIBRARY})\n    target_include_directories(moonlight-common-c SYSTEM PRIVATE ${MBEDTLS_INCLUDE_DIRS})\n  else()\n    # For sub project added via CMake\n    target_link_libraries(moonlight-common-c PRIVATE mbedcrypto)\n  endif()\nelse()\n  find_package(OpenSSL 1.0.2 REQUIRED)\n  target_link_libraries(moonlight-common-c PRIVATE ${OPENSSL_CRYPTO_LIBRARY})\n  target_include_directories(moonlight-common-c SYSTEM PRIVATE ${OPENSSL_INCLUDE_DIR})\nendif()\n\nif(\"${BUILD_TYPE}\" STREQUAL \"XDEBUG\")\n  target_compile_definitions(moonlight-common-c PRIVATE LC_DEBUG)\nelse()\n  target_compile_definitions(moonlight-common-c PRIVATE NDEBUG)\n\n  # Avoid false \"maybe uninitialized\" warning generated by old GCC versions\n  # when building with -O2\n  if(CMAKE_C_COMPILER_ID STREQUAL \"GNU\")\n    target_compile_options(moonlight-common-c PRIVATE -Wno-maybe-uninitialized)\n  endif()\nendif()\n\nif (NOT(MSVC OR APPLE))\n  include(CheckLibraryExists)\n  CHECK_LIBRARY_EXISTS(rt clock_gettime \"\" HAVE_CLOCK_GETTIME)\n\n  if (NOT HAVE_CLOCK_GETTIME)\n    set(CMAKE_EXTRA_INCLUDE_FILES time.h)\n    CHECK_FUNCTION_EXISTS(clock_gettime HAVE_CLOCK_GETTIME)\n    SET(CMAKE_EXTRA_INCLUDE_FILES)\n  endif()\n\n  foreach(clock CLOCK_MONOTONIC CLOCK_MONOTONIC_RAW)\n    message(STATUS \"Testing whether ${clock} can be used\")\n    CHECK_CXX_SOURCE_COMPILES(\n\"#define _POSIX_C_SOURCE 200112L\n#include <time.h>\nint main ()\n{\n  struct timespec ts[1];\n  clock_gettime (${clock}, ts);\n  return 0;\n}\" HAVE_${clock})\n    if(HAVE_${clock})\n    message(STATUS \"Testing whether ${clock} can be used -- Success\")\n    else()\n    message(STATUS \"Testing whether ${clock} can be used -- Failed\")\n    endif()\n  endforeach()\n\nendif()\n\ntarget_include_directories(moonlight-common-c SYSTEM PUBLIC src)\n\ntarget_include_directories(moonlight-common-c SYSTEM PRIVATE\n  ${CMAKE_CURRENT_SOURCE_DIR}/nanors\n  ${CMAKE_CURRENT_SOURCE_DIR}/nanors/deps\n  ${CMAKE_CURRENT_SOURCE_DIR}/nanors/deps/obl\n)\n\ntarget_compile_definitions(moonlight-common-c PRIVATE HAS_SOCKLEN_T)\n",
+      "byteSize": 3832
+    }
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "R_kgDOS0kC_g",
+    "nameWithOwner": "socquique/capsule-radar",
+    "url": "https://github.com/socquique/capsule-radar",
+    "stargazerCount": 129,
+    "pushedAt": "2026-11-11T17:17:19Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b58bfda266eabda7b225245da5a19dbf4074d4fb",
+        "tree": {
+          "oid": "ec0afda80a59a1e28b4a6e8ec9f0156832d4c3b9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "86a3961e0fb0d08197a5fce963c3a0ac72e39ac3"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e49c33022f52fd9bee345aa55933bc27ca12cd7a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "7540fff7008bee33c55d7ccb5a491f307996d211"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "1b6ed4450909d68083bc4c41e56b6781ac19d406"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "30a1d7107d1ec9dc02f97061d8ffbcf7894e1710"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "10e645449ba0ea97862dfb7677dffe433d708e83"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "f86c890203ad23935ac59e1456c87f3d408a5c88"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "bb95332c2457a10f2cd9b0eab0f2045d1bf69861"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "aeccd6301e5624a408ab6cdd3178243f4c30d040"
+        },
+        {
+          "name": "partitions_16MB.csv",
+          "type": "blob",
+          "oid": "cba41de54223206e3241ad3a556da151d52d5ee2"
+        },
+        {
+          "name": "platformio.ini",
+          "type": "blob",
+          "oid": "3b7ae9012d4b988d8419496ffb4eecf5b0f3f85a"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "8d3b4825e359c3904533e8c98abb7c5b8aa865dc"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d539f1054808a8dad2cb4e7f6a2e0dbb061963c3"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "76c520331aa0caa0b9895ceb486702a977e46b7b"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "dfcbea9ac746074bac9a3d8fc776f05824200281"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "3f5d179d957092efe61ecaf78992b224a57ba148"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "f7fb0b5ac21b36b8f117ef9db72a815b687ea29c",
+          "object": {
+            "text": "name: Build and test firmware\n\non:\n  pull_request:\n  push:\n    branches: ['port/esp32-s3-lcd-21']\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        env: [esp32-s3-amoled-175, esp32-s3-amoled-143, esp32-s3-lcd-21]\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n      - name: Install PlatformIO\n        run: pip install platformio esptool\n      - name: Build firmware\n        run: pio run -e ${{ matrix.env }}\n      - name: Host tests\n        if: matrix.env == 'esp32-s3-amoled-175'\n        run: ./tests/run_host_tests.sh\n      - name: Verify LCD interrupt configuration\n        if: matrix.env == 'esp32-s3-lcd-21'\n        run: |\n          SDK=.pio/build/esp32-s3-lcd-21/config/sdkconfig.h\n          # The bounce-buffer refill reads the PSRAM framebuffer, so these ISRs must not be\n          # IRAM-safe: they are held off during flash operations instead of running cache-off.\n          for flag in LCD_RGB_ISR_IRAM_SAFE GDMA_ISR_IRAM_SAFE; do\n            if grep -q \"^#define CONFIG_${flag} \" \"$SDK\"; then\n              echo \"CONFIG_${flag} must stay off (bounce-buffer refill reads PSRAM)\" >&2\n              exit 1\n            fi\n          done\n          for flag in GDMA_CTRL_FUNC_IN_IRAM SPIRAM_TRY_ALLOCATE_WIFI_LWIP; do\n            grep -qx \"#define CONFIG_${flag} 1\" \"$SDK\"\n          done\n          # RESTART_IN_VSYNC must stay off: with it, a lost bounce-buffer EOF puts the refill out of step for good (IDF 5.3.2).\n          if grep -q \"^#define CONFIG_LCD_RGB_RESTART_IN_VSYNC \" \"$SDK\"; then\n            echo \"CONFIG_LCD_RGB_RESTART_IN_VSYNC must stay off\" >&2\n            exit 1\n          fi\n      - name: Package USB and OTA images\n        env:\n          PIO_ENV: ${{ matrix.env }}\n        run: |\n          set -euo pipefail\n          b=\".pio/build/$PIO_ENV\"\n          case \"$PIO_ENV\" in\n            esp32-s3-amoled-175) sfx=\"\" ;;\n            esp32-s3-amoled-143) sfx=\"-amoled143\" ;;\n            esp32-s3-lcd-21) sfx=\"-lcd21\" ;;\n          esac\n          bootloader=\"$b/bootloader.bin\"\n          if [ ! -f \"$bootloader\" ]; then\n            bootloader=\"$(find \"$b\" -name bootloader.bin | head -1)\"\n          fi\n          boot_app0=\"$(find \"$HOME/.platformio/packages\" -name boot_app0.bin -path '*framework-arduinoespressif32*' | head -1)\"\n          test -f \"$bootloader\"\n          test -f \"$boot_app0\"\n          mkdir -p firmware\n          python -m esptool --chip esp32s3 merge_bin -o \"firmware/CapsuleRadar-esp32s3$sfx.bin\" \\\n            --flash_mode dio --flash_freq 80m --flash_size 16MB \\\n            0x0 \"$bootloader\" 0x8000 \"$b/partitions.bin\" \\\n            0xe000 \"$boot_app0\" 0x10000 \"$b/firmware.bin\"\n          cp \"$b/firmware.bin\" \"firmware/CapsuleRadar-ota$sfx.bin\"\n      - uses: actions/upload-artifact@v4\n        with:\n          name: firmware-${{ matrix.env }}\n          path: firmware/*.bin\n",
+            "byteSize": 3002
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "7c9262239afa5ff76649f0316ecac1ee90454144",
+          "object": {
+            "text": "name: Release firmware\n\n# Push a tag like v1.0.0 to build the merged firmware and attach it to a GitHub\n# Release (a single .bin makers can flash with esptool or the web flasher):\n#   git tag v1.0.0 && git push origin v1.0.0\n# Or run it by hand (Actions -> Release firmware -> Run workflow) on main with the `tag`\n# input set: the release step then creates that tag on the commit it built.\n#\n# Builds ALL supported boards:\n#   esp32-s3-amoled-175 -> CapsuleRadar-*             (ESP32-S3-Touch-AMOLED-1.75, CO5300)\n#   esp32-s3-amoled-143 -> CapsuleRadar-*-amoled143   (ESP32-S3-Touch-AMOLED-1.43, CO5300)\n#   esp32-s3-lcd-21     -> CapsuleRadar-*-lcd21       (ESP32-S3-Touch-LCD-2.1, ST7701 480x480)\n\non:\n  push:\n    tags: ['v*']\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: 'Tag to create, e.g. v1.4.9 (leave empty when running on an existing tag)'\n        required: false\n\npermissions:\n  contents: write\n\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n\n      - name: Install PlatformIO + esptool\n        run: pip install platformio esptool\n\n      # Every supported board is built and attached to the same release. The 1.75 keeps\n      # the historic unsuffixed filenames so existing links and instructions still work;\n      # other boards carry a suffix (e.g. CapsuleRadar-esp32s3-amoled143.bin).\n      - name: Build and merge every board\n        run: |\n          set -euo pipefail\n          build() {   # build <pio-env> <filename-suffix>\n            local env=\"$1\" sfx=\"$2\" b=\".pio/build/$1\"\n            pio run -e \"$env\"\n            # Look for boot_app0.bin AFTER the build, not before: on a clean runner\n            # ~/.platformio/packages does not exist until the first `pio run` installs the\n            # toolchain, so hoisting this above the builds silently yields an empty path and\n            # esptool then fails with \"No such file or directory: ''\".\n            local boot_app0\n            boot_app0=\"$(find \"$HOME/.platformio/packages\" -name boot_app0.bin -path '*framework-arduinoespressif32*' 2>/dev/null | head -1)\"\n            if [ -z \"$boot_app0\" ]; then\n              echo \"::error::boot_app0.bin not found under $HOME/.platformio/packages after building $env\"\n              find \"$HOME/.platformio/packages\" -name '*.bin' 2>/dev/null | head -20\n              return 1\n            fi\n            # IDF component mode puts bootloader under a subdirectory\n            local bootloader=\"$b/bootloader.bin\"\n            if [ ! -f \"$bootloader\" ]; then\n              bootloader=\"$(find \"$b\" -name bootloader.bin 2>/dev/null | head -1)\"\n            fi\n            if [ -z \"$bootloader\" ] || [ ! -f \"$bootloader\" ]; then\n              echo \"::error::bootloader.bin not found for $env\"\n              find \"$b\" -name '*.bin' 2>/dev/null | head -20\n              return 1\n            fi\n            python -m esptool --chip esp32s3 merge_bin -o \"CapsuleRadar-esp32s3$sfx.bin\" \\\n              --flash_mode dio --flash_freq 80m --flash_size 16MB \\\n              0x0     \"$bootloader\" \\\n              0x8000  \"$b/partitions.bin\" \\\n              0xe000  \"$boot_app0\" \\\n              0x10000 \"$b/firmware.bin\"\n            cp \"$b/firmware.bin\" \"CapsuleRadar-ota$sfx.bin\"   # app-only image for the web OTA page\n          }\n          build esp32-s3-amoled-175 \"\"\n          build esp32-s3-amoled-143 \"-amoled143\"\n          build esp32-s3-lcd-21 \"-lcd21\"\n\n      - name: Verify LCD interrupt configuration (LCD-2.1)\n        run: |\n          SDK=.pio/build/esp32-s3-lcd-21/config/sdkconfig.h\n          # Same check as build.yml (#54). The bounce-buffer refill reads the PSRAM framebuffer,\n          # so these ISRs must not be IRAM-safe: they are held off during flash operations.\n          for flag in LCD_RGB_ISR_IRAM_SAFE GDMA_ISR_IRAM_SAFE; do\n            if grep -q \"^#define CONFIG_${flag} \" \"$SDK\"; then\n              echo \"CONFIG_${flag} must stay off (bounce-buffer refill reads PSRAM)\" >&2\n              exit 1\n            fi\n          done\n          for flag in GDMA_CTRL_FUNC_IN_IRAM SPIRAM_TRY_ALLOCATE_WIFI_LWIP; do\n            grep -qx \"#define CONFIG_${flag} 1\" \"$SDK\"\n          done\n          # RESTART_IN_VSYNC must stay off: with it, a lost bounce-buffer EOF puts the refill out of step for good (IDF 5.3.2).\n          if grep -q \"^#define CONFIG_LCD_RGB_RESTART_IN_VSYNC \" \"$SDK\"; then\n            echo \"CONFIG_LCD_RGB_RESTART_IN_VSYNC must stay off\" >&2\n            exit 1\n          fi\n\n      - name: Publish release\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ inputs.tag || github.ref_name }}\n          target_commitish: ${{ github.sha }}\n          files: |\n            CapsuleRadar-esp32s3.bin\n            CapsuleRadar-ota.bin\n            CapsuleRadar-esp32s3-amoled143.bin\n            CapsuleRadar-ota-amoled143.bin\n            CapsuleRadar-esp32s3-lcd21.bin\n            CapsuleRadar-ota-lcd21.bin\n          generate_release_notes: true\n          body: |\n            Three boards are supported. Match the file suffix to your hardware:\n\n            **First flash (USB):** `*-esp32s3*.bin` \u2014 the full merged image (offset `0x0`).\n            - Browser, no toolchain: https://socquique.github.io/capsule-radar/\n            - Or: `esptool.py --chip esp32s3 write_flash 0x0 <file>`\n\n            **Update over WiFi (no cable):** `CapsuleRadar-ota*.bin` \u2014 the app-only image.\n            Open `http://capsuleradar.local/update` on the device and upload the file\n            matching your board. (Do **not** upload the merged image there.)\n\n            **Which file?** Unsuffixed files are for the reference **ESP32-S3-Touch-AMOLED-1.75**.\n            Files with `amoled143` in the name are for the **ESP32-S3-Touch-AMOLED-1.43**.\n            Files with `lcd21` in the name are for the **ESP32-S3-Touch-LCD-2.1** (experimental).\n            The boards have completely different pin maps \u2014 the wrong image gives a\n            black screen, so check your board before flashing. (The browser flasher\n            currently supports the AMOLED boards.)\n",
+            "byteSize": 6157
+          }
+        },
+        {
+          "name": "webflasher.yml",
+          "type": "blob",
+          "oid": "6e930e6b9ea5e064e43e1f53061645a57ee8901a",
+          "object": {
+            "text": "name: Build firmware & deploy web flasher\n\n# Builds the ESP32-S3 firmware, merges it into a single binary, and publishes the\n# browser web-flasher (web/flash/) to GitHub Pages so makers can flash from Chrome/Edge.\n#\n# One-time setup in the repo: Settings -> Pages -> Source = \"GitHub Actions\".\n\non:\n  push:\n    branches: [main]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n\n      - name: Cache PlatformIO\n        uses: actions/cache@v4\n        with:\n          path: |\n            ~/.platformio\n            ~/.cache/pip\n          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}\n\n      - name: Install PlatformIO + esptool\n        run: pip install platformio esptool\n\n      - name: Build firmware (all boards)\n        run: |\n          pio run -e esp32-s3-amoled-175\n          pio run -e esp32-s3-amoled-143\n\n      - name: Host tests\n        run: ./tests/run_host_tests.sh\n\n      - name: Merge flashable binaries (all boards)\n        run: |\n          BOOT_APP0=\"$(find \"$HOME/.platformio/packages\" -name boot_app0.bin -path '*framework-arduinoespressif32*' | head -1)\"\n          mkdir -p site\n          cp web/flash/index.html web/flash/manifest.json web/flash/manifest-amoled143.json site/\n          # stamp the flasher page + manifests with the firmware version being built\n          VER=$(grep -oE 'FW_VERSION \"[0-9.]+\"' src/config.h | grep -oE '[0-9.]+' | head -1)\n          sed -i \"s/__FWVER__/${VER:-dev}/g\" site/index.html site/manifest.json site/manifest-amoled143.json\n          merge() {   # merge <pio-env> <output-bin>\n            python -m esptool --chip esp32s3 merge_bin -o \"$2\" \\\n              --flash_mode dio --flash_freq 80m --flash_size 16MB \\\n              0x0     \".pio/build/$1/bootloader.bin\" \\\n              0x8000  \".pio/build/$1/partitions.bin\" \\\n              0xe000  \"$BOOT_APP0\" \\\n              0x10000 \".pio/build/$1/firmware.bin\"\n          }\n          merge esp32-s3-amoled-175 site/CapsuleRadar-esp32s3.bin\n          merge esp32-s3-amoled-143 site/CapsuleRadar-esp32s3-amoled143.bin\n\n      - uses: actions/upload-pages-artifact@v3\n        with:\n          path: site\n\n  deploy:\n    needs: build\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 2600
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

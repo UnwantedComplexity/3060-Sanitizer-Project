@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "R_kgDOU2AO9A",
+    "nameWithOwner": "deltarooo/er-mario",
+    "url": "https://github.com/deltarooo/er-mario",
+    "stargazerCount": 196,
+    "pushedAt": "2026-10-31T23:39:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "830c3f0f35b8f8bdcd5b7f6424371fcde510837f",
+        "tree": {
+          "oid": "34cc7babf7586276af963d849967e4dbbc963c0d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".cargo",
+          "type": "tree",
+          "oid": "49323dd150ec31093bb3c6293586ff16204a745b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b82322c97607c89f03d25e40e3271438f3cb1022"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2f7896d1d1365eafb0da03d9fe456fac81408487"
+        },
+        {
+          "name": "Cargo.lock",
+          "type": "blob",
+          "oid": "8b254030d010144f76ec070ee11e5ab072e16c74"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "3fa7c50cd84e896d5bafb544a3cf10a8a96900b1"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "7fcdc7e018fdcba2a617303e7fd84ae4f74eab95"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "2914a5ce5ad936be93232e3e2d01ea1368442437"
+        },
+        {
+          "name": "build.ps1",
+          "type": "blob",
+          "oid": "7f186a6e822f6046df1cfbb3f07184e4716bb308"
+        },
+        {
+          "name": "build.rs",
+          "type": "blob",
+          "oid": "0f1d38e89dea7d93493fd700b32a1e0bc2794047"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "fd190e86a812b6f450a965916f1ed65a1365b204"
+        },
+        {
+          "name": "libsm64",
+          "type": "tree",
+          "oid": "9a8c7897bd3cceee07dd404505f0003bd4eb1ec5"
+        },
+        {
+          "name": "rust-toolchain.toml",
+          "type": "blob",
+          "oid": "73cb934de4706a914c15e8db2a3c037ce75699d9"
+        },
+        {
+          "name": "shim",
+          "type": "tree",
+          "oid": "d63679de6e4008c4850535e32f16050ac8e2841f"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0aa5b53343869d7e380f43652525a78cacf05d83"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "3d827ef2ebb9091d4c24cf7628eeec10310188d4"
+        },
+        {
+          "name": "vendor",
+          "type": "tree",
+          "oid": "8efd88732f1059251ce25be7dd08b06e84bc9b7c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "collision.yml",
+          "type": "blob",
+          "oid": "62f9942f62f02fa8da49c58ed5346e2b5c71f53a",
+          "object": {
+            "text": "name: Collision regression and Windows build\n\non:\n  push:\n    branches: [master]\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  windows:\n    runs-on: windows-latest\n    timeout-minutes: 35\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n      - uses: dtolnay/rust-toolchain@stable\n      - uses: ilammy/msvc-dev-cmd@v1\n      - name: Import public model source (no ROM)\n        working-directory: libsm64\n        run: python import-mario-geo.py\n      - name: Test collision and build Windows DLL\n        shell: pwsh\n        run: |\n          $env:PATH = \"C:\\Program Files\\LLVM\\bin;$env:PATH\"\n          $env:CC_x86_64_pc_windows_msvc = 'clang-cl'\n          rustc --edition=2024 --test src/collision_geometry.rs -o collision_geometry_tests.exe\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n          ./collision_geometry_tests.exe\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n          rustc --edition=2024 --test src/throw_collision.rs -o throw_collision_tests.exe\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n          ./throw_collision_tests.exe\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n          clang-cl /Gy /Ilibsm64/src /Ilibsm64/src/decomp/include /Ishim /DGBI_FLOATS /DVERSION_US tests/collision_platforms.c libsm64/src/load_surfaces.c libsm64/src/decomp/engine/surface_collision.c libsm64/src/decomp/game/platform_displacement.c libsm64/src/decomp/engine/math_util.c libsm64/src/decomp/engine/guMtxF2L.c /Fe:collision_platforms_tests.exe /link /OPT:REF\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n          ./collision_platforms_tests.exe\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n          clang-cl /Gy /Ilibsm64/src /Ilibsm64/src/decomp/include /Ishim /DGBI_FLOATS /DVERSION_US tests/floor_seam.c libsm64/src/er_floor_seam.c libsm64/src/load_surfaces.c libsm64/src/decomp/engine/surface_collision.c libsm64/src/decomp/engine/math_util.c libsm64/src/decomp/engine/guMtxF2L.c /Fe:floor_seam_tests.exe /link /OPT:REF\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n          ./floor_seam_tests.exe\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n          cargo test --locked\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n          cargo build --locked --release\n          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n",
+            "byteSize": 2454
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

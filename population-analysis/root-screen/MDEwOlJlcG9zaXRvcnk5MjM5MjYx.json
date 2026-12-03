@@ -1,0 +1,117 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5MjM5MjYx",
+    "nameWithOwner": "DanieleDeSensi/peafowl",
+    "url": "https://github.com/DanieleDeSensi/peafowl",
+    "stargazerCount": 132,
+    "pushedAt": "2026-07-24T14:51:34Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "3165bb4217af70968bad16a514e2beddc13839af",
+        "tree": {
+          "oid": "4481cdefb64654d0623073066a7fba4770752d01"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "66607d999ff742870abe25836b0bcfe8c75bff55"
+        },
+        {
+          "name": ".readthedocs.yml",
+          "type": "blob",
+          "oid": "fe73ce1f85de691abe542576c3657e2ad7afd02c"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "f88602db25f18a6e03b028b35e79a1dc90024d2f"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "087616e79096548e32c343ea98f3c47d39316c56"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "896ae81634af59f8dc949993de48fa501de902bb"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7ba07d538a2c6153c0175f33cc7adcd20382d79f"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "d31d6f44c00d7b690ce92ed0353c26320c362827"
+        },
+        {
+          "name": "TODO",
+          "type": "blob",
+          "oid": "a801a2b6a5b963b166165daa8fb578936c790e89"
+        },
+        {
+          "name": "VXLAN_IMPLEMENTATION.md",
+          "type": "blob",
+          "oid": "deab73d9192c5176846de7bdfab9949089c56c20"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "139749112f15d574cb34de3bce32580243c709b5"
+        },
+        {
+          "name": "demo",
+          "type": "tree",
+          "oid": "f8f8b004bbb8b49e4a3bbf6aad88e8f8c3ebdcb2"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "da1ae9212fa43205b123b4af4aced12eb4f32ee5"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "451c194fda8ffc6e4e608d5cea75246bb92284e6"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "881e0ee36dc554578fa136c6b44663b2294d1ee6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e317771c786e789783d3f8011aa40bf1e4a824a0"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "4b6b91c27309b3b22e83c119e41155a37a5d5e10"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(peafowl VERSION 1.0.0)\nset (CMAKE_CXX_STANDARD 11)\nset (CMAKE_C_STANDARD 11)\nset (CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} \"${CMAKE_SOURCE_DIR}/cmake/modules/\")\n\n###########\n# Options #\n###########\noption (ENABLE_TESTS \"Enables testing\" OFF)\noption (ENABLE_CPPCHECK \"Enables cppcheck checks\" OFF)\noption (ENABLE_CODECOV \"Enables code coverage reports\" OFF)\noption (ENABLE_CLANGFORMAT \"Enables clang-format formatting\" OFF)\noption (ENABLE_PYTHON \"Enables generation of Python code\" OFF)\noption (ENABLE_C \"Enables generation of C/C++ libraries\" ON)\n\nfind_package(PCAP)\nfind_package(OpenSSL)\n\n# This must be the first thing done, since COVERAGE_COMPILER_FLAGS must be used by all the targets\n###########\n# codecov #\n###########\nif (ENABLE_CODECOV)\n    set (CMAKE_BUILD_TYPE Debug)\n    if (NOT ENABLE_TESTS)\n        message (FATAL_ERROR \"You need to define -DENABLE_TESTS=ON when you use -DENABLE_CODECOV=ON\")\n    endif()\n    include(CodeCoverage)\n    APPEND_COVERAGE_COMPILER_FLAGS()\nendif (ENABLE_CODECOV)\n\n###########\n# Library #\n###########\nadd_subdirectory(src)\nif (ENABLE_C)\n    add_subdirectory(demo)\nendif (ENABLE_C)\n\n############\n# cppcheck #\n############\nif (ENABLE_CPPCHECK)\n    include(cmake/cppcheck.cmake)\nendif (ENABLE_CPPCHECK)\n\n###########\n# Testing #\n###########\nif (ENABLE_TESTS)\n    if (NOT PCAP_FOUND)\n        message(FATAL_ERROR \"libpcap needs to be installed to run tests\")\n    else()\n        enable_testing()\n        add_subdirectory(test)\n    endif (NOT PCAP_FOUND)\nendif (ENABLE_TESTS)\n\n###########\n# codecov #\n###########\nif (ENABLE_CODECOV)\n    set(COVERAGE_GCOVR_EXCLUDES 'src/external/*' 'test/*' 'demo/*' 'experiments/*')\n    SETUP_TARGET_FOR_COVERAGE_GCOVR_XML(\n        NAME coverage\n        EXECUTABLE make test\n        DEPENDENCIES peafowl_static\n    )\nendif (ENABLE_CODECOV)\n\n################\n# clang-format #\n################\nif (ENABLE_CLANGFORMAT)\n  include(cmake/clang_format.cmake)\nendif (ENABLE_CLANGFORMAT)\n",
+      "byteSize": 1988
+    }
+  }
+}

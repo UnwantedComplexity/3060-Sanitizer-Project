@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "R_kgDOKOgpyA",
+    "nameWithOwner": "AxxAxx/AxxSolder",
+    "url": "https://github.com/AxxAxx/AxxSolder",
+    "stargazerCount": 1724,
+    "pushedAt": "2026-09-19T10:04:19Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "3112431202c6ab0c1aa44467c1c2995bdc28b2e9",
+        "tree": {
+          "oid": "ac56d2acfbc723b7d0987a291ff4c9cb10cbad3e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5b6e57f48e593c9dbfd5221f63781509bc104d8a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "29f0b23f0515b8d9d9a3f5fdb8fa63b2ac4dac4e"
+        },
+        {
+          "name": "AxxSolder_firmware",
+          "type": "tree",
+          "oid": "27729dadef7aa465214e1dc8a9a22760006e055e"
+        },
+        {
+          "name": "AxxSolder_hardware",
+          "type": "tree",
+          "oid": "55be8075d4ed47e1f3926d0094d953ae6cb492c1"
+        },
+        {
+          "name": "CAD",
+          "type": "tree",
+          "oid": "be1582b0d4bd9cc9ccfa8940541d4d44f45fe65c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Other",
+          "type": "tree",
+          "oid": "94d9d055ae0f1e91d732c0cb8bfbf36cd2b3d6e0"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "239d5da4b77d4b6a96ff97093e035fa2b4c8c3c7"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "6394629b71e5574581c1b0437523481fa2e62788"
+        },
+        {
+          "name": "photos",
+          "type": "tree",
+          "oid": "17462089922a3e63c25e18a79db71217ffea4294"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-release.yaml",
+          "type": "blob",
+          "oid": "1d92fe97fa0cbf037821664fd607b4fd69a243f7",
+          "object": {
+            "text": "name: Build and Release Firmware\n\non:\n  pull_request:\n    branches:\n      - main # Trigger on PRs to the main branch\n  push:\n    tags:\n      - \"v*\"\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v6\n\n      - name: Build Docker image\n        run: cd AxxSolder_firmware && docker build -t firmware-builder -f Containerfile .\n\n      - name: Set firmware path\n        run: echo \"FIRMWARE_PATH=AxxSolder-${GITHUB_REF#refs/tags/}.bin\" >> $GITHUB_ENV\n\n      - name: Run firmware build and copy artifact\n        if: startsWith(github.ref, 'refs/tags/')\n        run: |\n          cd AxxSolder_firmware\n          docker run --rm \\\n            -v ${{ github.workspace }}:/workspace \\\n            -w /workspace \\\n            firmware-builder \\\n            cp /app/build/AxxSolder.bin /workspace/${FIRMWARE_PATH}\n\n      - name: Upload firmware artifact\n        if: startsWith(github.ref, 'refs/tags/')\n        uses: actions/upload-artifact@v7\n        with:\n          name: firmware\n          path: ${{ env.FIRMWARE_PATH }}\n\n  release:\n    needs: build\n    if: startsWith(github.ref, 'refs/tags/') #will only run on tags, never on PRs\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Download firmware artifact\n        uses: actions/download-artifact@v8\n        with:\n          name: firmware\n\n      - name: Create GitHub release\n        uses: softprops/action-gh-release@v3\n        with:\n          files: ${{ github.workspace }}/*.bin\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 1556
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "R_kgDOMGi8tw",
+    "nameWithOwner": "Lee-Stone/esp32s3-lvgl-terminal",
+    "url": "https://github.com/Lee-Stone/esp32s3-lvgl-terminal",
+    "stargazerCount": 135,
+    "pushedAt": "2026-11-03T05:30:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "v2",
+      "target": {
+        "oid": "958dd6ed83e2bd4c2937241b1ece18b58bb2b8b0",
+        "tree": {
+          "oid": "6dce7ed073a87af2fd2305e0b1fa0f3a4b5d71dd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9fc2e913a6117d2b11a74ccb4ee1483249e90781"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "49f5dc1990acb4a0181f00a95807e7ddc53fb567"
+        },
+        {
+          "name": ".pio",
+          "type": "tree",
+          "oid": "69433a1f1b6e3d489f082d9de84c1d4aa2b28884"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "c138b4a241078d782e368fb3f85f3578c258b4f6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "bbd27801aa0d0c912bbeba86366fb91a8ecc155f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "908a3a69899a82fe9702d06adae060cbc9ea1884"
+        },
+        {
+          "name": "SquareLine_Project",
+          "type": "tree",
+          "oid": "9903aec1e0f85c19b26f4e124a6d9ecd150bf249"
+        },
+        {
+          "name": "default_16MB.csv",
+          "type": "blob",
+          "oid": "28511d0af9ae96bbe64a0d03dbdb133b6a3b986e"
+        },
+        {
+          "name": "hardware",
+          "type": "tree",
+          "oid": "90ff33143f4d4f1bf21d0417c8418727c326bcf9"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "ffc830e6233def17fce1947fb09762c17c9c99fd"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "9f94c5c99bdc8b1b4653be7583132b4f54ec2b2f"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "f796d678c43e314a0baed971dc526f137962cb4d"
+        },
+        {
+          "name": "platformio.ini",
+          "type": "blob",
+          "oid": "0408e3f45543913c440e4cbcfe9e9d56c94927cc"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "22ef129dddf48d0b88ae56efa05187b278c3fbcc"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "60a0b146848e74bdcc69478f50a55edfe0dca1c1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "c10344e38203ebd265de2a6d12c95609951c6987",
+          "object": {
+            "text": "name: Build esp32s3-lvgl-terminal firmware\n\non:\n  workflow_dispatch:\n    inputs:\n      tag_name:\n        description: 'release name'\n        required: true\n        default: 'v1.0.0'\n        type: string\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    permissions:\n        contents: write\n  \n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n        \n      - name: Set up Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n        \n      - name: Install PlatformIO\n        run: |\n          pip install --upgrade platformio\n          pio --version\n        \n      - name: Build firmware\n        run: |\n          pio run --environment esp32-s3-devkitc-1\n        \n      - name: Prepare firmware files\n        run: |\n          mkdir -p release\n          \n          # Copy individual bin files to release\n          cp .pio/build/esp32-s3-devkitc-1/firmware.bin release/firmware.bin\n          cp .pio/build/esp32-s3-devkitc-1/bootloader.bin release/bootloader.bin\n          cp .pio/build/esp32-s3-devkitc-1/partitions.bin release/partitions.bin\n          \n          # Prepare flash package\n          cp -r scripts flash\n          rm -r flash/bin/firmware.bin\n          rm -r flash/bin/bootloader.bin\n          rm -r flash/bin/partitions.bin\n          cp .pio/build/esp32-s3-devkitc-1/firmware.bin flash/bin/firmware.bin\n          cp .pio/build/esp32-s3-devkitc-1/bootloader.bin flash/bin/bootloader.bin\n          cp .pio/build/esp32-s3-devkitc-1/partitions.bin flash/bin/partitions.bin\n          \n          # Create flash.zip\n          zip -r release/flash.zip flash\n            \n          echo \"Build Date: $(date)\" > release/build-info.txt\n          echo \"Git Commit: ${{ github.sha }}\" >> release/build-info.txt\n          echo \"Git Branch: ${{ github.ref_name }}\" >> release/build-info.txt\n      \n      - name: Upload firmware artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: esp32s3-lvgl-terminal-firmware\n          path: release/\n          \n      - name: Create Release\n        if: github.event_name == 'workflow_dispatch'\n        uses: softprops/action-gh-release@v1\n        with:\n          tag_name: ${{ github.event.inputs.tag_name }}\n          name: ${{ github.event.inputs.tag_name }}\n          files: |\n            release/firmware.bin\n            release/bootloader.bin\n            release/partitions.bin\n            release/flash.zip\n            release/build-info.txt\n          draft: false\n          prerelease: false\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 2637
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

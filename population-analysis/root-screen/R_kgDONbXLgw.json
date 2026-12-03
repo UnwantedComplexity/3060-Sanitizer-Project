@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "R_kgDONbXLgw",
+    "nameWithOwner": "EndPositive/slipstream",
+    "url": "https://github.com/EndPositive/slipstream",
+    "stargazerCount": 336,
+    "pushedAt": "2026-10-24T19:26:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e158a681f1cc5cb000a92274371e67237d2a6493",
+        "tree": {
+          "oid": "387f41100ce2c885c24a9d0d28a144f22b20ddd1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "c2de43b52c649244e7236c918ad8b1596df458ea"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "599028f7f9a9dbb2a3f5fc3865da5628fd249d37"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "980988b5936440583e605dad44ea223ffc3fe582"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "ecbf3cf7775e58b67146527f98cab2b1aec1d16a"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "f980af0bf796ffd49daa85aab6a67c3ca2d6fc2e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b237a3f023bb8c7eb6108e6a6a07a5390682f511"
+        },
+        {
+          "name": "certs",
+          "type": "tree",
+          "oid": "14b808be7fadb9e8b35e299fc184a3fda6f14910"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "7945cb83b99022b7a2d233cc4fd3dbec46eba59d"
+        },
+        {
+          "name": "extern",
+          "type": "tree",
+          "oid": "b7a3fc300b3f5dcb9e0f5d3a1dd70c2ce71d2e05"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "ee556d1792fcfd3cdcb611988702a772d34c8d95"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "c67267c2180d5be0ceb25ebadf2d1fc6dddfc90a"
+        },
+        {
+          "name": "meson.options",
+          "type": "blob",
+          "oid": "3d04353560d33dc45258ae5552dd2f8db6d9dcb2"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "7b28df279f074929a7ccbc945e3e3f96a5164593"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "1c009c5b248c993c243546949b7b8c7004270fde"
+        },
+        {
+          "name": "subprojects",
+          "type": "tree",
+          "oid": "d2ceca772d62df69bc6d90dc583a1d0431425a82"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yaml",
+          "type": "blob",
+          "oid": "e812e2f5b8f1bf627494c075daa5c2b827bd1c21",
+          "object": {
+            "text": "name: Release slipstream\n\non:\n  push:\n    tags:\n      - \"v*.*.*\"\n  workflow_dispatch:\n\nenv:\n  BUILD_TYPE: Release\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    name: Build (${{ matrix.arch }})\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        include:\n          - arch: x86_64\n            runner: ubuntu-latest\n          - arch: arm64\n            runner: ubuntu-24.04-arm\n\n    permissions:\n      contents: read\n\n    steps:\n      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1\n        with:\n          submodules: recursive\n\n      - name: Install build dependencies\n        run: |\n          sudo apt-get update\n          sudo apt install -y cmake git pkg-config libssl-dev ninja-build gcc g++ python3-pip\n          pip3 install meson\n\n      - name: Configure Meson\n        run: |\n          meson setup \\\n            -Db_lto=true \\\n            --buildtype=release \\\n            --warnlevel=0 \\\n            -Ddefault_library=static \\\n            meson-build-release\n\n      - name: Build with Ninja\n        run: |\n          ninja -C meson-build-release\n\n      - name: Rename Binaries\n        run: |\n          VERSION=${{ github.ref_name }}\n          ARCH=${{ matrix.arch }}\n          mkdir -p build\n          mv ${{github.workspace}}/meson-build-release/slipstream-client ${{github.workspace}}/build/slipstream-client-${VERSION}-linux-${ARCH}\n          mv ${{github.workspace}}/meson-build-release/slipstream-server ${{github.workspace}}/build/slipstream-server-${VERSION}-linux-${ARCH}\n\n      - name: Upload Binaries\n        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2\n        with:\n          name: binaries-${{ matrix.arch }}\n          path: |\n            build/slipstream-client-${{ github.ref_name }}-linux-${{ matrix.arch }}\n            build/slipstream-server-${{ github.ref_name }}-linux-${{ matrix.arch }}\n\n  release:\n    name: Create Release\n    runs-on: ubuntu-latest\n    needs: build\n    if: github.ref_type == 'tag'\n    permissions:\n      contents: write\n\n    steps:\n      - name: Download all binaries\n        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n        with:\n          path: artifacts\n          merge-multiple: true\n\n      - name: Release\n        uses: softprops/action-gh-release@153bb8e04406b158c6c84fc1615b65b24149a1fe # v2.6.1\n        with:\n          draft: true\n          generate_release_notes: true\n          files: artifacts/slipstream-*\n\n  docker-build:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: write\n      attestations: write\n      id-token: write\n\n    env:\n      REGISTRY: ghcr.io\n      IMAGE_NAME: ${{ github.repository }}\n\n    steps:\n      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1\n        with:\n          submodules: recursive\n\n      - name: Log in to the Container registry\n        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0\n        with:\n          registry: ${{ env.REGISTRY }}\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0\n\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0\n\n      - name: Extract metadata (tags, labels) for Docker (server)\n        id: meta-server\n        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0\n        with:\n          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-server\n\n      - name: Extract metadata (tags, labels) for Docker (client)\n        id: meta-client\n        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0\n        with:\n          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-client\n\n      - name: Build and push Docker image (server)\n        id: push-server\n        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2\n        with:\n          context: .\n          push: ${{ github.ref_type == 'tag' }}\n          platforms: linux/amd64,linux/arm64\n          tags: ${{ steps.meta-server.outputs.tags }}\n          labels: ${{ steps.meta-server.outputs.labels }}\n          target: server\n          cache-from: type=gha,scope=server\n          cache-to: type=gha,mode=max,scope=server\n\n      - name: Build and push Docker image (client)\n        id: push-client\n        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2\n        with:\n          context: .\n          push: ${{ github.ref_type == 'tag' }}\n          platforms: linux/amd64,linux/arm64\n          tags: ${{ steps.meta-client.outputs.tags }}\n          labels: ${{ steps.meta-client.outputs.labels }}\n          target: client\n          cache-from: type=gha,scope=client\n          cache-to: type=gha,mode=max,scope=client\n\n      - name: Generate artifact attestation (server)\n        if: ${{ github.ref_type == 'tag' }}\n        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0\n        with:\n          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-server\n          subject-digest: ${{ steps.push-server.outputs.digest }}\n          push-to-registry: true\n\n      - name: Generate artifact attestation (client)\n        if: ${{ github.ref_type == 'tag' }}\n        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0\n        with:\n          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-client\n          subject-digest: ${{ steps.push-client.outputs.digest }}\n          push-to-registry: true\n",
+            "byteSize": 5708
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

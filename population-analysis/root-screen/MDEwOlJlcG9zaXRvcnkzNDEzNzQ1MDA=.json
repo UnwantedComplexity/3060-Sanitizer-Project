@@ -1,0 +1,105 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNDEzNzQ1MDA=",
+    "nameWithOwner": "filterpaper/qmk_userspace",
+    "url": "https://github.com/filterpaper/qmk_userspace",
+    "stargazerCount": 102,
+    "pushedAt": "2026-11-11T02:21:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "5a01e1a65db95795daffcd75dbe7975de5d38ab0",
+        "tree": {
+          "oid": "94e24bbbd7367aee78f8cfef420a3434be354410"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "16c698433e4751b17b026cce4512bd15e3ce632a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4aefbafc8b4c5b4c73149c86193fd55ebce26e49"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "config.h",
+          "type": "blob",
+          "oid": "47d7d80467e3ef8ab6d753efa7fb9433cfa328de"
+        },
+        {
+          "name": "features",
+          "type": "tree",
+          "oid": "d0a488c014bf6ed802b3445116806a1199e73787"
+        },
+        {
+          "name": "filterpaper.c",
+          "type": "blob",
+          "oid": "bf74e6661e36e3e39b0b6edd5772cbda8de74abc"
+        },
+        {
+          "name": "keymaps",
+          "type": "tree",
+          "oid": "9f16501cdd54996fde87314dc4c5d7beafaf3b14"
+        },
+        {
+          "name": "layout.h",
+          "type": "blob",
+          "oid": "a60f62b06ed1ba569e97d4256b210587dc2c4c14"
+        },
+        {
+          "name": "readme.md",
+          "type": "blob",
+          "oid": "737f86d20af6cbc8f4459949215592f07a835a75"
+        },
+        {
+          "name": "rules.mk",
+          "type": "blob",
+          "oid": "ad76ba6ea733db67798305e24976a5f265c0cf58"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "38688390801fe507d7d4309f1860db3245363219",
+          "object": {
+            "text": "name: Userspace Build\non:\n  push:\n    paths-ignore:\n    - '**.md'\n    - '**.py'\n  workflow_dispatch:\n\njobs:\n  build:\n    name: build\n    runs-on: ubuntu-latest\n    container: qmkfm/qmk_cli\n    strategy:\n      fail-fast: false\n      matrix:\n        keyboard: [cradio, sweep]\n        split: [left, right]\n\n    steps:\n    - name: Checkout QMK\n      uses: actions/checkout@main\n      with:\n        repository: qmk/qmk_firmware\n        ref: develop\n        submodules: true\n\n    - name: Checkout userspace\n      uses: actions/checkout@main\n      with:\n        path: users/${{ github.actor }}\n        persist-credentials: false\n\n    - name: Setup safe directory\n      run: git config --global --add safe.directory '*'\n\n    - name: Compile\n      working-directory: users/${{ github.actor }}/keymaps/\n      run: qmk compile -j $(nproc) ${{ matrix.keyboard }}.json -e SPLIT=${{ matrix.split }}\n\n    - name: Calculate firmware size\n      run: avr-size $(ls .build/*.tmp) | sed 's/\\.build\\/\\(.*\\)\\.tmp/\\1/'\n\n    - name: Calculate memory usage\n      working-directory: .build/\n      run: arm-none-eabi-size -A *.elf | sed 's/\\(.*\\)\\.elf/\\1/'\n\n    - name: Archive firmware\n      uses: actions/upload-artifact@main\n      with:\n        retention-days: 1\n        name: ${{ matrix.keyboard }}_${{ matrix.split }}\n        path: |\n          *.hex\n          *.bin\n          *.uf2\n\n  release:\n    needs: build\n    uses: filterpaper/scripts/.github/workflows/publish-artifact.yml@main\n    with:\n      release_name: Firmware\n      release_tag: latest\n\n  purge:\n    uses: filterpaper/scripts/.github/workflows/purge-workflow.yml@main\n    with:\n      purge-age: 5\n      delete-all-completed: false\n      delete-all-incomplete: false\n",
+            "byteSize": 1708
+          }
+        },
+        {
+          "name": "development.yml",
+          "type": "blob",
+          "oid": "1f45ffb456d669bc8acf6b735ba514752404f674",
+          "object": {
+            "text": "name: Development Build\non:\n  schedule:\n  - cron: '0 10 * * *'\n  workflow_dispatch:\n\njobs:\n  build:\n    name: QMK Userspace build\n    runs-on: ubuntu-latest\n    container: ghcr.io/qmk/qmk_cli:latest\n    permissions:\n      contents: write\n    strategy:\n      fail-fast: false\n      matrix:\n        keyboard: [corne, cradio, sweep, ika]\n        split: [left, right, '']\n\n    steps:\n    - name: Checkout QMK\n      uses: actions/checkout@main\n      with:\n        path: qmk_firmware\n        repository: qmk/qmk_firmware\n        ref: develop\n        submodules: true\n\n    - name: Checkout userspace\n      uses: actions/checkout@main\n      with:\n        path: users/${{ github.actor }}\n        persist-credentials: false\n\n    - name: Configure QMK CLI\n      run: |\n        qmk config userspace_compile.parallel=$(nproc)\n        qmk config user.qmk_home=$GITHUB_WORKSPACE/qmk_firmware\n        qmk config user.overlay_dir=$GITHUB_WORKSPACE\n\n    - name: Setup build target\n      run: |\n        wget https://github.com/qmk/qmk_userspace/raw/main/qmk.json\n        qmk userspace-add $GITHUB_WORKSPACE/users/${{ github.actor }}/keymaps/${{ matrix.keyboard }}.json\n\n    - name: Compile\n      run: qmk userspace-compile -e SPLIT=${{ matrix.split }}\n\n    - name: Calculate firmware size\n      working-directory: qmk_firmware/.build/\n      run: avr-size $(ls *.tmp) | sed 's/\\(.*\\)\\.tmp/\\1/'\n\n    - name: Calculate memory usage\n      working-directory: qmk_firmware/.build/\n      run: arm-none-eabi-size -A *.elf | sed 's/\\(.*\\)\\.elf/\\1/'\n\n    - name: Archive firmware\n      if: github.event_name == 'workflow_dispatch'\n      uses: actions/upload-artifact@main\n      with:\n        retention-days: 3\n        name: ${{ matrix.keyboard }}_${{ matrix.split }}\n        path: |\n          *.hex\n          *.bin\n          *.uf2\n\n  purge:\n    uses: filterpaper/scripts/.github/workflows/purge-workflow.yml@main\n    with:\n      purge-age: 5\n      delete-all-completed: false\n      delete-all-incomplete: false\n",
+            "byteSize": 1982
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MDc0NDUzMA==",
+    "nameWithOwner": "vitasdk/vita-headers",
+    "url": "https://github.com/vitasdk/vita-headers",
+    "stargazerCount": 242,
+    "pushedAt": "2026-11-11T20:48:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c00157c2abd6dfa05c126e7f2f4efb29e8431ba6",
+        "tree": {
+          "oid": "7b2321fe8c6a40dcda6264db49542f6f1a7237fd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0b74868c11441412ccd4ded09dd7b28be5c94db0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "93939cf588f886eb941a936ae6283eaeb287cab7"
+        },
+        {
+          "name": ".travis.d",
+          "type": "tree",
+          "oid": "859d8396b47f68efb699b3e6be55c20e3f597f86"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "9f23d6f62622345d731cca789a53688f92fe46a2"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "485d0506752fc1f968531a9e1c7c8299ab76c211"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6bfb4ecbad7349c0a675442f29c2e2bcfcd3c79c"
+        },
+        {
+          "name": "build.py",
+          "type": "blob",
+          "oid": "4aaa4595776c7e92f3c00efb80bdc7c3126f467a"
+        },
+        {
+          "name": "check_nid_compat",
+          "type": "tree",
+          "oid": "41ad3816837a77ed00067f0feebc964f911012d6"
+        },
+        {
+          "name": "check_size",
+          "type": "tree",
+          "oid": "6aa7f4bf27fe5c20f05a750ad60f27d9a9a5af81"
+        },
+        {
+          "name": "db",
+          "type": "tree",
+          "oid": "f530e89bf4babf9d21f5006082729e7fab5535b4"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "2f37c011fdd225b4469863a2f9f69a812b645523"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "8a6c729ffeef49a37ca5d7e7820394c1d3b28402"
+        },
+        {
+          "name": "vita.header_warn.cmake",
+          "type": "blob",
+          "oid": "7564e4a9c7ea4d2dc579d8597481e3ca57765856"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "check.yml",
+          "type": "blob",
+          "oid": "563973b70ff7cf35d1a7bc124aa3f59102291847",
+          "object": {
+            "text": "name: Check\n\non:\n  push:\n    branches:\n      - master\n      - next\n  pull_request:\n  repository_dispatch:\n    types: [run_build]\n\nenv:\n  VITASDK: /usr/local/vitasdk\n\njobs:\n  check-headers:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v7\n    - uses: actions/checkout@v7\n      with:\n        repository: vitasdk/vdpm\n        path: vdpm\n    - name: Install vitasdk\n      run: |\n        bash vdpm/bootstrap-vitasdk.sh\n        echo \"$VITASDK/bin\" >> \"$GITHUB_PATH\"\n    - name: Install packages\n      run: vdpm install curl openssl sdl2 sdl3 soloud taihen zlib zstd\n      env:\n        VDPM_NONINTERACTIVE: 1\n    - name: Check\n      run: |\n        set -e\n        export TRAVIS_BUILD_DIR=$PWD\n        cd $TRAVIS_BUILD_DIR\n        export INCLUDE_DIR=$TRAVIS_BUILD_DIR/include\n        ls ./db | xargs -I__name__ vita-nid-check -dbdirver=./db/__name__ -dbg=trace\n        # Make sure headers are valid\n        # bash $TRAVIS_BUILD_DIR/.travis.d/download_external_libs.sh\n        cd $VITASDK/arm-vita-eabi/include\n        rm -rf psp2 psp2common psp2kern vitasdk vitasdk.h vitasdkkern.h\n        cd $TRAVIS_BUILD_DIR\n        find $INCLUDE_DIR -type f -name \"*.h\" | xargs -I FN -n 1 -P 4 arm-vita-eabi-gcc -I$INCLUDE_DIR -fsyntax-only -c FN -o /dev/null\n        find $INCLUDE_DIR -type f -name \"*.h\" | xargs -I FN -n 1 -P 4 arm-vita-eabi-g++ -I$INCLUDE_DIR -fsyntax-only -c FN -o /dev/null\n        cd $VITASDK/arm-vita-eabi/lib\n        rm -rf *libSce*_stub.a\n        cd $TRAVIS_BUILD_DIR\n        cp -r include/* $VITASDK/arm-vita-eabi/include\n        # header define check\n        BYPASS_VITA_LIBS_GEN=1 USE_LINT=1 python3 build.py output\n    - name: DB Stub test\n      run: |\n        vita-libs-gen-2 -yml=./db -output=./stubs\n        cd ./stubs\n        make -j$(nproc) install\n        cd ..\n        rm stubs/makefile\n        tar \"cfvj\" \"vitasdk-db-stubs.tar.bz2\" \"stubs\"\n    - name: Header sanitize checks\n      run: |\n        python3 ./includes_all.py ../include\n        cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake\n        cmake --build build\n      working-directory: check_size\n    - name: NID compat checks\n      run: |\n        cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake\n        cmake --build build\n      working-directory: check_nid_compat\n    - uses: actions/checkout@v7\n      with:\n        repository: vitasdk/samples\n        path: samples\n    - name: Sample build test\n      run: |\n        cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake\n        cmake --build build\n      working-directory: samples\n    - name: Upload artifacts\n      if: ${{ success() }}\n      uses: actions/upload-artifact@v7\n      with:\n        name: vitasdk-db-stubs\n        path: vitasdk-db-stubs.tar.bz2\n",
+            "byteSize": 2791
+          }
+        },
+        {
+          "name": "deploy.yml",
+          "type": "blob",
+          "oid": "3a35ed139a3c42a84d7493144aa334664d924862",
+          "object": {
+            "text": "name: Deploy docs\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n  repository_dispatch:\n    types: [run_build]\n\njobs:\n  deploy-docs:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v7\n    - name: Install dependencies\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y doxygen \n    - name: Build Docs\n      run: |\n        cd docs\n        doxygen\n        cp search.js html/search/search.js\n        echo \"<script id=\\\"searchdata\\\" type=\\\"text/xmldata\\\">\" >> html/search.html\n        cat searchdata.xml >> html/search.html\n        echo \"</script>\" >> html/search.html\n    - name: Deploy \ud83d\ude80\n      uses: JamesIves/github-pages-deploy-action@v4\n      if: contains(github.ref,'refs/heads/master')\n      with:\n        branch: gh-pages\n        folder: docs/html\n        clean: true\n",
+            "byteSize": 826
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

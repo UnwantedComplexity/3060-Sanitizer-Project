@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "R_kgDOVPBwOw",
+    "nameWithOwner": "smm2recomp/smm2recomp",
+    "url": "https://github.com/smm2recomp/smm2recomp",
+    "stargazerCount": 260,
+    "pushedAt": "2026-11-12T02:53:24Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "058b5a5cbfee28dd99d1b52c336b4535cf2e83c2",
+        "tree": {
+          "oid": "b4667e7178706738566798b88a9134e3e94eb6a8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "34c9cbedaacaa12c4a1f45e2354144e56248bf1d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "72d0d9cf52f3841609ec32585cb26f045e38ac97"
+        },
+        {
+          "name": "DECISIONS.md",
+          "type": "blob",
+          "oid": "56735829515a2baef907627cf93d74eb6e0b969a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "53d1f3d01864c35841739c55aeba9700657627b7"
+        },
+        {
+          "name": "PROGRESS.md",
+          "type": "blob",
+          "oid": "b79a4e5bc873e00558bde4b804f8b27d475f5027"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e2f450718e7fec4f31da1fe311741df355cf9896"
+        },
+        {
+          "name": "core",
+          "type": "tree",
+          "oid": "b3c7ee61d4672158ddd75017c4e1ae820000761d"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "200092a5ed8612a334ff4f11e7a25ea3d3921ad2"
+        },
+        {
+          "name": "recomp",
+          "type": "tree",
+          "oid": "ae15add05acd401db8dd3fe9b343e04b3df207ea"
+        },
+        {
+          "name": "requirements-tools.txt",
+          "type": "blob",
+          "oid": "4e54776f8ed2daf096423e3b6000372af9167dc6"
+        },
+        {
+          "name": "requirements.txt",
+          "type": "blob",
+          "oid": "37935180fde33e707e794a8a96df49407088b445"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "a996f69bdb34f1fbbe4a11481470e89aaa6fc37b"
+        },
+        {
+          "name": "smmfmt",
+          "type": "tree",
+          "oid": "0f0354320d5ad6241c336f40e1d7da7d75890cd5"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "f402212b79a6a40555f86e5c27d791426e8c7d8d"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "70ac28dbfed1647b08a3af17066b24ae1b44222a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "no-proprietary.yml",
+          "type": "blob",
+          "oid": "cf835a536dd0fd8a1ce898ebbbd2f910f0e0e35d",
+          "object": {
+            "text": "name: no-proprietary-content\n\non:\n  push:\n  pull_request:\n\njobs:\n  guard:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n      - name: Guard self-tests\n        run: python -m unittest scripts/test_check_no_proprietary.py -v\n      - name: Scan tracked files\n        run: python scripts/check_no_proprietary.py\n",
+            "byteSize": 419
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "3725118c0b134396f7e31a28e7c4537b3fc9d8d6",
+          "object": {
+            "text": "name: release\n\n# Player packages, built only when a release tag (v*) is pushed - never on ordinary pushes (Actions minutes are\n# limited). Each package is the launcher + runtime, Python, the recompiler, zig and hactool: nothing from the game\n# (scripts/check_package.py checks every file again before upload). The packages are attached to the tag's GitHub\n# release; if there is none yet, a draft release is made for the owner to review and publish.\n#   Windows x86-64 (.zip) and Linux x86-64 / arm64 (.tar.gz): cross-built with zig in a Debian 13 container\n#   macOS arm64 (.app in a .zip): built on macOS, signed ad hoc (or with a Developer ID: secrets below)\n# A manual run (workflow_dispatch) builds and checks every package but publishes nothing: the packages stay on the\n# run as artifacts.\non:\n  push:\n    tags: ['v*']\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: release-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  windows-linux:\n    runs-on: ubuntu-latest\n    container: debian:trixie\n    steps:\n      # libshaderc-dev can't be installed for both architectures (its spirv-tools isn't multi-arch); arm64 gets only the\n      # library, libshaderc1, and shares the amd64 headers\n      - name: Tools and the Linux libraries (both architectures)\n        run: |\n          dpkg --add-architecture arm64\n          apt-get update\n          apt-get install -y --no-install-recommends ca-certificates curl git make zip unzip zstd xz-utils python3 python3-pip \\\n            libsdl3-dev libvulkan-dev libshaderc-dev libvulkan-memory-allocator-dev \\\n            libsdl3-dev:arm64 libvulkan-dev:arm64 libshaderc1:arm64 gcc libc6-dev\n      # Rust, for the course server inside the packages (core/crates/embed: Course World, Endless and 100 Mario\n      # work without any setup); core/rust-toolchain.toml picks the version\n      - name: Rust\n        run: |\n          curl --proto '=https' -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none\n          echo \"$HOME/.cargo/bin\" >> \"$GITHUB_PATH\"\n      - uses: actions/checkout@v4\n      - name: zig and the cross-build dependencies\n        working-directory: recomp\n        run: |\n          tools/fetch_zig.sh\n          tools/fetch_deps.sh windows-x86_64\n          tools/fetch_deps.sh linux-x86_64\n          tools/fetch_deps.sh linux-aarch64\n      - name: The course server for each target (cargo, C parts with zig)\n        working-directory: recomp\n        run: |\n          make TARGET=windows-x86_64 GAME=smm2 embed-server\n          make TARGET=linux-x86_64 GAME=smm2 embed-server\n          make TARGET=linux-aarch64 GAME=smm2 embed-server\n      - name: Windows x86-64\n        working-directory: recomp\n        run: make -j\"$(nproc)\" TARGET=windows-x86_64 GAME=smm2 DEPS=\"$PWD/build/deps-windows-x86_64\" RECOMP_VERSION=\"${GITHUB_REF_NAME}\" package\n      - name: Linux x86-64\n        working-directory: recomp\n        run: make -j\"$(nproc)\" TARGET=linux-x86_64 GAME=smm2 DEPS=\"$PWD/build/deps-linux-x86_64\" RECOMP_VERSION=\"${GITHUB_REF_NAME}\" package\n      - name: Linux arm64\n        working-directory: recomp\n        run: make -j\"$(nproc)\" TARGET=linux-aarch64 GAME=smm2 DEPS=\"$PWD/build/deps-linux-aarch64\" RECOMP_VERSION=\"${GITHUB_REF_NAME}\" package\n      - uses: actions/upload-artifact@v4\n        with:\n          name: packages-windows-linux\n          path: |\n            recomp/dist/*.zip\n            recomp/dist/*.tar.gz\n          if-no-files-found: error\n\n  macos:\n    runs-on: macos-15\n    env:\n      # Optional signing with a Developer ID Application certificate: MACOS_CERT_P12 (base64 of the .p12),\n      # MACOS_CERT_PASSWORD, MACOS_IDENTITY (its name). Without them the app is signed ad hoc.\n      HAVE_CERT: ${{ secrets.MACOS_CERT_P12 != '' }}\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n      - name: Build tools\n        run: brew install ninja\n      - name: Signing identity (optional)\n        if: env.HAVE_CERT == 'true'\n        env:\n          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}\n          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}\n        run: |\n          echo \"$MACOS_CERT_P12\" | base64 --decode > \"$RUNNER_TEMP/cert.p12\"\n          security create-keychain -p ci \"$RUNNER_TEMP/ci.keychain\"\n          security set-keychain-settings \"$RUNNER_TEMP/ci.keychain\"\n          security unlock-keychain -p ci \"$RUNNER_TEMP/ci.keychain\"\n          security import \"$RUNNER_TEMP/cert.p12\" -k \"$RUNNER_TEMP/ci.keychain\" -P \"$MACOS_CERT_PASSWORD\" -T /usr/bin/codesign\n          security set-key-partition-list -S apple-tool:,apple: -s -k ci \"$RUNNER_TEMP/ci.keychain\"\n          security list-keychains -d user -s \"$RUNNER_TEMP/ci.keychain\" login.keychain\n          rm \"$RUNNER_TEMP/cert.p12\"\n      - name: iOS kit (the Mac app's \"Build for iPhone / iPad\")\n        working-directory: recomp\n        env:\n          IPHONEOS_DEPLOYMENT_TARGET: '17.0'\n        run: |\n          xcrun --sdk iphoneos --show-sdk-path || { echo \"::error::this runner's Xcode has no iOS SDK\"; exit 1; }\n          tools/build_deps_ios.sh\n          make TARGET=ios-arm64 GAME=smm2 embed-server\n          make -j\"$(sysctl -n hw.ncpu)\" TARGET=ios-arm64 GAME=smm2 DEPS=\"$PWD/build/deps-ios\" RECOMP_VERSION=\"${GITHUB_REF_NAME}\" ios-kit\n          tools/test_ios_kit.sh build/ios-kit\n      - name: macOS arm64 (.app)\n        working-directory: recomp\n        env:\n          RECOMP_MACOS_IDENTITY: ${{ secrets.MACOS_IDENTITY }}\n          # (the course server inside the app: Course World, Endless and 100 Mario reach it without any setup)\n          MACOSX_DEPLOYMENT_TARGET: '15.0'\n        run: |\n          tools/fetch_zig.sh\n          make GAME=smm2 embed-server\n          make GAME=smm2 RECOMP_VERSION=\"${GITHUB_REF_NAME}\" app-macos\n      - uses: actions/upload-artifact@v4\n        with:\n          name: packages-macos\n          path: recomp/dist/*.zip\n          if-no-files-found: error\n\n  release:\n    needs: [windows-linux, macos]\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/download-artifact@v4\n        with:\n          path: dist\n          merge-multiple: true\n      - name: Nothing from a game dump in any package\n        run: python3 scripts/check_package.py dist/*\n      - name: Checksums\n        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt\n      - name: Attach to the release (a draft if there is none yet)\n        if: github.ref_type == 'tag'\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          tag=\"${GITHUB_REF_NAME}\"\n          if ! gh release view \"$tag\" >/dev/null 2>&1; then\n            gh release create \"$tag\" --draft --verify-tag --title \"SMM2 Recomp $tag\" \\\n              --notes \"Player packages for $tag: download the one for your system, start it, and point it at your own Super Mario Maker 2 dump (see README: Play it). No game files are included.\"\n          fi\n          gh release upload \"$tag\" dist/* --clobber\n",
+            "byteSize": 7030
+          }
+        },
+        {
+          "name": "tests.yml",
+          "type": "blob",
+          "oid": "d6e3fec7796932d0ba9f8525fbe8710c32b921ca",
+          "object": {
+            "text": "name: tests\n\n# Actions minutes are limited: pushes run Linux jobs only. scripts/check.sh runs every gate\n# locally (including the recomp's macOS compile check) before each commit.\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\nconcurrency:\n  group: tests-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  # The open-source course server (core/): accounts, courses, Endless / 100 Mario runs, relay.\n  server:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: core\n    steps:\n      - uses: actions/checkout@v4\n      # rustup reads core/rust-toolchain.toml and installs the pinned toolchain\n      - run: cargo fmt --check\n      - run: cargo clippy --all-targets -- -D warnings\n      - run: cargo test\n      - run: cargo build --release -p mmk-cli\n      - uses: actions/upload-artifact@v4\n        with:\n          name: mmk-linux\n          path: core/target/release/mmk\n\n  # Python course-format reference (smmfmt) and the proprietary-content guard's own tests.\n  python:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n      - run: pip install -r requirements.txt\n      # Corpus tests skip automatically: CI has no game data or key table.\n      - run: python -m unittest discover -s tests -t . -v\n      - run: python scripts/test_check_no_proprietary.py -v\n      # release packages' game-content check and the launcher's dump setup (synthetic files)\n      - run: python scripts/test_check_package.py -v\n",
+            "byteSize": 1544
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

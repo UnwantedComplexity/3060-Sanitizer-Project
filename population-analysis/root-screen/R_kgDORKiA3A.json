@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "R_kgDORKiA3A",
+    "nameWithOwner": "SeanChangX/QBIT",
+    "url": "https://github.com/SeanChangX/QBIT",
+    "stargazerCount": 165,
+    "pushedAt": "2026-11-11T11:46:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "86be48beaea7805c1e44a38963184c371d2c65f2",
+        "tree": {
+          "oid": "ae1dcc2104aa903d9c9e7c734a7906fae56e1d1a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f37e7c14cb5e1d6086bd1ff517c6b9f99613f580"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0dcd78ba2f9c91d385f1205d0c9f5fc35893984b"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "23c6b730e3fe08a3df8c545d4964e3e47e2876d1"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "cbe5ad1670406e4402217edfb82d2c56af7e8631"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e245585a016b4dd972a8c386b2343cfcfb7b319b"
+        },
+        {
+          "name": "README.zh-TW.md",
+          "type": "blob",
+          "oid": "2560bf6fd2d48f52388d093feceab02933ba9b70"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "f74038543ca95a1bfcfecae752cdfd18ef8c7ac9"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "853f8d1eabd701cb2048675d5168e1fe625bfd61"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "c7eac38c32b4e0981826dc7b5a6cd0a698064cbe"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "d23c216634e4fb8470514802f9761064d9e2cdd2"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-and-release.yml",
+          "type": "blob",
+          "oid": "76ab219e3919f0f250401520b7806f65a7f94fb6",
+          "object": {
+            "text": "# Builds the firmware and publishes the release when a version tag (vX.Y.Z) is pushed.\n# On a pull request that changes how releases are built (or the CHANGELOG, which the notes\n# come from), or when run by hand, it is a dry run: the same files as an artifact, no release.\n# Steps for cutting a release: docs/RELEASING.md.\n#\n# Keep the workflow name: deploy-gh-pages.yml runs after it by name. Keep the asset names and\n# the latest.json format: the web flasher and every device's update check read them.\nname: Build and Release Firmware\n\non:\n  push:\n    tags: ['v*']\n  pull_request:\n    paths:\n      - CHANGELOG.md\n      - .github/workflows/build-and-release.yml\n      - tools/release_notes.py\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    outputs:\n      version: ${{ steps.version.outputs.version }}\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: actions/setup-python@v7\n        with:\n          python-version: '3.11'\n\n      # A tag must be X.Y.Z with a matching CHANGELOG section; a dry run takes the newest one\n      - name: Version\n        id: version\n        run: |\n          if [ \"$GITHUB_REF_TYPE\" = tag ]; then\n            VERSION=\"${GITHUB_REF_NAME#v}\"\n          else\n            VERSION=\"$(python3 tools/release_notes.py latest)\"\n          fi\n          python3 tools/release_notes.py check \"$VERSION\"\n          echo \"version=$VERSION\" >> \"$GITHUB_OUTPUT\"\n          echo \"QBIT_VERSION=$VERSION\" >> \"$GITHUB_ENV\"\n\n      - name: Install PlatformIO\n        run: pip install platformio==6.2.0\n\n      # Production WebSocket host and key are injected only into tagged builds\n      - name: Build firmware\n        working-directory: firmware\n        env:\n          QBIT_WS_HOST: ${{ github.ref_type == 'tag' && secrets.QBIT_WS_HOST || '' }}\n          QBIT_WS_API_KEY: ${{ github.ref_type == 'tag' && secrets.QBIT_WS_API_KEY || '' }}\n        run: |\n          # Inner \\\\\\\" produces literal \\\" so the C compiler sees a string literal.\n          FLAGS=\"\"\n          if [ -n \"$QBIT_WS_HOST\" ]; then\n            FLAGS=\"$FLAGS -DWS_HOST=\\\\\\\"$QBIT_WS_HOST\\\\\\\" -DWS_PORT=443\"\n            echo \"Injected WS_HOST=$QBIT_WS_HOST, WS_PORT=443\"\n          fi\n          if [ -n \"$QBIT_WS_API_KEY\" ]; then\n            FLAGS=\"$FLAGS -DWS_API_KEY=\\\\\\\"$QBIT_WS_API_KEY\\\\\\\"\"\n            echo \"Injected WS_API_KEY (hidden)\"\n          fi\n          export PLATFORMIO_BUILD_FLAGS=\"$FLAGS\"\n          pio run -e seeed_xiao_esp32c3\n          pio run -e seeed_xiao_esp32c3 -t buildfs\n\n      # The flasher writes all four images, so every one of them is required\n      - name: Collect images\n        run: |\n          mkdir -p dist\n          for f in bootloader.bin partitions.bin firmware.bin littlefs.bin; do\n            cp \"firmware/.pio/build/seeed_xiao_esp32c3/$f\" \"dist/$f\"\n          done\n          ls -lh dist/\n\n      - name: Generate latest.json\n        env:\n          TAG: v${{ steps.version.outputs.version }}\n          REPOSITORY: ${{ github.repository }}\n        run: |\n          TIMESTAMP=$(date -u +\"%Y-%m-%dT%H:%M:%SZ\")\n          export TIMESTAMP\n          python3 << 'PYEOF'\n          import hashlib, json, os\n\n          tag, repo = os.environ[\"TAG\"], os.environ[\"REPOSITORY\"]\n          data = {\"version\": tag, \"timestamp\": os.environ[\"TIMESTAMP\"], \"files\": {}}\n          for name in [\"firmware.bin\", \"littlefs.bin\", \"bootloader.bin\", \"partitions.bin\"]:\n              path = f\"dist/{name}\"\n              with open(path, \"rb\") as f:\n                  md5 = hashlib.md5(f.read()).hexdigest()\n              data[\"files\"][name] = {\n                  \"url\": f\"https://github.com/{repo}/releases/download/{tag}/{name}\",\n                  \"size\": os.path.getsize(path),\n                  \"md5\": md5,\n              }\n          with open(\"dist/latest.json\", \"w\") as f:\n              json.dump(data, f, indent=2)\n          PYEOF\n          cat dist/latest.json\n\n      - name: Checksums and release notes\n        env:\n          VERSION: ${{ steps.version.outputs.version }}\n        run: |\n          (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)\n          python3 tools/release_notes.py notes \"$VERSION\" > notes.md\n          cat notes.md\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: release-v${{ steps.version.outputs.version }}\n          path: |\n            dist/\n            notes.md\n          if-no-files-found: error\n\n  publish:\n    if: github.ref_type == 'tag'\n    needs: build\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions:\n      contents: write      # the release\n      id-token: write      # the attestation's signing certificate\n      attestations: write  # storing the attestation\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          name: release-v${{ needs.build.outputs.version }}\n\n      - uses: actions/attest@v4\n        with:\n          subject-checksums: dist/SHA256SUMS\n\n      - name: Release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          VERSION: ${{ needs.build.outputs.version }}\n        run: |\n          gh release create \"v$VERSION\" dist/* --repo \"$GITHUB_REPOSITORY\" --verify-tag \\\n            --title \"QBIT v$VERSION\" --notes-file notes.md\n",
+            "byteSize": 5356
+          }
+        },
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "f3beaf3f4642c168aca2e9b8d8725b54aca71388",
+          "object": {
+            "text": "name: CI\n\n# Runs only the jobs for the parts of the repo a change touches. The final `ci`\n# job is the single required status check: jobs skipped by the path filter\n# count as passing, so a firmware-only PR is not held up by web checks.\n\non:\n  pull_request:\n  push:\n    branches: [main]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true\n\njobs:\n  changes:\n    name: Detect changes\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      pull-requests: read\n    outputs:\n      workflows: ${{ steps.filter.outputs.workflows }}\n      backend: ${{ steps.filter.outputs.backend }}\n      frontend: ${{ steps.filter.outputs.frontend }}\n      admin: ${{ steps.filter.outputs.admin }}\n      firmware: ${{ steps.filter.outputs.firmware }}\n      tools: ${{ steps.filter.outputs.tools }}\n    steps:\n      - uses: actions/checkout@v7\n      # Third-party action: pinned to a commit SHA (Dependabot keeps it current)\n      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3\n        id: filter\n        with:\n          # A change to this workflow re-runs every job\n          filters: |\n            ci: &ci\n              - .github/workflows/ci.yml\n            workflows:\n              - .github/workflows/**\n              - .github/actionlint.yaml\n            backend:\n              - *ci\n              - web/backend/**\n            frontend:\n              - *ci\n              - web/frontend/**\n            admin:\n              - *ci\n              - web/admin/**\n            firmware:\n              - *ci\n              - firmware/**\n            tools:\n              - *ci\n              - tools/qbit-ctl\n              - tools/tests/**\n              # the tests run every console query against this schema\n              - web/backend/src/db.ts\n\n  workflows:\n    name: Workflows (actionlint)\n    needs: changes\n    if: needs.changes.outputs.workflows == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - uses: actions/checkout@v7\n      # Checks syntax, expressions, action inputs (incl. after Dependabot\n      # bumps) and runs shellcheck on every `run:` script\n      # Pinned version, not :latest, so new rules never fail CI unannounced.\n      # Dependabot does not see images inside `run:`; bump this by hand.\n      - name: actionlint\n        run: docker run --rm -v \"$PWD:/repo\" -w /repo rhysd/actionlint:1.7.12 -color\n\n  backend:\n    name: Backend (typecheck, lint, test)\n    needs: changes\n    if: needs.changes.outputs.backend == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    defaults:\n      run:\n        working-directory: web/backend\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7\n        with:\n          node-version: 24\n          cache: npm\n          cache-dependency-path: web/backend/package-lock.json\n      - run: npm ci\n      - run: npx tsc --noEmit\n      - run: npm run lint\n      - run: npm test\n\n  frontend:\n    name: Frontend (build)\n    needs: changes\n    if: needs.changes.outputs.frontend == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    defaults:\n      run:\n        working-directory: web/frontend\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7\n        with:\n          node-version: 24\n          cache: npm\n          cache-dependency-path: web/frontend/package-lock.json\n      - run: npm ci\n      - run: npm run build\n\n  admin:\n    name: Admin UI (build)\n    needs: changes\n    if: needs.changes.outputs.admin == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    defaults:\n      run:\n        working-directory: web/admin\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7\n        with:\n          node-version: 24\n          cache: npm\n          cache-dependency-path: web/admin/package-lock.json\n      - run: npm ci\n      - run: npm run build\n\n  firmware:\n    name: Firmware (build)\n    needs: changes\n    if: needs.changes.outputs.firmware == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        working-directory: firmware\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-python@v7\n        with:\n          python-version: '3.11'\n      - name: Cache PlatformIO\n        uses: actions/cache@v6\n        with:\n          path: |\n            ~/.platformio\n            firmware/.pio/libdeps\n          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}\n          restore-keys: pio-${{ runner.os }}-\n      - run: pip install platformio==6.2.0\n      # No secrets on PR builds: the firmware falls back to its default WS_HOST / key\n      - run: pio run -e seeed_xiao_esp32c3\n      - run: pio run -e seeed_xiao_esp32c3 -t buildfs\n\n  tools:\n    name: Tools (qbit-ctl)\n    needs: changes\n    if: needs.changes.outputs.tools == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - uses: actions/checkout@v7\n      # Oldest Python qbit-ctl supports: Ubuntu 22.04 servers ship 3.10\n      - uses: actions/setup-python@v7\n        with:\n          python-version: '3.10'\n      - run: python -m unittest discover -s tools/tests -v\n      - run: tools/qbit-ctl --help\n\n  ci:\n    name: ci\n    needs: [changes, workflows, backend, frontend, admin, firmware, tools]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - name: All required jobs passed or were skipped\n        env:\n          RESULTS: ${{ toJSON(needs.*.result) }}\n        run: |\n          echo \"$RESULTS\"\n          if echo \"$RESULTS\" | grep -Eq '\"(failure|cancelled)\"'; then\n            echo \"::error::A CI job failed or was cancelled\"\n            exit 1\n          fi\n",
+            "byteSize": 5713
+          }
+        },
+        {
+          "name": "deploy-gh-pages.yml",
+          "type": "blob",
+          "oid": "681547707b35226c9a065a8ea072d649650d3c8b",
+          "object": {
+            "text": "name: Deploy to gh-pages branch\n\non:\n  push:\n    branches: [main]\n    paths:\n      - 'tools/flasher/**'\n      - '.github/workflows/deploy-gh-pages.yml'\n  workflow_run:\n    workflows: ['Build and Release Firmware']\n    types: [completed]\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    # After a release build, deploy only for a tag push: pull request and manual runs of\n    # the release workflow are dry runs with no release to publish\n    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Fetch latest release and prepare publish dir\n        env:\n          REPO: SeanChangX/QBIT\n        run: |\n          set -e\n          API=\"https://api.github.com/repos/${REPO}/releases/latest\"\n          echo \"Fetching latest release...\"\n          RELEASE_JSON=$(curl -sL \"$API\")\n          TAG=$(echo \"$RELEASE_JSON\" | jq -r '.tag_name')\n          if [ \"$TAG\" = \"null\" ] || [ -z \"$TAG\" ]; then\n            echo \"No release found\"\n            exit 1\n          fi\n          echo \"Latest release: $TAG\"\n\n          DIR=tools/flasher\n          LATEST_JSON_URL=$(echo \"$RELEASE_JSON\" | jq -r '.assets[] | select(.name == \"latest.json\") | .browser_download_url')\n          if [ -z \"$LATEST_JSON_URL\" ] || [ \"$LATEST_JSON_URL\" = \"null\" ]; then\n            echo \"latest.json not in release assets\"\n            exit 1\n          fi\n          curl -sL -o \"$DIR/latest.json\" \"$LATEST_JSON_URL\"\n\n          for name in firmware.bin littlefs.bin bootloader.bin partitions.bin; do\n            URL=$(echo \"$RELEASE_JSON\" | jq -r --arg n \"$name\" '.assets[] | select(.name == $n) | .browser_download_url')\n            if [ -n \"$URL\" ] && [ \"$URL\" != \"null\" ]; then\n              echo \"Downloading $name...\"\n              curl -sL -o \"$DIR/$name\" \"$URL\"\n            fi\n          done\n\n          PUBLISHED_AT=$(echo \"$RELEASE_JSON\" | jq -r '.published_at // empty')\n          export PUBLISHED_AT\n          echo \"Rewriting latest.json and generating manifest.json...\"\n          python3 << 'PY'\n          import json\n          import os\n\n          with open(\"tools/flasher/latest.json\") as f:\n              data = json.load(f)\n          if not data.get(\"timestamp\") and os.environ.get(\"PUBLISHED_AT\"):\n              data[\"timestamp\"] = os.environ.get(\"PUBLISHED_AT\")\n          for key in data.get(\"files\", {}):\n              data[\"files\"][key][\"url\"] = key\n          with open(\"tools/flasher/latest.json\", \"w\") as f:\n              json.dump(data, f, indent=2)\n\n          # Generate manifest.json for esp-web-tools\n          # Offsets from firmware/partitions.csv\n          flash_map = {\n              \"bootloader.bin\": 0x0,\n              \"partitions.bin\": 0x8000,\n              \"firmware.bin\":   0x10000,\n              \"littlefs.bin\":   0x210000,\n          }\n          parts = []\n          for name, offset in flash_map.items():\n              if name in data.get(\"files\", {}):\n                  parts.append({\"path\": name, \"offset\": offset})\n\n          manifest = {\n              \"name\": \"QBIT\",\n              \"version\": data.get(\"version\", \"unknown\"),\n              \"new_install_prompt_erase\": True,\n              \"builds\": [\n                  {\n                      \"chipFamily\": \"ESP32-C3\",\n                      \"parts\": parts,\n                  }\n              ]\n          }\n          with open(\"tools/flasher/manifest.json\", \"w\") as f:\n              json.dump(manifest, f, indent=2)\n          print(\"manifest.json generated\")\n          PY\n          echo \"Publish dir ready:\"\n          ls -la \"$DIR\"\n\n      - name: Deploy to gh-pages\n        uses: peaceiris/actions-gh-pages@v4\n        with:\n          github_token: ${{ secrets.GITHUB_TOKEN }}\n          publish_dir: ./tools/flasher\n          publish_branch: gh-pages\n          force_orphan: true\n",
+            "byteSize": 3950
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

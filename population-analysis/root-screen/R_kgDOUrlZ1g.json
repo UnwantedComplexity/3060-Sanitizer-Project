@@ -1,0 +1,95 @@
+{
+  "repository": {
+    "id": "R_kgDOUrlZ1g",
+    "nameWithOwner": "antoxa2584x/nfsu2-sw",
+    "url": "https://github.com/antoxa2584x/nfsu2-sw",
+    "stargazerCount": 208,
+    "pushedAt": "2026-10-20T23:08:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d3bbc3094f8e1ad3b34593eabd431f7d251b14cb",
+        "tree": {
+          "oid": "b4b75018b24bb2e642777b11fd91e13dd50d3194"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6dba6971f8a4f31f4652b5425573d63e3fc343d5"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "10aba889897e52df736086a1cc2f2a639117b900"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "ed543712093c8526701dad0dc7dc21c0f1e5ff9d"
+        },
+        {
+          "name": "PERF_NOTES.md",
+          "type": "blob",
+          "oid": "7998db9f589e163d78b9ab5f88ca066f51d86a12"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a22d6a4e9744766cecb330e9692044366a0e065a"
+        },
+        {
+          "name": "VULKAN_NOTES.md",
+          "type": "blob",
+          "oid": "2d028949d3f1c244ef21c6e110ba44f6d09485d0"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "c988484e686d33b176556dbb23fadfd591645e8b"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "1861cfd7472d2a7b1c5257750762d421526c1e04"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "4764dc727802586fa514b0048c60411c7f85692e"
+        },
+        {
+          "name": "switch",
+          "type": "tree",
+          "oid": "044d9464589905cb62a9a4e2e023c1808641ee63"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "7e6afaeee84eb5e6dbaf7d7bc023a645297ebb62"
+        },
+        {
+          "name": "xboxrecomp",
+          "type": "tree",
+          "oid": "4a08340db7e9ddbff5c1edf464b3814090473ccb"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\n\n# ============================================================================\n# Need for Speed: Underground 2 (Xbox, NTSC-U) - Static Recompilation\n#\n# Hosts: Windows (MSVC, D3D11), Linux (GCC, SDL2 + OpenGL) and Nintendo\n# Switch homebrew (devkitA64 + libnx, built with switch/build.sh).\n# ============================================================================\n\nproject(nfsu2_recomp C)\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\n\nadd_compile_definitions(\n    WIN32_LEAN_AND_MEAN\n    NOMINMAX\n)\n\nset(XBOXRECOMP_DIR \"${CMAKE_CURRENT_SOURCE_DIR}/xboxrecomp\" CACHE PATH\n    \"Path to the xboxrecomp toolkit root directory\")\n\n# The lifted code is ~100 MB of C generated from the retail XBE. It is never\n# committed; point this at wherever tools.recomp --gen-dir wrote it.\nset(NFSU2_GEN_DIR \"${CMAKE_CURRENT_SOURCE_DIR}/src/recomp/gen\" CACHE PATH\n    \"Directory holding the tools.recomp output (recomp_*.c, recomp_funcs.h)\")\n\nif(NOT EXISTS \"${NFSU2_GEN_DIR}/recomp_funcs.h\")\n    message(FATAL_ERROR \"No generated code in ${NFSU2_GEN_DIR}. Run tools.recomp \"\n                        \"with --gen-dir, or pass -DNFSU2_GEN_DIR=<dir>.\")\nendif()\n\n# The Vulkan renderer (xboxrecomp nv2a_vk) instead of OpenGL. On the Switch it\n# links mesa-switch's static NVK (NVK_SDK) and builds nfsu2x-vulkan.nro.\noption(NFSU2_VULKAN \"Render with Vulkan instead of OpenGL\" OFF)\nset(XBOXRECOMP_VULKAN ${NFSU2_VULKAN} CACHE BOOL \"\" FORCE)\n\nadd_subdirectory(${XBOXRECOMP_DIR} ${CMAKE_BINARY_DIR}/xboxrecomp)\n\nfile(GLOB RECOMP_GEN_SOURCES CONFIGURE_DEPENDS \"${NFSU2_GEN_DIR}/*.c\")\n\nset(GAME_SOURCES\n    src/main.c\n    src/recomp_manual.c\n    src/switch_nx.c\n    src/switch_saltynx.c\n    src/text_patch.c\n    src/movie_crop.c\nsrc/nic.c\n)\n\nif(WIN32)\n    add_executable(${PROJECT_NAME} WIN32 ${GAME_SOURCES} ${RECOMP_GEN_SOURCES})\nelse()\n    add_executable(${PROJECT_NAME} ${GAME_SOURCES} ${RECOMP_GEN_SOURCES})\nendif()\n\ntarget_link_libraries(${PROJECT_NAME} PRIVATE xboxrecomp)\n\n# Movies: VP6 decoded by FFmpeg instead of the lifted On2 decoder\n# (src/movie_vp6.c). NFSU2_FFMPEG_DIR is an install of the minimal LGPL\n# build from tools/build_ffmpeg_vp6.sh (libavcodec with only the vp6\n# decoder); without it the lifted decoder plays the movies.\nset(NFSU2_FFMPEG_DIR \"\" CACHE PATH \"FFmpeg (vp6 decoder) install prefix\")\nif(NFSU2_FFMPEG_DIR)\n    if(NOT EXISTS \"${NFSU2_FFMPEG_DIR}/lib/libavcodec.a\")\n        message(FATAL_ERROR \"no libavcodec.a in ${NFSU2_FFMPEG_DIR}/lib (tools/build_ffmpeg_vp6.sh)\")\n    endif()\n    target_sources(${PROJECT_NAME} PRIVATE src/movie_vp6.c)\n    target_compile_definitions(${PROJECT_NAME} PRIVATE NFSU2_NATIVE_VP6=1)\n    # BEFORE: the Switch portlibs include dir has devkitPro's (GPL) FFmpeg headers.\n    target_include_directories(${PROJECT_NAME} BEFORE PRIVATE \"${NFSU2_FFMPEG_DIR}/include\")\n    target_link_libraries(${PROJECT_NAME} PRIVATE\n        \"${NFSU2_FFMPEG_DIR}/lib/libavcodec.a\" \"${NFSU2_FFMPEG_DIR}/lib/libavutil.a\")\nendif()\n\nif(NFSU2_VULKAN)\n    target_compile_definitions(${PROJECT_NAME} PRIVATE NFSU2_VULKAN=1)\nendif()\n\ntarget_include_directories(${PROJECT_NAME} PRIVATE\n    ${CMAKE_CURRENT_SOURCE_DIR}/src\n    ${NFSU2_GEN_DIR}\n    ${XBOXRECOMP_DIR}/include\n)\n\nif(WIN32)\n    target_link_libraries(${PROJECT_NAME} PRIVATE\n        d3d11 dxgi dxguid xinput winmm dbghelp)\n    if(MSVC)\n        target_link_options(${PROJECT_NAME} PRIVATE /LARGEADDRESSAWARE)\n        target_compile_options(${PROJECT_NAME} PRIVATE /bigobj)\n    endif()\nelse()\n    # The generated chunks are huge straight-line functions; -O1 keeps GCC's\n    # memory and time per chunk sane while still allocating registers. The\n    # Switch's CPU is the bottleneck there, so it gets -O2.\n    if(NINTENDO_SWITCH)\n        set(NFSU2_GEN_OPT \"-O2\" CACHE STRING \"Optimisation for the lifted code\")\n    else()\n        set(NFSU2_GEN_OPT \"-O1\" CACHE STRING \"Optimisation for the lifted code\")\n    endif()\n    # NFSU2_LTO: link-time optimisation of the lifted code and its manual\n    # overrides, so lifted callers inline each other and the native leaves\n    # (_ftol2, ...). The runtime and renderers are compiled as usual.\n    # NFSU2_LTO_JOBS parallel LTRANS jobs (memory: ~1-2 GB each).\n    option(NFSU2_LTO \"Link-time optimisation of the lifted code\" OFF)\n    set(NFSU2_LTO_JOBS \"4\" CACHE STRING \"Parallel LTO link jobs\")\n    set(NFSU2_GEN_FLAGS \"${NFSU2_GEN_OPT};-w;-fno-strict-aliasing;-fwrapv\")\n    if(NFSU2_LTO)\n        list(APPEND NFSU2_GEN_FLAGS \"-flto=auto\")\n        set_property(SOURCE src/recomp_manual.c APPEND PROPERTY\n            COMPILE_OPTIONS \"-flto=auto;-fno-strict-aliasing;-fwrapv\")\n        target_link_options(${PROJECT_NAME} PRIVATE\n            \"-flto=${NFSU2_LTO_JOBS}\" \"-flto-partition=balanced\" ${NFSU2_GEN_OPT})\n    endif()\n    set_source_files_properties(${RECOMP_GEN_SOURCES} PROPERTIES\n        COMPILE_OPTIONS \"${NFSU2_GEN_FLAGS}\")\n    target_link_libraries(${PROJECT_NAME} PRIVATE m)\nendif()\n\n# \u2500\u2500 Nintendo Switch homebrew (devkitA64 + libnx) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n#\n# Build with switch/build.sh. The NRO reads the extracted disc from\n# sdmc:/switch/nfsu2x/game/ (never an ISO); logs and nfsu2x_env.txt live in\n# sdmc:/switch/nfsu2x/.\nif(NINTENDO_SWITCH)\n    set(NFSU2_SWITCH_APP_NAME \"NFS Underground 2 (Xbox recomp)\" CACHE STRING\n        \"Title shown in the homebrew menu\")\n    set(NFSU2_SWITCH_AUTHOR \"nfsu2-xbox\" CACHE STRING \"Author shown in the homebrew menu\")\n    # The release lives here, not in the cache: a cached default stays at\n    # whatever the build directory was first configured with (the 0.4.5 NRO\n    # said 0.4.3). -DNFSU2_SWITCH_VERSION_OVERRIDE=x sets another one.\n    set(NFSU2_SWITCH_VERSION \"0.5.13\")\n    if(NFSU2_SWITCH_VERSION_OVERRIDE)\n        set(NFSU2_SWITCH_VERSION \"${NFSU2_SWITCH_VERSION_OVERRIDE}\")\n    endif()\n    set(NFSU2_SWITCH_ICON \"${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.jpg\" CACHE FILEPATH\n        \"256x256 JPEG icon (libnx default when empty)\")\n\n    if(NFSU2_VULKAN)\n        # No GL: SDL is only the audio output; NVK comes with nv2a_vk.\n        target_link_libraries(${PROJECT_NAME} PRIVATE nx m)\n    else()\n        # switch-sdl2's GL path is EGL on switch-mesa.\n        target_link_libraries(${PROJECT_NAME} PRIVATE EGL glapi drm_nouveau nx m)\n    endif()\n    # SDL's audio thread gets a real-time priority and audren gaps are\n    # counted (switch_nx.c, \"SDL's audio thread\").\n    target_link_options(${PROJECT_NAME} PRIVATE\n        \"LINKER:--wrap=SDL_SYS_SetThreadPriority\"\n        \"LINKER:--wrap=audrvVoiceAddWaveBuf\")\n    set_property(SOURCE src/switch_nx.c APPEND PROPERTY\n        INCLUDE_DIRECTORIES \"${XBOXRECOMP_DIR}/src/apu\")\n    # switch_nx.c's loading screen asks EGL for the on-screen size.\n    target_include_directories(${PROJECT_NAME} PRIVATE \"$ENV{DEVKITPRO}/portlibs/switch/include\")\n\n    set(NFSU2_NACP \"${CMAKE_CURRENT_BINARY_DIR}/nfsu2x.nacp\")\n    nx_generate_nacp(OUTPUT \"${NFSU2_NACP}\"\n        NAME \"${NFSU2_SWITCH_APP_NAME}\"\n        AUTHOR \"${NFSU2_SWITCH_AUTHOR}\"\n        VERSION \"${NFSU2_SWITCH_VERSION}\")\n    if(NFSU2_SWITCH_ICON)\n        nx_create_nro(${PROJECT_NAME} NACP \"${NFSU2_NACP}\" ICON \"${NFSU2_SWITCH_ICON}\")\n    else()\n        nx_create_nro(${PROJECT_NAME} NACP \"${NFSU2_NACP}\")\n    endif()\nendif()\n",
+      "byteSize": 7274
+    }
+  }
+}

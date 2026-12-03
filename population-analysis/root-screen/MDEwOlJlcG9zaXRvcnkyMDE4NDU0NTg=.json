@@ -1,0 +1,113 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMDE4NDU0NTg=",
+    "nameWithOwner": "hipnuc/products",
+    "url": "https://github.com/hipnuc/products",
+    "stargazerCount": 119,
+    "pushedAt": "2026-11-02T13:43:14Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "2bb95df2ffb1d91e9780a851067f03eb3fe48218",
+        "tree": {
+          "oid": "b2d91b188438a56226c1c81cb7ed3f7db06180bc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "6889b15356488ea45542d2ec3e33ffe4fe4ca464"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "52fb15487bd00d3823bd56e96d143b71acf84222"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4f7b85a5d7e9561f60e1df5a53b4e3347de71300"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7f072e6904c5130d174a37447b2800d6eef1083e"
+        },
+        {
+          "name": "README_zh.md",
+          "type": "blob",
+          "oid": "f7df27cdd6d980bb1678ff5dfddb0fd5a5eb1afe"
+        },
+        {
+          "name": "c",
+          "type": "tree",
+          "oid": "6874e26b8ea532f86168b95f2cbe9facd00736f3"
+        },
+        {
+          "name": "dbc",
+          "type": "tree",
+          "oid": "1f2419b2ac8653633a525eb0e94360654c231923"
+        },
+        {
+          "name": "ethercat",
+          "type": "tree",
+          "oid": "7f7eb9f68d81733077f14492a6c749edfc8165e5"
+        },
+        {
+          "name": "img",
+          "type": "tree",
+          "oid": "c100351687d73501a6c9e30aefa40ab942fa182a"
+        },
+        {
+          "name": "python",
+          "type": "tree",
+          "oid": "a33d21bd3cccf1412323e99c89913e6f3d22313a"
+        },
+        {
+          "name": "ros",
+          "type": "tree",
+          "oid": "971daf5197a47a9e9bbe756738ecc5db02a9fd45"
+        },
+        {
+          "name": "stm32",
+          "type": "tree",
+          "oid": "7e8d10ec637015de3455096026103fba265a8e35"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cmake.yml",
+          "type": "blob",
+          "oid": "129a33296680b025eeadef433485bafc5526322c",
+          "object": {
+            "text": "name: c-sdk\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  c-build:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-22.04\n            cc: gcc\n            cxx: g++\n            flags: \"\"\n          - os: ubuntu-24.04\n            cc: gcc\n            cxx: g++\n            flags: \"\"\n          - os: ubuntu-26.04\n            cc: gcc\n            cxx: g++\n            flags: \"\"\n          - os: ubuntu-24.04-arm\n            cc: gcc\n            cxx: g++\n            flags: \"\"\n          - os: ubuntu-24.04\n            cc: clang\n            cxx: clang++\n            flags: \"-fsanitize=undefined,address,float-cast-overflow -g\"\n          - os: windows-latest\n            flags: \"\"\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v4\n      - name: Configure Linux\n        if: runner.os == 'Linux'\n        run: cmake -S c -B build/c-sdk -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_C_FLAGS=\"${{ matrix.flags }}\" -DCMAKE_CXX_FLAGS=\"${{ matrix.flags }}\"\n      - name: Configure Windows (MSVC)\n        if: runner.os == 'Windows'\n        run: cmake -S c -B build/c-sdk\n      - name: Build the customer C SDK entry point\n        run: cmake --build build/c-sdk --config Release\n\n  ros-c-core:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - name: The ROS packages carry identical copies of the C core and message\n        run: |\n          sh ros/sync_copies.sh\n          git diff --exit-code -- ros\n          test -z \"$(git status --porcelain -- ros)\"\n\n  ros2:\n    strategy:\n      fail-fast: false\n      matrix:\n        distro: [humble, jazzy, lyrical]\n        os: [ubuntu-24.04]\n        include:\n          - distro: jazzy\n            os: ubuntu-24.04-arm\n    runs-on: ${{ matrix.os }}\n    container: ros:${{ matrix.distro }}-ros-base\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          path: ws/src/products\n      - name: Prepare ROS dependency index\n        shell: bash\n        run: |\n          apt-get update\n          # GitHub sets HOME=/github/home; rosdep's image cache lives in /root.\n          rosdep update --rosdistro ${{ matrix.distro }}\n      - name: Build complete checkout in a workspace\n        shell: bash\n        run: |\n          source /opt/ros/${{ matrix.distro }}/setup.bash\n          cd ws\n          test \"$(colcon list --names-only)\" = hipnuc_imu\n          rosdep install --from-paths src/products/ros/hipnuc_imu --ignore-src -y\n          colcon build --event-handlers console_direct+ --cmake-args -DBUILD_TESTING=OFF\n      - name: Build the package directory on its own\n        shell: bash\n        run: |\n          source /opt/ros/${{ matrix.distro }}/setup.bash\n          mkdir -p solo/src\n          cp -r ws/src/products/ros/hipnuc_imu solo/src/\n          cd solo\n          colcon build --cmake-args -DBUILD_TESTING=OFF\n      - name: Check installed nodes\n        shell: bash\n        run: |\n          source /opt/ros/${{ matrix.distro }}/setup.bash\n          source ws/install/setup.bash\n          test \"$(ros2 pkg prefix hipnuc_imu)\" = \"$PWD/ws/install/hipnuc_imu\"\n          test -x ws/install/hipnuc_imu/lib/hipnuc_imu/hipnuc_imu_node\n          ros2 interface show hipnuc_imu/msg/HipnucImu > /dev/null\n      - name: Run each node without hardware\n        shell: bash\n        run: |\n          source /opt/ros/${{ matrix.distro }}/setup.bash\n          source ws/install/setup.bash\n          # No device is attached, so the node must keep retrying instead of\n          # exiting, then shut down cleanly on SIGINT. wait reports its status.\n          # Signal the node itself: ros2 run would only forward from a terminal.\n          smoke() {\n            ws/install/hipnuc_imu/lib/hipnuc_imu/hipnuc_imu_node --ros-args -p \"$1\" &\n            local node=$!\n            sleep 5\n            kill -INT $node 2>/dev/null || true   # already gone: let wait report why\n            wait $node\n          }\n          smoke port:=/hipnuc_missing\n\n  ros1-noetic:\n    runs-on: ubuntu-24.04\n    container: ros:noetic-ros-base\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          path: ws/src/products\n      - name: Prepare ROS dependency index\n        shell: bash\n        run: |\n          apt-get update\n          # Noetic is EOL and must be explicitly included in the dependency index.\n          rosdep update --rosdistro noetic --include-eol-distros\n      - name: Build complete checkout with catkin\n        shell: bash\n        run: |\n          source /opt/ros/noetic/setup.bash\n          cd ws\n          rosdep install --from-paths src/products/ros/ros1/src --ignore-src -y\n          catkin_make --source src/products/ros/ros1/src -DCATKIN_ENABLE_TESTING=OFF\n          catkin_make --source src/products/ros/ros1/src install\n          source install/setup.bash\n          test \"$(rospack find hipnuc_imu)\" = \"$PWD/install/share/hipnuc_imu\"\n          test -x install/lib/hipnuc_imu/hipnuc_imu_node\n          rosmsg show hipnuc_imu/HipnucImu > /dev/null\n",
+            "byteSize": 5047
+          }
+        },
+        {
+          "name": "python.yml",
+          "type": "blob",
+          "oid": "068ccd01436e9b3ea4ff75cb2af73476c3bec46f",
+          "object": {
+            "text": "name: python-sdk\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  check:\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [windows-latest, ubuntu-24.04]\n        python: ['3.10', '3.11', '3.12', '3.13', '3.14']\n        include:\n          - os: macos-latest\n            python: '3.10'\n          - os: macos-latest\n            python: '3.14'\n          - os: ubuntu-26.04\n            python: '3.14'\n          - os: ubuntu-24.04-arm\n            python: '3.12'\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: ${{ matrix.python }}\n      - name: Upgrade pip\n        run: python -m pip install --upgrade pip\n      - name: Install from source\n        run: python -m pip install \"./python[can]\"\n      - name: Check installed SDK\n        working-directory: ${{ runner.temp }}\n        shell: bash\n        run: |\n          python -m pip check\n          python -c \"import hipnuc, hipnuc.can, can; print(hipnuc.__version__, hipnuc.__file__)\"\n          hihost --version\n          hihost --help\n          hihost can --help\n          python -m hipnuc --version\n          python -m hipnuc --help\n          python -m hipnuc can --help\n      - name: Lint\n        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'\n        run: |\n          python -m pip install \"ruff>=0.11,<1\"\n          python -m ruff check python\n          python -m ruff format --check --quiet python\n\n  ubuntu-system-python:\n    # Exercise the customer quick start with Ubuntu 22.04's system Python.\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install with Ubuntu 22.04 system Python\n        working-directory: python\n        run: |\n          sudo apt-get update && sudo apt-get install -y python3-venv\n          /usr/bin/python3 --version\n          /usr/bin/python3 -m venv .venv\n          source .venv/bin/activate\n          python -m pip install --upgrade pip\n          python -m pip install .\n          hihost --version\n          hihost --help\n          python -m hipnuc --version\n          python -m hipnuc --help\n      - name: Verify in a fresh shell\n        working-directory: python\n        run: |\n          source .venv/bin/activate\n          python -m pip check\n          cd \"$RUNNER_TEMP\"\n          python -c \"import hipnuc; print(hipnuc.__version__, hipnuc.__file__)\"\n          hihost --version\n          hihost --help\n          python -m hipnuc --version\n          python -m hipnuc --help\n\n  armv7:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - uses: docker/setup-qemu-action@v3\n        with:\n          platforms: arm\n      - name: ARMv7 Linux source installation (emulated)\n        run: |\n          docker run --rm --platform linux/arm/v7 -v \"$PWD:/sdk:ro\" -w /tmp arm32v7/python:3.11-slim-bookworm sh -c '\n            cp -R /sdk/python /tmp/hipnuc &&\n            python -m pip install --upgrade pip &&\n            python -m pip install \"/tmp/hipnuc[can]\" &&\n            python -m pip check &&\n            python -c \"import hipnuc, hipnuc.can, can; print(hipnuc.__version__, hipnuc.__file__)\" &&\n            hihost --version &&\n            hihost --help &&\n            hihost can --help &&\n            python -m hipnuc --version &&\n            python -m hipnuc --help &&\n            python -m hipnuc can --help'\n",
+            "byteSize": 3416
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

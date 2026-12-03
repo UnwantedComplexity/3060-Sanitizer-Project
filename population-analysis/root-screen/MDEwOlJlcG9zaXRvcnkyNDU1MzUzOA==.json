@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNDU1MzUzOA==",
+    "nameWithOwner": "waywardgeek/infnoise",
+    "url": "https://github.com/waywardgeek/infnoise",
+    "stargazerCount": 855,
+    "pushedAt": "2026-05-16T00:35:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "CC0-1.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "95c5e54dd722d23b60ba0a2289f99b58c07e9df3",
+        "tree": {
+          "oid": "8f3cad49fccb6128517ddcf82704e66708f7ab63"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c700322b9628b3f9f4f38bf8bcf6531e7e9ef6fc"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0baf11bf4f5c12d80f9bde370eec4826d0c95ee1"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "669af4deb42e294056616d30d1224c5792408ce6"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "9c5668d069a598bae4d3ba79ea25c5b8253c2f82"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "670154e3538863b2d9891fd5483160fbdfc89164"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4682e1fe8b78c3a2578160bc91d6b4e3e36ca014"
+        },
+        {
+          "name": "eagle",
+          "type": "tree",
+          "oid": "f7a0b016f7b56977736d10854f06f03338f33bf7"
+        },
+        {
+          "name": "hashlet_data",
+          "type": "tree",
+          "oid": "866d7d38e586182a2b17a6c6413d6f0ea5da171b"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "7e43e01d868601d1492c1126b125547c1f9f46c6"
+        },
+        {
+          "name": "infnoise_cmos",
+          "type": "tree",
+          "oid": "bdf0055109a6666620a765a8689e68259d841f03"
+        },
+        {
+          "name": "infnoise_fast",
+          "type": "tree",
+          "oid": "73099a971fb277e8da467a4e65571279704b651a"
+        },
+        {
+          "name": "infnoise_small",
+          "type": "tree",
+          "oid": "9edb9e75c1a9777285826cd7037a0cd81e878aec"
+        },
+        {
+          "name": "kicad",
+          "type": "tree",
+          "oid": "75022882ed1274dda74fdb92e8356e0e3a37e85e"
+        },
+        {
+          "name": "software",
+          "type": "tree",
+          "oid": "15f7d36a08917f51c64ff35d34d13d8ae9fbab01"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "4b7e2db48fe47539c7735a3a604bb751c411facb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-packages.yml",
+          "type": "blob",
+          "oid": "41302217ff64e122ba4b773e9ede343393680a83",
+          "object": {
+            "text": "name: Build Packages\r\n\r\non:\r\n  push:\r\n    branches: [main, master]\r\n    tags:\r\n      - 'v*'\r\n      - '[0-9]*'\r\n  pull_request:\r\n    branches: [main, master]\r\n\r\njobs:\r\n  build-deb:\r\n    runs-on: ubuntu-latest\r\n    steps:\r\n      - uses: actions/checkout@v4\r\n        with:\r\n          fetch-depth: 0\r\n          fetch-tags: true\r\n\r\n      - name: Install dependencies\r\n        run: sudo apt-get update && sudo apt-get install -y build-essential fakeroot libftdi1-dev git\r\n\r\n      - name: Fix line endings\r\n        run: find software/build-scripts -name \"*.sh\" -exec sed -i 's/\\r$//' {} \\;\r\n\r\n      - name: Build deb packages\r\n        working-directory: software\r\n        run: |\r\n          bash ./build-scripts/build.sh amd64\r\n          bash ./build-scripts/build-dkms.sh deb\r\n\r\n      - name: Upload deb packages\r\n        uses: actions/upload-artifact@v4\r\n        with:\r\n          name: deb-packages\r\n          path: software/*.deb\r\n\r\n  build-rpm:\r\n    runs-on: ubuntu-latest\r\n    container: fedora:latest\r\n    env:\r\n      GIT_DISCOVERY_ACROSS_FILESYSTEM: 1\r\n    steps:\r\n      - name: Install git\r\n        run: dnf install -y git\r\n\r\n      - uses: actions/checkout@v4\r\n        with:\r\n          fetch-depth: 0\r\n          fetch-tags: true\r\n\r\n      - name: Install build dependencies\r\n        run: dnf install -y rpm-build make gcc libftdi-devel\r\n\r\n      - name: Fix line endings and script issues\r\n        run: |\r\n          git config --system --add safe.directory '*'\r\n          find software/build-scripts -type f -exec sed -i 's/\\r$//' {} \\;\r\n          sed -i 's/ \\. --exclude=\"SOURCES\"/ --exclude=\"SOURCES\" ./' \\\r\n            software/build-scripts/build-rpm.sh \\\r\n            software/build-scripts/build-dkms.sh\r\n          sed -i 's|\\.\\./SOURCES/|%{_sourcedir}/|' \\\r\n            software/build-scripts/infnoise.spec \\\r\n            software/build-scripts/infnoise-tools.spec \\\r\n            software/build-scripts/infnoise-dkms.spec\r\n\r\n      - name: Build rpm packages\r\n        working-directory: software\r\n        run: |\r\n          bash ./build-scripts/build-rpm.sh\r\n          bash ./build-scripts/build-dkms.sh rpm\r\n\r\n      - name: Upload rpm packages\r\n        uses: actions/upload-artifact@v4\r\n        with:\r\n          name: rpm-packages\r\n          path: software/RPMS/**/*.rpm\r\n\r\n  build-arch:\r\n    runs-on: ubuntu-latest\r\n    container: archlinux:latest\r\n    env:\r\n      GIT_DISCOVERY_ACROSS_FILESYSTEM: 1\r\n    steps:\r\n      - name: Install git\r\n        run: pacman -Syu --noconfirm git\r\n\r\n      - uses: actions/checkout@v4\r\n        with:\r\n          fetch-depth: 0\r\n          fetch-tags: true\r\n\r\n      - name: Install build dependencies\r\n        run: pacman -S --noconfirm --needed base-devel libftdi libftdi-compat sudo dkms\r\n\r\n      - name: Fix line endings\r\n        run: |\r\n          git config --system --add safe.directory '*'\r\n          find software/build-scripts -type f -exec sed -i 's/\\r$//' {} \\;\r\n\r\n      - name: Set up builder user\r\n        run: |\r\n          useradd -m builder\r\n          echo \"builder ALL=(ALL) NOPASSWD: ALL\" >> /etc/sudoers\r\n          chown -R builder:builder \"$GITHUB_WORKSPACE\"\r\n\r\n      - name: Build arch packages\r\n        run: |\r\n          su -m builder -c \"cd \\\"$GITHUB_WORKSPACE/software/build-scripts\\\" && bash ./build-archlinux.sh --notsigned\"\r\n          su -m builder -c \"cd \\\"$GITHUB_WORKSPACE/software\\\" && bash ./build-scripts/build-dkms.sh arch\"\r\n\r\n      - name: Upload arch packages\r\n        uses: actions/upload-artifact@v4\r\n        with:\r\n          name: arch-packages\r\n          path: |\r\n            software/build-scripts/x86_64/*.pkg.tar.*\r\n            software/x86_64-dkms/*.pkg.tar.*\r\n\r\n  release:\r\n    needs: [build-deb, build-rpm, build-arch]\r\n    runs-on: ubuntu-latest\r\n    if: startsWith(github.ref, 'refs/tags/')\r\n    permissions:\r\n      contents: write\r\n    steps:\r\n      - name: Download all artifacts\r\n        uses: actions/download-artifact@v4\r\n        with:\r\n          path: dist\r\n          merge-multiple: true\r\n\r\n      - name: Create GitHub Release\r\n        uses: softprops/action-gh-release@v2\r\n        with:\r\n          files: dist/**/*\r\n          generate_release_notes: true\r\n",
+            "byteSize": 4145
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

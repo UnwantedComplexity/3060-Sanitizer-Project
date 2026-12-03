@@ -1,0 +1,120 @@
+{
+  "repository": {
+    "id": "R_kgDOQvb8vQ",
+    "nameWithOwner": "nmnsnv/maplestory-wasm",
+    "url": "https://github.com/nmnsnv/maplestory-wasm",
+    "stargazerCount": 145,
+    "pushedAt": "2026-09-23T20:45:40Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "AGPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "9eef4c730ff5639089eeccae51bf6266c878c30c",
+        "tree": {
+          "oid": "1ac8b06dc71ad37a6e7bac4c09d6f9a1791f1fee"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".agent",
+          "type": "tree",
+          "oid": "5c572f36c9a8a0cc62c2f5fe9c3b328ad1170f91"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "94b2b622fc7da7f542edb16b420099ebdb1aaaec"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c1846f2ea2c3b3bbd4ebb2065be931cdb3d786a3"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "b1104f4a2441bee1a541baf826357f6aa0f92a1e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0ad25db4bd1d86c452db3f9602ccdbe172438f52"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a655eefd25f1a5f5d35c84e16fa393e9049ddb00"
+        },
+        {
+          "name": "docker-compose.yml",
+          "type": "blob",
+          "oid": "ce2b6ebe17f7ffc3b648eabf2095c497b7cab41f"
+        },
+        {
+          "name": "docker",
+          "type": "tree",
+          "oid": "4f226e7a747315c57397e0a672341429dcd8fbc3"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "8c533ae2e320367a4ca894785b46d996e7893c4c"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "d385fec690ac4ba2dc6625c6dc086785f120bf0b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "af2c772d3ecaea3125e46c4eb187a168e3d949db"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "0ce49047480d2d32ed2a9cb8e730d49826119ebf"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "c629d7ec3cb46a8f35c3da05044fc53b37b8a73e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "native-tests.yml",
+          "type": "blob",
+          "oid": "877fc23c7b53af6f0c84d1b7f1838b98cf9d9bd9",
+          "object": {
+            "text": "name: native-tests\n\non:\n  pull_request:\n    branches: [master]\n  push:\n    branches: [master]\n\nconcurrency:\n  group: native-tests-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true\n\npermissions:\n  contents: read\n\njobs:\n  test:\n    name: native-tests-${{ matrix.os }}-${{ matrix.mode }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-latest\n            mode: debug\n            flags: ''\n          - os: macos-latest\n            mode: release\n            flags: --release\n          - os: ubuntu-latest\n            mode: sanitizers\n            flags: --sanitize\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 15\n    env:\n      CC: clang\n      CXX: clang++\n    steps:\n      - uses: actions/checkout@v4\n      - name: Cache pinned test dependency\n        uses: actions/cache@v4\n        with:\n          path: build/tests/**/_deps/doctest-*\n          key: doctest-2.4.11-${{ runner.os }}-${{ matrix.mode }}\n      - name: Build and run self-contained client tests\n        run: ./scripts/run_tests.sh ${{ matrix.flags }}\n      - name: Upload reports and failure logs\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: native-tests-${{ matrix.os }}-${{ matrix.mode }}\n          path: |\n            build/tests/**/reports/*.xml\n            build/tests/**/Testing/Temporary/*.log\n            build/tests/**/work/**/artifacts/**\n          if-no-files-found: warn\n",
+            "byteSize": 1468
+          }
+        },
+        {
+          "name": "wasm-build.yml",
+          "type": "blob",
+          "oid": "ed2118671261b8b918391157518162d41347eaa2",
+          "object": {
+            "text": "name: wasm-build\n\non:\n  pull_request:\n    branches:\n      - master\n  push:\n    branches:\n      - master\n\nconcurrency:\n  group: wasm-build-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true\n\npermissions:\n  contents: read\n\njobs:\n  native:\n    name: wasm-build-native\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v4\n\n      - name: Set up Emscripten 4.0.21\n        uses: mymindstorm/setup-emsdk@v14\n        with:\n          version: 4.0.21\n\n      - name: Show toolchain versions\n        run: |\n          emcc -v\n          cmake --version\n\n      - name: Build WASM client\n        run: ./scripts/build_wasm.sh\n\n  docker:\n    name: wasm-build-docker\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v4\n\n      - name: Show Docker versions\n        run: |\n          docker --version\n          docker compose version\n\n      - name: Build WASM client in Docker\n        run: ./scripts/docker_build_wasm.sh\n",
+            "byteSize": 1084
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

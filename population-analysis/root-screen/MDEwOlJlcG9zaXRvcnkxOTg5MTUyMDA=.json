@@ -1,0 +1,81 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxOTg5MTUyMDA=",
+    "nameWithOwner": "TerjeKir/weiss",
+    "url": "https://github.com/TerjeKir/weiss",
+    "stargazerCount": 123,
+    "pushedAt": "2026-08-15T12:29:00Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c735b8f3d2ddb0cdf42b135a5fb42e21c01f7a3d",
+        "tree": {
+          "oid": "1d0d0a00130c858ad5a1681c9b16b990be25f917"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "cb7b310ddb91def8074b913ec97866d0614d7c13"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "cd368d137b7b575b3b4538f5043ddd889654dd92"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "78d9a7a1cdef125ad63a989dd2ee437a4a9f8fb3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "585f5c83b341373687a8439cdd7b4f17026d982a"
+        },
+        {
+          "name": "COPYING.txt",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6cb31daa34af72d076820b0828c72068d5d19625"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e7eab986c3569bd038b0fe3f0fb729c0e815420e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "make.yml",
+          "type": "blob",
+          "oid": "3e9340a085d6d7b8b89b8212c13fa3626456b51d",
+          "object": {
+            "text": "name: Make CI\n\non: [push]\n\ndefaults:\n  run:\n    working-directory: src\n\njobs:\n  Compile:\n\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        cc: [gcc, clang]\n\n    steps:\n    - uses: actions/checkout@v7\n\n    - name: Basic\n      run: make CC=${{ matrix.cc }} basic\n\n    - name: Dev\n      run: make CC=${{ matrix.cc }} dev\n\n    - name: Releases\n      run: make CC=${{ matrix.cc }} release\n\n    - name: PGO\n      if: matrix.cc == 'gcc'\n      run: make CC=${{ matrix.cc }} pgo\n\n  Bench:\n\n    needs: Compile\n\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        cc: [gcc, clang]\n\n    steps:\n    - uses: actions/checkout@v7\n\n    - name: Compile\n      run: make CC=${{ matrix.cc }} basic NDEBUG=''\n\n    - name: Bench\n      run: |\n        expected=$(git show --summary | grep -Po '(?<=Bench: )[0-9]+?(?=$)')\n        echo \"Expected: $expected\"\n        bench=$(./weiss bench | tail -n 1)\n        echo \"Bench: $bench\"\n        actual=$(echo $bench | grep -Po '(?<=\\s)\\d+(?=\\s+nodes)')\n        echo \"Actual: $actual\"\n        if [[ $actual != $expected ]]; then echo \"Expected $expected was $actual\" && exit 1; fi\n\n  Perft:\n\n    needs: Compile\n\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        suites:\n        - name: Normal\n          epd: perftsuite.epd\n          count: 127\n          depth: 5\n        - name: FRC\n          epd: frc_perftsuite.epd\n          count: 1000\n          depth: 4\n\n    steps:\n    - uses: actions/checkout@v7\n\n    - name: Compile\n      run: make dev\n\n    - name: Perft\n      run: |\n        echo 0 > COUNTER.tmp\n        wget -O- https://raw.githubusercontent.com/TerjeKir/EngineTests/master/testfiles/${{ matrix.suites.epd }} | while read p; do\n          echo $(($(cat COUNTER.tmp) + 1)) > COUNTER.tmp\n          echo $(cat COUNTER.tmp): $p\n          expected=$(echo $p | grep -Po '(?<=;D'${{ matrix.suites.depth }}' )[0-9]+?(?= )')\n          actual=$(printf \"perft ${{ matrix.suites.depth }} $p\" | ./weiss | grep -Po '(?<=Nodes: )[0-9]+?(?=$)')\n          if [[ $actual != $expected ]]; then echo \"Expected $expected was $actual\" && exit 1; fi\n        done\n        if [[ $(cat COUNTER.tmp) != ${{ matrix.suites.count }} ]]\n          then echo \"Expected ${{ matrix.suites.count }} positions was $(cat COUNTER.tmp)\" && exit 1\n          else echo \"${{ matrix.suites.count }}/$(cat COUNTER.tmp) positions done.\"\n        fi\n",
+            "byteSize": 2409
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNjYyOTcxMzY=",
+    "nameWithOwner": "espressif/esp-iot-bridge",
+    "url": "https://github.com/espressif/esp-iot-bridge",
+    "stargazerCount": 241,
+    "pushedAt": "2026-11-09T04:20:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "389a45d7f199d23f6c2ced4d451144be393ad459",
+        "tree": {
+          "oid": "7f55804c9624d8c03ba70fa758fc5beb7105a0d4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".codespellrc",
+          "type": "blob",
+          "oid": "b03ce9cd3f8ed28a6ed1f52639168d149c795e08"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "837c66d1e3bc77c06752763c7776ef01bfd7a8a1"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "cfc630c03857c0355f491451b7f2e347428b82b6"
+        },
+        {
+          "name": ".gitlab-ci.yml",
+          "type": "blob",
+          "oid": "40ed3fe0fee3339b5cc9bc9b9e7d6ec0ea281aa8"
+        },
+        {
+          "name": ".pre-commit-config.yaml",
+          "type": "blob",
+          "oid": "6d9f161cb5ae352a17cbeea4d2ffe59c3f3bf140"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b087016c6cf0008b2d63486a13fb5796aa14ab12"
+        },
+        {
+          "name": "README_CN.md",
+          "type": "blob",
+          "oid": "266bc7dcd461da9d9dd2445ba586c932d7b6580c"
+        },
+        {
+          "name": "components",
+          "type": "tree",
+          "oid": "d1052b592fa912118f3cce8092a25b1dcc58ee0f"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "ce6ba314458f95c2446c94cb79a8df10c6518129"
+        },
+        {
+          "name": "test_app",
+          "type": "tree",
+          "oid": "2896f8e4d7c93e93f33ecf7c1b850356571dd19b"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "ac71b1f36a1a8dcfd41e7253ea060c0c318b8e28"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_example.yml",
+          "type": "blob",
+          "oid": "958b7a66f109a0d140cd0b271b14dfc04efd4e2b",
+          "object": {
+            "text": "name: Build ESP-IoT-Bridge examples\n\non:\n  pull_request:\n    types: [opened, reopened, synchronize]\n\njobs:\n  build:\n    strategy:\n      matrix:\n        idf_ver: [\"latest\"]\n    runs-on: ubuntu-20.04\n    container: espressif/idf:${{ matrix.idf_ver }}\n    steps:\n      - uses: actions/checkout@v3\n        with:\n          submodules: 'recursive'\n      - name: Build ESP-IoT-Bridge examples\n        shell: bash\n        run: |\n          . ${IDF_PATH}/export.sh\n          pip install idf-component-manager --upgrade\n          cd examples\n          exclude_examples=[\"spi_and_sdio_host/\"]\n          for d in */; do\n            if [[ ! \"$exclude_examples\" =~ \"$d\" ]]; then\n              pushd $d\n              idf.py build\n              popd\n            fi\n          done\n",
+            "byteSize": 763
+          }
+        },
+        {
+          "name": "build_test.yml",
+          "type": "blob",
+          "oid": "03bf139c5cec85aabbe2bfdaa243527d5fcfcbd6",
+          "object": {
+            "text": "name: Build Test Application\n\non:\n  pull_request:\n    types: [opened, reopened, synchronize]\n\njobs:\n  build:\n    strategy:\n      matrix:\n        idf_ver: [\"release-v4.4\", \"release-v5.0\"] # \"latest\"\n        idf_target: [\"esp32\", \"esp32s2\", \"esp32s3\", \"esp32c2\", \"esp32c3\"]\n        exclude:\n          - idf_ver: \"release-v4.4\"\n            idf_target: esp32c2 # ESP32C2 support started with version 5.0\n    runs-on: ubuntu-20.04\n    container: espressif/idf:${{ matrix.idf_ver }}\n    steps:\n      - uses: actions/checkout@v3\n      - name: Build ESP-IoT-Bridge Test Application\n        env:\n          IDF_TARGET: ${{ matrix.idf_target }}\n        shell: bash\n        run: |\n          cd test_app\n          . ${IDF_PATH}/export.sh\n          export PEDANTIC_FLAGS=\"-DIDF_CI_BUILD -Werror -Werror=deprecated-declarations -Werror=unused-variable -Werror=unused-but-set-variable -Werror=unused-function\"\n          export EXTRA_CFLAGS=\"${PEDANTIC_FLAGS} -Wstrict-prototypes\"\n          export EXTRA_CXXFLAGS=\"${PEDANTIC_FLAGS}\"\n          idf.py build\n",
+            "byteSize": 1039
+          }
+        },
+        {
+          "name": "issue_comment.yml",
+          "type": "blob",
+          "oid": "b0b67ae2d6edb9ace73a2d8b7a8e0bcc65c33cef",
+          "object": {
+            "text": "name: Sync issue comments to JIRA\n\n# This workflow will be triggered when new issue comment is created (including PR comments)\non: issue_comment\n\njobs:\n  sync_issue_comments_to_jira:\n    name: Sync Issue Comments to Jira\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@master\n      - name: Sync issue comments to JIRA\n        uses: espressif/github-actions/sync_issues_to_jira@master\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          JIRA_PASS: ${{ secrets.JIRA_PASS }}\n          JIRA_PROJECT: ${{ secrets.JIRA_PROJECT }}\n          JIRA_COMPONENT: ${{ secrets.JIRA_COMPONENT }}\n          JIRA_URL: ${{ secrets.JIRA_URL }}\n          JIRA_USER: ${{ secrets.JIRA_USER }}\n",
+            "byteSize": 714
+          }
+        },
+        {
+          "name": "new_issues.yml",
+          "type": "blob",
+          "oid": "8245f8c4ec583f6e8bb969c8d8999505c3f9ec2c",
+          "object": {
+            "text": "name: Sync issues to Jira\n\n# This workflow will be triggered when a new issue is opened\non: issues\n\njobs:\n  sync_issues_to_jira:\n    name: Sync issues to Jira\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@master\n      - name: Sync GitHub issues to Jira project\n        uses: espressif/github-actions/sync_issues_to_jira@master\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          JIRA_PASS: ${{ secrets.JIRA_PASS }}\n          JIRA_PROJECT: ${{ secrets.JIRA_PROJECT }}\n          JIRA_COMPONENT: ${{ secrets.JIRA_COMPONENT }}\n          JIRA_URL: ${{ secrets.JIRA_URL }}\n          JIRA_USER: ${{ secrets.JIRA_USER }}\n",
+            "byteSize": 659
+          }
+        },
+        {
+          "name": "new_prs.yml",
+          "type": "blob",
+          "oid": "2eed150491523c6c93de0693a2ed14794b39f6fa",
+          "object": {
+            "text": "name: Sync remain PRs to Jira\n\n# This workflow will be triggered every 6 hours, to sync remaining PRs (i.e. PRs with zero comment) to Jira project\n# Note that, PRs can also get synced when new PR comment is created\non:\n  schedule:\n    - cron: \"0 */6 * * *\"\n\njobs:\n  sync_prs_to_jira:\n    name: Sync PRs to Jira\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@master\n      - name: Sync PRs to Jira project\n        uses: espressif/github-actions/sync_issues_to_jira@master\n        with:\n          cron_job: true\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          JIRA_PASS: ${{ secrets.JIRA_PASS }}\n          JIRA_PROJECT: ${{ secrets.JIRA_PROJECT }}\n          JIRA_COMPONENT: ${{ secrets.JIRA_COMPONENT }}\n          JIRA_URL: ${{ secrets.JIRA_URL }}\n          JIRA_USER: ${{ secrets.JIRA_USER }}\n",
+            "byteSize": 840
+          }
+        },
+        {
+          "name": "upload_component.yml",
+          "type": "blob",
+          "oid": "7a19999566037452e87f1865b4ae0c7de602371f",
+          "object": {
+            "text": "name: Push components to Espressif Component Service\n\non:\n  push:\n    branches:\n      - master\n\njobs:\n  upload_components:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@master\n\n      - name: Upload components to component service\n        uses: espressif/upload-components-ci-action@v1\n        with:\n          directories: >\n            components/iot_bridge;\n          namespace: \"espressif\"\n          api_token: ${{ secrets.IDF_COMPONENT_API_TOKEN }}\n          skip_pre_release: true\n",
+            "byteSize": 508
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

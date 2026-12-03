@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxODA5ODA0MQ==",
+    "nameWithOwner": "jim-easterbrook/python-gphoto2",
+    "url": "https://github.com/jim-easterbrook/python-gphoto2",
+    "stargazerCount": 430,
+    "pushedAt": "2026-09-05T12:27:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "790eaec470554160b26b054691fae3738d3d796f",
+        "tree": {
+          "oid": "6c95ae9e83fe90efe5991415af667f680146d5cc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "fa53c7a9d16e3974299f7de403b7138be567e6e7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "cb7d3b406f3ecb943fd1e25649e8e0d7ee403597"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "d76c505f725371caf67aa00a61485b6ce5cfd591"
+        },
+        {
+          "name": "CHANGELOG.txt",
+          "type": "blob",
+          "oid": "a224ac93d0f66c0cdb27ce6fc309e1a145f78959"
+        },
+        {
+          "name": "INSTALL.rst",
+          "type": "blob",
+          "oid": "a12e5f1cac151330e7dac53676d4ade6137bdea8"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "0a041280bd00a9d068f503b8ee7ce35214bd24a1"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "f206fa969ba5d0cbffffbb92e41b24120ac8c79c"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "f487d9430eabd8775d1c25861ef8ebcd2feada3b"
+        },
+        {
+          "name": "developer",
+          "type": "tree",
+          "oid": "1ec0dff5da997cc085c3784c2f5f6e0fb63e2a59"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "cca796dc60bbbe9ab4131a6c797e3c813ec327c2"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "bdb3a47d94ef9607bd02a9782926aa0f45a7c951"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "0c82544d6f6de53d59fd25cd208fd5896738c312"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e9510ba5807a2298d154ec259628df43bfdd0447"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "e5f446683bab08be4d488bc2e864bd2d6729763d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-gphoto2-wheels.yml",
+          "type": "blob",
+          "oid": "eff7ffdd924af4a3d9f30e94d416e7c0ed3a3af1",
+          "object": {
+            "text": "name: build python-gphoto2 wheels\non: workflow_dispatch\n\njobs:\n  build:\n    name: build ${{ matrix.build }}\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      matrix:\n        include:\n          - build: Linux-x64\n            runner: ubuntu-22.04\n            arch: x86_64\n          - build: Linux-arm64\n            runner: ubuntu-22.04-arm\n            arch: aarch64\n          - build: MacOS-x64\n            runner: macos-15-intel\n            target: 15.0\n            arch: x86_64\n          - build: MacOS-arm64\n            runner: macos-14\n            dependencies: libtool gd\n            target: 14.0\n            arch: arm64\n    env:\n      GPHOTO_SRC: https://github.com/gphoto/libgphoto2/releases/download/v2.5.34/libgphoto2-2.5.34.tar.xz\n      GPHOTO2_ROOT: libgphoto2/local_install\n      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.target }}\n    steps:\n      - name: Check out repository code\n        uses: actions/checkout@v4\n\n      - name: Download libgphoto2\n        run: |\n          mkdir libgphoto2\n          wget -nv ${{ env.GPHOTO_SRC }} -O - |\n          tar --xz -x -f - --directory libgphoto2 --strip-components=1\n\n      - name: Build libgphoto2 (MacOS)\n        if: ${{ runner.os == 'macOS' }}\n        run: |\n          brew install libexif ${{ matrix.dependencies }}\n          cd libgphoto2\n          ./configure --prefix=$PWD/local_install --disable-internal-docs \\\n            --enable-vusb \\\n            CFLAGS=\"-D_DARWIN_C_SOURCE -I$(brew --prefix)/include\"\n          make\n          make install\n\n      - name: Build wheels (Python 3.6 & 3.7)\n        if: ${{ runner.os != 'macOS' }}\n        # cibuildwheel@v3.x omits Python 3.6 & 3.7\n        uses: pypa/cibuildwheel@v2.23.3\n        env:\n          CIBW_ARCHS: ${{ matrix.arch }}\n          CIBW_MANYLINUX_X86_64_IMAGE: manylinux2014\n          CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28\n          CIBW_BUILD: \"cp36* cp37*\"\n          CIBW_SKIP: \"*musllinux*\"\n          CIBW_ENVIRONMENT_MACOS: SYSTEM_VERSION_COMPAT=0\n          CIBW_ENVIRONMENT_PASS_LINUX: GPHOTO2_ROOT\n          CIBW_TEST_COMMAND: >\n            python3 -m gphoto2 -v &&\n            python3 -m unittest discover {project}/tests -v\n          CIBW_BEFORE_ALL_LINUX: >\n            yum install -y libusbx-devel libexif-devel libjpeg-turbo-devel\n            gd-devel libcurl-devel libxml2-devel libtool-ltdl-devel &&\n            cd libgphoto2 &&\n            ./configure --prefix=$PWD/local_install --disable-internal-docs\n            --enable-vusb &&\n            make &&\n            make install\n\n      - name: Build wheels (Python 3.8+)\n        uses: pypa/cibuildwheel@v3.4.0\n        env:\n          CIBW_ARCHS: ${{ matrix.arch }}\n          CIBW_MANYLINUX_X86_64_IMAGE: manylinux2014\n          CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28\n          CIBW_BUILD: \"cp*\"\n          CIBW_SKIP: \"*musllinux*\"\n          CIBW_ENVIRONMENT_MACOS: SYSTEM_VERSION_COMPAT=0\n          CIBW_ENVIRONMENT_PASS_LINUX: GPHOTO2_ROOT\n          CIBW_TEST_COMMAND: >\n            python3 -m gphoto2 -v &&\n            python3 -m unittest discover {project}/tests -v\n          CIBW_TEST_SKIP: \"cp38-macosx_*:arm64\"\n          CIBW_BEFORE_ALL_LINUX: >\n            yum install -y libusbx-devel libexif-devel libjpeg-turbo-devel\n            gd-devel libcurl-devel libxml2-devel libtool-ltdl-devel &&\n            cd libgphoto2 &&\n            ./configure --prefix=$PWD/local_install --disable-internal-docs\n            --enable-vusb &&\n            make &&\n            make install\n\n      - name: Store results\n        uses: actions/upload-artifact@v6\n        with:\n          name: gphoto2-wheels-${{ matrix.build }}\n          path: wheelhouse/*.whl\n",
+            "byteSize": 3637
+          }
+        },
+        {
+          "name": "lint_python.yml",
+          "type": "blob",
+          "oid": "ab7fc4fcd3b6941dae59b1b56af155fd05f1232f",
+          "object": {
+            "text": "name: lint_python\non: [pull_request, push]\njobs:\n  lint_python:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v2\n      - uses: actions/setup-python@v2\n      - run: sudo apt-get install -y libgirepository1.0-dev libgphoto2-dev swig\n      - run: pip install bandit black codespell flake8 isort mypy pytest pyupgrade safety\n      - run: bandit -r . || true\n      - run: black --check . || true\n      - run: codespell --quiet-level=2\n      - run: flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics\n      - run: isort --check-only --profile black . || true\n      - run: shopt -s globstar && pyupgrade --py36-plus **/*.py || true\n      - run: pip install -r requirements.txt || true\n      - run: mypy --ignore-missing-imports . || true\n      - run: python developer/build_swig.py\n      - run: python setup.py build\n      - run: rm -rf build\n      - run: CC=clang python setup.py build\n      - run: pip install exifread Pillow PyGObject PyQt5 tzlocal\n      - run: pytest . || true\n      - run: pytest --doctest-modules . || true\n#      - run: safety check\n",
+            "byteSize": 1088
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

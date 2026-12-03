@@ -1,0 +1,109 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4NTE4NTY0NQ==",
+    "nameWithOwner": "repology/libversion",
+    "url": "https://github.com/repology/libversion",
+    "stargazerCount": 133,
+    "pushedAt": "2026-11-01T23:22:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "98b0eae101042eb9d7468acc371d52611741deba",
+        "tree": {
+          "oid": "16392a002359d798c26cfd703ec2f103781278ae"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".codecov.yml",
+          "type": "blob",
+          "oid": "b0aca41018a51fb4df8d16bb29cf33ead86909b6"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2840ed1e2ef86fe09a47202e7d9840d60152cde7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "73b5229ccc79291d116df674ce229cf4860a4074"
+        },
+        {
+          "name": "CHANGES.md",
+          "type": "blob",
+          "oid": "6a98b5439e54b4b3317df18d804f88a322772e71"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "a8ca373f89c6cebb3fc5097a4d68456bdd0e924d"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "7684f430f961166a62114265dbcea24cace04c03"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5384c5bb9810eec085a48c2cfc75db3dc5c1c28f"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "f440215b99eca69416ad1ab011a83c0326dcbb9d"
+        },
+        {
+          "name": "exttests",
+          "type": "tree",
+          "oid": "f17d65133c3f750a8128e7230ab23693478ea38a"
+        },
+        {
+          "name": "libversion",
+          "type": "tree",
+          "oid": "ceaab5b2e1b7ad7087c14a3125bdd0e300ef1dd7"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "fe75f628f06e31b4bea99691f6d3a476e17294e8"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "ba54ed5c7bcc1862be8aed000747ca8f0be5902c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "d8153b3d04b77af20d14d76a91aae23e54b34b55",
+          "object": {
+            "text": "name: CI\non:\n  push:\n  pull_request:\n  schedule:\n    - cron: \"0 0 1 * *\"\njobs:\n  build:\n    strategy:\n      matrix:\n        include:\n          - { os: ubuntu-22.04, cc: gcc, cxx: g++ }\n          - { os: ubuntu-22.04, cc: clang, cxx: clang++, features: asan }\n          - { os: ubuntu-22.04, cc: clang, cxx: clang++, features: exttests }\n          - { os: ubuntu-latest, cc: gcc, cxx: g++ }\n          - { os: ubuntu-latest, cc: clang, cxx: clang++, features: asan }\n          - { os: ubuntu-latest, cc: clang, cxx: clang++, features: exttests }\n      fail-fast: false\n    runs-on: ${{ matrix.os }}\n    name: ${{ matrix.os }} ${{ matrix.cc }} ${{ matrix.features }}\n    steps:\n      - uses: actions/checkout@v5\n      - name: Set up environment\n        run: |\n          echo 'CC=${{ matrix.cc }}' >> $GITHUB_ENV\n          echo 'CXX=${{ matrix.cxx }}' >> $GITHUB_ENV\n          echo 'CFLAGS=-Werror -Wall -Wextra -pedantic' >> $GITHUB_ENV\n          echo 'CXXFLAGS=-Werror -Wall -Wextra -pedantic' >> $GITHUB_ENV\n      - name: Set up asan\n        if: ${{ contains(matrix.features, 'asan') }}\n        run: |\n          echo \"CFLAGS=$CFLAGS -fsanitize=address,undefined,integer -fno-omit-frame-pointer -fno-sanitize-recover=all\" >> $GITHUB_ENV\n          echo \"CXXFLAGS=$CXXFLAGS -fsanitize=address,undefined,integer -fno-omit-frame-pointer -fno-sanitize-recover=all\" >> $GITHUB_ENV\n          echo \"LDFLAGS=$LDFLAGS -fsanitize=address,undefined,integer\" >> $GITHUB_ENV\n      - name: Configure\n        run: cmake . -DCMAKE_VERBOSE_MAKEFILE=yes -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Debug\n      - name: Build\n        run: cmake --build .\n      - name: Run tests\n        run: ctest -V\n      - name: Install\n        run: sudo make install\n      - name: Check for library usability for clients\n        if: ${{ contains(matrix.features, 'exttests') }}\n        run: |\n          for exttest in exttests/*; do\n            (\n              echo \"Running exttest $exttest...\"\n              cd $exttest\n              if [ -e CMakeLists.txt ]; then\n                cmake . >/dev/null 2>&1 || cmake .\n              fi\n              make >/dev/null 2>&1 || make\n            )\n          done\n",
+            "byteSize": 2174
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.28.3 FATAL_ERROR)\n\n# meta\nproject(libversion VERSION 3.0.5)\n\ninclude(GNUInstallDirs)\nenable_testing()\n\n# subdirs\nadd_subdirectory(libversion)\nadd_subdirectory(tests)\nadd_subdirectory(utils)\n",
+      "byteSize": 223
+    }
+  }
+}

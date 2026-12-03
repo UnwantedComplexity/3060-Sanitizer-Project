@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "R_kgDOJviTkA",
+    "nameWithOwner": "vimpop/UCraft",
+    "url": "https://github.com/vimpop/UCraft",
+    "stargazerCount": 522,
+    "pushedAt": "2026-10-01T19:31:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "f2cd3a29a5adc9cdda4799a62c56cf0b728c9cf5",
+        "tree": {
+          "oid": "36e869100642b30e7e99c590544c81a053e21d62"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d74c663b2edbb5c14d4c8290106ef393ad3c618d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d44f7d92fdf8a6523a52f03560acb363e404d7c8"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "fbb4aa153a9baab810fd5c024b11a8d8dee731bb"
+        },
+        {
+          "name": "3rdparty",
+          "type": "tree",
+          "oid": "cd838409585875bff38b63d1c1bcdd65bc15984d"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "5557984d191c22f24b29fd31b40ecaa000db90dd"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "c69f4a90748c6b04c8328f9bcb1ec313f0540e31"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ad5089ce304752ec49a87be434df30989da0f335"
+        },
+        {
+          "name": "config.h",
+          "type": "blob",
+          "oid": "0085e0b74466f96044646ada1543270edb2f3d8d"
+        },
+        {
+          "name": "config_adv.h",
+          "type": "blob",
+          "oid": "f7ab30868ab04cd1fc58653bf0b15d6b8102cea7"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "bc7202dc9d23a3ee674f6699e653899573d79a35"
+        },
+        {
+          "name": "screenshot.png",
+          "type": "blob",
+          "oid": "8f6ccef283a2577f5d241bde9c0f49767c754932"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0e0674561ffa5c62968263dd9e1dbbc172f24a37"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "fbc42e3318bfc6b6a81f7caf6dabd5bd3e2594b5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cmake-multi-platform.yml",
+          "type": "blob",
+          "oid": "876d0dcb98d66536f6cbc59dded4ec00b74026f8",
+          "object": {
+            "text": "# CMake CI across multiple platforms + upload only the binary + release on tag\nname: CMake on multiple platforms\n\non:\n  push:\n    branches: [ \"main\" ]\n    tags: [ \"v*\" ]\n  pull_request:\n    branches: [ \"main\" ]\n\n# Needed so we can create releases\npermissions:\n  contents: write\n\nenv:\n  APP_NAME: UCraft\n\njobs:\n  build:\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 15\n\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, windows-latest, macos-latest]\n        build_type: [Release]\n        c_compiler: [gcc, clang, cl]\n        include:\n          - os: windows-latest\n            c_compiler: cl\n            cpp_compiler: cl\n          - os: ubuntu-latest\n            c_compiler: gcc\n            cpp_compiler: g++\n          - os: ubuntu-latest\n            c_compiler: clang\n            cpp_compiler: clang++\n          - os: macos-latest\n            c_compiler: clang\n            cpp_compiler: clang++\n        exclude:\n          - os: windows-latest\n            c_compiler: gcc\n          - os: windows-latest\n            c_compiler: clang\n          - os: ubuntu-latest\n            c_compiler: cl\n          - os: macos-latest\n            c_compiler: cl\n          - os: macos-latest\n            c_compiler: gcc\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Set reusable strings\n        id: strings\n        shell: bash\n        run: |\n          echo \"build-output-dir=${{ github.workspace }}/build\" >> \"$GITHUB_OUTPUT\"\n          echo \"artifact-name=${{ env.APP_NAME }}-${{ runner.os }}-${{ matrix.c_compiler }}\" >> \"$GITHUB_OUTPUT\"\n          echo \"staging-dir=${{ github.workspace }}/build/out\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Configure CMake\n        run: >\n          cmake -B ${{ steps.strings.outputs.build-output-dir }}\n          -DCMAKE_CXX_COMPILER=${{ matrix.cpp_compiler }}\n          -DCMAKE_C_COMPILER=${{ matrix.c_compiler }}\n          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}\n          -DBUILD_TESTING=ON\n          -DUCRAFT_TCP_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }}\n          -S ${{ github.workspace }}\n\n      - name: Build\n        run: cmake --build ${{ steps.strings.outputs.build-output-dir }} --config ${{ matrix.build_type }}\n\n      - name: Test\n        working-directory: ${{ steps.strings.outputs.build-output-dir }}\n        run: ctest --build-config ${{ matrix.build_type }} --output-on-failure --no-tests=error --output-junit test-results.xml\n\n      - name: Upload test results and logs\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: test-results-${{ runner.os }}-${{ matrix.c_compiler }}\n          path: |\n            build/test-results.xml\n            build/Testing/Temporary/*.log\n            build/tests/server-smoke.log\n          if-no-files-found: warn\n          retention-days: 7\n\n      # --- Collect just the binary and rename it per platform/compiler ---\n      - name: Stage binary (Windows)\n        if: runner.os == 'Windows'\n        shell: pwsh\n        run: |\n          $buildDir = \"${{ steps.strings.outputs.build-output-dir }}\\src\\Release\"\n          $outDir   = \"${{ steps.strings.outputs.staging-dir }}\"\n          New-Item -ItemType Directory -Force -Path $outDir | Out-Null\n          $exe = Join-Path $buildDir \"UCraft.exe\"\n          if (-not (Test-Path $exe)) { throw \"UCraft.exe not found in $buildDir\" }\n          $dest = Join-Path $outDir \"${{ steps.strings.outputs.artifact-name }}.exe\"\n          Copy-Item $exe $dest -Force\n          Write-Host \"Staged UCraft.exe -> $dest\"\n      - name: Stage binary (Linux & macOS)\n        if: runner.os == 'Linux' || runner.os == 'macOS'\n        shell: bash\n        run: |\n          set -euo pipefail\n          build_dir=\"${{ steps.strings.outputs.build-output-dir }}/src\"\n          out_dir=\"${{ steps.strings.outputs.staging-dir }}\"\n          mkdir -p \"$out_dir\"\n          bin_path=\"$build_dir/UCraft\"\n          test -x \"$bin_path\"\n          dest=\"${out_dir}/${{ steps.strings.outputs.artifact-name }}\"\n          cp -f \"$bin_path\" \"$dest\"\n          chmod +x \"$dest\"\n          echo \"Staged $(basename \"$bin_path\") -> $dest\"\n\n      - name: Upload binary artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ steps.strings.outputs.artifact-name }}\n          path: ${{ steps.strings.outputs.staging-dir }}/*\n          if-no-files-found: error\n          retention-days: 7\n\n  sanitizers:\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    env:\n      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1\n      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: Configure with sanitizers\n        run: >\n          cmake -S . -B build\n          -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++\n          -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON\n          -DUCRAFT_TCP_TESTS=ON -DUCRAFT_SANITIZERS=ON\n      - name: Build\n        run: cmake --build build --parallel 2\n      - name: Test\n        working-directory: build\n        run: ctest --output-on-failure --no-tests=error --output-junit test-results.xml\n      - name: Upload test results and logs\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: test-results-Linux-sanitizers\n          path: |\n            build/test-results.xml\n            build/Testing/Temporary/*.log\n            build/tests/server-smoke.log\n          if-no-files-found: warn\n          retention-days: 7\n\n  source-audit:\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: Install analysis tools\n        run: sudo apt-get update && sudo apt-get install -y clang clang-tidy llvm\n      - name: Configure coverage\n        run: >\n          cmake -S . -B build\n          -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++\n          -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON\n          -DUCRAFT_TCP_TESTS=ON -DUCRAFT_COVERAGE=ON\n      - name: Analyze production sources\n        run: python3 tests/analyze.py --build build\n      - name: Build\n        run: cmake --build build --parallel 2\n      - name: Test\n        working-directory: build\n        run: ctest --output-on-failure --no-tests=error --output-junit test-results.xml\n      - name: Report coverage\n        if: always()\n        run: python3 tests/coverage.py --build build\n      - name: Upload source audit reports\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: source-audit-Linux\n          path: |\n            build/analysis/\n            build/coverage/\n            build/test-results.xml\n            build/Testing/Temporary/*.log\n            build/tests/server-smoke.log\n          if-no-files-found: warn\n          retention-days: 7\n\n  release:\n    if: startsWith(github.ref, 'refs/tags/')\n    needs: [build, sanitizers, source-audit]\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Download binaries\n        uses: actions/download-artifact@v4\n        with:\n          path: dist\n          pattern: UCraft-*\n          merge-multiple: true\n\n      - name: List downloaded files (debug)\n        run: ls -la dist\n\n      - name: Generate checksums\n        run: |\n          cd dist\n          find . -type f -print0 | xargs -0 sha256sum > SHA256SUMS.txt\n          cd -\n\n      - name: Create GitHub Release and upload binaries\n        uses: softprops/action-gh-release@v2\n        with:\n          files: |\n            dist/**/*\n          generate_release_notes: true\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 7653
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "#build-essential has to be installed\ncmake_minimum_required(VERSION 3.16)\n\n# set the project name\nproject(UCraft)\n\ninclude(${CMAKE_SOURCE_DIR}/3rdparty/cmake/mbedtls/mbedtls.cmake)\ninclude(${CMAKE_SOURCE_DIR}/3rdparty/cmake/lwjson/lwjson.cmake)\ninclude(${CMAKE_SOURCE_DIR}/3rdparty/cmake/zlib/zlib.cmake)\n\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED True)\nset(CMAKE_EXPORT_COMPILE_COMMANDS True)\n\ninclude(CTest)\noption(UCRAFT_TCP_TESTS \"Run Linux server status/ping tests (requires Python 3)\" OFF)\noption(UCRAFT_SANITIZERS \"Enable address and undefined behavior sanitizers\" OFF)\noption(UCRAFT_COVERAGE \"Instrument first-party code for LLVM coverage\" OFF)\n\n# Share the production configuration and dependency headers with the tests.\nadd_library(ucraft_options INTERFACE)\ntarget_include_directories(ucraft_options INTERFACE\n    \"${CMAKE_CURRENT_SOURCE_DIR}/include/3rdparty\"\n    \"${CMAKE_CURRENT_SOURCE_DIR}/include/UCraft\"\n    \"${CMAKE_CURRENT_SOURCE_DIR}\")\nif(UNIX)\n    target_compile_options(ucraft_options INTERFACE -Werror -Wall -Wextra -Wno-unused-parameter)\n    target_link_libraries(ucraft_options INTERFACE m)\nendif()\nif(MbedTLS_FOUND)\n    target_link_libraries(ucraft_options INTERFACE MbedTLS::mbedtls)\nelse()\n    target_link_libraries(ucraft_options INTERFACE mbedtls)\nendif()\ntarget_link_libraries(ucraft_options INTERFACE lwjson zlib)\nif(UCRAFT_SANITIZERS)\n    if(NOT CMAKE_SYSTEM_NAME STREQUAL \"Linux\" OR NOT CMAKE_C_COMPILER_ID MATCHES \"GNU|Clang\")\n        message(FATAL_ERROR \"UCRAFT_SANITIZERS requires GCC or Clang on Linux\")\n    endif()\n    target_compile_options(ucraft_options INTERFACE\n        -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)\n    target_link_options(ucraft_options INTERFACE -fsanitize=address,undefined)\nendif()\n\nif(UCRAFT_COVERAGE)\n    if(NOT CMAKE_SYSTEM_NAME STREQUAL \"Linux\" OR NOT CMAKE_C_COMPILER_ID STREQUAL \"Clang\")\n        message(FATAL_ERROR \"UCRAFT_COVERAGE requires Clang on Linux\")\n    endif()\n    target_compile_options(ucraft_options INTERFACE -fprofile-instr-generate -fcoverage-mapping)\n    target_link_options(ucraft_options INTERFACE -fprofile-instr-generate)\n    file(MAKE_DIRECTORY \"${CMAKE_BINARY_DIR}/profiles\")\nendif()\n\nadd_subdirectory(src)\nif(BUILD_TESTING)\n    add_subdirectory(tests)\nendif()\n",
+      "byteSize": 2302
+    }
+  }
+}

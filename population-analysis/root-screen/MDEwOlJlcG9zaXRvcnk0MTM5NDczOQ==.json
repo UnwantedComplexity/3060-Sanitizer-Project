@@ -1,0 +1,140 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MTM5NDczOQ==",
+    "nameWithOwner": "libratbag/libratbag",
+    "url": "https://github.com/libratbag/libratbag",
+    "stargazerCount": 2598,
+    "pushedAt": "2026-10-04T13:05:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8235b5bb6032dea15901ab58a8218956f4494d08",
+        "tree": {
+          "oid": "cd0ee27b53bf434ab86b192adf1f65a234b883d7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "ea195cd66f871713c9806ec379c8d986fe0eabc2"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "874523a05ad789c2875409d56514c71237bd5e92"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "dab1943e4e98cd20fca037982ab1fd35e73f7ee5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4fa6ea26a014757b1e69b5a210ee89bcacba0ed5"
+        },
+        {
+          "name": "TODO",
+          "type": "blob",
+          "oid": "d53799e22c4a522891da661168a0b07d655b9d61"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "ea732d28887b1234969b21cf92cb5f44410a52e2"
+        },
+        {
+          "name": "dbus",
+          "type": "tree",
+          "oid": "360803e3f7ae36a5be66b40a52cbaa78eb6dcec6"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "921a25b583a0fd43baaabebe4e74ac89e580e25b"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "73771e5d96f41c25848cbe9b0bfbfcc31611ad60"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "5b32331b0afb2e4fa265e878854f0bfa89f9806a"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "604e2a114cf8bb8fc4ad6351f0d12cff6a385ae6"
+        },
+        {
+          "name": "ratbagd",
+          "type": "tree",
+          "oid": "7afe5002dabadc9f3cdcccb09e913fb5afcce2c6"
+        },
+        {
+          "name": "rbtree",
+          "type": "tree",
+          "oid": "8cc6c37006be0365b7da3229957be20b9f36ebcc"
+        },
+        {
+          "name": "release.sh",
+          "type": "blob",
+          "oid": "99715ec51088c713f6ece4539f44dd9cb3b187ba"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "6bf401da61d13e602e4c93c320e4ab12971f3da5"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "339a6b0af7029a10b4e0a6f18faa52d42a64b86e"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "3c43621d233780cd1f3a5ec6cf7cbe825c1df3ed"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "a4e8a5d3f0dad17c2db8283c837bace6fd2097e0",
+          "object": {
+            "text": "name: linux\n\non: [ push, pull_request ]\n\nenv:\n  UBUNTU_DEP_BUILD: |\n    gcc g++ pkg-config systemd libevdev-dev libglib2.0-dev\n    libjson-glib-dev libsystemd-dev libudev-dev libunistring-dev\n    python3-dev python3-evdev swig python3-sphinx\n  UBUNTU_DEP_TEST: check python3-gi python3-lxml valgrind\n  PIP_PACKAGES: meson ninja libevdev pyudev pytest sphinx_rtd_theme black==25.12.0 ruff==0.15.12\n\njobs:\n  build-and-dist:\n    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        include:\n          - name: default\n            meson_args: ''\n          - name: plain\n            meson_args: '-Dbuildtype=plain'\n          - name: release\n            meson_args: '-Dbuildtype=release'\n          - name: documentation\n            meson_args: '-Ddocumentation=true'\n    steps:\n      - uses: actions/checkout@v4\n      - uses: ./.github/actions/pkginstall\n        with:\n          apt: $UBUNTU_DEP_BUILD $UBUNTU_DEP_TEST\n          pip: $PIP_PACKAGES\n      - name: meson test ${{matrix.meson_args}}\n        uses: ./.github/actions/meson\n        with:\n          meson_args: --prefix=$PWD/_instdir ${{matrix.meson_args}}\n          ninja_args: install\n      - name: check installation of data files\n        run:  diff -u <(cd data/devices; ls *.device) <(cd _instdir/share/libratbag; ls *.device)\n      - name: ninja uninstall\n        uses: ./.github/actions/meson\n        with:\n          meson_args: --prefix=$PWD/_instdir\n          ninja_args: uninstall\n      - name: check if any files are left after uninstall\n        run: (test -d _instdir && tree _instdir && exit 1) || exit 0\n      # Capture all the meson logs, even if we failed\n      - uses: actions/upload-artifact@v4\n        if: ${{ always() }}  # even if we fail\n        with:\n          name: 'meson test logs ${{ matrix.name }}'\n          path: |\n            builddir/meson-logs/testlog*.txt\n            builddir/meson-logs/meson-log.txt\n",
+            "byteSize": 1893
+          }
+        },
+        {
+          "name": "pages.yml",
+          "type": "blob",
+          "oid": "36876ea94708d9d7e99bc1e4add376c66cd49268",
+          "object": {
+            "text": "name: pages\n\non:\n push:\n   branches:\n     - master\n\nenv:\n  UBUNTU_DEP_BUILD: gcc g++ pkg-config systemd libevdev-dev libglib2.0-dev libjson-glib-dev libsystemd-dev libudev-dev libunistring-dev python3-dev python3-evdev python3-pip swig python3-sphinx python3-sphinx-rtd-theme\n  PIP_PACKAGES: meson ninja\n\njobs:\n  deploy:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v3\n      - uses: ./.github/actions/pkginstall\n        with:\n          apt: $UBUNTU_DEP_BUILD\n          pip: $PIP_PACKAGES\n      - name: Build docs\n        uses: ./.github/actions/meson\n        with:\n          meson_args: -Ddocumentation=true -Dtests=false\n          meson_skip_test: yes\n      - name: Deploy to GitHub Pages\n        uses: peaceiris/actions-gh-pages@v3\n        with:\n          github_token: ${{ secrets.GITHUB_TOKEN }}\n          publish_dir: ./builddir/doc/html/\n          allow_empty_commit: true\n",
+            "byteSize": 902
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

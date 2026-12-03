@@ -1,0 +1,157 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMTU0NDUyMDI=",
+    "nameWithOwner": "aqualinkd/AqualinkD",
+    "url": "https://github.com/aqualinkd/AqualinkD",
+    "stargazerCount": 240,
+    "pushedAt": "2026-11-07T14:16:24Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "57d34f5174e6676d0fb3683f73fba7fa10afca0e",
+        "tree": {
+          "oid": "ce2af5b89f21a229a25f237f87f02c4c8e04da58"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8247474dc5e33e624036f8b50ff65be4179ce8ba"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "9ebc45689026e23da7f00ea4a9917fded42c9a87"
+        },
+        {
+          "name": "Disclaimer.md",
+          "type": "blob",
+          "oid": "e919917d5af4a0f5416f0f86f62dddd846e44783"
+        },
+        {
+          "name": "JANDY_REVISIONS.md",
+          "type": "blob",
+          "oid": "ecf03968da47ef271b80beb951147bebf8e9a6f1"
+        },
+        {
+          "name": "JANDY_RS485_PROTOCOL.md",
+          "type": "blob",
+          "oid": "4b1b9a1acc89744a2b91bb3ad6e999b85203753e"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "ccd60eda48294e5fae8edc9d1c35b4d453cb4bc2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "3dcb9534742b2ae58deb6f6b944a706cb26722f0"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0d15b004a1187dbacdd4bc9873db4617050078ca"
+        },
+        {
+          "name": "RELEASE.md",
+          "type": "blob",
+          "oid": "0e1437bd4634db89ba1dbddc2305839a559235c3"
+        },
+        {
+          "name": "VSP_Efficiency.md",
+          "type": "blob",
+          "oid": "0cb6ab00fbeb43968c174f36e5b9cf78bdc58afd"
+        },
+        {
+          "name": "docker",
+          "type": "tree",
+          "oid": "8e6fffcd711899343c2f7ad781067780e630e747"
+        },
+        {
+          "name": "extras",
+          "type": "tree",
+          "oid": "351b87b94a5b0da30c2d12c4bd6fac423dba6f7e"
+        },
+        {
+          "name": "release",
+          "type": "tree",
+          "oid": "32ca8455b31b6a87907e62497bea220ed9c938c5"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "26a04812544e3ba2302bc2e158f2988dc9da22f5"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "895d020e1f6f254733d7f16f6b82074177e45390"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "b021780196abf37bfe6b5b1c457a6b2faaf22b4d",
+          "object": {
+            "text": "name: AqualinkD build Workflow\non:\n#  push:\n#    branches: [ main ]\n#    tags:\n#      - 'v*.*.*'\n  workflow_dispatch: # Allow manual run\n\njobs:\n  build_and_deploy:\n    # Use the standard runner, the container handles the x86-64 to cross-compile setup\n    runs-on: ubuntu-latest \n\n    # --- JOB-LEVEL CONTAINER DEFINITION ---\n    # This runs the entire job inside the Debian environment, making all 'run' steps clean.\n    container:\n      image: debian:bullseye \n      \n    steps:\n    # Checkout the source code (this runs INSIDE the container and populates /github/workspace)\n    - uses: actions/checkout@v4\n    \n    # Display what we are going to compile\n    - name: Display Checked-Out Version\n      run: |\n        echo \"--- Workflow Context ---\"\n        # github.ref_name is the branch name or tag name (e.g., 'main' or 'v2.11')\n        echo \"Checked out Reference Name (Branch/Tag): ${{ github.ref_name }}\"\n        # github.ref is the full Git reference (e.g., 'refs/heads/main' or 'refs/tags/v2.11')\n        echo \"Full GitHub Reference: ${{ github.ref }}\"\n        echo \"--- Starting Build ---\"\n\n    # 2. Optimized Cross-Compile step\n    - name: Setup build environment for ARM64 and ARMHF\n      # Using a standard 'run' block as we are already inside the container\n      run: |\n        # Enable cross-architectures\n        dpkg --add-architecture armhf \n        dpkg --add-architecture arm64\n        \n        # Update and Install ALL dependencies (APT requires update after add-architecture)\n        apt-get update -y\n        apt-get install -y \\\n          build-essential \\\n          crossbuild-essential-armhf \\\n          crossbuild-essential-arm64 \\\n          libsystemd-dev \\\n          libsystemd-dev:arm64 \\\n          libsystemd-dev:armhf\n        \n    - name: Compile AqualinkD\n      # Using a standard 'run' block as we are already inside the container\n      run: |\n        make clean\n        # Pass the workflow revision explicitly because the build container may\n        # not contain git or a .git directory.\n        make GIT_HASH=\"$(printf '%.7s' \"$GITHUB_SHA\")\" buildrelease\n\n    # The remaining steps automatically run inside the container as well\n\n    - name: Create release archive\n      # This step correctly archives both resulting binaries from the workspace\n      run: tar -czvf aqualinkd-release.tar.gz web/ release/\n\n    # --- Create/Update the Draft Development Release ---\n    - name: Create or Update GitHub Draft Release\n      if: ${{ (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')) || github.event_name == 'workflow_dispatch' }}\n      uses: softprops/action-gh-release@v2 \n      with:\n        files: aqualinkd-release.tar.gz\n        overwrite: true\n        tag_name: development-latest \n        name: Development Build (Latest Main/Manual)\n        draft: true\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n    # --- Create the Formal Versioned Release ---\n    - name: Create Final GitHub Release\n      if: ${{ startsWith(github.ref, 'refs/tags/') }}\n      uses: softprops/action-gh-release@v2 \n      with:\n        files: aqualinkd-release.tar.gz\n        overwrite: true\n        tag_name: ${{ github.ref_name }}\n        name: AqualinkD Release ${{ github.ref_name }}\n        draft: false\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 3316
+          }
+        },
+        {
+          "name": "clean_failed.yml",
+          "type": "blob",
+          "oid": "5c49827f82d396cf3f8d0c3f63c26575f51c4498",
+          "object": {
+            "text": "name: Cleanup Failed Workflow Runs\non:\n  workflow_dispatch: # Allows manual trigger (Delete ALL failed)\n  schedule:\n    # Runs every day at 00:00 UTC (Delete failed older than 30 days)\n    - cron: '0 0 * * *' \n\njobs:\n  cleanup:\n    runs-on: ubuntu-latest\n    steps:\n    \n    # ----------------------------------------------------\n    # Step 1: Manual Run (workflow_dispatch) - Delete ALL failed runs\n    # ----------------------------------------------------\n    - name: MANUAL TRIGGER - Delete ALL Failed Runs (Regardless of age)\n      if: ${{ github.event_name == 'workflow_dispatch' }}\n      uses: 'Mattraks/delete-workflow-runs@v2'\n      with:\n        token: ${{ secrets.GITHUB_TOKEN }} \n        # Target only failed runs\n        what-to-delete: 'failure'\n        # By omitting 'older-than', it deletes ALL runs matching the status.\n\n    # ----------------------------------------------------\n    # Step 2: Scheduled Run (schedule) - Delete ONLY older failed runs\n    # ----------------------------------------------------\n    - name: SCHEDULED TRIGGER - Delete Failed Runs Older Than 30 Days\n      if: ${{ github.event_name == 'schedule' }}\n      uses: 'Mattraks/delete-workflow-runs@v2'\n      with:\n        token: ${{ secrets.GITHUB_TOKEN }} \n        what-to-delete: 'failure'\n        # Keeps the 30-day limit for automated runs\n        older-than: '30 days'",
+            "byteSize": 1364
+          }
+        },
+        {
+          "name": "close_stale_issues.yml",
+          "type": "blob",
+          "oid": "3b5a840a3f573899581f2a9455eeb77c846e7912",
+          "object": {
+            "text": "name: \"Close inactive issues\"\non:\n  schedule:\n    # Run every day at 1:30 UTC\n    - cron: '30 1 * * *'\n  workflow_dispatch: # Allow manual run\n\njobs:\n  stale:\n    runs-on: ubuntu-latest\n    permissions:\n      actions: write\n      issues: write\n      pull-requests: write\n    steps:\n      - uses: actions/stale@v9\n        with:\n          repo-token: ${{ secrets.GITHUB_TOKEN }}\n          operations-per-run: 60\n          days-before-issue-stale: 120\n          days-before-issue-close: 10\n          stale-issue-message: \"This issue has been automatically marked as stale because it has not had recent activity. It will be closed if no further activity occurs within 10 days.\"\n          close-issue-message: \"This issue has been automatically closed due to sustained inactivity.\"\n          stale-issue-label: \"stale\"\n          # Optional: specify exempt labels, such as \"bug\" or \"feature\"\n          # exempt-issue-labels: \"bug,feature\"\n\n          # Pull requests: never mark or close\n          days-before-pr-stale: -1\n          days-before-pr-close: -1\n",
+            "byteSize": 1051
+          }
+        },
+        {
+          "name": "pull_request_template.md",
+          "type": "blob",
+          "oid": "cff512f147b8cd7eae2a9b7bc1281bce02984edd",
+          "object": {
+            "text": "## AqualinkD AI / Development Guidance\n\nBefore submitting this PR, please confirm:\n\n- [ ] **I have read and understood `AGENTS.md`, and if I used AI, my AI has also been given and followed `AGENTS.md`.**\n\nPRs should not be submitted without this acknowledgement.",
+            "byteSize": 262
+          }
+        },
+        {
+          "name": "release_workflow.yml",
+          "type": "blob",
+          "oid": "33d07a3fdb8e3eaf94e4ff1aee6e60d199b07ce1",
+          "object": {
+            "text": "name: AqualinkD create release .tar.gz\non:\n  push:\n    branches: [ main ]\n    tags:\n      - 'v*.*.*'\n  workflow_dispatch: # Allow manual run\n    inputs: # ADDED INPUTS to request the specific tag\n      tag_name:\n        description: 'The existing tag/release name (e.g., v2.6.11) to pull code from and upload assets to.'\n        type: string\n        required: true\n\njobs:\n  create_release:\n    runs-on: ubuntu-latest\n    \n    steps:\n    - name: Checkout specific release tag\n      uses: actions/checkout@v4\n      with:\n        # If event is 'push', use the specific commit SHA (github.sha).\n        # Otherwise (workflow_dispatch), use the user-provided tag name.\n        ref: ${{ github.event_name == 'push' && github.sha || github.event.inputs.tag_name }}\n\n    - name: Print Determined Tag Name\n      run: |\n        TAG_NAME=\"${{ github.event_name == 'push' && github.ref_name || github.event.inputs.tag_name }}\"\n        echo \"---------------------------------\"\n        echo \"Workflow Event: ${{ github.event_name }}\"\n        echo \"Tag to be used for Release: $TAG_NAME\"\n        echo \"---------------------------------\"\n\n    - name: Create release archive\n      # This step correctly archives both resulting binaries from the workspace\n      run: tar -czvf aqualinkd-release.tar.gz web/ release/\n      \n    - name: Update GitHub Release and Upload Artifact\n      uses: softprops/action-gh-release@v2\n      with:\n       # If event is 'push', use the tag name from the ref (github.ref_name).\n        # Otherwise, use the user-provided tag name.\n        tag_name: ${{ github.event_name == 'push' && github.ref_name || github.event.inputs.tag_name }} \n        \n        # DYNAMIC LOGIC for 'name':\n        # Same dynamic logic applied to the release name.\n        name: Release ${{ github.event_name == 'push' && github.ref_name || github.event.inputs.tag_name }}\n\n        # Set draft to false if the intention is to publish/update a final version.\n        draft: false\n\n        # Overwrite is necessary to attach assets to an existing release.\n        overwrite: true \n\n        # The files parameter should match the file you created in the previous step.\n        files: aqualinkd-release.tar.gz\n      env:\n        # The GITHUB_TOKEN is automatically provided by GitHub Actions\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 2326
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

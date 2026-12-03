@@ -1,0 +1,140 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDg3Nzk5ODk=",
+    "nameWithOwner": "pikvm/ustreamer",
+    "url": "https://github.com/pikvm/ustreamer",
+    "stargazerCount": 2051,
+    "pushedAt": "2026-11-04T16:35:08Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "11fd828ab00c01a39bd0843ef442ef0b6d3cac41",
+        "tree": {
+          "oid": "6c2b1ba1380cc4b99d5795182a8db50e3628b2db"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "18a8c4c8ff317c6a32ac188988042e89a8b4b68d"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "447d3a8dac9a361fe04e3ee581b2b49115d2f8e1"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "54bed50f2cea8a15835625afae20ba4cd5c24605"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "cc46fb0f6e445657cdcb7410ebeb206637f2a745"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "7523abc2c47059dcbed4f14d52cce2408e95b861"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "7a8bd890cfaf9512cdb4488fe2fa67ccc82636eb"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ef9d5d03767630c10a4da65a96107d46f36d6063"
+        },
+        {
+          "name": "bump.py",
+          "type": "blob",
+          "oid": "38a4309d2d0e79c7372cf59f8c2884c998b1cefa"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "8ccc999b3aaa925848e1823103f66bdf09a2575f"
+        },
+        {
+          "name": "janus",
+          "type": "tree",
+          "oid": "17ae405ade1992ebb0073dbe6cc2439f654c3124"
+        },
+        {
+          "name": "linters",
+          "type": "tree",
+          "oid": "08c6b5333169d2a18c90cc6b55e2cf24315c2da8"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "000d24aece2cc3f83a27e247e1225d16ccec6feb"
+        },
+        {
+          "name": "pkg",
+          "type": "tree",
+          "oid": "473fb36479dd72bfbac49c315fe6f825f00d461a"
+        },
+        {
+          "name": "python",
+          "type": "tree",
+          "oid": "6b0c430ad676a3e3aa8c406c0b532225a1ea11d1"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e6d73707129c512c77f131a8b0687d86b1396322"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "b02b8efa47bda23e2eab15b95f93c6c0a49f6655"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "docker-alpine-image.yaml",
+          "type": "blob",
+          "oid": "4264da079d26e4625680eee98875588c77344d3d",
+          "object": {
+            "text": "name: Build Alpine\n\non:\n    push:\n        branches: [master, build_*]\n        tags: [v*]\n    pull_request:\n        branches: [master]\n\njobs:\n  buildx:\n    runs-on: ubuntu-latest\n    steps:\n      -\n        name: Checkout\n        uses: actions/checkout@v3\n      -\n        name: Login to GitHub Container Registry\n        if: github.event_name != 'pull_request'\n        uses: docker/login-action@v2\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      -\n        name: Login to DockerHub Container Registry\n        if: startsWith(github.ref, 'refs/tags/v')\n        uses: docker/login-action@v2\n        with:\n          username: ${{ secrets.DOCKERHUB_USERNAME }}\n          password: ${{ secrets.DOCKERHUB_TOKEN }}\n      -\n        name: Docker meta\n        id: meta\n        uses: docker/metadata-action@v4\n        with:\n          images: |\n            ${{ secrets.DOCKERHUB_REPO }}/ustreamer,enable=${{ startsWith(github.ref, 'refs/tags/v') }}\n            ghcr.io/${{ github.repository }},enable=${{ github.event_name != 'pull_request' }}\n          tags: |\n            type=ref,event=tag\n            type=sha,format=long\n      -\n        name: Set up QEMU\n        uses: docker/setup-qemu-action@v2\n      -\n        name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v2\n        with:\n          driver-opts: image=moby/buildkit:master\n      -\n        name: Build and export to Docker\n        uses: docker/build-push-action@v3\n        with:\n          context: .\n          load: true\n          tags: ustreamer\n          file: pkg/docker/Dockerfile.alpine\n      -\n        name: Test\n        run: |\n          echo version: $(docker run --rm -t ustreamer --version)\n          echo -e \"features:\\n$(docker run --rm -t ustreamer --features)\"\n      -\n        name: Build multi arch\n        uses: docker/build-push-action@v3\n        with:\n          context: .\n          platforms: linux/arm64,linux/amd64,linux/arm/v6,linux/arm/v7\n          file: pkg/docker/Dockerfile.alpine\n      -\n        name: Push\n        if: steps.meta.outputs.tags != ''\n        uses: docker/build-push-action@v3\n        with:\n          context: .\n          platforms: linux/arm64,linux/amd64,linux/arm/v7\n          push: true\n          tags: ${{ steps.meta.outputs.tags }}\n          labels: ${{ steps.meta.outputs.labels }}\n          file: pkg/docker/Dockerfile.alpine\n",
+            "byteSize": 2425
+          }
+        },
+        {
+          "name": "dockerimage.yml",
+          "type": "blob",
+          "oid": "a5bf7e8f1197561c52d8117e28ae733558953d89",
+          "object": {
+            "text": "name: CI\n\non:\n    push:\n        branches: [master]\n    pull_request:\n        branches: [master]\n\njobs:\n    build:\n        runs-on: ubuntu-latest\n\n        steps:\n          - uses: actions/checkout@v2\n\n          - name: Building linters image ...\n            run: make linters\n\n          - name: Running linters ...\n            run: make tox\n",
+            "byteSize": 340
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

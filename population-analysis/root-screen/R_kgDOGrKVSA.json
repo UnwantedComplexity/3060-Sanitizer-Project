@@ -1,0 +1,110 @@
+{
+  "repository": {
+    "id": "R_kgDOGrKVSA",
+    "nameWithOwner": "alibaba/pemja",
+    "url": "https://github.com/alibaba/pemja",
+    "stargazerCount": 119,
+    "pushedAt": "2026-10-26T10:42:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "bbdc3e693ee7a26734b7ad8834d1d47b5ea32ba2",
+        "tree": {
+          "oid": "518f1f2c700e9273e1274466c152afb715f40be3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "092f3b43dff01b5b4ab929ac1ca753485ca46d5f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2c24421b6422efddfdec808844f2a6899fbf7dde"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "f25117182b2b9da6e98e8c4a2c773587af339e39"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "55221597b46969c49a8cf42ff3936169d9b2ac7f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4a9611a2cc3d7cd9a391cdf8c019b28f6902a339"
+        },
+        {
+          "name": "dev",
+          "type": "tree",
+          "oid": "b554387be6402a6e323c206bdacf90a8aece3f2b"
+        },
+        {
+          "name": "pom.xml",
+          "type": "blob",
+          "oid": "278341417fe8f3ca03c9e81290a50417812917d6"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "05da42cf9962d3540350d9280057d6b60e013df0"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "972559b1b2ef43ecea6c4e12d26aa2b07a7f8ad5"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d0a8f723aa09f0ab96034ea4d590c1122747fa49"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_wheels.yml",
+          "type": "blob",
+          "oid": "28deb8415c9d4ca60fa5c2318572c7e3ce283767",
+          "object": {
+            "text": "# Licensed to the Apache Software Foundation (ASF) under one\n# or more contributor license agreements.  See the NOTICE file\n# distributed with this work for additional information\n# regarding copyright ownership.  The ASF licenses this file\n# to you under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance\n# with the License.  You may obtain a copy of the License at\n#\n#   http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing,\n# software distributed under the License is distributed on an\n# \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY\n# KIND, either express or implied.  See the License for the\n# specific language governing permissions and limitations\n# under the License.\n\nname: Build python source distribution and wheels\n\non:\n  schedule:\n    - cron: '10 2 * * *'\n  push:\n    branches: [ '*' ]\n    tags: [ 'release*' ]\n  pull_request:\n    branches:\n      - main\n      - release-*\n\njobs:\n  build_source:\n    runs-on: ubuntu-latest\n    name: Build python source distribution\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v2\n      - name: Install python\n        uses: actions/setup-python@v2\n        with:\n          python-version: 3.11\n      - name: Get build dependencies\n        working-directory: ./dev\n        run: python -m pip install -r dev-requirements.txt\n      - name: Build source\n        run: python setup.py sdist\n      - name: Upload sources as artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: source_package\n          path: ./dist/\n\n  build_wheels_linux:\n    name: Build python wheels on Linux\n    runs-on: ubuntu-22.04\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v2\n      - name: Install java\n        uses: actions/setup-java@v2\n        with:\n          java-version: '8'\n          distribution: 'adopt'\n      - name: Build wheel\n        run: bash dev/build-wheels.sh\n      - name: Upload wheels as artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: wheel_ubuntu-22.04\n          path: ./dist/\n\n  build_wheels_linux_aarch64:\n    name: Build python wheel for Linux-aarch64\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v2\n      - name: Install java\n        uses: actions/setup-java@v2\n        with:\n          java-version: '8'\n          distribution: 'adopt'\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@v3\n        with:\n          platforms: arm64\n\n      - name: Set up Python\n        uses: actions/setup-python@v3\n        with:\n          python-version: '3.11'\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v2.23.3\n        env:\n          CIBW_BUILD_VERBOSITY: 3\n          CIBW_ARCHS_LINUX: aarch64\n          CIBW_BUILD: \"cp38-manylinux_aarch64 cp39-manylinux_aarch64 cp310-manylinux_aarch64 cp311-manylinux_aarch64 cp312-manylinux_aarch64\"\n          CIBW_BEFORE_ALL_LINUX: |\n            sed -i 's/mirrorlist/#mirrorlist/g' /etc/yum.repos.d/CentOS-*.repo && \\\n            sed -i 's|#baseurl=http://mirror.centos.org|baseurl=http://vault.centos.org|g' /etc/yum.repos.d/CentOS-*.repo && \\\n            yum-config-manager --disable centos-sclo-rh centos-sclo-sclo && \\\n            yum-config-manager --save --setopt=\\*.skip_if_unavailable=true && \\\n            yum install -y java-1.8.0-openjdk-devel\n          CIBW_ENVIRONMENT_LINUX: >\n            JAVA_HOME=/usr/lib/jvm/java-1.8.0-openjdk\n            PATH=/usr/lib/jvm/java-1.8.0-openjdk/bin:$PATH\n      - name: Upload wheels as artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: all-manylinux-aarch64-wheels\n          path: ./wheelhouse/*.whl\n\n  build_wheels_mac:\n    name: Build python wheel for ${{ matrix.python }}-Mac\n    runs-on: ${{ matrix.buildplat[0] }}\n    strategy:\n      matrix:\n        buildplat:\n          - [macos-latest, macosx_*]\n        python: [\"cp38\", \"cp39\", \"cp310\", \"cp311\", \"cp312\", \"cp313\", \"cp313t\"]\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v2\n      - name: Install java\n        uses: actions/setup-java@v2\n        with:\n          java-version: '8'\n          distribution: 'adopt'\n\n      # Used to push the built wheels\n      - uses: actions/setup-python@v3\n        with:\n          python-version: '3.x'\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v2.23.3\n        env:\n          CIBW_BUILD: ${{ matrix.python }}-${{ matrix.buildplat[1] }}\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.python }}-${{ startsWith(matrix.buildplat[1], 'macosx') && 'macosx' || matrix.buildplat[1] }}\n          path: ./wheelhouse/*.whl\n",
+            "byteSize": 4722
+          }
+        },
+        {
+          "name": "java_tests.yml",
+          "type": "blob",
+          "oid": "c52376343bd4f651737b0cb20fa512d4e724a1ee",
+          "object": {
+            "text": "# Licensed to the Apache Software Foundation (ASF) under one\n# or more contributor license agreements.  See the NOTICE file\n# distributed with this work for additional information\n# regarding copyright ownership.  The ASF licenses this file\n# to you under the Apache License, Version 2.0 (the\n# \"License\"); you may not use this file except in compliance\n# with the License.  You may obtain a copy of the License at\n#\n#   http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing,\n# software distributed under the License is distributed on an\n# \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY\n# KIND, either express or implied.  See the License for the\n# specific language governing permissions and limitations\n# under the License.\n\nname: Java tests\n\non:\n  schedule:\n    - cron: '10 2 * * *'\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  tests:\n    name: java tests on ${{ matrix.os }} with JDK ${{ matrix.java-version }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: ['macos-latest', 'ubuntu-latest']\n        java-version: ['11', '17', '21']\n        python-version: ['3.13']\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v2\n      - name: Install java\n        uses: actions/setup-java@v4\n        with:\n          java-version: ${{ matrix.java-version }}\n          distribution: 'temurin'\n      - name: Install python\n        uses: actions/setup-python@v2\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: Get build dependencies\n        working-directory: ./dev\n        run: python -m pip install -r dev-requirements.txt\n      - name: Compile the source code\n        run: python setup.py build_ext --inplace --force\n      - name: test the source code\n        run: mvn test\n",
+            "byteSize": 1838
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

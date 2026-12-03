@@ -1,0 +1,79 @@
+{
+  "repository": {
+    "id": "R_kgDOP2FYdw",
+    "nameWithOwner": "PSP-Arkfive/FasterARK",
+    "url": "https://github.com/PSP-Arkfive/FasterARK",
+    "stargazerCount": 374,
+    "pushedAt": "2026-11-05T20:55:04Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "7ba4fafd811eb029a4a8dd73fe3cded4ab35ac71",
+        "tree": {
+          "oid": "b698d179dbd7dc66b937f41904d1ffed67343953"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "beb384e812de51012f3fe6aa799f795e94900409"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "a0a7379d0b27c551ac5c578f10f09bc14e27e1a7"
+        },
+        {
+          "name": "PSP",
+          "type": "tree",
+          "oid": "33da031e6ae052e53c579ee811d3c0c9db4c227c"
+        },
+        {
+          "name": "PSVita",
+          "type": "tree",
+          "oid": "f18a96c7c22b8b1e6acb11769023451eb516be36"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ca642c4f9b7fa8ce643b8532206aa33bffc1677c"
+        },
+        {
+          "name": "Resources",
+          "type": "tree",
+          "oid": "9d24888cdcd615110d9c24ec7123b10303275974"
+        },
+        {
+          "name": "Updater",
+          "type": "tree",
+          "oid": "a4dff1ffa45b995c3c58b47d6b5f2d195707645f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "run.yaml",
+          "type": "blob",
+          "oid": "e111a55d707671992dc3607fa846179050b53120",
+          "object": {
+            "text": "name: FasterARK\non:\n  push:\n    branches:\n      - main\npermissions:\n  contents: write\nenv:\n  PSPDEV: /usr/local/pspdev\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y git openssh-client clang automake autoconf zlib1g-dev libgpgme45 python3 python3-pycryptodome python3-ecdsa p7zip-full curl unzip sudo mkisofs\n          sudo ln -sfn libgpgme.so.45 /usr/lib/x86_64-linux-gnu/libgpgme.so.11\n          test -e /usr/lib/x86_64-linux-gnu/libgpgme.so.11\n\n      - name: Getting lastest pspdev\n        run: | \n          curl -OJL 'https://github.com/pspdev/pspdev/releases/latest/download/pspdev-ubuntu-latest-x86_64.tar.gz'\n          sudo tar xvf pspdev-ubuntu-latest-x86_64.tar.gz -C /usr/local/\n          echo $PSPDEV/bin >> $GITHUB_PATH\n          echo PATH=\"$PATH:$PSPDEV/bin\"\n\n      - name: Cloning and Building lastest pspsdk\n        run: | \n          git clone https://github.com/pspdev/pspsdk\n\n      - name: Bootstrap sdk and build\n        working-directory: pspsdk\n        run: |\n          bash ./bootstrap\n          ./configure\n          make\n          make install\n\n      - name: ya2d via psp-pacman\n        run: |\n          psp-pacman -Syyu --noconfirm\n          psp-pacman -S ya2d --noconfirm\n\n      - name: Update psp-cfw-sdk\n        run: curl -OJL \"https://github.com/pspdev/psp-cfw-sdk/releases/download/latest/psp-cfw-sdk.zip\"\n      \n      - name: Extract psp-cfw-sdk\n        run: sudo unzip -o psp-cfw-sdk.zip -d /\n\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          submodules: recursive\n\n\n      - name: Clone VitaSDK\n        run: |\n         git clone https://github.com/vitasdk/vdpm\n\n      - name: Bootstrap VitaSDK\n        working-directory: vdpm\n        run: |\n          echo \"VITASDK=/usr/local/vitasdk\" >> \"$GITHUB_ENV\"\n          echo \"/usr/local/vitasdk/bin\" >> \"$GITHUB_PATH\"\n          export VITASDK=/usr/local/vitasdk\n          export PATH=$VITASDK/bin:$PATH\n          ./bootstrap-vitasdk.sh\n          export VDPM_PACMAN=\"$VITASDK/libexec/vdpm/pacman\"\n          test -x \"$VDPM_PACMAN\"\n          sed -i \\\n            -e '/^[[:space:]]*box2d[[:space:]]*$/d' \\\n            -e '/^[[:space:]]*openal-soft[[:space:]]*$/d' \\\n            -e '/^[[:space:]]*openssl[[:space:]]*$/d' \\\n            include/install-packages.sh\n          set +o pipefail\n          yes | ./install-all.sh\n\n      - name:  mkpsxiso\n        run: |\n          curl -OJL 'https://github.com/Lameguy64/mkpsxiso/releases/download/v2.20/mkpsxiso-2.20-Linux.deb'\n          sudo apt-get install ./mkpsxiso-2.20-Linux.deb\n\n      - name: Build\n        run:  make clean && make \n\n      - name: Upload\n        uses: actions/upload-artifact@v7\n        with:\n          name: FasterARK-release\n          path: dist/*\n  release:\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          name: FasterARK-release\n          path: dist/*.zip\n      - name:\n        uses: softprops/action-gh-release@v3\n        with:\n          tag_name: latest\n          name: FasterARK\n          prerelease: false\n          make_latest: true\n          files: |\n            **/*.zip\n            **/*.vpk\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 3353
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

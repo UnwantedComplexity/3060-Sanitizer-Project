@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNzg3MDk4NTA=",
+    "nameWithOwner": "dloebl/cgif",
+    "url": "https://github.com/dloebl/cgif",
+    "stargazerCount": 154,
+    "pushedAt": "2026-09-02T19:23:30Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b68f18ac125085923cae83b458e019e89feebe25",
+        "tree": {
+          "oid": "8d4bd2d8365e7e21b61cf54226d27387bfb19e69"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "839e4961c7794b77be9595753205f9d527e6cb9d"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "b6b34ab662a782f5e55ecac1b51e046ddf90e7ad"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "5e6477e525a913ce5e15635434825f108e78a039"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "47bdc9a6540e57daf7c7a380753f439e6dcf649f"
+        },
+        {
+          "name": "INSTALL.md",
+          "type": "blob",
+          "oid": "7792dab41d73bf4bf5f91c3eec8da0dfabf2b0f7"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "920088bb309666c00e0575360680e8880956c672"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c2c533fb3728077415e5a7d421c8d871f9fea1db"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "f75efa2836c1223a448376d52245c17d55f4ed0a"
+        },
+        {
+          "name": "fuzz",
+          "type": "tree",
+          "oid": "890485d342794fba69c3e677a862ef68e4351a99"
+        },
+        {
+          "name": "inc",
+          "type": "tree",
+          "oid": "5b2cea9f8b0248c83b8a74cefeba778549fc2b86"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "b1035fc7be23f6a5af39d2e7bc3bd557aa7da7c1"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "e2904d1c02d5d008ce312909e7bc01cc05aaf962"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "3ec83b01aa24353cd26de51a9fc20dbc07c0e4a1"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "511bc1e1627595508607ce6dbb0caaf0bf9e5d7f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "2dbcab8ec1164be1a459378bea00b99caa644856",
+          "object": {
+            "text": "name: CI\non:\n  - push\n  - pull_request\njobs:\n  build:\n    name: ${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        include:\n          - name: \"Linux x64 (Ubuntu 22.04)\"\n            os: ubuntu-22.04\n            config: {}\n          - name: \"Linux 32-bit (Ubuntu 22.04)\"\n            os: ubuntu-22.04\n            config: { cflags: \"-m32\"}\n          - name: \"macOS 14\"\n            os: macos-14\n            config: {}\n          - name: \"Windows 2022\"\n            os: windows-2022\n            config: {}\n    env:\n      CFLAGS: ${{ matrix.config.cflags }}\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-python@v7\n      - name: Dependencies (ubuntu)\n        if: contains(matrix.os, 'ubuntu')\n        run: sudo apt update && sudo apt install -y gifsicle valgrind meson\n      - name: Dependencies (ubuntu 32-bit)\n        if: contains(matrix.name, '32-bit')\n        run: sudo apt update && sudo apt install -y gcc-multilib\n      - name: Dependencies (macos)\n        if: contains(matrix.os, 'macos')\n        run: brew install gifsicle meson\n      - name: Dependencies (windows)\n        if: contains(matrix.os, 'windows')\n        run: choco install gifsicle && pip3 install meson ninja\n      - name: Setup\n        run: meson setup build -Dtests=true -Dfuzzer=true\n      - name: Build\n        run: meson compile -C build\n      - name: Test\n        run: meson test -C build\n      - name: Verify GIF test output (gifsicle)\n        run: for f in build/*.gif; do gifsicle --no-ignore-errors --info $f || exit 1; done\n        shell: bash\n      - name: Valgrind\n        if: contains(matrix.name, 'Linux x64')\n        run: meson test -C build --list | grep -v zip | grep -v checksums | sed 's/^/\"/;s/$/\"/' | xargs meson test -C build/ --wrap \"valgrind --memcheck:leak-check=full --memcheck:show-leak-kinds=definite --memcheck:error-exitcode=1\"\n        shell: bash\n      - name: Valgrind output\n        if: contains(matrix.name, 'Linux x64')\n        run: cat build/meson-logs/testlog-valgrind.txt\n",
+            "byteSize": 2035
+          }
+        },
+        {
+          "name": "cifuzz.yml",
+          "type": "blob",
+          "oid": "bb704c41ddd2596b845d10fdc9228328713cb468",
+          "object": {
+            "text": "name: CIFuzz\non: [pull_request]\njobs:\n  Fuzzing:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        sanitizer: [address, undefined, memory]\n    steps:\n    - name: Build Fuzzers\n      id: build\n      uses: google/oss-fuzz/infra/cifuzz/actions/build_fuzzers@master\n      with:\n        oss-fuzz-project-name: 'cgif'\n        language: c\n        sanitizer: ${{ matrix.sanitizer }}\n    - name: Run Fuzzers\n      uses: google/oss-fuzz/infra/cifuzz/actions/run_fuzzers@master\n      with:\n        oss-fuzz-project-name: 'cgif'\n        language: c\n        sanitizer: ${{ matrix.sanitizer }}\n        fuzz-seconds: 600\n    - name: Upload Crash\n      uses: actions/upload-artifact@v7\n      if: failure() && steps.build.outcome == 'success'\n      with:\n        name: artifacts\n        path: ./out/artifacts\n",
+            "byteSize": 828
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

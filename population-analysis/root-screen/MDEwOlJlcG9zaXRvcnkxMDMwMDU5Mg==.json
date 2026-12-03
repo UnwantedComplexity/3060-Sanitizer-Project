@@ -1,0 +1,122 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDMwMDU5Mg==",
+    "nameWithOwner": "CoreyKaylor/Lightning.NET",
+    "url": "https://github.com/CoreyKaylor/Lightning.NET",
+    "stargazerCount": 461,
+    "pushedAt": "2026-10-04T13:55:37Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "46f8ca97ef9eb992db93e493b29493179d2e5343",
+        "tree": {
+          "oid": "1ec8b0c8461784acbcca4909416dde3a2b7eb038"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "d0cde01f2ee54b3bfeb75d2913abb3eb55f4057e"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2378048c8899580a7e1af8ff5f1c6443ef7b5efa"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8f28b64a453627de516b7fa4380a9565bd588e21"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "6295703c0a34f7021ddf93a37cd0b5008c796735"
+        },
+        {
+          "name": "Lightning.Net.slnx",
+          "type": "blob",
+          "oid": "4f41b0971baa32f8c97207ff813cd21194b7b5cf"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d641f9b2e25199bd38221c83c126c700b153e1e1"
+        },
+        {
+          "name": "lmdb",
+          "type": "tree",
+          "oid": "55e881ac2bbcd5d578256a17707b814bfe52abc5"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "af6d17cc4d164e4c7de233bfde69f21be68ee759"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "benchmark-baseline.yml",
+          "type": "blob",
+          "oid": "1de8a602a30a2c2d04b00ef445843258651b857c",
+          "object": {
+            "text": "name: Benchmark Baseline\n\non:\n  push:\n    branches: [main]\n    paths:\n      - 'src/LightningDB/**'\n      - 'src/LightningDB.Benchmarks/**'\n  workflow_dispatch:\n\njobs:\n  baseline:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n\n      - name: Setup .NET\n        uses: actions/setup-dotnet@v5\n        with:\n          dotnet-version: '10.0.x'\n\n      - name: Restore dependencies\n        run: dotnet restore\n\n      - name: Build Release\n        run: dotnet build --configuration Release --no-restore\n\n      - name: Run Benchmarks\n        working-directory: src/LightningDB.Benchmarks\n        run: |\n          dotnet run -c Release --no-build -- \\\n            --filter \"*\" \\\n            --job short \\\n            --exporters json \\\n            --iterationCount 3 \\\n            --warmupCount 1 \\\n            --launchCount 1\n\n      - name: Combine benchmark results\n        run: |\n          mkdir -p benchmark-cache\n          # Find all JSON result files and combine them\n          find src/LightningDB.Benchmarks/BenchmarkDotNet.Artifacts/results \\\n            -name \"*-report-full-compressed.json\" \\\n            -exec cat {} + > benchmark-cache/baseline.json\n\n      - name: Cache baseline results\n        uses: actions/cache/save@v4\n        with:\n          path: benchmark-cache\n          key: benchmark-baseline-${{ runner.os }}-${{ github.sha }}\n\n      - name: Cache baseline results (latest)\n        uses: actions/cache/save@v4\n        with:\n          path: benchmark-cache\n          key: benchmark-baseline-${{ runner.os }}-latest\n\n      - name: Upload baseline artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: benchmark-baseline-${{ github.sha }}\n          path: benchmark-cache/\n          retention-days: 30\n",
+            "byteSize": 1812
+          }
+        },
+        {
+          "name": "benchmark-pr.yml",
+          "type": "blob",
+          "oid": "98be062833a672ceba1cb43ee1b9689a137a77b2",
+          "object": {
+            "text": "name: Benchmark PR Check\n\non:\n  pull_request:\n    branches: [main]\n    paths:\n      - 'src/LightningDB/**'\n      - 'src/LightningDB.Benchmarks/**'\n\npermissions:\n  contents: read\n  pull-requests: write\n\njobs:\n  benchmark:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n\n    steps:\n      - name: Checkout PR\n        uses: actions/checkout@v5\n\n      - name: Setup .NET\n        uses: actions/setup-dotnet@v5\n        with:\n          dotnet-version: '10.0.x'\n\n      - name: Restore dependencies\n        run: dotnet restore\n\n      - name: Build Release\n        run: dotnet build --configuration Release --no-restore\n\n      - name: Restore baseline cache\n        id: cache-baseline\n        uses: actions/cache/restore@v4\n        with:\n          path: benchmark-cache\n          key: benchmark-baseline-${{ runner.os }}-latest\n          restore-keys: |\n            benchmark-baseline-${{ runner.os }}-\n\n      - name: Check baseline exists\n        id: check-baseline\n        run: |\n          if [ -f \"benchmark-cache/baseline.json\" ]; then\n            echo \"exists=true\" >> $GITHUB_OUTPUT\n            echo \"Baseline found from cache\"\n          else\n            echo \"exists=false\" >> $GITHUB_OUTPUT\n            echo \"::warning::No baseline cache found. Benchmarks will run but comparison will be skipped.\"\n          fi\n\n      - name: Run Benchmarks\n        working-directory: src/LightningDB.Benchmarks\n        run: |\n          dotnet run -c Release --no-build -- \\\n            --filter \"*\" \\\n            --job short \\\n            --exporters json \\\n            --iterationCount 3 \\\n            --warmupCount 1 \\\n            --launchCount 1\n\n      - name: Combine PR benchmark results\n        run: |\n          mkdir -p pr-results\n          find src/LightningDB.Benchmarks/BenchmarkDotNet.Artifacts/results \\\n            -name \"*-report-full-compressed.json\" \\\n            -exec cat {} + > pr-results/current.json\n\n      - name: Compare benchmarks and check for regressions\n        if: steps.check-baseline.outputs.exists == 'true'\n        id: compare\n        run: |\n          python3 << 'EOF'\n          import json\n\n          REGRESSION_THRESHOLD = 40.0  # Threshold for flagging significant regressions\n          IMPROVEMENT_THRESHOLD = 20.0  # Threshold for flagging improvements\n\n          def parse_benchmarks(file_path):\n              \"\"\"Parse concatenated BenchmarkDotNet JSON files.\"\"\"\n              benchmarks = {}\n              with open(file_path, 'r') as f:\n                  content = f.read()\n\n              # Handle concatenated JSON objects (one per benchmark class)\n              decoder = json.JSONDecoder()\n              pos = 0\n              while pos < len(content):\n                  # Skip whitespace\n                  while pos < len(content) and content[pos] in ' \\t\\n\\r':\n                      pos += 1\n                  if pos >= len(content):\n                      break\n                  try:\n                      obj, end = decoder.raw_decode(content, pos)\n                      pos = end\n                      if 'Benchmarks' in obj:\n                          for b in obj['Benchmarks']:\n                              name = b.get('FullName', b.get('Method', 'unknown'))\n                              if 'Statistics' in b and 'Mean' in b['Statistics']:\n                                  benchmarks[name] = b['Statistics']['Mean']\n                  except json.JSONDecodeError:\n                      pos += 1\n\n              return benchmarks\n\n          baseline = parse_benchmarks('benchmark-cache/baseline.json')\n          current = parse_benchmarks('pr-results/current.json')\n\n          print(f\"Baseline benchmarks: {len(baseline)}\")\n          print(f\"Current benchmarks: {len(current)}\")\n\n          regressions = []\n          improvements = []\n          results = []\n\n          for name, current_mean in current.items():\n              if name in baseline:\n                  baseline_mean = baseline[name]\n                  if baseline_mean > 0:\n                      change_pct = ((current_mean - baseline_mean) / baseline_mean) * 100\n\n                      results.append({\n                          'name': name,\n                          'baseline': baseline_mean,\n                          'current': current_mean,\n                          'change': change_pct\n                      })\n\n                      if change_pct > REGRESSION_THRESHOLD:\n                          regressions.append({\n                              'name': name,\n                              'baseline': baseline_mean,\n                              'current': current_mean,\n                              'change': change_pct\n                          })\n                      elif change_pct < -IMPROVEMENT_THRESHOLD:\n                          improvements.append({\n                              'name': name,\n                              'change': change_pct\n                          })\n\n          # Write results for PR comment\n          with open('pr-results/comparison.json', 'w') as f:\n              json.dump(results, f, indent=2)\n\n          # Generate summary\n          print(f\"\\nCompared {len(results)} benchmarks\")\n          print(f\"Significant regressions (>{REGRESSION_THRESHOLD}%): {len(regressions)}\")\n          print(f\"Improvements (<-{IMPROVEMENT_THRESHOLD}%): {len(improvements)}\")\n\n          if regressions:\n              print(f\"\\nBenchmarks with significant regression:\")\n              for r in sorted(regressions, key=lambda x: -x['change']):\n                  print(f\"  - {r['name']}: +{r['change']:.1f}% ({r['baseline']:.2f}ns -> {r['current']:.2f}ns)\")\n\n          if improvements:\n              print(f\"\\nBenchmarks with significant improvement:\")\n              for r in sorted(improvements, key=lambda x: x['change']):\n                  print(f\"  - {r['name']}: {r['change']:.1f}%\")\n          EOF\n\n      - name: Comment PR with benchmark results\n        if: always() && steps.check-baseline.outputs.exists == 'true' && hashFiles('pr-results/comparison.json') != ''\n        uses: actions/github-script@v7\n        with:\n          script: |\n            const fs = require('fs');\n\n            let body = '## Benchmark Results\\n\\n';\n\n            try {\n              const results = JSON.parse(fs.readFileSync('pr-results/comparison.json', 'utf8'));\n\n              // Sort by change percentage (worst regressions first)\n              results.sort((a, b) => b.change - a.change);\n\n              const regressions = results.filter(r => r.change > 40);\n              const warnings = results.filter(r => r.change > 20 && r.change <= 40);\n              const improvements = results.filter(r => r.change < -20);\n\n              if (regressions.length > 0) {\n                body += `:warning: **${regressions.length} benchmark(s) showed significant regression (>40%)**\\n\\n`;\n                body += '| Benchmark | Baseline | Current | Change |\\n';\n                body += '|-----------|----------|---------|--------|\\n';\n                for (const r of regressions.slice(0, 10)) {\n                  const shortName = r.name.split('.').slice(-2).join('.');\n                  body += `| ${shortName} | ${r.baseline.toFixed(2)}ns | ${r.current.toFixed(2)}ns | :warning: +${r.change.toFixed(1)}% |\\n`;\n                }\n                if (regressions.length > 10) {\n                  body += `\\n*...and ${regressions.length - 10} more*\\n`;\n                }\n              } else {\n                body += ':white_check_mark: **No significant performance regressions detected**\\n\\n';\n              }\n\n              if (warnings.length > 0) {\n                body += `\\n### :warning: Minor performance degradation (20-40%)\\n`;\n                body += `${warnings.length} benchmarks showed minor slowdown\\n`;\n              }\n\n              if (improvements.length > 0) {\n                body += `\\n### :rocket: Improvements\\n`;\n                body += `${improvements.length} benchmarks showed improvement (>20% faster)\\n`;\n              }\n\n              body += `\\n<details><summary>All results (${results.length} benchmarks)</summary>\\n\\n`;\n              body += '| Benchmark | Baseline | Current | Change |\\n|-----------|----------|---------|--------|\\n';\n              for (const r of results) {\n                const shortName = r.name.split('.').slice(-2).join('.');\n                const emoji = r.change > 40 ? ':x:' : r.change > 20 ? ':warning:' : r.change < -20 ? ':rocket:' : ':white_check_mark:';\n                const sign = r.change > 0 ? '+' : '';\n                body += `| ${shortName} | ${r.baseline.toFixed(2)}ns | ${r.current.toFixed(2)}ns | ${emoji} ${sign}${r.change.toFixed(1)}% |\\n`;\n              }\n              body += '</details>\\n';\n\n            } catch (e) {\n              body += ':warning: Could not parse benchmark comparison results.\\n';\n              body += `Error: ${e.message}\\n`;\n            }\n\n            // Find existing comment to update\n            const { data: comments } = await github.rest.issues.listComments({\n              issue_number: context.issue.number,\n              owner: context.repo.owner,\n              repo: context.repo.repo\n            });\n\n            const botComment = comments.find(c =>\n              c.user.type === 'Bot' && c.body.includes('## Benchmark Results')\n            );\n\n            if (botComment) {\n              await github.rest.issues.updateComment({\n                comment_id: botComment.id,\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                body: body\n              });\n            } else {\n              await github.rest.issues.createComment({\n                issue_number: context.issue.number,\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                body: body\n              });\n            }\n\n      - name: Upload benchmark results\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: benchmark-results-pr-${{ github.event.pull_request.number }}\n          path: |\n            pr-results/\n            src/LightningDB.Benchmarks/BenchmarkDotNet.Artifacts/results/\n          retention-days: 14\n",
+            "byteSize": 10132
+          }
+        },
+        {
+          "name": "dotnet-test.yml",
+          "type": "blob",
+          "oid": "57b596982a860458099c16d8c35c6321f91769aa",
+          "object": {
+            "text": "name: .NET Tests\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  build:\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest, macOS-latest]\n    runs-on: ${{ matrix.os }}\n\n    steps:\n      - name: Checkout Lightning.NET\n        uses: actions/checkout@v5\n      - name: Setup .NET\n        uses: actions/setup-dotnet@v5\n        with:\n          dotnet-version: |\n            10.0.x\n            9.0.x\n            8.0.x\n      - name: Install dependencies\n        working-directory: ${{ runner.workspace }}/Lightning.NET\n        run: dotnet restore\n      - name: Build\n        working-directory: ${{ runner.workspace }}/Lightning.NET\n        run: dotnet build --no-restore\n      - name: Test\n        working-directory: ${{ runner.workspace }}/Lightning.NET\n        run: dotnet test --no-build --no-restore --verbosity normal\n",
+            "byteSize": 871
+          }
+        },
+        {
+          "name": "publish.yml",
+          "type": "blob",
+          "oid": "d37a98f6895386cfade3085e0017f9344854ba31",
+          "object": {
+            "text": "name: Publish\n\non:\n  release:\n    types: [released, prereleased]\n\njobs:\n  publish:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v5\n\n      - name: Setup .NET\n        uses: actions/setup-dotnet@v5\n        with:\n          dotnet-version: '10.0.x'\n\n      - name: Restore dependencies\n        run: dotnet restore\n\n      - name: Build\n        run: dotnet build --no-restore --configuration Release\n\n      - name: Pack\n        run: dotnet pack src/LightningDB --no-build --configuration Release --output ./artifacts\n\n      - name: Publish to NuGet\n        run: dotnet nuget push ./artifacts/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate\n",
+            "byteSize": 718
+          }
+        },
+        {
+          "name": "wasm.yml",
+          "type": "blob",
+          "oid": "3e8a476055a223887f02db7c659da2b359778f29",
+          "object": {
+            "text": "name: WASM\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    paths:\n      - 'src/LightningDB/**'\n      - 'src/LightningDB.WasmTest/**'\n      - '.github/workflows/wasm.yml'\n\njobs:\n  wasm:\n    runs-on: ubuntu-latest # Chrome preinstalled\n    steps:\n      - name: Checkout Lightning.NET\n        uses: actions/checkout@v5\n      - name: Setup .NET\n        uses: actions/setup-dotnet@v5\n        with:\n          dotnet-version: 10.0.x\n      - name: Install wasm-tools workload\n        run: dotnet workload install wasm-tools\n      # The publish alone catches native-link and pinvoke-table regressions.\n      - name: Publish wasm test app\n        run: dotnet publish src/LightningDB.WasmTest -c Release -o ./wasm-publish\n      - name: Serve app\n        run: |\n          (cd ./wasm-publish/wwwroot && python3 -m http.server 8080 &)\n          sleep 2\n      # The test page publishes its final result in document.title, polled via\n      # the DevTools /json/list HTTP endpoint. (--virtual-time-budget with\n      # --dump-dom cannot be used: virtual time stalls on IndexedDB.)\n      # run_page URL EXPECTED_TITLE_PREFIX PROFILE_DIR -> prints \"result: <title>\"\n      - name: Define harness\n        run: |\n          cat > /tmp/run_page.sh <<'EOF'\n          run_page() {\n            local title=\"\" pid\n            google-chrome --headless=new --disable-gpu --no-first-run \\\n              --user-data-dir=\"$3\" --remote-debugging-port=9222 \"$1\" >/dev/null 2>&1 &\n            pid=$!\n            for i in $(seq 1 60); do\n              sleep 3\n              title=$(curl -s http://localhost:9222/json/list | python3 -c \\\n                \"import sys,json; ts=json.load(sys.stdin); print(next((t['title'] for t in ts if t['type']=='page'), ''))\" \\\n                2>/dev/null || true)\n              case \"$title\" in DONE:*|PHASE-*) break;; esac\n            done\n            kill $pid 2>/dev/null; wait $pid 2>/dev/null || true\n            echo \"result: $title\"\n            case \"$title\" in \"$2\"*) return 0;; *) return 1;; esac\n          }\n          EOF\n      - name: Run test suite in headless Chrome\n        run: |\n          source /tmp/run_page.sh\n          run_page \"http://localhost:8080/\" \"DONE:\" \"$(mktemp -d)\" | tee /tmp/suite.txt\n          grep -qE 'DONE: [0-9]+ passed, 0 failed' /tmp/suite.txt\n      - name: Cross-reload IndexedDB persistence (two browser processes, shared profile)\n        run: |\n          source /tmp/run_page.sh\n          PROFILE=$(mktemp -d)\n          run_page \"http://localhost:8080/?phase=write\" \"PHASE-WRITE-OK\" \"$PROFILE\"\n          sleep 2\n          run_page \"http://localhost:8080/?phase=verify\" \"PHASE-VERIFY-OK\" \"$PROFILE\"\n",
+            "byteSize": 2645
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

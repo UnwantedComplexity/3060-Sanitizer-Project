@@ -1,0 +1,183 @@
+{
+  "repository": {
+    "id": "R_kgDOIqaD9A",
+    "nameWithOwner": "RfidResearchGroup/ChameleonUltra",
+    "url": "https://github.com/RfidResearchGroup/ChameleonUltra",
+    "stargazerCount": 3215,
+    "pushedAt": "2026-11-11T06:47:53Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "6009a5fb8adbb92d3efb548eaac9e501bd179801",
+        "tree": {
+          "oid": "5c4fcff50f62f808c6b9fe58d2c36e6468d33cfb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "5ae6af09cf42b58d8e8480fce88d06fa7de21539"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6c4c5acd7759abd817765449e5457b5d351df104"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bfae919c1f58a3fbc9ed22c078c426546816ff95"
+        },
+        {
+          "name": "AUTHORS.md",
+          "type": "blob",
+          "oid": "31f015bdc757ea3dc872e566b7889a6eb1ac5ddb"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "fc5d9016787fd71fde4aefa9f5141b575af028a0"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "ce608f5ade0d02bf448dd204b1a45bd2423e2863"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "14c103b3aa128f03e5087788a7b3d59c17783305"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b53fa66c05d9ad57c36b820f9f7a60febf1158ee"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "af10b4d13892b5d82a56eab62559e71fbe75c5a2"
+        },
+        {
+          "name": "hardware",
+          "type": "tree",
+          "oid": "62886ddd9e6354d5cfbb4cfec21e81bb17d2c884"
+        },
+        {
+          "name": "resource",
+          "type": "tree",
+          "oid": "2ad276302ff9a245c5f2128a98c7fa34556faa85"
+        },
+        {
+          "name": "software",
+          "type": "tree",
+          "oid": "76f32cb226db4fd907cdda21b37246f4f6bf39db"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_client.yml",
+          "type": "blob",
+          "oid": "52d109252e52991a8409ed970fb707fe91f32989",
+          "object": {
+            "text": "# This is just a placeholder while the whole PyInstaller thing gets figured out\nname: Client build\n\non:\n  workflow_call:\n    inputs:\n      checkout-sha:\n        required: false\n        type: string\n\njobs:\n  build_client:\n    name: Build client\n    permissions:\n      contents: read\n    strategy:\n      matrix:\n        include: \n          - name: windows\n            os: windows-latest\n            pre_command: |\n              ? .\n            bundle_command: |\n              Compress-Archive -Path software\\dist\\* -DestinationPath client-windows.zip\n          - name: linux\n            os: ubuntu-latest\n            pre_command: |\n              true\n            bundle_command: |\n              (cd software/dist && zip -r \"$OLDPWD/client-linux.zip\" .)\n          - name: macos\n            os: macos-latest\n            pre_command: |\n              true\n            bundle_command: |\n              (cd software/dist && zip -r \"$OLDPWD/client-macos.zip\" .)\n    runs-on: ${{ matrix.os }}\n    steps:\n      - name: Check out the repo\n        uses: actions/checkout@v7\n        with:\n          ref: ${{ inputs.checkout-sha == null && github.sha || inputs.checkout-sha }}\n          persist-credentials: false\n      - name: Set up Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: '3.12'\n      - name: Install PyInstaller and client dependencies\n        run: |\n          python -m pip install --upgrade pip\n          pip install pyinstaller\n          pip install -r software/script/requirements.txt\n      - name: Run OS specific setup\n        run: ${{ matrix.pre_command }}\n      - name: Compile native code\n        run: |\n          cd software/src\n          mkdir out\n          cd out\n          cmake ..\n          cmake --build . --config Release\n      - name: Run PyInstaller\n        run: |\n          cd software\n          pyinstaller pyinstaller.spec\n      - name: Upload built client\n        uses: actions/upload-artifact@v7\n        with:\n          name: client-${{ matrix.name }}\n          path: software/dist/*\n      - name: Zip up client for release\n        run: ${{ matrix.bundle_command }}\n      - name: Upload release artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: release-artifacts-${{ matrix.name }}\n          path: client-${{ matrix.name }}.zip\n",
+            "byteSize": 2315
+          }
+        },
+        {
+          "name": "build_firmware.yml",
+          "type": "blob",
+          "oid": "edda9bc5a5cb9d1a692f18c0903a562f701e43cd",
+          "object": {
+            "text": "name: Firmware build\n\non:\n  workflow_call:\n    inputs:\n      checkout-sha:\n        required: false\n        type: string\n      publish-builder:\n        description: Build and publish the firmware builder image\n        required: false\n        type: boolean\n        default: true\n\njobs:\n  build_fw_builder:\n    name: Build fw-builder Docker image\n    runs-on: ubuntu-latest # Inherits permissions from caller\n    outputs:\n      image_ref: ${{ steps.published-image.outputs.image_ref || steps.local-image.outputs.image_ref }}\n    steps:\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v4\n      - name: Check out the repo\n        uses: actions/checkout@v7\n        with:\n          ref: ${{ inputs.checkout-sha == null && github.sha || inputs.checkout-sha }}\n          fetch-depth: 0\n          persist-credentials: false\n      - name: ghcr.io login\n        if: ${{ inputs.publish-builder }}\n        uses: docker/login-action@v4\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      - name: Extract Docker metadata\n        if: ${{ inputs.publish-builder }}\n        id: meta\n        uses: docker/metadata-action@v6\n        with:\n          images: ghcr.io/${{ github.repository }}-fw-builder\n      - name: Build and push Docker images\n        if: ${{ inputs.publish-builder }}\n        id: push\n        uses: docker/build-push-action@v7\n        with:\n          context: firmware\n          push: true\n          tags: ${{ steps.meta.outputs.tags }}\n          labels: ${{ steps.meta.outputs.labels }}\n          cache-from: type=gha\n          cache-to: type=gha,mode=max\n      - name: Build Docker image for this workflow\n        if: ${{ !inputs.publish-builder }}\n        uses: docker/build-push-action@v7\n        with:\n          context: firmware\n          tags: chameleonultra-fw-builder:pr\n          outputs: type=docker,dest=${{ runner.temp }}/fw-builder.tar\n          cache-from: type=gha\n          cache-to: type=gha,mode=max\n      - name: Upload Docker image\n        if: ${{ !inputs.publish-builder }}\n        uses: actions/upload-artifact@v7\n        with:\n          name: firmware-builder-image\n          path: ${{ runner.temp }}/fw-builder.tar\n          retention-days: 1\n      - name: Use local builder image\n        if: ${{ !inputs.publish-builder }}\n        id: local-image\n        run: echo \"image_ref=chameleonultra-fw-builder:pr\" >> \"$GITHUB_OUTPUT\"\n      - name: Use published builder image\n        if: ${{ inputs.publish-builder }}\n        id: published-image\n        env:\n          IMAGE: ghcr.io/${{ github.repository }}-fw-builder\n          DIGEST: ${{ steps.push.outputs.digest }}\n        run: echo \"image_ref=${IMAGE,,}@${DIGEST}\" >> \"$GITHUB_OUTPUT\"\n  build_fw:\n    name: Build firmware\n    runs-on: ubuntu-latest\n    needs: build_fw_builder\n    permissions:\n      contents: read\n    strategy:\n      matrix:\n        device_type: [ultra, lite]\n    steps:\n      - name: Check out the repo\n        uses: actions/checkout@v7\n        with:\n          ref: ${{ inputs.checkout-sha == null && github.sha || inputs.checkout-sha }}\n          fetch-depth: 0\n          persist-credentials: false\n      - name: Download Docker image\n        if: ${{ !inputs.publish-builder }}\n        uses: actions/download-artifact@v8\n        with:\n          name: firmware-builder-image\n          path: ${{ runner.temp }}\n      - name: Load Docker image\n        if: ${{ !inputs.publish-builder }}\n        run: docker load --input \"${{ runner.temp }}/fw-builder.tar\"\n      - name: Build firmware\n        run: |\n          docker run --rm -v ${PWD}:/workdir -e CURRENT_DEVICE_TYPE=${{ matrix.device_type }} \"${{ needs.build_fw_builder.outputs.image_ref }}\" firmware/build.sh\n      - name: Upload built binaries\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ matrix.device_type }}-firmware\n          path: firmware/objects/*.hex\n      - name: Unzip dfu images\n        run: |\n          sudo chown -R $USER:$USER firmware/objects\n          mkdir firmware/objects/${{ matrix.device_type }}-dfu-app\n          mkdir firmware/objects/${{ matrix.device_type }}-dfu-full\n          unzip firmware/objects/${{ matrix.device_type }}-dfu-app.zip -d firmware/objects/${{ matrix.device_type }}-dfu-app\n          unzip firmware/objects/${{ matrix.device_type }}-dfu-full.zip -d firmware/objects/${{ matrix.device_type }}-dfu-full\n      - name: Upload dfu app image\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ matrix.device_type }}-dfu-app\n          path: firmware/objects/${{ matrix.device_type }}-dfu-app/*\n      - name: Upload dfu full image\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ matrix.device_type }}-dfu-full\n          path: firmware/objects/${{ matrix.device_type }}-dfu-full/*\n      - name: Upload release artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: release-artifacts-${{ matrix.device_type }}\n          path: firmware/objects/*.zip\n",
+            "byteSize": 5044
+          }
+        },
+        {
+          "name": "changelog_reminder.yml",
+          "type": "blob",
+          "oid": "ad29027c1b1f686946d33bed10381b4448d95edb",
+          "object": {
+            "text": "name: Changelog Reminder\n\non:\n  pull_request_target:\n\npermissions:\n  pull-requests: write\n\njobs:\n  remind:\n    name: Changelog Reminder\n    runs-on: ubuntu-latest\n    steps:\n      - name: Changelog Reminder\n        uses: actions/github-script@v9\n        with:\n          script: |\n            const message = 'You are welcome to add an entry to the CHANGELOG.md as well';\n            const pullNumber = context.payload.pull_request.number;\n            const files = await github.paginate(github.rest.pulls.listFiles, {\n              owner: context.repo.owner,\n              repo: context.repo.repo,\n              pull_number: pullNumber,\n              per_page: 100,\n            });\n\n            if (files.some((file) => file.filename === 'CHANGELOG.md')) {\n              return;\n            }\n\n            const comments = await github.paginate(github.rest.issues.listComments, {\n              owner: context.repo.owner,\n              repo: context.repo.repo,\n              issue_number: pullNumber,\n              per_page: 100,\n            });\n            const alreadyReminded = comments.some((comment) =>\n              comment.user?.login === 'github-actions[bot]' && comment.body === message\n            );\n\n            if (!alreadyReminded) {\n              await github.rest.issues.createComment({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                issue_number: pullNumber,\n                body: message,\n              });\n            }\n",
+            "byteSize": 1492
+          }
+        },
+        {
+          "name": "deploy_wiki_to_pages.yml",
+          "type": "blob",
+          "oid": "a9b230b7817071b99572bb32ba1b9d28d6995981",
+          "object": {
+            "text": "name: Deploy wiki to GitHub Pages with Jekyll\n\non:\n  push:\n    branches: [\"main\"]\n  workflow_dispatch:\n\npermissions: {}\n\n# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.\n# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.\nconcurrency:\n  group: \"pages\"\n  cancel-in-progress: false\n\njobs:\n  # Build job\n  build:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          repository: ${{ github.repository }}.wiki\n          persist-credentials: false\n      - name: Setup Pages\n        uses: actions/configure-pages@v6\n      - name: Build with Jekyll\n        uses: actions/jekyll-build-pages@v1\n        with:\n          source: ./\n          destination: ./_site\n      - name: Upload artifact\n        uses: actions/upload-pages-artifact@v5\n\n  # Deployment job\n  deploy:\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-latest\n    needs: build\n    permissions:\n      pages: write\n      id-token: write\n    steps:\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v5\n",
+            "byteSize": 1278
+          }
+        },
+        {
+          "name": "on_pr.yml",
+          "type": "blob",
+          "oid": "11c09b63f20c50269f44dd5f81c596c0d95d4ba6",
+          "object": {
+            "text": "name: PR handler\non:\n  pull_request:\n\nconcurrency:\n  group: pr-build-${{ github.event.pull_request.number }}\n  cancel-in-progress: true\n\njobs:\n  firmware_pipeline:\n    name: Build Firmware\n    permissions:\n      contents: read\n    uses: ./.github/workflows/build_firmware.yml\n    with:\n      checkout-sha: \"${{ github.event.pull_request.head.sha }}\"\n      publish-builder: false\n  client_pipeline:\n    name: Build Firmware\n    permissions:\n      contents: read\n    uses: ./.github/workflows/build_client.yml\n    with:\n      checkout-sha: \"${{ github.event.pull_request.head.sha }}\"\n",
+            "byteSize": 582
+          }
+        },
+        {
+          "name": "on_pr_comment.yml",
+          "type": "blob",
+          "oid": "96aa1e8137db0b375c3a6c45ca1cf1488c6ec747",
+          "object": {
+            "text": "name: PR build artifact comment\n\non:\n  workflow_run:\n    workflows: [\"PR handler\"]\n    types: [completed]\n\npermissions:\n  pull-requests: write\n\njobs:\n  comment:\n    name: Comment on PR build result\n    if: github.event.workflow_run.event == 'pull_request'\n    runs-on: ubuntu-latest\n    steps:\n      - name: Add or update artifact links\n        uses: actions/github-script@v9\n        with:\n          script: |\n            const run = context.payload.workflow_run;\n            let pullNumber = run.pull_requests[0]?.number;\n\n            if (!pullNumber) {\n              const head = `${run.head_repository.owner.login}:${run.head_branch}`;\n              const candidates = await github.paginate(github.rest.pulls.list, {\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                state: 'open',\n                head,\n                per_page: 100,\n              });\n              pullNumber = candidates.find((pull) => pull.head.sha === run.head_sha)?.number;\n            }\n\n            if (!pullNumber) {\n              core.setFailed(`Could not find the pull request for workflow run ${run.id}`);\n              return;\n            }\n\n            const { data: pull } = await github.rest.pulls.get({\n              owner: context.repo.owner,\n              repo: context.repo.repo,\n              pull_number: pullNumber,\n            });\n\n            if (pull.head.sha !== run.head_sha) {\n              core.notice(`Skipping superseded workflow run ${run.id}`);\n              return;\n            }\n\n            const marker = '<!-- chameleon-ultra-pr-build-artifacts -->';\n            const lines = [marker, `# Build result for commit ${run.head_sha}`, ''];\n\n            if (run.conclusion === 'success') {\n              const baseUrl = `https://nightly.link/${context.repo.owner}/${context.repo.repo}/actions/runs/${run.id}`;\n              lines.push(\n                '## Firmware',\n                '',\n                `- [Ultra APP DFU Package](${baseUrl}/ultra-dfu-app.zip)`,\n                `- [Ultra binaries](${baseUrl}/ultra-firmware.zip)`,\n                `- [Lite APP DFU Package](${baseUrl}/lite-dfu-app.zip)`,\n                `- [Lite binaries](${baseUrl}/lite-firmware.zip)`,\n                '',\n                '## Client',\n                '',\n                `- [Linux](${baseUrl}/client-linux.zip)`,\n                `- [macOS](${baseUrl}/client-macos.zip)`,\n                `- [Windows](${baseUrl}/client-windows.zip)`,\n              );\n            } else {\n              lines.push(\n                `**Status:** ${run.conclusion ?? 'unknown'}`,\n                '',\n                `[View workflow run](${run.html_url})`,\n              );\n            }\n\n            const body = lines.join('\\n');\n\n            const comments = await github.paginate(github.rest.issues.listComments, {\n              owner: context.repo.owner,\n              repo: context.repo.repo,\n              issue_number: pullNumber,\n              per_page: 100,\n            });\n            const existing = comments.find((comment) =>\n              comment.user?.login === 'github-actions[bot]' &&\n              (comment.body?.includes(marker) || comment.body?.includes('# Built artifacts for commit '))\n            );\n\n            if (existing) {\n              await github.rest.issues.updateComment({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                comment_id: existing.id,\n                body,\n              });\n            } else {\n              await github.rest.issues.createComment({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                issue_number: pullNumber,\n                body,\n              });\n            }\n",
+            "byteSize": 3746
+          }
+        },
+        {
+          "name": "on_push.yml",
+          "type": "blob",
+          "oid": "9ad073a3bca6e0d7d99adbe404a3698e6dc4a8a2",
+          "object": {
+            "text": "name: Push handler\n\non:\n  push:\n\nconcurrency:\n  group: push-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  firmware_pipeline:\n    name: Build Firmware\n    permissions:\n      packages: write\n      contents: read\n    uses: ./.github/workflows/build_firmware.yml\n  client_pipeline:\n    name: Build Firmware\n    permissions:\n      contents: read\n    uses: ./.github/workflows/build_client.yml\n  create_dev_release:\n    permissions:\n      contents: write\n    name: Create dev pre-release with artifacts\n    runs-on: ubuntu-latest\n    if: github.ref == 'refs/heads/main'\n    needs:\n      - firmware_pipeline\n      - client_pipeline\n    steps:\n      - name: Check out the repo\n        uses: actions/checkout@v7\n      - name: Download release artifacts\n        uses: actions/download-artifact@v8\n        with:\n          pattern: release-artifacts-*\n          merge-multiple: true\n          path: release-artifacts\n      - name: Upload to dev release\n        uses: softprops/action-gh-release@v3\n        with:\n          body: |\n            Auto-Generated DFU packages from latest `main` commit.\n            For development purposes only. \n            These are not tested, here be dragons.\n            Built from commit ${{ github.sha }}\n          tag_name: dev\n          name: Development release\n          draft: false\n          prerelease: true\n          target_commitish: ${{ github.sha }}\n          generate_release_notes: true\n          files: release-artifacts/*\n      - name: Fix up release tag\n        run: |\n          git tag -f dev\n          git push origin refs/tags/dev --force\n  create_release:\n    permissions:\n      contents: write\n    name: Create tagged release with artifacts\n    runs-on: ubuntu-latest\n    if: startsWith(github.ref, 'refs/tags/v')\n    needs:\n      - firmware_pipeline\n      - client_pipeline\n    steps:\n      - name: Check out the repo\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n      - name: Download release artifacts\n        uses: actions/download-artifact@v8\n        with:\n          pattern: release-artifacts-*\n          merge-multiple: true\n          path: release-artifacts\n      - name: Upload to tagged release\n        uses: softprops/action-gh-release@v3\n        with:\n          body: |\n            Auto-Generated DFU packages for Release ${{ github.ref_name }}\n            Built from commit ${{ github.sha }}\n          name: Release ${{ github.ref_name }}\n          draft: false\n          target_commitish: ${{ github.sha }}\n          generate_release_notes: true\n          append_body: true\n          files: release-artifacts/*\n\n  start_feature_freeze:\n    name: Start the next PR review cycle\n    if: startsWith(github.ref, 'refs/tags/v')\n    needs: create_release\n    permissions:\n      contents: read\n      issues: write\n      pull-requests: write\n    uses: ./.github/workflows/pr_review_cycle.yml\n    with:\n      start_feature_freeze: true\n",
+            "byteSize": 2933
+          }
+        },
+        {
+          "name": "pr_review_cycle.yml",
+          "type": "blob",
+          "oid": "24ef10eb2ceb7e7198bee207f4fc663946f64f8a",
+          "object": {
+            "text": "name: PR review cycle\n\non:\n  # The tagged-release workflow calls this explicitly because events created by GITHUB_TOKEN do not normally start another workflow.\n  workflow_call:\n    inputs:\n      start_feature_freeze:\n        description: Label the next review batch\n        type: boolean\n        required: false\n        default: false\n  workflow_dispatch:\n  release:\n    types: [published]\n  pull_request_target:\n    types: [converted_to_draft, edited, ready_for_review, reopened, synchronize]\n  issue_comment:\n    types: [created]\n  schedule:\n    - cron: \"23 4 * * *\"\n\nenv:\n  DRAFT_WARNING_DAYS: 30\n  DRAFT_RESPONSE_DAYS: 14\n  DRAFT_CLOSE_DAYS: 30\n\npermissions:\n  contents: read\n  issues: write\n  pull-requests: write\n\nconcurrency:\n  group: pr-review-cycle-${{ github.event.pull_request.number || github.event.issue.number || github.run_id }}\n  cancel-in-progress: false\n\njobs:\n  start-feature-freeze:\n    name: Start feature-freeze batch\n    if: >-\n      inputs.start_feature_freeze == true ||\n      github.event_name == 'workflow_dispatch' ||\n      (github.event_name == 'release' && github.event.release.prerelease == false)\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out trusted automation\n        uses: actions/checkout@v7\n        with:\n          ref: ${{ github.event.repository.default_branch }}\n      - name: Label all currently ready PRs\n        uses: actions/github-script@v9\n        with:\n          script: |\n            const run = require('./.github/scripts/pr-review-cycle.js');\n            await run({ github, context, core, mode: 'start-feature-freeze' });\n\n  handle-pull-activity:\n    name: Update labels after PR activity\n    if: github.event_name == 'pull_request_target'\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out trusted automation\n        uses: actions/checkout@v7\n        with:\n          ref: ${{ github.event.repository.default_branch }}\n      - name: Update the PR lifecycle\n        uses: actions/github-script@v9\n        with:\n          script: |\n            const run = require('./.github/scripts/pr-review-cycle.js');\n            await run({ github, context, core, mode: 'pull-activity' });\n\n  handle-discussion-activity:\n    name: Reset inactive draft after discussion\n    if: github.event_name == 'issue_comment' && github.event.issue.pull_request\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out trusted automation\n        uses: actions/checkout@v7\n        with:\n          ref: ${{ github.event.repository.default_branch }}\n      - name: Update the draft lifecycle\n        uses: actions/github-script@v9\n        with:\n          script: |\n            const run = require('./.github/scripts/pr-review-cycle.js');\n            await run({ github, context, core, mode: 'discussion-activity' });\n\n  scan-inactive-drafts:\n    name: Scan inactive drafts\n    if: github.event_name == 'schedule'\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out trusted automation\n        uses: actions/checkout@v7\n        with:\n          ref: ${{ github.event.repository.default_branch }}\n      - name: Warn, label, or close inactive drafts\n        uses: actions/github-script@v9\n        with:\n          script: |\n            const run = require('./.github/scripts/pr-review-cycle.js');\n            await run({ github, context, core, mode: 'scan-drafts' });\n",
+            "byteSize": 3324
+          }
+        },
+        {
+          "name": "python-checks.yml",
+          "type": "blob",
+          "oid": "173eaed9b3b7d69fc2698cde9281c504e7a85a20",
+          "object": {
+            "text": "name: Lint (pyrefly + ruff)\n\non:\n  pull_request:\n    paths:\n      - \"software/**\"\n      - \".github/workflows/**\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  lint-formatting:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        shell: bash\n        working-directory: software\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n\n      - name: Set up Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: \"3.13\"\n          cache: \"pip\"\n          cache-dependency-path: |\n            software/pyproject.toml\n            software/uv.lock\n            software/script/requirements.txt\n\n      - name: Set up uv\n        uses: astral-sh/setup-uv@v6\n\n      - name: Install dependencies with uv\n        run: uv sync --dev\n\n      - name: Ruff check\n        run: uv run ruff check .\n\n  lint-types:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        shell: bash\n        working-directory: software\n\n    continue-on-error: true\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n\n      - name: Set up Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: \"3.13\"\n          cache: \"pip\"\n          cache-dependency-path: |\n            software/pyproject.toml\n            software/uv.lock\n            software/script/requirements.txt\n\n      - name: Set up uv\n        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0\n\n      - name: Install dependencies with uv\n        run: uv sync --dev\n\n      - name: Pyrefly check\n        run: uv run pyrefly check\n",
+            "byteSize": 1688
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

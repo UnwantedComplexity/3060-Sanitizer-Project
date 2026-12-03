@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNDMzMzIxNDA=",
+    "nameWithOwner": "elehobica/pico_audio_i2s_32b",
+    "url": "https://github.com/elehobica/pico_audio_i2s_32b",
+    "stargazerCount": 123,
+    "pushedAt": "2026-08-26T14:28:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e9236aa87e284b1f0ebf0e1b6bd6dacf8ad022cf",
+        "tree": {
+          "oid": "deca98dd034d226a874d936490be39340f0e63e0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c4edee7e6c2a6ff1c241d28a267a16fc30c5016b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8b493338600cd7dbe54ac0cdba58e6f7098d878c"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "0e07e4f83f162c63e909ed356185199d7fb8e243"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e7d3649a2889078f771db96fe03526cc71398425"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "8fffcd8181c60b1cda542fa009eb81d8a4be8f03"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "feacdf949383ea8a899d2df75e4a11787f5ccdff"
+        },
+        {
+          "name": "samples",
+          "type": "tree",
+          "oid": "a18b711f07672d1b88f67b05d2dd6c1e4bd19120"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "98f6e6975683b766f0d24f377177f6c07b33c778"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-binaries.yml",
+          "type": "blob",
+          "oid": "c935ce35de239dec1c5b9b85640ee24546b17074",
+          "object": {
+            "text": "#------------------------------------------------------\n# Copyright (c) 2025, Elehobica\n# Released under the BSD-2-Clause\n# refer to https://opensource.org/licenses/BSD-2-Clause\n#------------------------------------------------------\n\nname: Build\n\non: [push, pull_request]\n\njobs:\n  build-binaries:\n    strategy:\n      matrix:\n        project: [sine_wave_i2s_32b]\n        build: [build, build2]\n        include:\n          - build: build\n            platform: rp2040\n            board: pico\n          - build: build2\n            platform: rp2350\n            board: pico2\n    runs-on: ubuntu-latest\n    env:\n      RELEASE_DIR: Release\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          submodules: true\n      - name: Build\n        uses: ./.github/actions/build-and-rename\n        with:\n          path: samples/${{ matrix.project }}\n          build: ${{ matrix.build }}\n          platform: ${{ matrix.platform }}\n          board: ${{ matrix.board }}\n          identifier: ${{ matrix.board}}\n          output_path: ${{ env.RELEASE_DIR }}\n      - name: Upload production artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: dist-binaries-${{ matrix.project }}-${{ matrix.board }}\n          path: |\n            ${{ env.RELEASE_DIR }}/*.uf2\n            ${{ env.RELEASE_DIR }}/*.elf\n\n  release-tag-condition:\n    runs-on: ubuntu-latest\n    outputs:\n      matched: ${{ steps.check.outputs.matched }}\n    steps:\n      - name: Check if Release Tag Condition Matched\n        id: check\n        run: |\n          if [[ ${{ github.ref_type }} == 'tag' && ${{ github.ref_name }} =~ ^[0-9]+.[0-9]+.[0-9]+$ ]]; then\n            echo \"matched=true\" >> $GITHUB_OUTPUT\n            echo \"Release tag condition matched\"\n          else\n            echo \"matched=false\" >> $GITHUB_OUTPUT\n            echo \"Release tag condition not matched\"\n          fi\n\n  call-upload-release-asset:\n    needs: [build-binaries, release-tag-condition]\n    if: ${{ needs.release-tag-condition.outputs.matched == 'true' }}\n    uses: ./.github/workflows/upload-release-asset.yml\n    with:\n      source_run_id: ${{ github.run_id }}\n      artifacts_dirs: \"dist-binaries-*\"\n",
+            "byteSize": 2193
+          }
+        },
+        {
+          "name": "upload-release-asset.yml",
+          "type": "blob",
+          "oid": "d17d9b7d9ad5348fdd1953376763aa39f2a72639",
+          "object": {
+            "text": "#------------------------------------------------------\n# Copyright (c) 2025, Elehobica\n# Released under the BSD-2-Clause\n# refer to https://opensource.org/licenses/BSD-2-Clause\n#------------------------------------------------------\n\nname: Upload Release Asset\n\non:\n  workflow_call:\n    inputs:\n      source_run_id:\n        description: 'The run ID of the source workflow'\n        type: string\n        required: true\n      artifacts_dirs:\n        description: 'The directories of the artifacts'\n        type: string\n        required: true\n\njobs:\n  upload-release-asset:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n      checks: write\n    env:\n      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      CHANGELOG: ./CHANGELOG.md\n      RELEAESE_NOTE: ./ReleaseNote.md\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Extract Release Note from CHANGELOG\n        run: |\n          pattern1=\"^## \\[${{ github.ref_name }}\\]\"\n          pattern2=\"^## \\[\"\n          print=false\n          while read line; do\n              if [[ $line =~ $pattern1 ]]; then\n                  print=true\n              elif [[ $line =~ $pattern2 ]]; then\n                  print=false\n              elif $print; then\n                  echo \"$line\" >> ${{ env.RELEAESE_NOTE }}\n              fi\n          done < ${{ env.CHANGELOG }}\n      - name: Create Release as Draft\n        id: create-release\n        run: |\n          gh release create ${{ github.ref_name }} \\\n            --title \"Release ${{ github.ref_name }}\" \\\n            --notes-file ${{ env.RELEAESE_NOTE}} \\\n            --draft \\\n            --target ${{ github.sha }}\n      - name: Download Artifacts\n        id: download-artifacts\n        run: |\n          gh run download ${{ inputs.source_run_id }}\n      - name: Upload Release Assets\n        id: upload-release-assets\n        run: |\n          for dir in ${{ inputs.artifacts_dirs }}; do\n            for file in $(ls $dir/*.uf2 $dir/*.elf); do\n              gh release upload ${{ github.ref_name }} \"$file\"\n            done\n          done",
+            "byteSize": 2070
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "if (NOT TARGET pico_audio_i2s_32b)\n    add_library(pico_audio_i2s_32b INTERFACE)\n\n    pico_generate_pio_header(pico_audio_i2s_32b\n        ${CMAKE_CURRENT_LIST_DIR}/src/audio_i2s.pio\n    )\n\n    target_sources(pico_audio_i2s_32b INTERFACE\n        ${CMAKE_CURRENT_LIST_DIR}/src/audio_i2s.c\n    )\n\n    target_link_libraries(pico_audio_i2s_32b INTERFACE\n        pico_stdlib\n        pico_multicore\n        hardware_dma\n        hardware_pio\n        hardware_irq\n        pico_audio_32b\n    )\n\n    target_include_directories(pico_audio_i2s_32b INTERFACE\n        ${CMAKE_CURRENT_LIST_DIR}/src/include\n    )\nendif()",
+      "byteSize": 604
+    }
+  }
+}

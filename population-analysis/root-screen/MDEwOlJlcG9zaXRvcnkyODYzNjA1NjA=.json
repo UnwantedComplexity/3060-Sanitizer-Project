@@ -1,0 +1,138 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyODYzNjA1NjA=",
+    "nameWithOwner": "PaoloMazzon/Vulkan2D",
+    "url": "https://github.com/PaoloMazzon/Vulkan2D",
+    "stargazerCount": 244,
+    "pushedAt": "2026-11-07T03:07:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Zlib"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "773257ba420474db4871d7ccb5cc989e9bf2e3ae",
+        "tree": {
+          "oid": "40611382aca514f875dfc20c8ca8d97cc6a1801f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "860421994d512f69982d3603a58d366844d0131d"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1906740ab217982a546842b651ad117fc609b843"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "885c2735fbbf4153d0abf4a4eabb7ba16dd1b0a3"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "0e82ccd8a37f18c650372cf6d74f6034e214d134"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "5b18be5d36bff4bcadcbe1c63c895671e33a121d"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "ab3aed94668969c4941959f9a69b8b89f16ed874"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "b391704b0d04b62f0872fcd2937a8bd547ea21b8"
+        },
+        {
+          "name": "LICENSE-3RD-PARTY",
+          "type": "blob",
+          "oid": "6175fb58c8d2a4c420d2393af5477d59594a261a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "aa46ed8aede0b07479c04727f7ebe8067a58312d"
+        },
+        {
+          "name": "VK2D",
+          "type": "tree",
+          "oid": "5d0e6b2e163f7116f5808ed2114f94b77f68a342"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "1fc1cf9e1b57af3a724f5fe80e40dbf80c7a1737"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "4cc6d8b2a3540b6822fb285d45b1cbc97e4cfd42"
+        },
+        {
+          "name": "doxygen-awesome-css",
+          "type": "tree",
+          "oid": "28ccc9284c2e0af00f672d8bbf57ac6b6eb0eaf2"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "b398999520250333c4aeacfac035481aa9bd76a5"
+        },
+        {
+          "name": "extern",
+          "type": "tree",
+          "oid": "73bb171e2e7094386445a760ca0e65d65d8e2df8"
+        },
+        {
+          "name": "shaders",
+          "type": "tree",
+          "oid": "038b92ce5e0f4106c0fa0d0356ce561d2d433c4f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "be23a8897fd13aad92a5e061a505f9e24b97c744",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [main, 'feat/**']\n  pull_request:\n  workflow_dispatch:\n\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n\nenv:\n  VULKAN_VERSION: 1.4.363.0\n\njobs:\n  build:\n    name: ${{ matrix.os.name }}, shaders ${{ matrix.shaders }}\n    runs-on: ${{ matrix.os.runner }}\n    timeout-minutes: 90\n    strategy:\n      fail-fast: false\n      matrix:\n        os:\n          - { name: Windows x64, runner: windows-2025, id: windows }\n          - { name: Linux x64, runner: ubuntu-24.04, id: linux }\n          - { name: macOS Apple Silicon, runner: macos-15, id: macos }\n        shaders: [on, off]\n    env:\n      EXAMPLES: ${{ matrix.shaders == 'on' && 'ON' || 'OFF' }}\n      NO_SHADERS: ${{ matrix.shaders == 'on' && 'OFF' || 'ON' }}\n\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Submodules\n        shell: bash\n        run: |\n          git config --global core.longpaths true\n          git submodule update --init --depth 1 extern/SDL extern/VulkanMemoryAllocator\n          if [ \"${{ matrix.shaders }}\" = on ]; then\n            git submodule update --init --recursive --depth 1 extern/slang\n          fi\n\n      - name: Cache Vulkan SDK (Windows)\n        if: matrix.os.id == 'windows'\n        id: vulkan-cache-windows\n        uses: actions/cache@v6\n        with:\n          path: C:\\VulkanSDK\\${{ env.VULKAN_VERSION }}\n          key: vulkan-sdk-windows-${{ env.VULKAN_VERSION }}\n\n      - name: Install Vulkan SDK (Windows)\n        if: matrix.os.id == 'windows' && steps.vulkan-cache-windows.outputs.cache-hit != 'true'\n        shell: pwsh\n        run: |\n          $v = $env:VULKAN_VERSION\n          Invoke-WebRequest -Uri \"https://sdk.lunarg.com/sdk/download/$v/windows/vulkansdk-windows-X64-$v.exe\" -OutFile vulkansdk.exe\n          Start-Process -FilePath .\\vulkansdk.exe -Wait -ArgumentList '--root', \"C:\\VulkanSDK\\$v\", '--accept-licenses', '--default-answer', '--confirm-command', 'install'\n\n      - name: Point at Vulkan SDK (Windows)\n        if: matrix.os.id == 'windows'\n        shell: pwsh\n        run: |\n          \"VULKAN_SDK=C:\\VulkanSDK\\$env:VULKAN_VERSION\" | Out-File -FilePath $env:GITHUB_ENV -Append\n          \"C:\\VulkanSDK\\$env:VULKAN_VERSION\\Bin\" | Out-File -FilePath $env:GITHUB_PATH -Append\n\n      - name: Packages (Linux)\n        if: matrix.os.id == 'linux'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y ninja-build pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev \\\n            libxi-dev libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev \\\n            libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev libvulkan-dev\n\n      - name: Cache Vulkan SDK (Linux)\n        if: matrix.os.id == 'linux'\n        id: vulkan-cache-linux\n        uses: actions/cache@v6\n        with:\n          path: ~/vulkansdk/${{ env.VULKAN_VERSION }}\n          key: vulkan-sdk-linux-${{ env.VULKAN_VERSION }}\n\n      - name: Install Vulkan SDK (Linux)\n        if: matrix.os.id == 'linux' && steps.vulkan-cache-linux.outputs.cache-hit != 'true'\n        run: |\n          mkdir -p ~/vulkansdk\n          curl -sSfL \"https://sdk.lunarg.com/sdk/download/$VULKAN_VERSION/linux/vulkansdk-linux-x86_64-$VULKAN_VERSION.tar.xz\" \\\n            | tar -xJ -C ~/vulkansdk\n\n      - name: Point at Vulkan SDK (Linux)\n        if: matrix.os.id == 'linux'\n        run: |\n          sdk=~/vulkansdk/$VULKAN_VERSION/x86_64\n          echo \"VULKAN_SDK=$sdk\" >> \"$GITHUB_ENV\"\n          echo \"$sdk/bin\" >> \"$GITHUB_PATH\"\n          echo \"LD_LIBRARY_PATH=$sdk/lib\" >> \"$GITHUB_ENV\"\n\n      - name: Packages (macOS)\n        if: matrix.os.id == 'macos'\n        run: |\n          brew install ninja vulkan-headers vulkan-loader molten-vk\n          echo \"CMAKE_PREFIX_PATH=$(brew --prefix)\" >> \"$GITHUB_ENV\"\n\n      - name: Configure (Windows)\n        if: matrix.os.id == 'windows'\n        run: cmake -S . -B build -DVK2D_BUILD_EXAMPLES=${{ env.EXAMPLES }} -DVK2D_DISABLE_SHADERS=${{ env.NO_SHADERS }}\n\n      - name: Configure (Linux, macOS)\n        if: matrix.os.id != 'windows'\n        run: >\n          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release\n          -DVK2D_BUILD_EXAMPLES=${{ env.EXAMPLES }} -DVK2D_DISABLE_SHADERS=${{ env.NO_SHADERS }}\n\n      - name: Build\n        run: cmake --build build --config Release --parallel\n",
+            "byteSize": 4344
+          }
+        },
+        {
+          "name": "doxygen.yml",
+          "type": "blob",
+          "oid": "3a86c4d546a0eb846cc395adb88d14585a2848c3",
+          "object": {
+            "text": "name: Deploy Doxygen Documentation to GitHub Pages\n\non:\n  push:\n    branches:\n      - main\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v2\n\n    - name: Install Doxygen\n      run: sudo apt-get install -y doxygen graphviz\n\n    - name: Generate Doxygen documentation\n      run: doxygen Doxyfile\n\n    - name: Deploy to GitHub Pages\n      uses: peaceiris/actions-gh-pages@v3\n      with:\n        github_token: ${{ secrets.GITHUB_TOKEN }}\n        publish_dir: ./html  # The directory containing generated documentation\n",
+            "byteSize": 583
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.17)\nproject(Vulkan2D LANGUAGES C CXX)\n\noption(VK2D_BUILD_EXAMPLES \"Build examples for Vulkan2D\" OFF)\noption(VK2D_BUILD_SDL \"Build SDL3 with VK2D\" ON)\noption(VK2D_DISABLE_SHADERS \"Disable shader support\" OFF)\noption(VK2D_DISABLE_VECS \"Disable Vulkan2D from defining vec2/vec3/vec4\" OFF)\n\n# VK2D requires C11 and C++17\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\nset(CMAKE_CXX_STANDARD 20)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n# Dependencies\nfind_package(Vulkan REQUIRED)\nif (NOT VK2D_DISABLE_SHADERS)\n    set(SLANG_ENABLE_TESTS OFF CACHE BOOL \"\" FORCE)\n    set(SLANG_ENABLE_EXAMPLES OFF CACHE BOOL \"\" FORCE)\n    set(SLANG_ENABLE_GFX OFF CACHE BOOL \"\" FORCE)\n    set(SLANG_ENABLE_SLANGD OFF CACHE BOOL \"\" FORCE)\n    set(SLANG_ENABLE_SLANGI OFF CACHE BOOL \"\" FORCE)\n    set(SLANG_ENABLE_SLANGRT OFF CACHE BOOL \"\" FORCE)\n    set(SLANG_ENABLE_SLANG_GLSLANG OFF CACHE BOOL \"\" FORCE)\n    set(SLANG_SLANG_LLVM_FLAVOR DISABLE CACHE STRING \"\" FORCE)\n    set(SLANG_ENABLE_SLANGC ON CACHE BOOL \"\" FORCE)\n    set(SLANG_EMBED_CORE_MODULE ON CACHE BOOL \"\" FORCE)\n    add_subdirectory(extern/slang EXCLUDE_FROM_ALL)\nelse ()\n    add_compile_definitions(DISABLE_SHADER_COMPILATION)\nendif ()\nif (VK2D_BUILD_SDL)\n    add_subdirectory(extern/SDL)\n    set(EXTRA_INCLUDE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/extern/SDL/include>)\nendif ()\n\n# Vulkan2D\nadd_library(Vulkan2D\n        VK2D/src/Buffer.c\n        VK2D/src/Camera.c\n        VK2D/src/Constants.c\n        VK2D/src/DescriptorBuffer.c\n        VK2D/src/DescriptorControl.c\n        VK2D/src/Gui.c\n        VK2D/src/Image.c\n        VK2D/src/Initializers.c\n        VK2D/src/Logger.c\n        VK2D/src/LogicalDevice.c\n        VK2D/src/Model.c\n        VK2D/src/nuklear.c\n        VK2D/src/PhysicalDevice.c\n        VK2D/src/Pipeline.c\n        VK2D/src/Polygon.c\n        VK2D/src/Renderer.c\n        VK2D/src/RendererMeta.c\n        VK2D/src/Shader.c\n        VK2D/src/ShadowEnvironment.c\n        VK2D/src/Texture.c\n        VK2D/src/Util.c\n        VK2D/src/Validation.c\n        VK2D/src/VulkanInterface.c\n        VK2D/src/ShaderCompiler.cpp\n        extern/VulkanMemoryAllocator/src/VmaUsage.cpp\n)\n\ntarget_include_directories(Vulkan2D\n        PUBLIC\n        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/VK2D/include>\n        $<INSTALL_INTERFACE:include>\n        ${EXTRA_INCLUDE}\n        PRIVATE\n        ${CMAKE_CURRENT_SOURCE_DIR}/extern/VulkanMemoryAllocator/include\n)\n\nif (VK2D_DISABLE_VECS)\n    target_compile_definitions(Vulkan2D PRIVATE VK2D_DISABLE_VECTOR_TYPES)\nendif()\n\ntarget_compile_features(Vulkan2D PUBLIC cxx_std_17)\ntarget_link_libraries(Vulkan2D\n        PUBLIC\n        Vulkan::Vulkan\n        PRIVATE\n        $<$<TARGET_EXISTS:SDL3::SDL3>:SDL3::SDL3>\n        $<$<TARGET_EXISTS:SDL3::SDL3-shared>:SDL3::SDL3-shared>\n        $<$<TARGET_EXISTS:SDL3::SDL3-static>:SDL3::SDL3-static>\n)\nif (NOT VK2D_DISABLE_SHADERS)\n    target_link_libraries(Vulkan2D PRIVATE slang)\nendif ()\n\nif(VK2D_BUILD_EXAMPLES)\n    add_subdirectory(examples/main)\n    add_subdirectory(examples/gui)\n    add_subdirectory(examples/retrolook)\n    add_subdirectory(examples/shadowsglsl)\n    add_subdirectory(examples/splitscreen)\n    add_subdirectory(examples/testing)\nendif()\n",
+      "byteSize": 3227
+    }
+  }
+}

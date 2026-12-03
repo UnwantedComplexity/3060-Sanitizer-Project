@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMzc4NjQ2NDc=",
+    "nameWithOwner": "rbaron/b-parasite",
+    "url": "https://github.com/rbaron/b-parasite",
+    "stargazerCount": 2468,
+    "pushedAt": "2026-09-21T17:29:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "bf15ebdea04510444007a2cd30b709951ef62fd7",
+        "tree": {
+          "oid": "f942427d3a4432fb6ae41cf508c7439a4159830e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".devcontainer",
+          "type": "tree",
+          "oid": "959def6a5470ba0a40312cb441ccc6f9d0db701d"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3e262dda213841571df1712e2431f285fe7fb9af"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "755489fdd7fc3aad69b74de0c1d379f8f14777d9"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "b3b58a9898a94ea6396e7b157733ed089e881b74"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "54c9ce6b20ab2aa5da7750fac651815a980690f0"
+        },
+        {
+          "name": "bridge",
+          "type": "tree",
+          "oid": "ecc03435474e4d88dfd16c0fa0df5a2193be2855"
+        },
+        {
+          "name": "case",
+          "type": "tree",
+          "oid": "b4a83d0c65abfee6eb4733b5dca53c7f350a8d59"
+        },
+        {
+          "name": "code",
+          "type": "tree",
+          "oid": "6e207ffe8094aa8dafb24e0fb47baa3f3438f506"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "33fe5551a7945f72c7599bb0e5053af671653ff5"
+        },
+        {
+          "name": "experimental",
+          "type": "tree",
+          "oid": "34b3d84edd89145ef88f9818f304ae841889b65d"
+        },
+        {
+          "name": "flashing",
+          "type": "tree",
+          "oid": "dd3552207f30ce1a32020fc3e1e7ef5e081d69e1"
+        },
+        {
+          "name": "img",
+          "type": "tree",
+          "oid": "118f36c9a51a8ba98799b3778957cf09c0e87cd7"
+        },
+        {
+          "name": "kicad",
+          "type": "tree",
+          "oid": "dd56966ab380a24c62732e3d5fd58df1c1985302"
+        },
+        {
+          "name": "kitspace.yaml",
+          "type": "blob",
+          "oid": "3d7d066bfa345ba2f90cd7233d8a0b82b2452328"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "b-parasite.yml",
+          "type": "blob",
+          "oid": "468d780eaebad18746b0cb3415773d1350496b94",
+          "object": {
+            "text": "name: firmware build\non:\n  push:\n    branches:\n      - main\n    tags:\n      - \"v*\"\n  pull_request:\n    branches:\n      - main\n\njobs:\n  lint:\n    runs-on: ubuntu-22.04\n    name: Check code format\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n      - name: Check clang-format\n        uses: jidicula/clang-format-action@v4.9.0\n        with:\n          check-path: \"code\"\n          exclude-regex: '\\/build\\/'\n\n  build-blinky:\n    runs-on: ubuntu-22.04\n    container: ghcr.io/zephyrproject-rtos/ci:v0.28.8\n    env:\n      CMAKE_PREFIX_PATH: /opt/toolchains\n    name: Build blinky\n    needs:\n      - lint\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n      - name: Build blinky\n        uses: ./.github/actions/build\n        with:\n          sample: blinky\n          soc: nrf52840\n          revision: 2.0.0\n          output-bin: blinky_nrf52840_2.0.0.hex\n\n  build-input:\n    runs-on: ubuntu-22.04\n    container: ghcr.io/zephyrproject-rtos/ci:v0.28.8\n    env:\n      CMAKE_PREFIX_PATH: /opt/toolchains\n    name: Build input\n    needs:\n      - lint\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n      - name: Build input\n        uses: ./.github/actions/build\n        with:\n          sample: input\n          soc: nrf52840\n          revision: 2.0.0\n          output-bin: input_nrf52840_2.0.0.hex\n\n  build-soil-read-loop:\n    runs-on: ubuntu-22.04\n    container: ghcr.io/zephyrproject-rtos/ci:v0.28.8\n    env:\n      CMAKE_PREFIX_PATH: /opt/toolchains\n    name: Build soil_read_loop\n    needs:\n      - lint\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n      - name: Build soil_read_loop\n        uses: ./.github/actions/build\n        with:\n          sample: soil-read-loop\n          soc: nrf52840\n          revision: 2.0.0\n          output-bin: soil_read_loop_nrf52840_2.0.0.hex\n\n  build-ble:\n    strategy:\n      matrix:\n        soc: [nrf52840, nrf52833]\n        revision: [1.1.0, 1.2.0, 2.0.0]\n    runs-on: ubuntu-22.04\n    container: ghcr.io/zephyrproject-rtos/ci:v0.28.8\n    env:\n      CMAKE_PREFIX_PATH: /opt/toolchains\n    name: Build ble ${{ matrix.soc }}@${{ matrix.revision }}\n    needs:\n      - lint\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n      - name: Build\n        uses: ./.github/actions/build\n        with:\n          sample: ble\n          soc: ${{ matrix.soc }}\n          revision: ${{ matrix.revision }}\n          cmake-extra: -DCONFIG_PRST_BLE_ENCODING_BTHOME_V2=y -DCONFIG_PRSTLIB_LOG_LEVEL_DBG=n\n          output-bin: ble_${{ matrix.soc }}_${{ matrix.revision }}.hex\n\n  build-zigbee:\n    strategy:\n      matrix:\n        soc: [nrf52840, nrf52833]\n        revision: [1.2.0, 2.0.0]\n    runs-on: ubuntu-22.04\n    container: ghcr.io/zephyrproject-rtos/ci:v0.28.8\n    env:\n      CMAKE_PREFIX_PATH: /opt/toolchains\n    name: Build zigbee ${{ matrix.soc }}@${{ matrix.revision }}\n    needs:\n      - lint\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n      - name: Build\n        uses: ./.github/actions/build\n        with:\n          sample: zigbee\n          soc: ${{ matrix.soc }}\n          revision: ${{ matrix.revision }}\n          cmake-extra: -DCONFIG_PRSTLIB_LOG_LEVEL_DBG=n\n          output-bin: zigbee_${{ matrix.soc }}_${{ matrix.revision }}.hex\n\n  # Create a draft release if the build was triggered by a v* tag push.\n  maybe-release:\n    needs:\n      [build-blinky, build-input, build-soil-read-loop, build-ble, build-zigbee]\n    if: startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-22.04\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          path: artifacts\n          merge-multiple: true\n      - name: Generate SHA256 checksums\n        working-directory: artifacts\n        run: sha256sum *.hex > SHA256SUMS.txt\n\n      - uses: softprops/action-gh-release@v2\n        with:\n          generate_release_notes: true\n          draft: true\n          files: artifacts/*\n",
+            "byteSize": 3975
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

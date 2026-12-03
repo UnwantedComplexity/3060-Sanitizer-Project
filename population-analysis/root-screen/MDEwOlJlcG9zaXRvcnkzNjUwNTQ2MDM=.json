@@ -1,0 +1,113 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNjUwNTQ2MDM=",
+    "nameWithOwner": "Montecri/GNSSTimeServer",
+    "url": "https://github.com/Montecri/GNSSTimeServer",
+    "stargazerCount": 243,
+    "pushedAt": "2026-11-01T23:36:56Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a41709778d7a89b62bc8734a7db2c66c0c18b716",
+        "tree": {
+          "oid": "d297b27e9d680abf6626eb440f7afceefffe5962"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "69b2fdc16c5fd5f2944e887812bf04b5f1794645"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "7ea2b21a403b7834a27b1d059143bcee520766ad"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c51e610b2dcdbafdf11830c4d482bc0c99341906"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "3f9124fb3c77e30d078c92ebbbf8fbb9081c00b7"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "aa7ac9132ab0d164f930277d731429e8f848f79c"
+        },
+        {
+          "name": "platformio.ini",
+          "type": "blob",
+          "oid": "adc5086a0b88475125206ab292cef076f42fb434"
+        },
+        {
+          "name": "resources",
+          "type": "tree",
+          "oid": "727e2d3472e5cf489040fbfd966ffd437e114346"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "ff8cef6c8695cd63397dc02979c4c02f118d07de"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-ntp-rdate.yml",
+          "type": "blob",
+          "oid": "6b6a16e94799d6da98a1ff0d1d92bedd66afcb9f",
+          "object": {
+            "text": "name: Firmware release (NTP/RDATE - Arduino/PlatformIO)\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n\njobs:\n  build:\n    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'ntp-rdate-v')\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: src/NTP_RDATE\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Cache pip\n        uses: actions/cache@v4\n        with:\n          path: ~/.cache/pip\n          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}\n          restore-keys: |\n            ${{ runner.os }}-pip-\n\n      - name: Cache PlatformIO\n        uses: actions/cache@v4\n        with:\n          path: ~/.platformio\n          key: ${{ runner.os }}-pio-${{ hashFiles('src/NTP_RDATE/platformio.ini') }}\n          restore-keys: |\n            ${{ runner.os }}-pio-\n\n      - name: Set up Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.x'\n\n      - name: Install PlatformIO\n        run: |\n          python -m pip install --upgrade pip\n          pip install --upgrade platformio\n\n      - name: Extract build version\n        id: ver\n        run: |\n          # Strip 'ntp-rdate-' prefix from tag (e.g. 'ntp-rdate-v1.0.5' -> 'v1.0.5')\n          # For manual dispatch, this is the branch name (e.g. 'main')\n          VERSION=\"${GITHUB_REF_NAME#ntp-rdate-}\"\n          echo \"version=$VERSION\" >> $GITHUB_OUTPUT\n          echo \"version_no_v=${VERSION#v}\" >> $GITHUB_OUTPUT\n          echo \"Building with version: $VERSION\"\n\n      - name: Run PlatformIO\n        env:\n          VERSION: ${{ steps.ver.outputs.version_no_v }}\n        run: pio run\n\n      - name: Rename firmware binaries\n        env:\n          V: ${{ steps.ver.outputs.version }}\n        run: |\n          mv .pio/build/ESP32Duino/firmware.bin .pio/build/ESP32Duino/firmware-ESP32Duino-$V.bin\n          mv .pio/build/Amica/firmware.bin .pio/build/Amica/firmware-Amica-$V.bin\n          mv .pio/build/ESP32Duino_Ethernet/firmware.bin .pio/build/ESP32Duino_Ethernet/firmware-ESP32Duino_Ethernet-$V.bin\n\n      - name: Archive production artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: firmware-ntp-rdate\n          path: src/NTP_RDATE/.pio/build/**/firmware-*.bin\n\n      - name: Attach to release\n        if: github.event_name == 'release'\n        uses: softprops/action-gh-release@v2\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          files: src/NTP_RDATE/.pio/build/**/firmware-*.bin\n",
+            "byteSize": 2545
+          }
+        },
+        {
+          "name": "build-ptp-master.yml",
+          "type": "blob",
+          "oid": "a8ced5170264a5c35531671356c3797c468419ed",
+          "object": {
+            "text": "name: Firmware release (PTP Master - ESP-IDF)\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n\njobs:\n  build:\n    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'ptp-master-v')\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Extract build version\n        id: ver\n        run: |\n          # Strip 'ptp-master-' prefix from tag (e.g. 'ptp-master-v1.0.5' -> 'v1.0.5')\n          # For manual dispatch, this is the branch name (e.g. 'main')\n          VERSION=\"${GITHUB_REF_NAME#ptp-master-}\"\n          echo \"version=$VERSION\" >> $GITHUB_OUTPUT\n          echo \"Building with version: $VERSION\"\n\n      - name: ESP-IDF build + merge\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: v5.5.4\n          target: esp32p4\n          path: 'src/PTP/Master'\n          command: 'idf.py build && idf.py merge-bin -o firmware-merged.bin'\n\n      - name: Collect firmware binaries\n        env:\n          V: ${{ steps.ver.outputs.version }}\n        run: |\n          mkdir -p artifacts\n          BUILD=src/PTP/Master/build\n\n          # Merged image \u2014 for first-time flashing (offset 0x0)\n          cp \"$BUILD/firmware-merged.bin\" \\\n             \"artifacts/PTP_Master-$V-full.bin\"\n\n          # App-only binary \u2014 for OTA updates\n          for f in \"$BUILD\"/*.bin; do\n            [ -f \"$f\" ] || continue\n            case \"$(basename \"$f\")\" in\n              firmware-merged.bin|ota_data_initial.bin) continue ;;\n            esac\n            cp \"$f\" \"artifacts/PTP_Master-$V-ota.bin\"\n          done\n\n          ls -la artifacts/\n\n      - name: Archive production artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: firmware-ptp-master\n          path: artifacts/*.bin\n\n      - name: Attach to release\n        if: github.event_name == 'release'\n        uses: softprops/action-gh-release@v2\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          files: artifacts/*.bin\n",
+            "byteSize": 2080
+          }
+        },
+        {
+          "name": "build-ptp-slave.yml",
+          "type": "blob",
+          "oid": "c2e8d495adceb9ee6e1b51f3e23f76280d02ab9e",
+          "object": {
+            "text": "name: Firmware release (PTP Slave - ESP-IDF)\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n\njobs:\n  build:\n    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'ptp-slave-v')\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Extract build version\n        id: ver\n        run: |\n          # Strip 'ptp-slave-' prefix from tag (e.g. 'ptp-slave-v1.0.5' -> 'v1.0.5')\n          # For manual dispatch, this is the branch name (e.g. 'main')\n          VERSION=\"${GITHUB_REF_NAME#ptp-slave-}\"\n          echo \"version=$VERSION\" >> $GITHUB_OUTPUT\n          echo \"Building with version: $VERSION\"\n\n      - name: ESP-IDF build + merge\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: v5.5.4\n          target: esp32\n          path: 'src/PTP/Slave'\n          command: 'idf.py build && idf.py merge-bin -o firmware-merged.bin'\n\n      - name: Collect firmware binaries\n        env:\n          V: ${{ steps.ver.outputs.version }}\n        run: |\n          mkdir -p artifacts\n          BUILD=src/PTP/Slave/build\n\n          # Merged image \u2014 for first-time flashing (offset 0x0)\n          cp \"$BUILD/firmware-merged.bin\" \\\n             \"artifacts/PTP_Slave-$V-full.bin\"\n\n          # App-only binary \u2014 for OTA updates\n          for f in \"$BUILD\"/*.bin; do\n            [ -f \"$f\" ] || continue\n            case \"$(basename \"$f\")\" in\n              firmware-merged.bin|ota_data_initial.bin) continue ;;\n            esac\n            cp \"$f\" \"artifacts/PTP_Slave-$V-ota.bin\"\n          done\n\n          ls -la artifacts/\n\n      - name: Archive production artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: firmware-ptp-slave\n          path: artifacts/*.bin\n\n      - name: Attach to release\n        if: github.event_name == 'release'\n        uses: softprops/action-gh-release@v2\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          files: artifacts/*.bin\n",
+            "byteSize": 2068
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "950d41d68f9558332aa48d73a58d46ae95540c9d",
+          "object": {
+            "text": "name: \"CodeQL Advanced\"\n\non:\n  push:\n    branches: [\"main\"]\n  pull_request:\n    branches: [\"main\"]\n  schedule:\n    - cron: \"40 8 * * 2\"\n\njobs:\n  analyze:\n    name: Analyze (${{ matrix.language }})\n    runs-on: ubuntu-latest\n\n    permissions:\n      security-events: write\n      packages: read\n      actions: read\n      contents: read\n\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - language: actions\n            build-mode: none\n\n          - language: c-cpp\n            build-mode: manual\n\n          - language: python\n            build-mode: none\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n        with:\n          submodules: recursive\n\n      - name: Install ESP-IDF\n        if: matrix.language == 'c-cpp'\n        uses: espressif/install-esp-idf-action@v1\n        with:\n          version: \"v5.5.4\"\n\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v4\n        with:\n          languages: ${{ matrix.language }}\n          build-mode: ${{ matrix.build-mode }}\n\n      - name: Build ESP-IDF project\n        if: matrix.language == 'c-cpp'\n        working-directory: src/PTP/Master\n        shell: bash\n        run: |\n          idf.py set-target esp32p4\n          idf.py build\n\n      - name: Perform CodeQL Analysis\n        uses: github/codeql-action/analyze@v4\n        with:\n          category: \"/language:${{ matrix.language }}\"\n",
+            "byteSize": 1415
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

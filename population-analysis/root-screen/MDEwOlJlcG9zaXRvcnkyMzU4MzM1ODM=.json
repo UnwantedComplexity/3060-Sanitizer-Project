@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMzU4MzM1ODM=",
+    "nameWithOwner": "nordicsemi/zcbor",
+    "url": "https://github.com/nordicsemi/zcbor",
+    "stargazerCount": 171,
+    "pushedAt": "2026-11-06T11:05:56Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "6f127acb917b93de7dd0699d852dabed651baeb0",
+        "tree": {
+          "oid": "b1ccae3d27f0a99150300af72ba723eef2530f0b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f9c47e8d7d9ff45673ce0583cfd5b60d2da84aa8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b636dad719f75afdb060ba7aeeb9505850e0d5df"
+        },
+        {
+          "name": "ARCHITECTURE.md",
+          "type": "blob",
+          "oid": "56fd40e7c429e71b47d793b804582fe2a0e60776"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+        },
+        {
+          "name": "MIGRATION_GUIDE.md",
+          "type": "blob",
+          "oid": "b8316f023f445c09d479d13314173e77ce6846dd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f10242646f38be83cd30a435f0710332ca16e524"
+        },
+        {
+          "name": "RELEASE_NOTES.md",
+          "type": "blob",
+          "oid": "ca328f8cfd2d319df453ed27905c832939737153"
+        },
+        {
+          "name": "__init__.py",
+          "type": "blob",
+          "oid": "2dc19932dcd56f58f06e152c398b2fc800f26a77"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "7534b2b8bf3fcc1c9fac9684d17c94b7ebddf18f"
+        },
+        {
+          "name": "pypi_README.md",
+          "type": "blob",
+          "oid": "9eb4a0ac484cea90b07123ce222c61b8337a829f"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "fbf4e0c213c985ae65ff1c8c01e54b9f5292a2b2"
+        },
+        {
+          "name": "samples",
+          "type": "tree",
+          "oid": "a1934faa269b8cec7a330b15983415941c109add"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "96bc43aa76d53fe5973119d3599fba1832bdacad"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a72ce7c922c8d9e37686564f5dcdbd4e80f6127c"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "952c647a7adab4220360f206a3b6978282b033c9"
+        },
+        {
+          "name": "zcbor",
+          "type": "tree",
+          "oid": "3d40c2802160d698b863f0bbc001039cb4a75a7b"
+        },
+        {
+          "name": "zephyr",
+          "type": "tree",
+          "oid": "8858ea021d336d7ffb03beff3b7464e77979669f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "run-tests.yaml",
+          "type": "blob",
+          "oid": "494aee24ae0c16617f2b13aad6b726666ae2897b",
+          "object": {
+            "text": "name: Run tests\n\non:\n pull_request: {}\n schedule:\n  - cron: '0 0 1,15 * ?' # twice a month\n workflow_dispatch:\n  inputs:\n    fuzz-tests:\n      description: 'Run fuzz tests (1 hour)'\n      required: true\n      default: \"false\"\n\nconcurrency:\n  group: run-tests-${{ github.ref }}\n  cancel-in-progress: true\n\nenv:\n  ZEPHYR_REV: 59659ed7cbf3b84b4b62d3a7b904f2b8167a1cef\n\njobs:\n  check-for-changes:\n    runs-on: ubuntu-24.04\n    name: Check for changes since last scheduled run\n    permissions:\n      actions: read\n    outputs:\n      skip: ${{ steps.compare.outputs.skip }}\n    steps:\n    # Only the step is conditional: skipping the whole job would also skip every job that needs it.\n    - name: Compare with last successful scheduled run\n      id: compare\n      if: ${{ github.event_name == 'schedule' }}\n      env:\n        GH_TOKEN: ${{ github.token }}\n        GH_REPO: ${{ github.repository }}\n      run: |\n        last_sha=$(gh run list --workflow run-tests.yaml --event schedule --status success --limit 1 --json headSha --jq '.[0].headSha')\n        echo \"Last successful scheduled run: ${last_sha:-none}, current: $GITHUB_SHA\"\n        if [ \"$last_sha\" = \"$GITHUB_SHA\" ]; then\n          echo \"skip=true\" >> \"$GITHUB_OUTPUT\"\n        fi\n\n  merge-test-1:\n    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        platform: [\"native_sim\", \"native_sim/native/64\", \"mps2/an521/cpu0\"]\n        asserts: [\"\", \"-x VERBOSE=ON -x ASSERTS=ON\"]\n        subset: [\"1/2\", \"2/2\"]\n    name: Merge test 1 - Twister - Ubuntu - ${{ matrix.platform }}${{ matrix.asserts != '' && ' - with asserts' || '' }} - subset ${{ matrix.subset }}\n    needs: check-for-changes\n    if: \"needs.check-for-changes.outputs.skip != 'true'\"\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v5\n\n    - name: Install zcbor\n      uses: ./.github/actions/install_zcbor\n\n    - name: Prepare and run tests\n      uses: ./.github/actions/prepare_and_run_tests\n      with:\n        twister_arguments: \"--timestamps --platform ${{ matrix.platform }} ${{ matrix.asserts }} --exclude-tag release --subset ${{ matrix.subset }}\"\n        zephyr_toolchain: ${{ matrix.platform == 'mps2/an521/cpu0' && 'zephyr' || 'host'}}\n        zephyr_toolchain_arch: ${{ matrix.platform == 'mps2/an521/cpu0' && 'arm' || ''}}\n\n  merge-test-2:\n    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']\n        cbor2-version: [\"\", \"<6.0.0\"]\n        exclude:\n          - python-version: '3.11'\n            cbor2-version: \"<6.0.0\"\n          - python-version: '3.12'\n            cbor2-version: \"<6.0.0\"\n          - python-version: '3.13'\n            cbor2-version: \"<6.0.0\"\n    name: Merge tests 2 - Python (${{ matrix.python-version }}) functional tests (Ubuntu) with cbor2 ${{ matrix.cbor2-version != '' && matrix.cbor2-version || 'latest' }}\n    needs: check-for-changes\n    if: \"needs.check-for-changes.outputs.skip != 'true'\"\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v5\n\n    - name: Setup Python\n      uses: actions/setup-python@v6\n      with:\n        python-version: ${{ matrix.python-version }}\n        allow-prereleases: true\n\n    - name: Install zcbor\n      uses: ./.github/actions/install_zcbor\n      with:\n        zcbor_package: 'setup_install'\n\n    - name: Install cbor2\n      if: ${{ matrix.cbor2-version != '' }}\n      run: pip install \"cbor2${{ matrix.cbor2-version }}\"\n\n    - name: Run python tests\n      working-directory: tests/scripts\n      run: |\n        python3 -m unittest test_zcbor\n\n  merge-test-2-win:\n    runs-on: windows-latest\n    name: Merge tests 2 - Python (latest) functional tests (Windows)\n    needs: check-for-changes\n    if: \"needs.check-for-changes.outputs.skip != 'true'\"\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v5\n\n    - name: Setup Python\n      uses: actions/setup-python@v6\n      with:\n        python-version: '3.x'\n\n    - name: Read zcbor version\n      run: |\n        echo \"ZCBOR_VERSION=$(cat zcbor/VERSION)\" >> $env:GITHUB_ENV\n\n    - name: Install west and dependencies\n      run: |\n        pip install -U pip\n        pip install -U build\n        pip install -U -r scripts/requirements.txt\n\n    - name: Generate and install zcbor package\n      run: |\n        $ErrorActionPreference=\"Stop\"\n        python -m build; if($LastExitCode -ne 0) {Write-Error \"$LastExitCode\"};\n        pip install dist/zcbor-$env:ZCBOR_VERSION-py3-none-any.whl; if($LastExitCode -ne 0) {Write-Error \"$LastExitCode\"};\n        pip uninstall -y zcbor\n        pip install -e .\n\n    - name: Run python tests\n      working-directory: tests/scripts\n      run: |\n        python3 -m unittest test_zcbor\n\n  merge-test-3:\n    runs-on: ubuntu-24.04\n    name: Merge tests 3 - Check repo files (Ubuntu)\n    needs: check-for-changes\n    if: \"needs.check-for-changes.outputs.skip != 'true'\"\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v5\n\n    - name: Setup Python\n      uses: actions/setup-python@v6\n      with:\n        python-version: '3.x'\n        check-latest: true\n\n    - name: Install zcbor\n      uses: ./.github/actions/install_zcbor\n      with:\n        zcbor_package: 'setup_develop'\n\n    - name: Run tests on repo files\n      working-directory: tests/scripts\n      run: |\n        python3 -m unittest test_repo_files\n\n  release-test-1:\n    runs-on: ubuntu-24.04\n    name: Release test 1 - Check versions\n    if: \"(github.event_name == 'pull_request' && startswith(github.head_ref, 'release/'))\"\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v5\n\n    - name: Install zcbor\n      uses: ./.github/actions/install_zcbor\n\n    - name: Run python release tests\n      working-directory: tests/scripts\n      run: |\n        set -e\n        echo -n ${{ github.head_ref }} > HEAD_REF\n        python3 -m unittest test_versions\n        rm HEAD_REF\n\n  release-test-2:\n    runs-on: ubuntu-24.04\n    name: Release test 2 - Fuzz\n    needs:\n    - merge-test-1\n    - merge-test-2\n    - merge-test-2-win\n    - merge-test-3\n    if: \"(github.event_name == 'workflow_dispatch' && github.event.inputs.fuzz-tests == 'true') || (github.event_name == 'pull_request' && startswith(github.head_ref, 'release/'))\"\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v5\n\n    - name: Read zcbor version\n      run: echo \"ZCBOR_VERSION=$(cat zcbor/VERSION)\" >> $GITHUB_ENV\n\n    - name: Install zcbor\n      uses: ./.github/actions/install_zcbor\n\n    - name: Install packages\n      run: |\n        sudo apt update\n        sudo apt install -y afl++\n\n    - name: Run everything fuzz tests\n      working-directory: tests/fuzz\n      run: |\n        ./test-afl.sh 2400 64 everything\n\n    - name: Run manifest12 fuzz tests\n      working-directory: tests/fuzz\n      run: |\n        ./test-afl.sh 800 64 manifest12\n\n    - name: Run pet fuzz tests\n      working-directory: tests/fuzz\n      run: |\n        ./test-afl.sh 400 64 pet\n\n    - name: Rename fuzz failures\n      if: ${{ failure() }}\n      working-directory: tests/fuzz/build-afl/output/default/crashes/\n      run: |\n        for i in ./* ; do mv \"$i\" \"${i//:/_}_1\"; done\n\n    - name: Upload fuzz failures\n      if: ${{ failure() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: fuzz-failures\n        path: tests/fuzz/build-afl/output/default/crashes/\n\n    - name: Upload release files\n      uses: actions/upload-artifact@v4\n      with:\n        name: zcbor-release-${{ env.ZCBOR_VERSION }}\n        path: dist/*\n\n  release-test-3:\n    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        python-version: ['3.12', '3.13', '3.14', '3.15']\n        asserts: [\"\", \"-x VERBOSE=ON -x ASSERTS=ON\"]\n    name: Release test 3 - Twister (Python ${{ matrix.python-version }}${{ matrix.asserts != '' && ' with asserts' || '' }})\n    needs:\n    - merge-test-1\n    - merge-test-2\n    - merge-test-2-win\n    - merge-test-3\n    if: \"github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startswith(github.head_ref, 'release/'))\"\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v5\n\n    - name: Setup Python\n      uses: actions/setup-python@v6\n      with:\n        python-version: ${{ matrix.python-version }}\n        allow-prereleases: true\n\n    - name: Install zcbor\n      uses: ./.github/actions/install_zcbor\n      with:\n        zcbor_package: 'setup_install'\n\n    - name: Prepare and run tests\n      uses: ./.github/actions/prepare_and_run_tests\n      with:\n        twister_arguments: \"--timestamps --platform native_sim --platform native_sim/native/64 --platform mps2/an521/cpu0 --platform qemu_malta/qemu_malta/be ${{ matrix.asserts }}\"\n        zephyr_toolchain: zephyr\n        zephyr_toolchain_arch: arm,mips\n\n  release-test-4:\n    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']\n        asserts: [\"\", \"-x VERBOSE=ON -x ASSERTS=ON\"]\n    name: Release test 4 - Test Samples (Python ${{ matrix.python-version }}${{ matrix.asserts != '' && ' with asserts' || '' }})\n    needs:\n    - merge-test-1\n    - merge-test-2\n    - merge-test-2-win\n    - merge-test-3\n    if: \"github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startswith(github.head_ref, 'release/'))\"\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v5\n\n    - name: Setup Python\n      uses: actions/setup-python@v6\n      with:\n        python-version: ${{ matrix.python-version }}\n        allow-prereleases: true\n\n    - name: Install zcbor\n      uses: ./.github/actions/install_zcbor\n      with:\n        zcbor_package: 'setup_develop'\n\n    - name: Run python tests on samples\n      working-directory: tests/scripts\n      run: |\n        python3 -m unittest test_repo_files.TestSamples\n\n  release-test-5:\n    runs-on: windows-latest\n    strategy:\n      matrix:\n        platform: [\"mps2/an521/cpu0\"]\n        asserts: [\"\"]\n        subset: [\"1/2\", \"2/2\"]\n    name: Release test 5 - Twister (Windows) (${{ matrix.platform }}${{ matrix.asserts != '' && ' with asserts' || '' }} Subset ${{ matrix.subset }} - build only)\n    needs:\n    - merge-test-1\n    - merge-test-2\n    - merge-test-2-win\n    - merge-test-3\n    if: \"github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startswith(github.head_ref, 'release/'))\"\n    steps:\n    - name: Checkout the code\n      uses: actions/checkout@v5\n\n    - name: Setup Python\n      uses: actions/setup-python@v6\n      with:\n        python-version: \"3.14\"  # Because of issues with some packages in 3.15.\n\n    - name: Checkout Zephyr\n      run: |\n        git init zephyr-clone\n        cd zephyr-clone\n        git remote add origin https://github.com/zephyrproject-rtos/zephyr\n        git fetch origin $env:ZEPHYR_REV --depth=1\n        git reset --hard FETCH_HEAD\n\n    - name: Install zcbor and pip dependencies\n      run: |\n        $ErrorActionPreference=\"Stop\"\n        pip install -U --ignore-requires-python -r scripts\\requirements.txt -r zephyr-clone\\scripts\\requirements-base.txt -r zephyr-clone\\scripts\\requirements-build-test.txt -r zephyr-clone\\scripts\\requirements-run-test.txt; if($LastExitCode -ne 0) {Write-Error \"$LastExitCode\"};\n        pip install -e .\n\n    - name: Install ninja and 7zip\n      run: |\n        choco feature enable -n allowGlobalConfirmation\n        choco install ninja 7zip\n\n    - name: Run West\n      run: |\n        $ErrorActionPreference=\"Stop\"\n        west init -l zephyr-clone; if($LastExitCode -ne 0) {Write-Error \"$LastExitCode\"};\n        west update cmsis_6\n\n    - name: Install Zephyr SDK (ARM)\n      run: |\n        $ZEPHYR_SDK_VERSION = Get-Content .\\zephyr-clone\\SDK_VERSION\n        $client = new-object System.Net.WebClient\n        $client.DownloadFile(\"https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v$ZEPHYR_SDK_VERSION/zephyr-sdk-${ZEPHYR_SDK_VERSION}_windows-x86_64_minimal.7z\", \"$pwd\\zephyr-sdk-${ZEPHYR_SDK_VERSION}_windows-x86_64_minimal.7z\")\n        7z x $pwd\\zephyr-sdk-${ZEPHYR_SDK_VERSION}_windows-x86_64_minimal.7z\n        Rename-Item -Path zephyr-sdk-${ZEPHYR_SDK_VERSION} -NewName zephyr-sdk\n        New-Item -ItemType Directory -Path zephyr-sdk\\gnu\n        cd zephyr-sdk\\gnu\n        $client.DownloadFile(\"https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v$ZEPHYR_SDK_VERSION/toolchain_gnu_windows-x86_64_arm-zephyr-eabi.7z\", \"$pwd\\toolchain_windows-x86_64_arm-zephyr-eabi.7z\")\n        7z x $pwd\\toolchain_windows-x86_64_arm-zephyr-eabi.7z\n\n    - name: Run Twister\n      shell: cmd\n      run: |\n        set ZEPHYR_BASE=%cd%\\zephyr-clone\n        set ZEPHYR_TOOLCHAIN_VARIANT=zephyr\n        set ZEPHYR_SDK_INSTALL_DIR=%cd%\\zephyr-sdk\n        python %ZEPHYR_BASE%\\scripts\\twister -i -v -T tests -W --timestamps --platform ${{ matrix.platform }} ${{ matrix.asserts }} --exclude-tag release --build-only --subset ${{ matrix.subset }}\n",
+            "byteSize": 12966
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

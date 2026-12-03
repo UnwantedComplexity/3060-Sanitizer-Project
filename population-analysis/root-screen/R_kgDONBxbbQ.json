@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "R_kgDONBxbbQ",
+    "nameWithOwner": "OCEAN-xyz/datum_gateway",
+    "url": "https://github.com/OCEAN-xyz/datum_gateway",
+    "stargazerCount": 149,
+    "pushedAt": "2026-10-19T16:45:27Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "85a19fd48caed0d00e2d26045916d30f84b0668a",
+        "tree": {
+          "oid": "b3d0e9fa598691d4d8099db9d2b3e42058fa667c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5a4659a1aba4c94449ccdaea112f4102bfb890d1"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5033ef54d34cf1c574dde02fe3310dbf05f9286a"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "9db8185f2b672b3290c824dce6e2ad668915dc5c"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "6cf259466fa8bc0d9ffd38401de07435a7b478be"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "1bde6709c8faa6c345898e175315f9566320f495"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "60235bf5c2b1f18cfb0eec9aa4b6f052a02b1d29"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a118dd8b50842ae51eb2eff2cd0b704455ca3b3a"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "4fb54e306307a0a298560cb6497bda471fd136b6"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "5f7b754bed8074d770616de685b24eb8a5d15f49"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "a83b92890dbed43ba0184d75f46396357430112a"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "549d1c5c35173f6035b52f83cc73e41408c9e454"
+        },
+        {
+          "name": "guix",
+          "type": "tree",
+          "oid": "f43477c24b92b810489b24502f8c1682b51d60c3"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "1e4d7f0a84d6b63f87d8d096d8cb408e7d6890ef"
+        },
+        {
+          "name": "www",
+          "type": "tree",
+          "oid": "d4b0a66561e49a70c500c9c356328996d3437587"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "f80952c340b04d878ce38f749e8be216cd22888b",
+          "object": {
+            "text": "name: Build DATUM Gateway\n\non:\n    schedule:\n        - cron: '0 0 1 * *'\n    push:\n    pull_request:\n\nenv:\n  GLOBAL_CFLAGS: \"-Wall -Werror\"\n  ASAN_CFLAGS: \"-fsanitize=address\"\n  ASAN_OPTIONS: \"abort_on_error=1:print_stacktrace=1\"\n  UBSAN_CFLAGS: \"-fsanitize=undefined -fno-sanitize-recover=all\"\n  UBSAN_OPTIONS: \"print_stacktrace=1\"\n\njobs:\n  build:\n    strategy:\n      matrix:\n        os:\n          - ubuntu:latest\n          - ubuntu:22.04\n          - debian:latest\n          - debian:stable\n          - debian:oldstable\n          - almalinux:latest\n          - amazonlinux:latest\n          - fedora:latest\n          - oraclelinux:9\n          - alpine:latest\n          - archlinux:latest\n          - freebsd\n          - freebsd:14.4\n          - freebsd:14.4:aarch64\n        config:\n          - cmake_args: \"-DENABLE_API=ON -DCMAKE_C_COMPILER=gcc\"\n          - cmake_args: \"-DENABLE_API=ON -DCMAKE_C_COMPILER=clang\"\n          - cmake_args: \"-DENABLE_API=ON -DCMAKE_C_COMPILER=gcc -DCMAKE_C_FLAGS=-DDATUM_API_FOR_UMBREL=ON\"\n            extra_cflags: \"-DDATUM_API_FOR_UMBREL\"\n          - cmake_args: \"-DENABLE_API=OFF\"\n        exclude:\n          # Clang configured for C11 rejects our C23 usage\n          - os: debian:oldstable\n            config:\n              cmake_args: \"-DENABLE_API=ON -DCMAKE_C_COMPILER=clang\"\n          # CMake can't find Threads support using GCC\n          - os: freebsd:14.4:aarch64\n            config:\n              cmake_args: \"-DENABLE_API=ON -DCMAKE_C_COMPILER=gcc\"\n          - os: freebsd:14.4:aarch64\n            config:\n              cmake_args: \"-DENABLE_API=ON -DCMAKE_C_COMPILER=gcc -DCMAKE_C_FLAGS=-DDATUM_API_FOR_UMBREL=ON\"\n              extra_cflags: \"-DDATUM_API_FOR_UMBREL\"\n\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v6\n\n      - name: Build inside Docker\n        if: \"!startsWith(matrix.os, 'freebsd')\"\n        id: docker-build\n        run: |\n          PKG_CACHE_DIR=/pkg-cache\n          PACKAGES_CLANG='clang'\n          PACKAGES_GCC='gcc'\n\n          # ASan detect_leaks is not supported on FreeBSD, so add it to options here\n          ASAN_OPTIONS=\"${ASAN_OPTIONS}:detect_leaks=1\"\n\n          case \"${{ matrix.os }}\" in\n            debian:*|ubuntu:*)\n              INSTALL_CMD=\"apt update && apt install -y\"\n              PACKAGES=\"git libc6-dev cmake libcurl4-openssl-dev libjansson-dev libsodium-dev pkgconf\"\n              PACKAGES_API=\"libmicrohttpd-dev\"\n              ;;\n            almalinux:*|amazonlinux:*|fedora:*|oraclelinux:*)\n              INSTALL_CMD=\"dnf install -y\"\n              [[ \"${{ matrix.os }}\" =~ ^almalinux: ]] && INSTALL_CMD=\"dnf install -y dnf-plugins-core && dnf config-manager --set-enabled crb && $INSTALL_CMD\"\n              [[ \"${{ matrix.os }}\" =~ ^oraclelinux: ]] && INSTALL_CMD=\"dnf install -y dnf-plugins-core && dnf config-manager --set-enabled ol9_codeready_builder && $INSTALL_CMD\"\n              [[ \"${{ matrix.os }}\" =~ ^(alma|oracle)linux: ]] && INSTALL_CMD=\"dnf install -y epel-release && $INSTALL_CMD\"\n              PACKAGES=\"git cmake libcurl-devel jansson-devel libsodium-devel pkgconf\"\n              PACKAGES_API=\"libmicrohttpd-devel\"\n              PACKAGES_GCC=\"$PACKAGES_GCC libasan libubsan\"\n              [[ \"${{ matrix.config.cmake_args }}\" =~ clang|gcc ]] || PACKAGES=\"$PACKAGES $PACKAGES_GCC\"\n              ;;\n            alpine:*)\n              INSTALL_CMD=\"apk add --no-cache\"\n              PACKAGES=\"git build-base cmake argp-standalone curl-dev jansson-dev libsodium-dev compiler-rt\"\n              PACKAGES_API=\"libmicrohttpd-dev\"\n\n              # musl only supports ASan with clang\n              [[ \"${{ matrix.config.cmake_args }}\" =~ clang ]] || ASAN_CFLAGS=\n              ;;\n            archlinux:*)\n              INSTALL_CMD=\"pacman -Syu --noconfirm\"\n              PACKAGES=\"git base-devel cmake curl jansson libsodium\"\n              PACKAGES_API=\"libmicrohttpd\"\n              ;;\n          esac\n          PACKAGES=\"$PACKAGES ${{ matrix.config.extra_deps }}\"\n          if [[ \"${{ matrix.config.cmake_args }}\" =~ ENABLE_API=ON ]]; then\n              PACKAGES=\"$PACKAGES $PACKAGES_API\"\n          fi\n          if [[ \"${{ matrix.config.cmake_args }}\" =~ CMAKE_C_COMPILER=gcc ]]; then\n              PACKAGES=\"$PACKAGES $PACKAGES_GCC\"\n          elif [[ \"${{ matrix.config.cmake_args }}\" =~ CMAKE_C_COMPILER=clang ]]; then\n              PACKAGES=\"$PACKAGES $PACKAGES_CLANG\"\n          fi\n          CMD=\"set -ex\n            ${INIT_CMD}\n            ${INSTALL_CMD} ${PACKAGES}\n            ${POSTINSTALL_CMD}\n            git config --global --add safe.directory /workspace\n            mkdir -p build\n            cd build\n            CFLAGS='${{ env.GLOBAL_CFLAGS }}'\n            CFLAGS=\\\"\\$CFLAGS\\\"' ${ASAN_CFLAGS} ${UBSAN_CFLAGS}'\n            CFLAGS=\\\"\\$CFLAGS\\\"' ${{ matrix.config.extra_cflags }}'\n            cmake /workspace ${{ matrix.config.cmake_args }} -DCMAKE_C_FLAGS=\\\"\\$CFLAGS\\\"\n            make -j\\$(nproc)\n            export ASAN_OPTIONS='$ASAN_OPTIONS' UBSAN_OPTIONS='$UBSAN_OPTIONS'\n            ./datum_gateway --help\n            ./datum_gateway --test\n            ${CLEANUP_CMD}\n          \"\n          docker run \\\n            -v ./pkg-cache:\"${PKG_CACHE_DIR}\" \\\n            -v ./output:\"/output\" \\\n            -v \"${{ github.workspace }}:/workspace\":ro \\\n            \"${{ matrix.os }}\" \\\n            /bin/sh -c \"${CMD}\"\n\n          if [ -e output/SAVE_CACHE ]; then\n            echo 'save_cache=true' >> \"$GITHUB_OUTPUT\"\n          else\n            echo 'save_cache=false' >> \"$GITHUB_OUTPUT\"\n          fi\n\n      - name: Save package cache\n        if: steps.docker-build.outputs.save_cache == 'true'\n        uses: actions/cache/save@v5\n        with:\n          path: pkg-cache\n          key: ${{ matrix.os }}/pkg-cache/${{ matrix.config.cmake_args }}/${{ github.sha }}\n\n      - name: Build inside FreeBSD VM\n        if: startsWith(matrix.os, 'freebsd')\n        uses: vmactions/freebsd-vm@v1\n        with:\n          release: ${{ contains(matrix.os, ':14.4') && '14.4' || '' }}\n          arch: ${{ endsWith(matrix.os, ':aarch64') && 'aarch64' || '' }}\n          prepare: |\n            PACKAGES=\"git cmake pkgconf curl jansson libsodium libmicrohttpd argp-standalone libepoll-shim\" \n            if echo \"${{ matrix.config.cmake_args }}\" | grep -q \"CMAKE_C_COMPILER=gcc\"; then\n              PACKAGES=\"$PACKAGES gcc\"\n            fi\n            pkg install -y $PACKAGES\n\n          run: |\n            ASAN_CFLAGS='${{ env.ASAN_CFLAGS }}' UBSAN_CFLAGS='${{ env.UBSAN_CFLAGS }}'\n\n            # GCC ASan doesn't work with FreeBSD\n            case \"${{ matrix.config.cmake_args }}\" in *gcc*) ASAN_CFLAGS= ;; esac\n\n            git config --global --add safe.directory ${{ github.workspace }}\n            mkdir -p build\n            cd build\n            CFLAGS='${{ env.GLOBAL_CFLAGS }}'\n            CFLAGS=\"$CFLAGS ${ASAN_CFLAGS} ${UBSAN_CFLAGS}\"\n            CFLAGS=\"$CFLAGS\"' ${{ matrix.config.extra_cflags }}'\n            echo \"Using CFLAGS: $CFLAGS\"\n            cmake ${{ github.workspace }} ${{ matrix.config.cmake_args }} -DCMAKE_C_FLAGS=\"${CFLAGS}\"\n            make\n            export ASAN_OPTIONS='${{ env.ASAN_OPTIONS }}' UBSAN_OPTIONS='${{ env.UBSAN_OPTIONS }}'\n            ./datum_gateway --help\n            ./datum_gateway --test\n",
+            "byteSize": 7280
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.13)\n\nproject(DATUM VERSION 0.5.1 LANGUAGES C)\n\n# Enable C23 if supported, else fall back to C11 for compatibility\nif(CMAKE_VERSION VERSION_LESS \"3.21\")\n    # Older CMake: C23 not recognized; use C11\n    set(CMAKE_C_STANDARD 11)\n    set(CMAKE_C_STANDARD_REQUIRED ON)\nelse()\n    # CMake 3.21+: C23 is available\n    set(CMAKE_C_STANDARD 23)\n    set(CMAKE_C_STANDARD_REQUIRED OFF)\nendif()\n\noption(ENABLE_API \"Build API support.\" ON)\n\ninclude(GNUInstallDirs)\n\nadd_executable(datum_gateway\n\tsrc/datum_blocktemplates.c\n\tsrc/datum_coinbaser.c\n\tsrc/datum_conf.c\n\tsrc/datum_conf_tests.c\n\tsrc/datum_gateway.c\n\tsrc/datum_jsonrpc.c\n\tsrc/datum_logger.c\n\tsrc/datum_protocol.c\n\tsrc/datum_queue.c\n\tsrc/datum_sockets.c\n\tsrc/datum_stratum.c\n\tsrc/datum_stratum_dupes.c\n\tsrc/datum_stratum_tests.c\n\tsrc/datum_stratum_dupes_tests.c\n\tsrc/datum_submitblock.c\n\tsrc/datum_utils.c\n\tsrc/datum_utils_tests.c\n\tsrc/thirdparty_base58.c\n\tsrc/thirdparty_segwit_addr.c\n\t${CMAKE_CURRENT_BINARY_DIR}/web_resources.h\n)\ninstall(TARGETS datum_gateway DESTINATION bin)\n\nset(WEB_RESOURCES\n\twww/auth_failed.html\n\twww/home.html\n\twww/clients_top.html\n\twww/coinbaser_top.html\n\twww/config.html\n\twww/config_errors.html\n\twww/config_noauth_top.html\n\twww/config_restart.html\n\twww/threads_top.html\n\twww/foot.html\n\twww/assets/post.js\n\twww/assets/style.css\n\twww/assets/icons/datum_logo.svg\n\twww/assets/icons/favicon.ico\n)\n\nfind_package(PkgConfig REQUIRED)\npkg_check_modules(CURL REQUIRED libcurl)\npkg_check_modules(JANSSON REQUIRED jansson)\nif(ENABLE_API)\npkg_check_modules(MICROHTTPD REQUIRED libmicrohttpd)\nendif()\npkg_check_modules(SODIUM REQUIRED libsodium)\nfind_package(Threads REQUIRED)\n\ninclude(CheckFunctionExists)\ninclude(CheckLibraryExists)\ninclude(CMakePushCheckState)\ncmake_push_check_state(RESET)\nstring(APPEND CMAKE_REQUIRED_FLAGS -Wno-error)\n\nset(POW_LIBS \"\")\ncheck_library_exists(m pow \"\" LIBM)\nif(LIBM)\n\tlist(APPEND POW_LIBS \"m\")\nendif()\n\nset(ARGP_LIBS \"\")\ncheck_function_exists(argp_parse HAVE_ARGP_PARSE)\nif(NOT HAVE_ARGP_PARSE)\n\tcheck_library_exists(argp argp_parse \"\" ARGP)\n\tif(NOT ARGP AND CMAKE_SYSTEM_NAME STREQUAL \"FreeBSD\")\n\t\t# Workaround bug where CMake doesn't check the standard install location on FreeBSD\n\t\tunset(ARGP CACHE)\n\t\tcheck_library_exists(argp argp_parse \"/usr/local/lib\" ARGP)\n\tendif()\n\tif(ARGP)\n\t\tlist(APPEND ARGP_LIBS \"argp\")\n\tendif()\nendif()\n\ncheck_function_exists(epoll_wait HAVE_EPOLL_WAIT)\nif(HAVE_EPOLL_WAIT)\n\tset(EPOLL_SHIM_INCLUDE_DIRS \"\")\n\tset(EPOLL_SHIM_LIBRARIES \"\")\nelse()\n\tpkg_check_modules(EPOLL_SHIM REQUIRED epoll-shim)\nendif()\n\ncmake_pop_check_state()\n\nadd_custom_target(generate_git_version\n\tBYPRODUCTS ${PROJECT_BINARY_DIR}/git_version.h\n\tCOMMAND ${CMAKE_COMMAND} -DBUILD_INFO_HEADER_PATH=${PROJECT_BINARY_DIR}/git_version.h -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/script/GenerateBuildInfo.cmake\n\tDEPENDS cmake/script/GenerateBuildInfo.cmake\n\tCOMMENT \"Generating git_version.h\"\n\tVERBATIM\n)\nadd_dependencies(datum_gateway generate_git_version)\n\nadd_custom_command(\n\tOUTPUT web_resources.h\n\tCOMMAND ${CMAKE_COMMAND} \"-DINPUT_FILES=${WEB_RESOURCES}\" -DOUTPUT_FILE=web_resources.h -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/script/EmbedResources.cmake\n\tDEPENDS ${WEB_RESOURCES} cmake/script/EmbedResources.cmake\n\tVERBATIM\n)\n\ntarget_include_directories(datum_gateway\n\tPRIVATE\n\t$<BUILD_INTERFACE:${PROJECT_BINARY_DIR}>\n\t${EPOLL_SHIM_INCLUDE_DIRS}\n\t${CURL_INCLUDE_DIRS}\n\t${JANSSON_INCLUDE_DIRS}\n\t${SODIUM_INCLUDE_DIRS}\n)\ntarget_link_directories(datum_gateway\n\tPUBLIC\n\t${CURL_LIBRARY_DIRS}\n\t${JANSSON_LIBRARY_DIRS}\n\t${SODIUM_LIBRARY_DIRS}\n)\ntarget_link_libraries(datum_gateway\n\tPUBLIC\n\t${POW_LIBS}\n\tThreads::Threads\n\t${ARGP_LIBS}\n\t${EPOLL_SHIM_LIBRARIES}\n\t${CURL_LIBRARIES} ${CURL_LDFLAGS} ${CURL_LDFLAGS_OTHER}\n\t${JANSSON_LIBRARIES} ${JANSSON_LDFLAGS} ${JANSSON_LDFLAGS_OTHER}\n\t${SODIUM_LIBRARIES} ${SODIUM_LDFLAGS} ${SODIUM_LDFLAGS_OTHER}\n)\ntarget_compile_options(datum_gateway\n\tPUBLIC\n\t${CURL_CFLAGS} ${CURL_CFLAGS_OTHER}\n\t${JANSSON_CFLAGS} ${JANSSON_CFLAGS_OTHER}\n\t${SODIUM_CFLAGS} ${SODIUM_CFLAGS_OTHER}\n)\n\nif(ENABLE_API)\n\ttarget_sources(datum_gateway PRIVATE src/datum_api.c src/datum_json_api.c)\n\ttarget_include_directories(datum_gateway PRIVATE ${MICROHTTPD_INCLUDE_DIRS})\n\ttarget_link_directories(datum_gateway PUBLIC ${MICROHTTPD_LIBRARY_DIRS})\n\ttarget_link_libraries(datum_gateway PUBLIC ${MICROHTTPD_LIBRARIES} ${MICROHTTPD_LDFLAGS} ${MICROHTTPD_LDFLAGS_OTHER})\n\ttarget_compile_options(datum_gateway PUBLIC\n\t\t-DENABLE_API\n\t\t${MICROHTTPD_CFLAGS} ${MICROHTTPD_CFLAGS_OTHER}\n\t)\nendif()\n\ninstall(FILES README.md CONTRIBUTING.md SECURITY.md LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR})\ninstall(FILES doc/DATUM_recommended_setup-network_diagram.svg DESTINATION ${CMAKE_INSTALL_DOCDIR}/doc)\ninstall(FILES doc/INSTALL.md doc/OPTIMIZATIONS.md doc/usernames.md doc/json_api.md doc/original.md doc/original.txt DESTINATION ${CMAKE_INSTALL_DOCDIR}/doc)\n\nset(PREGEN_DOC ${CMAKE_SOURCE_DIR}/doc/example_datum_gateway_config.json)\ninstall(FILES ${PREGEN_DOC} DESTINATION ${CMAKE_INSTALL_DOCDIR})\ninstall(FILES ${PREGEN_DOC} DESTINATION ${CMAKE_INSTALL_DOCDIR}/doc)\n\nif(NOT CMAKE_CROSSCOMPILING)\n\tset(GENERATED_DOC ${CMAKE_BINARY_DIR}/CMakeFiles/generated_example_datum_gateway_config.json)\n\t\n\tadd_custom_command(\n\t\tTARGET datum_gateway\n\t\tPOST_BUILD\n\t\tCOMMAND ${CMAKE_COMMAND} -DDATUM_GATEWAY=$<TARGET_FILE:datum_gateway> -DGENERATED_DOC=${GENERATED_DOC} -DPREGEN_DOC=${PREGEN_DOC} -P ${PROJECT_SOURCE_DIR}/cmake/script/VerifyExample.cmake\n\t\tCOMMENT \"Verifying pre-generated documentation is up-to-date\"\n\t\tVERBATIM\n\t)\nendif()\n",
+      "byteSize": 5602
+    }
+  }
+}

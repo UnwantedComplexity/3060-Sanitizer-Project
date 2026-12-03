@@ -1,0 +1,105 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNDA1MzI0",
+    "nameWithOwner": "ObKo/stm32-cmake",
+    "url": "https://github.com/ObKo/stm32-cmake",
+    "stargazerCount": 1371,
+    "pushedAt": "2026-07-25T14:10:55Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8cafff4e6fc97bbdee786129fcd79180d757014e",
+        "tree": {
+          "oid": "64e934697895affd4a969ff2913080e1108252c7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "39eb8bc082918b8e7c8fbcf436ec127a98fc7a9a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "567609b1234a9b8806c5a05da6c866e480aa148d"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "84d736303f31ed869114ca0c01dc061f6ae51602"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "4dbe89263f2b3ccea5be49632f580ffcba939d40"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0315b65ccd158c389bc82367ff2e8abdbb836399"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "f312d5f02e5f4894b519054abd3c6b92d52671ee"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "38889017ea86b21e5a35768f6231c1aae10ea087"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "56911c8dee4eff37c88ea30d6ad89ad3d5ce0d1f"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "6a95ea14eb7e33344f2c8f5700b6bda1c32eaa4d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cmake.yml",
+          "type": "blob",
+          "oid": "0d29e8fcb817d4cf2a05fdf34a917ce5ea453a45",
+          "object": {
+            "text": "name: Tests\n\non: [push, pull_request]\n\nenv:\n  # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)\n  BUILD_TYPE: Release\n\njobs:\n  RetrieveTargetsMatrix:\n    uses: ./.github/workflows/create-matrix.yml\n\n  test-ubuntu:\n    runs-on: ubuntu-latest\n    needs: RetrieveTargetsMatrix\n    strategy:\n      matrix: ${{ fromJSON(needs.RetrieveTargetsMatrix.outputs.matrix) }}\n      fail-fast: false\n\n    steps:\n    - uses: actions/checkout@v4\n      \n    - name: Install ARM toolchain\n      run: sudo apt-get install gcc-arm-none-eabi binutils-arm-none-eabi \n\n    - name: Create build directory for tests/fetch\n      run: cmake -E make_directory ${{runner.workspace}}/tests/fetch/build\n\n    - name: Configure tests/fetch\n      shell: bash\n      working-directory: ${{runner.workspace}}/tests/fetch/build\n      run: cmake -DTEST_FAMILIES=${{ matrix.family }} $GITHUB_WORKSPACE/tests/fetch/\n\n    - name: Build tests/fetch\n      working-directory: ${{runner.workspace}}/tests/fetch/build\n      shell: bash\n      run: cmake --build . --config $BUILD_TYPE\n\n    - name: Create build directory for tests/cmsis\n      run: cmake -E make_directory ${{runner.workspace}}/tests/cmsis/build\n      if: ${{ matrix.family != 'MP1' }}\n\n    - name: Configure tests/cmsis\n      shell: bash\n      working-directory: ${{runner.workspace}}/tests/cmsis/build\n      run: cmake -DTEST_FAMILIES=${{ matrix.family }} -DFETCH_ST_SOURCES=TRUE $GITHUB_WORKSPACE/tests/cmsis/\n      if: ${{ matrix.family != 'MP1' }}\n\n    - name: Build tests/cmsis\n      working-directory: ${{runner.workspace}}/tests/cmsis/build\n      shell: bash\n      run: cmake --build . --config $BUILD_TYPE\n      if: ${{ matrix.family != 'MP1' }}\n\n    - name: Create build directory for tests/hal\n      run: cmake -E make_directory ${{runner.workspace}}/tests/hal/build\n\n    - name: Configure tests/hal\n      shell: bash\n      working-directory: ${{runner.workspace}}/tests/hal/build\n      run: cmake -DTEST_FAMILIES=${{ matrix.family }} -DFETCH_ST_SOURCES=TRUE $GITHUB_WORKSPACE/tests/hal/\n\n    - name: Build tests/hal\n      working-directory: ${{runner.workspace}}/tests/hal/build\n      shell: bash\n      run: cmake --build . --config $BUILD_TYPE\n",
+            "byteSize": 2201
+          }
+        },
+        {
+          "name": "create-matrix.yml",
+          "type": "blob",
+          "oid": "41c66270fb3050f432d303231698d7398d8c6457",
+          "object": {
+            "text": "name: MatrixCreator\n\nrun-name: \"Creates supported family matrix for other jobs\"\n\non:\n  workflow_call:\n    outputs:\n      matrix:\n        description: \"Supported family for job matrixing\"\n        value: ${{ jobs.CreateMatrix.outputs.matrix }}\n\njobs:\n  CreateMatrix:\n    runs-on: ubuntu-latest\n    outputs:\n      matrix: ${{ steps.create-matrix.outputs.matrix }}\n    steps:\n      - name: Checkout repo\n        id: checkout\n        uses: actions/checkout@v4\n\n      - name: Create matrix\n        id: create-matrix\n        run: |\n          files=$(find cmake/stm32/ -name '*.cmake' -exec sh -c \"basename {} | cut -f1 -d '.' | tr '[:lower:]' '[:upper:]'\" \\;  | sort)\n          deletes=\"COMMON DEVICES LINKER_LD\"\n          for del in $deletes; do\n            files=(${files[@]/$del})\n          done\n          echo \"matrix={\\\"family\\\":$(jq --compact-output --null-input '$ARGS.positional' --args -- ${files[@]})}\" >> $GITHUB_OUTPUT\n",
+            "byteSize": 924
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

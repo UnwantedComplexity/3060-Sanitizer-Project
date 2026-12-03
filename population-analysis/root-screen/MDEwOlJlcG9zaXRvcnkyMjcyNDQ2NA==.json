@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMjcyNDQ2NA==",
+    "nameWithOwner": "radareorg/radare2-book",
+    "url": "https://github.com/radareorg/radare2-book",
+    "stargazerCount": 928,
+    "pushedAt": "2026-11-01T07:53:08Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "CC-BY-SA-4.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "12cc882765b50b91c3c167849d59a7ca83d2e9e6",
+        "tree": {
+          "oid": "3cc1258f0168401d0f60346bcb5a5b334a43a868"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "67a0dd621ca2e8c122ee61cd740a65ec6839a347"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bd53b5bce0ff6cf1ad23e25ce78d61a104130585"
+        },
+        {
+          "name": ".one.markdownlint-cli2.jsonc",
+          "type": "blob",
+          "oid": "02af9fa0344f0c7db3f48af68b6d7a3bd59bcb30"
+        },
+        {
+          "name": ".proselint",
+          "type": "tree",
+          "oid": "d06dda70e9f1f631ad3040793738872ed48066c9"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "9f24b4fe213e0fd188513718742c132e42224ade"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "cc3e2459dc5c46f1936b6e3b54137099063818e0"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "25d4e17df54cb088fa2fd812f822b28819b9f795"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ecbf84fa21ce474c2e147ba0eb7e678cad6232a5"
+        },
+        {
+          "name": "book.toml",
+          "type": "blob",
+          "oid": "54005ffe457c35cf9ef68f6c5fcb4d69a90ea58a"
+        },
+        {
+          "name": "book_cover",
+          "type": "tree",
+          "oid": "1b169ee24dd21cd7d916b076c2081d11741381dd"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "bdd4f4efb3530960dc6fb610b722bd2773e163a9"
+        },
+        {
+          "name": "pandoc",
+          "type": "tree",
+          "oid": "27cf48e9dfba969aad2fb2870a21e4a73181ba49"
+        },
+        {
+          "name": "plugin",
+          "type": "tree",
+          "oid": "3e7107dfa2100bcf3364d0f664f75f88fe14b53d"
+        },
+        {
+          "name": "r2",
+          "type": "tree",
+          "oid": "e14bdfda23835460800473d46dfd17b3ee31cad2"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e9cd32c8b95cfd6dcf7eaf8487db358fdd9461d8"
+        },
+        {
+          "name": "sys",
+          "type": "tree",
+          "oid": "8c06483802ee95256d860cd124782ee1328c7619"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "003db116b20ff729ce2983f28eda086e29245120",
+          "object": {
+            "text": "name: Create documents with make\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n      - name: Linting file references\n        run: sys/lintrefs2.sh\n      - name: Linting markdown format\n        uses: DavidAnson/markdownlint-cli2-action@v20\n        with:\n          config: src/.markdownlint.jsonc\n          globs: src/**/*.md\n      - name: Install pandoc\n        run: |\n          sudo apt-get --assume-yes update\n          sudo apt-get --assume-yes install pandoc\n      - name: Build single markdown file\n        run: make one\n      - name: Linting single markdown format\n        uses: DavidAnson/markdownlint-cli2-action@v20\n        with:\n          config: .one.markdownlint-cli2.jsonc\n          globs: r2book.md\n      - name: Install xelatex and md2gmi\n        run: |\n          sudo apt-get --assume-yes update\n          sudo apt-get --assume-yes install texlive-xetex texinfo\n          go install github.com/n0x1m/md2gmi@latest\n      - name: Build ebooks\n        run: make pdf epub info gmi one-online\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: r2book\n          path: |\n            r2book.md\n            r2book.pdf\n            r2book.epub\n            r2book.info.gz\n            r2book-gmi.tar.gz\n\n  # Release creation\n  check_release:\n    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}\n    outputs:\n      is_release: ${{ steps.release.outputs.is }}\n      tag_name: ${{ steps.release.outputs.tag }}\n    needs:\n      - build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0 # Download all git history and tags\n      - name: Check if is a release\n        run: |\n          TAG=\"`git describe --exact-match --tags ${{ github.sha }} || true`\"\n          if [ -n \"$TAG\" ]; then\n            echo \"tag=$TAG\" >> $GITHUB_OUTPUT\n            echo \"is=yes\" >> $GITHUB_OUTPUT\n          else\n            echo \"is=no\" >> $GITHUB_OUTPUT\n          fi\n        id: release\n\n  release:\n    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.check_release.outputs.is_release == 'yes' }}\n    needs:\n      - check_release\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0 # Download all git history and tags\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          name: r2book\n      - name: Create GitHub release\n        id: create_release\n        uses: softprops/action-gh-release@v3\n        with:\n          tag_name: ${{ needs.check_release.outputs.tag_name }}\n          draft: false\n          prerelease: false\n          generate_release_notes: true\n          files: |\n            r2book.pdf\n            r2book.md\n            r2book.epub\n            r2book.info.gz\n            r2book-gmi.tar.gz\n",
+            "byteSize": 3037
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "235df349ce80d6e5fb98483319115eb1d4639877",
+          "object": {
+            "text": "name: \"CodeQL\"\n\non:\n  push:\n    branches: [ \"master\" ]\n  pull_request:\n    branches: [ \"master\" ]\n  schedule:\n    - cron: \"0 19 * * 4\"\n\njobs:\n  analyze:\n    name: Analyze\n    runs-on: ubuntu-latest\n    permissions:\n      actions: read\n      contents: read\n      security-events: write\n\n    strategy:\n      fail-fast: false\n      matrix:\n        language: [ javascript ]\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v4\n        with:\n          languages: ${{ matrix.language }}\n          queries: +security-and-quality\n\n      - name: Autobuild\n        uses: github/codeql-action/autobuild@v4\n\n      - name: Perform CodeQL Analysis\n        uses: github/codeql-action/analyze@v4\n        with:\n          category: \"/language:${{ matrix.language }}\"\n",
+            "byteSize": 841
+          }
+        },
+        {
+          "name": "mdbook.yml",
+          "type": "blob",
+          "oid": "27ea025ca16a5e1e5473b26055c4045c416a891f",
+          "object": {
+            "text": "name: Publish to GitHub Pages\n\non:\n  # Runs on pushes targeting the master branch\n  push:\n    branches:\n      - master\n\n  # Allows you to run this workflow manually from the Actions tab\n  workflow_dispatch:\n\n# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\n# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.\n# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.\nconcurrency:\n  group: \"pages\"\n  cancel-in-progress: false\n\njobs:\n  # Build job\n  build:\n    runs-on: ubuntu-latest\n    env:\n      MDBOOK_VERSION: 0.4.40\n    steps:\n      - uses: actions/checkout@v7\n      - name: Install mdBook\n        run: curl -Ls \"https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz\" | tar -C /usr/local/bin/ -xzf -\n      - name: Setup Pages\n        id: pages\n        uses: actions/configure-pages@v6\n      - name: Build with mdBook\n        run: mdbook build\n      - name: Upload artifact\n        uses: actions/upload-pages-artifact@v5\n        with:\n          path: ./book\n\n  # Deployment job\n  deploy:\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-latest\n    needs: build\n    steps:\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v5",
+            "byteSize": 1506
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

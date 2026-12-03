@@ -1,0 +1,101 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNzg0NjkwOA==",
+    "nameWithOwner": "lgblgblgb/xemu",
+    "url": "https://github.com/lgblgblgb/xemu",
+    "stargazerCount": 278,
+    "pushedAt": "2026-11-04T22:43:16Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "40dfef0d1d5f56be2469492715c12bdb32c75b67",
+        "tree": {
+          "oid": "e91a651450c6c47ced6f9bc6d5085e6d96330ec0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "9429978ef5e4c2ebe93f5f296de9c454594ee6ef"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2534cd534a112379b975724578b9f43e43d92582"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2adda875e513bd109d9fe3367e9b3e2a5abb1b17"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "899ebb3dbcb4824035ccd08c5d414f3865b673e7"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8cdb8451d9b90c1d4000c6f22eb86471a4568be6"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "665d3171a81417ee7eff0430ebbb74f67b1f4bad"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "68c27ba811b473099823051237f39208bf2dc7b7"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "76bdf8b82a62842ba7f29b579c571d4a06ca3761"
+        },
+        {
+          "name": "rom",
+          "type": "tree",
+          "oid": "12ce6d52984a93ab4f9cbe7eb787771636e758e4"
+        },
+        {
+          "name": "targets",
+          "type": "tree",
+          "oid": "6b0e3a043bfcc0968005056d272926ab316effb0"
+        },
+        {
+          "name": "xemu",
+          "type": "tree",
+          "oid": "b78c5fd3a02665d403318a1513522cc4b0ce5649"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "920ca38baa354071ee1e87e070cba2bf422fbb56",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches:\n      - master\n      - next\n      - dev\n  pull_request:\n    branches:\n      - master\n      - next\n      - dev\n  workflow_dispatch:\n    branches:\n      - master\n      - next\n      - dev\n    inputs:\n      deploy:\n        description: 'Do you want DEPLOYMENT onto the download page?'\n        required: false\n        default: 'false'\n\n\n\n\njobs:\n  linux-native:\n    name: Linux native build\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      - name: Set custom build variables\n        uses: ./.github/actions/set-custom-build-variables\n\n      - name: Check deployment request status\n        if: env.should_deploy == 'true'\n        run: echo \"ENABLED (if you see this)\"\n\n      - name: Current builder/repo info\n        run: |\n          echo \"Running builder at `pwd` as `whoami`@`hostname` on `uname -a`\"\n          echo \"--- GIT INFO ---\"\n          bash build/show-git-info | tee /tmp/show-git-info || true\n          echo \"--- CURRENT DIRECTORY ---\"\n          pwd\n          ls -la\n          echo \"--- PARENT DIRECTORY ---\"\n          ls -la ..\n\n      - name: Show shell variables\n        run: env | grep -Evi 'SECRET|TOKEN|HOOK|SECURE|_ID|_SHA' || true\n\n      - name: Install Ubuntu packages\n        run: |\n          sudo apt-get -y -yq update || true\n          sudo apt-get -y -yq --no-install-suggests --no-install-recommends install alien bash bison build-essential bzip2 coreutils curl deborphan dpkg fakeroot file gawk gcc libc6-dev libc-bin libcurl4-openssl-dev libgtk-3-dev libreadline6-dev libsdl2-dev lsb-release make sed tar util-linux vim-common wget zip jq\n\n      - name: List of all installed packages\n        run: dpkg -l | cat || true\n\n      - name: Show build system info\n        run: bash build/show-sys-info.sh\n\n      - name: Show SDL2 status\n        run: |\n          ls -l `which sdl2-config` || true\n          sdl2-config --version --prefix --exec-prefix --cflags --libs --static-libs || true\n\n      - name: Configure Xemu\n        run: make RELEASE=yes OFFICIALBUILD=yes config\n\n      - name: Build Xemu\n        run: make -j 4 RELEASE=yes OFFICIALBUILD=yes\n\n      - name: Strip and list of result binaries\n        run: for a in build/bin/*.native ; do ls -l $a ; strip $a ; ls -l $a ; done\n\n      - name: Test run of MEGA65 emulator\n        run: build/bin/xmega65.native -h || true\n\n      - name: Create DEB package to be deployed\n        if: env.should_deploy == 'true'\n        run: |\n          make RELEASE=yes OFFICIALBUILD=yes deb\n          cp build/bin/*.deb build/bin/*.rpm .\n          ls -l *.deb *.rpm\n\n      - name: Deploy\n        if: env.should_deploy == 'true'\n        env:\n          TARGET_BRANCH: binary-linux-${{ github.ref_name }}\n          XEMU_DEPLOY_TOKEN: ${{ secrets.XEMU_DEPLOY_TOKEN }}\n          COMMIT_MESSAGE: Deploy from ${{ github.repository }}@${{ github.sha }}\n        run: |\n          git config --global user.name \"Xemu Native Linux Builder\"\n          git config --global user.email \"lgblgblgb@gmail.com\"\n          build/deploy/before-deploy.sh xemu-deploy Linux\n          cd xemu-deploy\n          ../build/deploy/git-deploy-forced-push.sh\n          cd ..\n\n      - name: Announce deployment\n        if: env.should_deploy == 'true'\n        env:\n          CI_SYSTEM_OVERRIDE: Github Actions\n          DISCORD_XEMU_SERVER_TEST_CHANNEL_WEBHOOK: ${{ secrets.DISCORD_XEMU_SERVER_TEST_CHANNEL_WEBHOOK }}\n          DISCORD_MEGA65_SERVER_XEMU_CHANNEL_WEBHOOK: ${{ secrets.DISCORD_MEGA65_SERVER_XEMU_CHANNEL_WEBHOOK }}\n        run: build/deploy/discord-webhook.sh success \"Ubuntu Linux DEB\" ANY:DISCORD_XEMU_SERVER_TEST_CHANNEL_WEBHOOK master,next:DISCORD_MEGA65_SERVER_XEMU_CHANNEL_WEBHOOK || true\n\n\n\n\n  linux-for-windows:\n    name: Windows build on Linux\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      - name: Set custom build variables\n        uses: ./.github/actions/set-custom-build-variables\n\n      - name: Check deployment request status\n        if: env.should_deploy == 'true'\n        run: echo \"ENABLED (if you see this)\"\n\n      - name: Current builder/repo info\n        run: |\n          echo \"Running builder at `pwd` as `whoami`@`hostname` on `uname -a`\"\n          echo \"--- GIT INFO ---\"\n          bash build/show-git-info | tee /tmp/show-git-info || true\n          echo \"--- CURRENT DIRECTORY ---\"\n          pwd\n          ls -la\n          echo \"--- PARENT DIRECTORY ---\"\n          ls -la ..\n\n      - name: Show shell variables\n        run: env | grep -Evi 'SECRET|TOKEN|HOOK|SECURE|_ID|_SHA' || true\n\n      - name: Install Ubuntu packages\n        run: |\n          sudo apt-get -y -yq update || true\n          sudo apt-get -y -yq --no-install-suggests --no-install-recommends install alien bash binutils-mingw-w64-i686 binutils-mingw-w64-x86-64 bison build-essential bzip2 coreutils curl deborphan dpkg fakeroot file gawk gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 lsb-release make sed tar util-linux vim-common wget zip nsis jq\n\n      - name: List of all installed packages\n        run: dpkg -l | cat || true\n\n      - name: Show build system info\n        run: bash build/show-sys-info.sh\n\n      - name: Install Windows SDL2 cross-development components\n        run: build/install-cross-win-mingw-sdl-on-linux.sh /usr/bin\n\n      - name: Show Windows SDL2 status\n        run: |\n          echo \"*** 64-bit Windows SDL2 status ***\"\n          ls -l `which x86_64-w64-mingw32-sdl2-config` || true\n          x86_64-w64-mingw32-sdl2-config --version --prefix --exec-prefix --cflags --libs --static-libs || true\n          echo \"*** 32-bit Windows SDL2 status ***\"\n          ls -l `which i686-w64-mingw32-sdl2-config` || true\n          i686-w64-mingw32-sdl2-config --version --prefix --exec-prefix --cflags --libs --static-libs || true\n\n      - name: Configure Xemu (64-bit)\n        run: make RELEASE=yes OFFICIALBUILD=yes ARCH=win64 config\n\n      - name: Build Xemu (64-bit)\n        run: make -j 4 RELEASE=yes OFFICIALBUILD=yes ARCH=win64\n\n      - name: Strip and list of result binaries (64-bit)\n        run: for a in build/bin/*.win64 ; do ls -l $a ; x86_64-w64-mingw32-strip $a ; ls -l $a ; done\n\n      - name: Configure Xemu (32-bit)\n        if: env.should_deploy == 'true'\n        run: make RELEASE=yes OFFICIALBUILD=yes ARCH=win32 config\n\n      - name: Build Xemu (32-bit)\n        if: env.should_deploy == 'true'\n        run: make -j 4 RELEASE=yes OFFICIALBUILD=yes ARCH=win32\n\n      - name: Strip and list of result binaries (32-bit)\n        if: env.should_deploy == 'true'\n        run: for a in build/bin/*.win32 ; do ls -l $a ; i686-w64-mingw32-strip $a ; ls -l $a ; done\n\n      - name: Build ZIP acrhive (64-bit)\n        if: env.should_deploy == 'true'\n        run: |\n          rm -f build/bin/*.dll\n          cp README.md LICENSE AUTHORS `x86_64-w64-mingw32-sdl2-config --prefix`/bin/*.dll build/bin/\n          build/zipper.sh build/bin xemu-binaries-win64.zip build/bin/*.dll build/bin/*.win64 README.md LICENSE AUTHORS\n          cp build/bin/xemu-binaries-win64.zip .\n\n      - name: Build installer (64-bit)\n        if: env.should_deploy == 'true'\n        run: |\n          rm -f build/bin/*.dll\n          cp README.md LICENSE AUTHORS `x86_64-w64-mingw32-sdl2-config --prefix`/bin/*.dll build/bin/\n          build/nsi-build-native.sh win64\n          cp build/bin/install-xemu-win64.exe .\n\n      - name: Build ZIP archive (32-bit)\n        if: env.should_deploy == 'true'\n        run: |\n          rm -f build/bin/*.dll\n          cp README.md LICENSE AUTHORS `i686-w64-mingw32-sdl2-config --prefix`/bin/*.dll build/bin/\n          build/zipper.sh build/bin xemu-binaries-win32.zip build/bin/*.dll build/bin/*.win32 README.md LICENSE AUTHORS\n          cp build/bin/xemu-binaries-win32.zip .\n\n      - name: Build installer (32-bit)\n        if: env.should_deploy == 'true'\n        run: |\n          rm -f build/bin/*.dll\n          cp README.md LICENSE AUTHORS `i686-w64-mingw32-sdl2-config --prefix`/bin/*.dll build/bin/\n          build/nsi-build-native.sh win32\n          cp build/bin/install-xemu-win32.exe .\n\n      - name: Deploy\n        if: env.should_deploy == 'true'\n        env:\n          TARGET_BRANCH: binary-windows-${{ github.ref_name }}\n          XEMU_DEPLOY_TOKEN: ${{ secrets.XEMU_DEPLOY_TOKEN }}\n          COMMIT_MESSAGE: Deploy from ${{ github.repository }}@${{ github.sha }}\n        run: |\n          git config --global user.name \"Xemu Linux Windows Builder\"\n          git config --global user.email \"lgblgblgb@gmail.com\"\n          build/deploy/before-deploy.sh xemu-deploy Windows\n          cd xemu-deploy\n          ../build/deploy/git-deploy-forced-push.sh\n          cd ..\n\n      - name: Announce deployment\n        if: env.should_deploy == 'true'\n        env:\n          CI_SYSTEM_OVERRIDE: Github Actions\n          DISCORD_XEMU_SERVER_TEST_CHANNEL_WEBHOOK: ${{ secrets.DISCORD_XEMU_SERVER_TEST_CHANNEL_WEBHOOK }}\n          DISCORD_MEGA65_SERVER_XEMU_CHANNEL_WEBHOOK: ${{ secrets.DISCORD_MEGA65_SERVER_XEMU_CHANNEL_WEBHOOK }}\n        run: build/deploy/discord-webhook.sh success \"Windows\" ANY:DISCORD_XEMU_SERVER_TEST_CHANNEL_WEBHOOK master,next:DISCORD_MEGA65_SERVER_XEMU_CHANNEL_WEBHOOK || true\n\n\n\n  macos:\n    name: MacOS native build\n    runs-on: macos-15-intel\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      - name: Set custom build variables\n        uses: ./.github/actions/set-custom-build-variables\n\n      - name: Check deployment request status\n        if: env.should_deploy == 'true'\n        run: echo \"ENABLED (if you see this)\"\n\n      - name: Current builder/repo info\n        run: |\n          echo \"Running builder at `pwd` as `whoami`@`hostname` on `uname -a`\"\n          echo \"--- GIT INFO ---\"\n          bash build/show-git-info | tee /tmp/show-git-info || true\n          echo \"--- CURRENT DIRECTORY ---\"\n          pwd\n          ls -la\n          echo \"--- PARENT DIRECTORY ---\"\n          ls -la ..\n\n      - name: Show shell variables\n        run: env | grep -Evi 'SECRET|TOKEN|HOOK|SECURE|_ID|_SHA' || true\n\n      - name: Install build/deployment dependencies\n        run: build/install-dependencies-osx.sh\n\n      - name: Show build system info\n        run: bash build/show-sys-info.sh\n\n      - name: Show Mac SDL2 status\n        run: |\n          ls -l `which sdl2-config` || true\n          sdl2-config --version --prefix --cflags --libs --static-libs || true\n\n      - name: Configure Xemu\n        run: make RELEASE=yes OFFICIALBUILD=yes MACMINVER=10.6 config\n\n      - name: Build Xemu\n        run: make -j 4 RELEASE=yes OFFICIALBUILD=yes MACMINVER=10.6\n\n      - name: Mangle, strip and list of result binaries\n        run: |\n          for a in build/bin/*.native ; do build/mangle_dylib_osx.sh $a ; strip $a ; ls -l $a ; lipo -info $a ; done\n          echo \"--- DYLIB INFO ---\"\n          ls -l build/bin/*.dylib || true\n          lipo -info build/bin/*.dylib || true\n\n      - name: Test run of MEGA65 emulator\n        run: build/bin/xmega65.native -h || true\n\n      - name: Create ZIP archive\n        if: env.should_deploy == 'true'\n        run: |\n          cp README.md LICENSE AUTHORS build/bin/\n          build/zipper.sh build/bin xemu-binaries-osx.zip build/bin/*.dylib build/bin/*.native README.md LICENSE AUTHORS\n          cp build/bin/xemu-binaries-osx.zip .\n          ls -l *.zip\n\n      - name: Create DMG installer\n        if: env.should_deploy == 'true'\n        run: build/dmg-osx-creator.sh\n\n      - name: Install additional utilities\n        if: env.should_deploy == 'true'\n        run: |\n          for a in jq coreutils ; do echo \"Checking if brew package $a is installed\" ; brew list $a &>/dev/null || brew install $a ; done\n          ls -l `which jq` `which md5sum`\n\n      - name: Deploy\n        if: env.should_deploy == 'true'\n        env:\n          TARGET_BRANCH: binary-osx-${{ github.ref_name }}\n          XEMU_DEPLOY_TOKEN: ${{ secrets.XEMU_DEPLOY_TOKEN }}\n          COMMIT_MESSAGE: Deploy from ${{ github.repository }}@${{ github.sha }}\n        run: |\n          git config --global user.name \"Xemu Native Mac Builder\"\n          git config --global user.email \"lgblgblgb@gmail.com\"\n          build/deploy/before-deploy.sh xemu-deploy MacOS\n          cd xemu-deploy\n          ../build/deploy/git-deploy-forced-push.sh\n          cd ..\n\n      - name: Announce deployment\n        if: env.should_deploy == 'true'\n        env:\n          CI_SYSTEM_OVERRIDE: Github Actions\n          DISCORD_XEMU_SERVER_TEST_CHANNEL_WEBHOOK: ${{ secrets.DISCORD_XEMU_SERVER_TEST_CHANNEL_WEBHOOK }}\n          DISCORD_MEGA65_SERVER_XEMU_CHANNEL_WEBHOOK: ${{ secrets.DISCORD_MEGA65_SERVER_XEMU_CHANNEL_WEBHOOK }}\n        run: build/deploy/discord-webhook.sh success \"MacOS(x86)\" ANY:DISCORD_XEMU_SERVER_TEST_CHANNEL_WEBHOOK master,next:DISCORD_MEGA65_SERVER_XEMU_CHANNEL_WEBHOOK || true\n",
+            "byteSize": 12853
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "R_kgDORlOhkA",
+    "nameWithOwner": "marciogranzotto/clawd-tank",
+    "url": "https://github.com/marciogranzotto/clawd-tank",
+    "stargazerCount": 176,
+    "pushedAt": "2026-10-27T20:08:55Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "ee5c079c45a39e06e79b7a39f3e6d9beca223021",
+        "tree": {
+          "oid": "072984b80d50d723f6cc588b8f044917cb0eb656"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".claude",
+          "type": "tree",
+          "oid": "0de2e9bed7a91778f8577d1c1c13d817e987a669"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "894a0e82a8bd20dce5a294d0e9d0b4a2acc8f42c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3acebabea2a903778a015701114c54ed84ef2117"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "b87c6aa8f7af296e3f39a3007caf568cc6c6b3fc"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "d7462f34cf626f2af9a18821b27eef1f69d6ea6f"
+        },
+        {
+          "name": "GEMINI.md",
+          "type": "blob",
+          "oid": "b657b9becfec87e1444f87548de15131ff0f9980"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "4eae39f676309abd3a6da43b2b20e264c78ea9e5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "53880e83eb12a0712f50aa1fba611f9a281b29e8"
+        },
+        {
+          "name": "TODO.md",
+          "type": "blob",
+          "oid": "ae5154d9e36696fd52ee2b34f4780baab7553d02"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "558d9f1dbc1d47a45ac3cb12e140952e0069f26a"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "7c8747c96f97884635e18d1d21840463d85c130c"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "ded745b0b621d54c4489803623e125177c6af2e0"
+        },
+        {
+          "name": "host",
+          "type": "tree",
+          "oid": "144cb10d371c03749c26fe40bf17a855b77a109a"
+        },
+        {
+          "name": "setup_env.sh",
+          "type": "blob",
+          "oid": "30ef3779ddfe38bc87caa572fc34dcbf66f3249a"
+        },
+        {
+          "name": "simulator",
+          "type": "tree",
+          "oid": "4e13a61b232cd0a62064ce28a8795286af8e48d1"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "d6f4db7b299ca717ff8a11dc44ca7a92d2d8cefd"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-macos-app.yml",
+          "type": "blob",
+          "oid": "e4afea0452bf8be47b74b219cec1e0ea303ec653",
+          "object": {
+            "text": "name: Build macOS App\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    runs-on: macos-14\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Fetch LVGL (managed component not in git)\n        run: |\n          mkdir -p firmware/managed_components\n          git clone --depth 1 https://github.com/lvgl/lvgl.git firmware/managed_components/lvgl__lvgl\n          cd firmware/managed_components/lvgl__lvgl\n          git fetch --depth 1 origin 85aa60d18b3d5e5588d7b247abf90198f07c8a63\n          git checkout 85aa60d18b3d5e5588d7b247abf90198f07c8a63\n\n      - name: Build static simulator\n        run: |\n          cd simulator\n          cmake -B build-static -DSTATIC_SDL2=ON\n          cmake --build build-static\n          # Verify no SDL2 dynamic dependency\n          otool -L build-static/clawd-tank-sim > /tmp/otool-out.txt\n          if grep -qi sdl /tmp/otool-out.txt; then\n            echo \"ERROR: SDL2 dynamic dependency found\"\n            cat /tmp/otool-out.txt\n            exit 1\n          fi\n\n      - uses: actions/setup-python@v6\n        with:\n          python-version: \"3.11\"\n\n      - name: Install dependencies\n        working-directory: host\n        run: |\n          pip install -r requirements.txt\n          pip install py2app\n\n      - name: Generate app icon\n        working-directory: host\n        run: |\n          mkdir -p AppIcon.iconset\n          for size in 16 32 64 128 256 512; do\n            sips -z $size $size clawd_tank_menubar/icons/crab-connected.png \\\n              --out AppIcon.iconset/icon_${size}x${size}.png\n          done\n          for size in 16 32 64 128 256; do\n            double=$((size * 2))\n            sips -z $double $double clawd_tank_menubar/icons/crab-connected.png \\\n              --out \"AppIcon.iconset/icon_${size}x${size}@2x.png\"\n          done\n          iconutil -c icns AppIcon.iconset -o AppIcon.icns\n          rm -rf AppIcon.iconset\n\n      - name: Build .app with py2app\n        working-directory: host\n        run: python setup.py py2app\n\n      - name: Bundle simulator into app\n        run: |\n          cp simulator/build-static/clawd-tank-sim \"host/dist/Clawd Tank.app/Contents/MacOS/\"\n\n      - name: Create DMG\n        working-directory: host\n        run: |\n          mkdir -p dmg-staging\n          cp -R \"dist/Clawd Tank.app\" dmg-staging/\n          ln -s /Applications dmg-staging/Applications\n          hdiutil create -volname \"Clawd Tank\" \\\n            -srcfolder dmg-staging \\\n            -ov -format UDZO \\\n            \"dist/Clawd-Tank.dmg\"\n          rm -rf dmg-staging\n\n      - name: Upload DMG as artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: Clawd-Tank-macOS\n          path: host/dist/Clawd-Tank.dmg\n\n      - name: Upload DMG to release\n        if: github.event_name == 'release'\n        uses: softprops/action-gh-release@v3\n        with:\n          files: host/dist/Clawd-Tank.dmg\n",
+            "byteSize": 2943
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "9de763f7e5997a707e5f8361eef15c7c30099b29",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    tags:\n      - 'v*'\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    runs-on: macos-14\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Fetch LVGL (managed component not in git)\n        run: |\n          mkdir -p firmware/managed_components\n          git clone --depth 1 https://github.com/lvgl/lvgl.git firmware/managed_components/lvgl__lvgl\n          cd firmware/managed_components/lvgl__lvgl\n          git fetch --depth 1 origin 85aa60d18b3d5e5588d7b247abf90198f07c8a63\n          git checkout 85aa60d18b3d5e5588d7b247abf90198f07c8a63\n\n      - name: Build simulator\n        run: |\n          cd simulator\n          cmake -B build -DSTATIC_SDL2=ON\n          cmake --build build\n          # Verify no SDL2 dynamic dependency\n          otool -L build/clawd-tank-sim > /tmp/otool-out.txt\n          if grep -qi sdl /tmp/otool-out.txt; then\n            echo \"ERROR: SDL2 dynamic dependency found\"\n            cat /tmp/otool-out.txt\n            exit 1\n          fi\n\n      - name: Set up Python\n        uses: actions/setup-python@v6\n        with:\n          python-version: '3.11'\n\n      - name: Install host dependencies\n        run: |\n          cd host\n          pip install -r requirements.txt\n          pip install py2app\n\n      - name: Build menu bar app\n        run: |\n          cd host\n          python setup.py py2app\n\n      - name: Bundle simulator into app\n        run: |\n          cp simulator/build/clawd-tank-sim \"host/dist/Clawd Tank.app/Contents/MacOS/\"\n\n      - name: Create release zip\n        run: |\n          cd host/dist\n          zip -r clawd-tank-macos-arm64.zip \"Clawd Tank.app\"\n\n      - name: Upload release asset\n        uses: softprops/action-gh-release@v3\n        with:\n          files: host/dist/clawd-tank-macos-arm64.zip\n",
+            "byteSize": 1786
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

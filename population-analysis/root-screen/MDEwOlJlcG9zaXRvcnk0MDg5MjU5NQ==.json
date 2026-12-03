@@ -1,0 +1,97 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MDg5MjU5NQ==",
+    "nameWithOwner": "pmwkaa/ioarena",
+    "url": "https://github.com/pmwkaa/ioarena",
+    "stargazerCount": 143,
+    "pushedAt": "2026-10-20T02:21:30Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "7275b7fab9e8f0bf7d0e1e79d496aa8addfd60fb",
+        "tree": {
+          "oid": "1535564af18f41e4ea46e3319cbbd5eb4f70e6d5"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "8185120f3e9db6761277c33e65a0bbf00342ea9a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "1bba8b82bb4a54bc277e7ac984b6917bafda7027"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "3378341c10f2aeea9240a91cc6cd0a8150085fda"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "06467e3ffec4fb2dbaadb41888d75a51a3f9fc3a"
+        },
+        {
+          "name": "AUTHORS.md",
+          "type": "blob",
+          "oid": "dec8e4ceca7f314aa083e76659899a93af7bb1fd"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "d3c4dd63dd29b2253c5e5d9ab4e136491de8e51e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "403632cbbfa99854ae9f4e2a0219cb12d0f74306"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "275b333d7fa01d578744cde489771b5204eacdba"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "da165687c1d52a99db2d0d98badfee503f37595d"
+        },
+        {
+          "name": "db",
+          "type": "tree",
+          "oid": "48775d583b1dfae7c3e69a5a1ee739c702f258dd"
+        },
+        {
+          "name": "runme.sh",
+          "type": "blob",
+          "oid": "f595e99559465be0052603f88075d3c081cbff5e"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "52194326e3db18de2985655129d8be30b9c55e65"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "\ncmake_minimum_required(VERSION 3.5)\n\nproject(ioarena)\nmessage (STATUS \"IOARENA: embedded storage benchmarking.\")\nexecute_process (COMMAND getconf _NPROCESSORS_ONLN\n  OUTPUT_VARIABLE NB_PROCESSOR OUTPUT_STRIP_TRAILING_WHITESPACE)\nmath (EXPR MAKE_NJOB \"((${NB_PROCESSOR}) + 1) * 3 / 2\")\nmessage (STATUS \"\")\n\nset(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH}\n  ${CMAKE_CURRENT_SOURCE_DIR}/cmake)\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -std=c99 -Wall -Wextra -g\")\nif (\"${CMAKE_BUILD_TYPE}\" STREQUAL \"Release\")\n  set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -O2\")\n  set(CMAKE_C_FLAGS \"${CMAKE_CXx_FLAGS} -O2\")\nelseif(\"${CMAKE_BUILD_TYPE}\" STREQUAL \"Debug\")\n  set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -O0\")\n  set(CMAKE_C_FLAGS \"${CMAKE_CXX_FLAGS} -O0\")\nendif()\n\n# LY: rpath hint for running with libraries that\n#     we had compiled (or found), but avoids mixing.\nset(CMAKE_SKIP_BUILD_RPATH FALSE)\n\n#\n# Enable 'make reformat' target.\nfind_program(CLANG_FORMAT clang-format)\nif(CLANG_FORMAT)\n  add_custom_target(reformat\n    VERBATIM\n    COMMAND\n      git ls-files |\n      grep -E \\\\.\\(c|cxx|cc|cpp|h|hxx|hpp\\)\\(\\\\.in\\)?\\$ |\n      xargs clang-format -i --style=file\n    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})\nendif(CLANG_FORMAT)\n\nadd_custom_target(build_libs)\nset(ia_libraries \"\")\n\n# LevelDB\noption(ENABLE_LEVELDB \"Enable LevelDB\" OFF)\nif (ENABLE_LEVELDB)\n  find_package(LevelDB QUIET)\n  if (NOT LEVELDB_FOUND)\n    include(BuildLevelDB)\n    build_leveldb()\n  endif (NOT LEVELDB_FOUND)\n  set(HAVE_LEVELDB 1)\n  set(ia_libraries ${ia_libraries} ${LEVELDB_LIBRARIES})\n  include_directories(${LEVELDB_INCLUDE_DIRS})\nendif(ENABLE_LEVELDB)\n\n# RocksDB\noption(ENABLE_ROCKSDB \"Enable RocksDB\" OFF)\nif (ENABLE_ROCKSDB)\n  find_package(RocksDB QUIET)\n  if (NOT ROCKSDB_FOUND)\n    include(BuildRocksDB)\n    build_rocksdb()\n  endif (NOT ROCKSDB_FOUND)\n  set(HAVE_ROCKSDB 1)\n  set(ia_libraries ${ia_libraries} ${ROCKSDB_LIBRARIES})\n  include_directories(${ROCKSDB_INCLUDE_DIRS})\nendif(ENABLE_ROCKSDB)\n\n# Sophia\noption(ENABLE_SOPHIA  \"Enable Sophia\" OFF)\nif (ENABLE_SOPHIA)\n  find_package(Sophia QUIET)\n  if (NOT SOPHIA_FOUND)\n    include(BuildSophia)\n    build_sophia()\n  endif (NOT SOPHIA_FOUND)\n  set(HAVE_SOPHIA 1)\n  set(ia_libraries ${ia_libraries} ${SOPHIA_LIBRARIES})\n  include_directories(${SOPHIA_INCLUDE_DIRS})\nendif(ENABLE_SOPHIA)\n\n# LMDB\noption(ENABLE_LMDB \"Enable LMDB\" OFF)\nif (ENABLE_LMDB)\n  find_package(LMDB QUIET)\n  if (NOT LMDB_FOUND)\n    include(BuildLMDB)\n    build_lmdb()\n  endif (NOT LMDB_FOUND)\n  set(HAVE_LMDB 1)\n  set(ia_libraries ${ia_libraries} ${LMDB_LIBRARIES})\n  include_directories(${LMDB_INCLUDE_DIRS})\nendif(ENABLE_LMDB)\n\n# MDBX\noption(ENABLE_MDBX \"Enable MDBX\" OFF)\nif (ENABLE_MDBX)\n  include(BuildMDBX)\n  build_mdbx()\n  set(HAVE_MDBX 1)\n  set(ia_libraries ${ia_libraries} ${MDBX_LIBRARIES})\n  include_directories(${MDBX_INCLUDE_DIRS})\nendif(ENABLE_MDBX)\n\n# WiredTiger\noption(ENABLE_WIREDTIGER \"Enable WiredTiger\" OFF)\nif (ENABLE_WIREDTIGER)\n  find_package(WiredTiger QUIET)\n  if (NOT WIREDTIGER_FOUND)\n    include(BuildWiredTiger)\n    build_wiredtiger()\n  endif (NOT WIREDTIGER_FOUND)\n  set(HAVE_WIREDTIGER 1)\n  set(ia_libraries ${ia_libraries} ${WIREDTIGER_LIBRARIES})\n  include_directories(${WIREDTIGER_INCLUDE_DIRS})\nendif(ENABLE_WIREDTIGER)\n\n# ForestDB\noption(ENABLE_FORESTDB \"Enable ForestDB\" OFF)\nif (ENABLE_FORESTDB)\n  find_package(ForestDB QUIET)\n  if (NOT FORESTDB_FOUND)\n    include(BuildForestDB)\n    build_forestdb()\n  endif (NOT FORESTDB_FOUND)\n  set(HAVE_FORESTDB 1)\n  set(ia_libraries ${ia_libraries} ${FORESTDB_LIBRARIES})\n  include_directories(${FORESTDB_INCLUDE_DIRS})\nendif(ENABLE_FORESTDB)\n\n# Sqlite3\noption(ENABLE_SQLITE3 \"Enable Sqlite3\" OFF)\nif (ENABLE_SQLITE3)\n  find_package(Sqlite3 QUIET)\n  if (NOT SQLITE3_FOUND)\n    #include(BuildSqlite3)\n    #build_Sqlite3()\n    message( SEND_ERROR \"Sqlite3 NOT FOUND\" )\n  endif (NOT SQLITE3_FOUND)\n  set(HAVE_SQLITE3 1)\n  set(ia_libraries ${ia_libraries} ${SQLITE3_LIBRARIES})\n  include_directories(${SQLITE3_INCLUDE_DIRS})\nendif(ENABLE_SQLITE3)\n\n\n# UnQLite\noption(ENABLE_UNQLITE \"Enable UnQLite\" OFF)\nif (ENABLE_UNQLITE)\n  find_package(UnQLite QUIET)\n  if (NOT UNQLITE_FOUND)\n    include(BuildUnQLite)\n    build_unqlite()\n  endif (NOT UNQLITE_FOUND)\n  set(HAVE_UNQLITE 1)\n  set(ia_libraries ${ia_libraries} ${UNQLITE_LIBRARIES})\n  include_directories(${UNQLITE_INCLUDE_DIRS})\nendif(ENABLE_UNQLITE)\n\n# upscaledb\noption(ENABLE_UPSCALEDB \"Enable upscaledb\" OFF)\nif (ENABLE_UPSCALEDB)\n  find_package(Upscaledb QUIET)\n  if (NOT UPSCALEDB_FOUND)\n    include(BuildUpscaledb)\n    build_upscaledb()\n  endif (NOT UPSCALEDB_FOUND)\n  set(HAVE_UPSCALEDB 1)\n  set(ia_libraries ${ia_libraries} ${UPSCALEDB_LIBRARIES})\n  include_directories(${UPSCALEDB_INCLUDE_DIRS})\nendif(ENABLE_UPSCALEDB)\n\n# VedisDB\noption(ENABLE_VEDISDB \"Enable VedisDB\" OFF)\nif (ENABLE_VEDISDB)\n  #\tfind_package(VedisDB QUIET)\n  #\tif (NOT VEDISDB_FOUND)\n  #\t\tinclude(BuildVEDISDB)\n  #\t\tbuild_ejdb()\n  #\t\tmessage( SEND_ERROR \"Vedis NOT FOUND\" )\n  #\tendif (NOT VEDISDB_FOUND)\n  find_path(VEDISDB_INCLUDE_DIRS NAMES vedis.h PATHS db/vedis )\n  message( \"VEDISDB_INCLUDE_DIRS: ${VEDISDB_INCLUDE_DIRS}\" )\n  set(HAVE_VEDISDB 1)\n  #\tset(ia_libraries ${ia_libraries} ${VEDISDB_LIBRARIES})\n  include_directories(${VEDISDB_INCLUDE_DIRS})\nendif(ENABLE_VEDISDB)\n\n# IOWOW\noption(ENABLE_IOWOW \"Enable IOWOW\" OFF)\nif (ENABLE_IOWOW)\n  find_package(IOWOW QUIET)\n  if (NOT IOWOW_FOUND)\n    include(BuildIOWOW)\n    build_iowow()\n  endif (NOT IOWOW_FOUND)\n  set(HAVE_IOWOW 1)\n  set(ia_libraries ${ia_libraries} ${IOWOW_LIBRARIES})\n  include_directories(${IOWOW_INCLUDE_DIRS})\nendif(ENABLE_IOWOW)\n\nmessage (STATUS \"\")\nmessage (STATUS \"IOARENA: embedded storage benchmarking.\")\n\nmessage (STATUS \"\")\nmessage (STATUS \"ENABLE_LEVELDB:    ${ENABLE_LEVELDB}\")\nmessage (STATUS \"ENABLE_ROCKSDB:    ${ENABLE_ROCKSDB}\")\nmessage (STATUS \"ENABLE_SOPHIA:     ${ENABLE_SOPHIA}\")\nmessage (STATUS \"ENABLE_WIREDTIGER: ${ENABLE_WIREDTIGER}\")\nmessage (STATUS \"ENABLE_FORESTDB:   ${ENABLE_FORESTDB}\")\nmessage (STATUS \"ENABLE_LMDB:       ${ENABLE_LMDB}\")\nmessage (STATUS \"ENABLE_MDBX:       ${ENABLE_MDBX}\")\nmessage (STATUS \"ENABLE_SQLITE3:    ${ENABLE_SQLITE3}\")\nmessage (STATUS \"ENABLE_UNQLITE:    ${ENABLE_UNQLITE}\")\nmessage (STATUS \"ENABLE_UPSCALEDB:  ${ENABLE_UPSCALEDB}\")\nmessage (STATUS \"ENABLE_VEDISDB:    ${ENABLE_VEDISDB}\")\nmessage (STATUS \"ENABLE_IOWOW:      ${ENABLE_IOWOW}\")\nmessage (STATUS \"\")\n\n#message (STATUS \"NB_PROCESSOR: ${NB_PROCESSOR}\")\n#message (STATUS \"MAKE_NJOB: ${MAKE_NJOB}\")\n#message (STATUS \"\")\n\nadd_subdirectory(src)\n",
+      "byteSize": 6514
+    }
+  }
+}

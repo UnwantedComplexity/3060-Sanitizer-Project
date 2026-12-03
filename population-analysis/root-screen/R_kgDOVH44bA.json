@@ -1,0 +1,92 @@
+{
+  "repository": {
+    "id": "R_kgDOVH44bA",
+    "nameWithOwner": "FulGerNet/rePOP",
+    "url": "https://github.com/FulGerNet/rePOP",
+    "stargazerCount": 120,
+    "pushedAt": "2026-11-06T10:16:33Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "rePOP",
+      "target": {
+        "oid": "7c2a995c83e07facf582c77fc954bc3968fdd9e5",
+        "tree": {
+          "oid": "195e3ea9b548eda4f89b9267f1da6a39d7f9115c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "b502da7525ae9dc4ad2a4e330ccbfc2547427933"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "5ea175828014ef02feebeefbd55246a8aca0cad8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "45ee24c59dd860c39a2cc3e88ffdeee136ff61d2"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "2edb16d70e2d426fc9d37f5a3fa522bef46f20d5"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "2debb97b01cec40105f9445aefff65dd7a1b85db"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "292289a68481b685ea90634d156ff4a9f8d942a2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a105b370a560b9b64ac067b279adea754baa1ab6"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "47cda27afd1cbafcd37843b31e9eae1968e7b058"
+        },
+        {
+          "name": "port",
+          "type": "tree",
+          "oid": "bde5964c3e9b4cab0537f5776ab79ddc2fbdcae4"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "f7e62c0e6d57b34a5ae33dc291e4f164e5c1c017"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "c3fd59e7e5cb7f5e55db0a13483c69350547aff4"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\n\n# reSOT: static recompilation of the Xbox builds of\n# Prince of Persia: The Sands of Time (demo and retail).\n#\n# One executable per target. A target is built when its lifted sources exist\n# (source/<target>/gen, produced from the user's own XBE by tools/recomp.ps1);\n# generated C is published; the source XBE and game data stay private.\n# Portable releases include the C runtime; users do not need Visual Studio\n# or a separately installed Visual C++ redistributable to start the game.\nset(CMAKE_MSVC_RUNTIME_LIBRARY \"MultiThreaded$<$<CONFIG:Debug>:Debug>\")\nproject(reSOT C CXX RC)\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\nadd_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX)\n\nif(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)\n    message(FATAL_ERROR \"reSOT requires a 64-bit build (-A x64): the runtime maps the 4 GB guest space\")\nendif()\n\n# Diagnostic build: every lifted call verifies that ebx/esi/edi and esp came\n# back intact and names the callee when they did not (<name>-abi.exe).\noption(RESOT_ABI_CHECK \"Build the callee-saved register checker into every call\" OFF)\nif(RESOT_ABI_CHECK)\n    add_compile_definitions(RECOMP_ABI_CHECK)\nendif()\n\n# Picture shape when RECOMP_HW_ASPECT is not set: \"16:9\" widens Hor+ (more\n# scene at the sides, 2D at its 4:3 size); empty keeps the original 4:3.\nset(RESOT_ASPECT \"16:9\" CACHE STRING \"Default picture shape (w:h), empty for 4:3\")\n\n# One target per build tree. Both targets share one copy of the recompiler\n# toolkit and Xbox runtime (kernel, NV2A, APU, USB, input, video) under\n# port/third_party/xboxrecomp. Where the two executables need different\n# behaviour, the runtime chooses it at compile time from RESOT_RUNTIME_DEMO or\n# RESOT_RUNTIME_RETAIL (src/kernel/resot_runtime.h), so each build tree still\n# gets exactly its own target's runtime. tools/recomp.ps1 configures\n# build/<target> with -DRESOT_TARGET=<target>.\nset(RESOT_TARGET \"\" CACHE STRING \"Target to build: xbox-demo or xbox-retail\")\nset_property(CACHE RESOT_TARGET PROPERTY STRINGS xbox-demo xbox-retail)\nif(NOT RESOT_TARGET MATCHES \"^(xbox-demo|xbox-retail)$\")\n    message(FATAL_ERROR \"Set -DRESOT_TARGET=xbox-demo or -DRESOT_TARGET=xbox-retail (tools/recomp.ps1 does)\")\nendif()\nset(XBOXRECOMP_DIR \"${CMAKE_CURRENT_SOURCE_DIR}/port/third_party/xboxrecomp\")\nif(RESOT_TARGET STREQUAL \"xbox-demo\")\n    add_compile_definitions(RESOT_RUNTIME_DEMO=1)\nelse()\n    add_compile_definitions(RESOT_RUNTIME_RETAIL=1)\nendif()\n# The runtime is built with symbols for its static functions, so the crash\n# report, the thread dump and the profiler in port/windows/src/main.c can name them.\n# Only the runtime: debug information for the lifted sources would be large.\nif(MSVC)\n    set(resot_c_flags_release \"${CMAKE_C_FLAGS_RELEASE}\")\n    set(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE} /Zi\")\nendif()\nadd_subdirectory(port/render)\nadd_subdirectory(${XBOXRECOMP_DIR} ${CMAKE_BINARY_DIR}/xboxrecomp)\nif(MSVC)\n    set(CMAKE_C_FLAGS_RELEASE \"${resot_c_flags_release}\")\nendif()\n\nfunction(resot_add_target id exe_name)\n    set(dir \"${CMAKE_CURRENT_SOURCE_DIR}/source/${id}\")\n    file(GLOB_RECURSE gen CONFIGURE_DEPENDS \"${dir}/gen/*.c\")\n    if(NOT gen)\n        message(STATUS \"reSOT: ${id} skipped (no lifted sources; run tools/recomp.ps1 -Target ${id})\")\n        return()\n    endif()\n    # Entry hooks with this build's addresses (see tools/recomp.ps1).\n    set(hooks \"\")\n    if(EXISTS \"${dir}/target_hooks.c\")\n        set(hooks \"${dir}/target_hooks.c\")\n    endif()\n    # The player needs only the compiled EXE and disc assets. Embed the user's\n    # checked guest image as a build output; no game bytes enter the repository.\n    set(guest_xbe \"${CMAKE_CURRENT_SOURCE_DIR}/Assets/${id}/default.xbe\")\n    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS\n        \"${guest_xbe}\" \"${dir}/target.h\")\n    if(NOT EXISTS \"${guest_xbe}\")\n        message(FATAL_ERROR \"Missing ${guest_xbe}: required to build ${id}\")\n    endif()\n    file(READ \"${dir}/target.h\" target_facts)\n    string(REGEX MATCH \"#define[ \\t]+RESOT_XBE_SHA256[ \\t]+\\\"([A-Fa-f0-9]+)\\\"\" hash_match \"${target_facts}\")\n    set(expected_hash \"${CMAKE_MATCH_1}\")\n    file(SHA256 \"${guest_xbe}\" actual_hash)\n    string(TOUPPER \"${actual_hash}\" actual_hash)\n    string(TOUPPER \"${expected_hash}\" expected_hash)\n    if(NOT expected_hash OR NOT actual_hash STREQUAL expected_hash)\n        message(FATAL_ERROR \"Unsupported ${id} default.xbe (SHA-256 mismatch)\")\n    endif()\n    set(guest_resource \"${CMAKE_CURRENT_BINARY_DIR}/${id}-guest-image.rc\")\n    # Extract locally from each target's own BF; game pixels stay in build/.\n    find_package(Python3 REQUIRED COMPONENTS Interpreter)\n    set(halo_cursor \"${CMAKE_CURRENT_BINARY_DIR}/${id}-halo.cur\")\n    set(guest_bf \"${CMAKE_CURRENT_SOURCE_DIR}/Assets/${id}/prince.bf\")\n    add_custom_command(OUTPUT \"${halo_cursor}\"\n        COMMAND \"${Python3_EXECUTABLE}\" \"${CMAKE_CURRENT_SOURCE_DIR}/tools/halo-cursor.py\"\n                \"${guest_bf}\" \"${halo_cursor}\"\n        DEPENDS \"${guest_bf}\" \"${CMAKE_CURRENT_SOURCE_DIR}/tools/halo-cursor.py\"\n        VERBATIM)\n    add_custom_target(resot_halo_cursor DEPENDS \"${halo_cursor}\")\n    file(GENERATE OUTPUT \"${guest_resource}\" CONTENT\n        \"101 RCDATA \\\"${guest_xbe}\\\"\\n102 CURSOR \\\"${halo_cursor}\\\"\\n\")\n    set_source_files_properties(\"${guest_resource}\" PROPERTIES OBJECT_DEPENDS \"${guest_xbe};${halo_cursor}\")\n    add_executable(${exe_name} WIN32\n        port/windows/src/main.c\n        port/windows/src/launcher.c\n        port/windows/src/scene.c\n        port/windows/src/options.c\n        port/windows/src/diag.c\n        port/game/recomp_manual.c\n        port/game/resot_menu_pointer.c\n        port/third_party/extract-xiso/extract-xiso.c\n        \"${guest_resource}\"\n        ${hooks}\n        ${gen})\n    add_dependencies(${exe_name} resot_halo_cursor)\n    target_link_libraries(${exe_name} PRIVATE\n        xboxrecomp d3d11 dxgi dxguid xinput winmm dbghelp bcrypt ole32 shell32 uuid\n        msimg32 windowscodecs winhttp)\n    # The launcher tells the demo from the retail game in any folder: it\n    # needs both targets' default.xbe hashes, from their target.h.\n    foreach(other xbox-demo xbox-retail)\n        file(READ \"${CMAKE_CURRENT_SOURCE_DIR}/source/${other}/target.h\" other_facts)\n        string(REGEX MATCH \"#define[ \\t]+RESOT_XBE_SHA256[ \\t]+\\\"([A-Fa-f0-9]+)\\\"\" other_match \"${other_facts}\")\n        string(TOUPPER \"${CMAKE_MATCH_1}\" other_hash)\n        string(REPLACE \"xbox-\" \"\" other_short \"${other}\")\n        string(TOUPPER \"${other_short}\" other_short)\n        set_property(SOURCE port/windows/src/launcher.c APPEND PROPERTY COMPILE_DEFINITIONS\n            \"RESOT_${other_short}_XBE_SHA256=\\\"${other_hash}\\\"\")\n        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS\n            \"${CMAKE_CURRENT_SOURCE_DIR}/source/${other}/target.h\")\n    endforeach()\n    # extract-xiso (port/third_party/extract-xiso) is built unchanged into the\n    # executable; the launcher runs it in a child copy (launcher.h), so its\n    # exit() and chdir() never touch the game process.\n    set_source_files_properties(port/third_party/extract-xiso/extract-xiso.c PROPERTIES\n        COMPILE_DEFINITIONS \"main=resot_extract_xiso_main;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_WARNINGS\"\n        COMPILE_OPTIONS \"$<$<C_COMPILER_ID:MSVC>:/w>\")\n    # The launcher's title face, when present (see docs/LICENSING.md).\n    if(EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/port/windows/res/AtlantisMF.ttf\")\n        target_compile_definitions(${exe_name} PRIVATE RESOT_HAVE_LAUNCHER_FONT)\n    endif()\n    target_include_directories(${exe_name} PRIVATE\n        ${dir} ${dir}/gen ${XBOXRECOMP_DIR}/include)\n    if(RESOT_ASPECT)\n        target_compile_definitions(${exe_name} PRIVATE \"RESOT_DEFAULT_ASPECT=\\\"${RESOT_ASPECT}\\\"\")\n    endif()\n    # Icon and version resource of the executable.\n    target_sources(${exe_name} PRIVATE port/windows/res/resot.rc)\n    set_source_files_properties(port/windows/res/resot.rc PROPERTIES\n        OBJECT_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/port/windows/default-options.ini\")\n    set(out \"${exe_name}\")\n    if(RESOT_ABI_CHECK)\n        set(out \"${exe_name}-abi\")\n    endif()\n    set_target_properties(${exe_name} PROPERTIES\n        OUTPUT_NAME \"${out}\"\n        RUNTIME_OUTPUT_DIRECTORY_RELEASE \"${CMAKE_CURRENT_SOURCE_DIR}/bin\"\n        RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO \"${CMAKE_CURRENT_SOURCE_DIR}/bin\"\n        RUNTIME_OUTPUT_DIRECTORY_DEBUG \"${CMAKE_CURRENT_SOURCE_DIR}/bin/debug\")\n    if(MSVC)\n        target_compile_options(${exe_name} PRIVATE /bigobj /MP)\n        target_link_options(${exe_name} PRIVATE /LARGEADDRESSAWARE /DEBUG)\n    endif()\nendfunction()\n\nresot_add_target(${RESOT_TARGET} sot-${RESOT_TARGET})\n",
+      "byteSize": 8739
+    }
+  }
+}

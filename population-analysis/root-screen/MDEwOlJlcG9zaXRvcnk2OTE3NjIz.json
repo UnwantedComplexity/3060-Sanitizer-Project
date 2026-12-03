@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2OTE3NjIz",
+    "nameWithOwner": "aerospike/act",
+    "url": "https://github.com/aerospike/act",
+    "stargazerCount": 195,
+    "pushedAt": "2026-11-10T13:24:10Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "65ee1f08b6957eac41b177fd1a63717b163c98f8",
+        "tree": {
+          "oid": "d40e7275d91b69185b75c03fafe815587bd3d7a2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".build.yml",
+          "type": "blob",
+          "oid": "511e058bc05154433f0763a3e0c1fb5cb6aab40e"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e891654871a74ef7ac2774a4a63a8c55cb8ac596"
+        },
+        {
+          "name": ".pre-commit-config.yaml",
+          "type": "blob",
+          "oid": "d8562a434e240683a9335db9065495a93040d8d8"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "10ca18c85cf375ccf36768e7572c9fc24899191d"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "2780230692273791c4a8002f45ccce8c178705dd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "eee19323634755a740237ec5847df3bf056295fa"
+        },
+        {
+          "name": "RELEASE.md",
+          "type": "blob",
+          "oid": "74685c35ff4c40a2d58b419c00f204e5ae757c78"
+        },
+        {
+          "name": "analysis",
+          "type": "tree",
+          "oid": "112ff2860e5f7b5a3e6ff3097042d30d45795a44"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "22f55dfc35b85d3a40ce6ac2381d438748d6015b"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "085f646740cc25fe3d1e62dc3a25a857cdb89239"
+        },
+        {
+          "name": "pkg",
+          "type": "tree",
+          "oid": "c60afe825e5ab0d348dfe2bedfa5920f2e8073a5"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e4bd0037cf7a5e0fc74d877ccbb90713d92ae890"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "688e5ddae47440a26fa0a9d2831d8cef58829540",
+          "object": {
+            "text": "name: Build ACT\n\non:\n  workflow_dispatch:\n        \njobs:\n  buils_debian_x86_64:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        container: [ 'debian:10', 'debian:11' ]\n    container:\n      image: ${{ matrix.container }}\n      options: \"--entrypoint /bin/bash\"\n    steps:\n    - name: Harden the runner (Audit all outbound calls)\n      uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1\n      with:\n        egress-policy: audit\n\n    - name: Install Dependencies (Debian)\n      run: |\n        apt-get -y update\n        apt-get -y install make gcc libc6-dev git build-essential\n\n    - name: Clone Source\n      run: git clone  https://github.com/aerospike/act.git\n      \n    - name: build act (debian)\n      working-directory: ./act\n      run: |\n        echo \"REV=$(make -f pkg/Makefile.deb print-REV)\" >> $GITHUB_ENV\n        echo \"OS=$(make -f pkg/Makefile.deb print-OS)\" >> $GITHUB_ENV\n        echo \"ARCH=$(make -f pkg/Makefile.deb print-ARCH)\" >> $GITHUB_ENV\n        echo \"GITHUB_SHA_SHORT=$(echo $GITHUB_SHA | cut -c 1-6)\" >> $GITHUB_ENV        \n        make all deb      \n\n    - name: Upload Artifacts\n      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n      with:\n        name: act_${{ env.REV }}-1${{ env.OS }}_${{ env.ARCH }}.deb\n        path: /__w/act/act/act/target/packages/act_*\n        if-no-files-found: error\n \n  build_ubuntu_x86_64:\n    strategy:\n      matrix:\n        os: [ 'ubuntu-20.04', 'ubuntu-18.04' ]\n    runs-on: ${{ matrix.os }}\n    steps:\n    - name: Harden the runner (Audit all outbound calls)\n      uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1\n      with:\n        egress-policy: audit\n\n    - name: Install Dependencies\n      run: sudo apt-get install make gcc libc6-dev\n\n    - name: Get Sources\n      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      with:\n        fetch-depth: 0\n\n    - name: Set env\n      run: |\n        echo \"REV=$(make -f pkg/Makefile.deb print-REV)\" >> $GITHUB_ENV\n        echo \"OS=$(make -f pkg/Makefile.deb print-OS)\" >> $GITHUB_ENV\n        echo \"ARCH=$(make -f pkg/Makefile.deb print-ARCH)\" >> $GITHUB_ENV\n        echo \"GITHUB_SHA_SHORT=$(echo $GITHUB_SHA | cut -c 1-6)\" >> $GITHUB_ENV\n\n    - name: build\n      run: make all deb\n\n    - name: Upload Artifact\n      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1\n      with: \n        name: act_${{ env.REV }}-1${{ env.OS }}_${{ env.ARCH }}.deb\n        path: target/packages\n        if-no-files-found: error\n",
+            "byteSize": 2589
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

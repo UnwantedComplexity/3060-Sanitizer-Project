@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxODM2NjQ1NDU=",
+    "nameWithOwner": "tek256/astera",
+    "url": "https://github.com/tek256/astera",
+    "stargazerCount": 302,
+    "pushedAt": "2026-11-10T09:55:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e53e2f25047a986ecf9ea7b1c2273f42628c3d89",
+        "tree": {
+          "oid": "c45761c5dcd84d23c4b1a4da2df24f8805bc9d02"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "2e5c723e2261160db26d33327810a1f5d59d5591"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a007837546c8cf240a26e0fd93825985f9a2ea38"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6f13f37e4dfb4c6d1d3278e7adf1c1fb9a555c09"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "c6bd569bc2543f1b31fe1d7caf8e12b105b97624"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "851d22d0e955b224b0667375f1967ba00e219145"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d5446ed9aebb71e40f26bcd65937b043923ebb09"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5cf1ac3f56aa2e7bed1015c852794bd637b9a4bc"
+        },
+        {
+          "name": "dep",
+          "type": "tree",
+          "oid": "6480aa8341c820c9f6268aa686aa2c2a7ab8a0d4"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "d32bd8018bce21952e338ce95ede933ecda42d50"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "5c0f1ff4417d3d38e131e628bafbc49b5fff7379"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d7bf6032a8173965848cb2aab2c4f4730b0836a2"
+        },
+        {
+          "name": "test.txt",
+          "type": "blob",
+          "oid": "10f147e46f9d49953acc0b3367bd1ce090e4486c"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "d7f10bc452e64515011925f756088bafbe9f7af3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "66c6893b5a6562c14994d929c5e8710b3c082375",
+          "object": {
+            "text": "name: Build Astera\non: push\n\njobs:\n  build:\n    name: Build Astera\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: true\n      matrix:\n        build-type: [Debug, Release]\n        os: [ubuntu-latest, macos-latest, windows-latest]\n    env:\n      CMAKE_GENERATOR: Ninja\n      GITHUB_TOKEN: ${{ github.token }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v2\n      - name: Install CMake and Ninja\n        run: |\n          python -m pip install --upgrade pip\n          python -m pip install --upgrade cmake ninja\n      - name: Install Ubuntu Dependencies\n        if: contains(matrix.os, 'ubuntu')\n        run: |\n          sudo apt update\n          sudo apt install -y mesa-common-dev xorg-dev libgl-dev libopenal-dev\n      - name: Install Mac Dependencies\n        if: contains(matrix.os, 'mac')\n        run: |\n          /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install.sh)\"\n          brew update\n          brew install pkg-config\n          brew install openal-soft\n          echo \"OPENALDIR=/usr/local/opt/openal-soft\" >> $GITHUB_ENV\n          echo \"/usr/local/opt/openal-soft/bin\" >> $GITHUB_PATH\n      - name: Configure\n        run: >-\n          cmake -Bbuild -S${{ github.workspace }} \n          -DCMAKE_BUILD_TYPE=${{ matrix.build-type }} \n      - name: Build\n        run: cmake --build build\n",
+            "byteSize": 1369
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\nproject(astera VERSION 0.0.1 LANGUAGES C)\n\nset(CMAKE_DISABLE_IN_SOURCE_BUILD ON CACHE BOOL \"Prevents cmake -S. -B.\")\nset(CMAKE_DISABLE_SOURCE_CHANGES ON CACHE BOOL \"Prevent writing files to CMAKE_SOURCE_DIR under configure\")\n\nset(CMAKE_POLICY_DEFAULT_CMP0077 NEW)\nset(CMAKE_POLICY_DEFAULT_CMP0075 NEW)\n\nset(CMAKE_VISIBILITY_INLINES_HIDDEN ON)\nset(CMAKE_C_STANDARD_REQUIRED ON)\nset(CMAKE_FIND_FRAMEWORK LAST)\n\ninclude(CMakeDependentOption)\ninclude(GenerateExportHeader)\ninclude(FetchContent)\n\nFetchContent_Declare(openal-windows\n  DOWNLOAD_EXTRACT_TIMESTAMP YES\n  URL \"https://openal-soft.org/openal-binaries/openal-soft-1.20.1-bin.zip\")\nif (WIN32)\n  FetchContent_MakeAvailable(openal-windows)\n  set(ENV{OPENALDIR} \"${openal-windows_SOURCE_DIR}\")\nendif()\n\nfind_package(OpenAL REQUIRED)\n\nif (OPENAL_FOUND AND NOT TARGET OpenAL::OpenAL)\n  add_library(OpenAL::OpenAL UNKNOWN IMPORTED)\n  set_target_properties(OpenAL::OpenAL\n    PROPERTIES\n      IMPORTED_LOCATION \"${OPENAL_LIBRARY}\"\n      INTERFACE_INCLUDE_DIRECTORIES \"${OPENAL_INCLUDE_DIR}\")\nendif()\n\nfind_package(OpenGL REQUIRED)\n\n# If to build the `examples/` folder\ncmake_dependent_option(ASTERA_BUILD_EXAMPLES \n  \"Build astera's examples\" ON\n  \"CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME\" ON)\n\n# Build out the utility tools\ncmake_dependent_option(ASTERA_BUILD_TOOLS \n  \"Build astera's tools\" ON\n  \"CMAKE_BUILD_TYPE STREQUAL Debug\" ON)\n\n# Enables output using the ASTERA_DBG macro\ncmake_dependent_option(ASTERA_DEBUG_OUTPUT\n  \"Enable Astera's internal debug output\" ON \n  \"CMAKE_BUILD_TYPE STREQUAL Debug\" ON)\n\n# Enables hardened compiler flags for astera \ncmake_dependent_option(ASTERA_HARDEN_ENGINE\n  \"Enable hardening compiler flags for astera \" OFF\n  \"CMAKE_BUILD_TYPE STREQUAL Release\" ON)\n\n# Enable the inclusion of pak writing in the library\ncmake_dependent_option(ASTERA_PAK_WRITE\n  \"Include pak writing functions in asset.c/h\" ON\n  \"CMAKE_BUILD_TYPE STREQUAL Debug;CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME\" ON)\n\n# Enables ASAN & Pedantic output\noption(ASTERA_DEBUG_ENGINE OFF)\n\n# Disable OpenAL Audio Effects from being compiled in\n# NOTE: Mac OSX OpenAL Effects are currently disabled by default\noption(ASTERA_DISABLE_AUDIO_FX OFF)\n\n# Set the GLFW Flags\nset(BUILD_SHARED_LIBS OFF)\nset(GLFW_BUILD_EXAMPLES OFF)\nset(GLFW_BUILD_TESTS OFF)\nset(GLFW_BUILD_DOCS OFF)\nset(GLFW_INSTALL OFF)\nset(GLFW_VULKAN_STATIC OFF)\n\n# Add GLFW\nadd_subdirectory(${PROJECT_SOURCE_DIR}/dep/glfw EXCLUDE_FROM_ALL)\n\n# Get all of our source files into a list\nfile(GLOB sources CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/*.c)\n#add_library(${PROJECT_NAME} STATIC)\nadd_library(${PROJECT_NAME} STATIC)\n\n# Add our source files & nanovg\ntarget_sources(${PROJECT_NAME} PRIVATE ${sources})\ntarget_sources(${PROJECT_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/dep/nanovg/nanovg.c)\n\nif(APPLE)\n  set(ASTERA_DISABLE_AUDIO_FX ON)\nendif()\n\n# Include headers\ntarget_include_directories(${PROJECT_NAME}\n  PUBLIC\n    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>\n    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/dep/glad/include>\n    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/dep>\n    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/dep/stb>\n    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>\n    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>\n    $<INSTALL_INTERFACE:${CMAKE_INCLUDE_INSTALLDIR}>)\n\n# Add all the preprocessor definitions for headers\ntarget_compile_definitions(${PROJECT_NAME}\n  PRIVATE\n    $<$<BOOL:${ASTERA_DEBUG_ENGINE}>:ASTERA_DEBUG_OUTPUT>\n    $<$<BOOL:${ASTERA_DEBUG_OUTPUT}>:ASTERA_DEBUG_OUTPUT>\n    $<$<BOOL:${ASTERA_HARDEN_ENGINE}>:ASTERA_HARDEN_ENGINE>\n    $<$<PLATFORM_ID:FreeBSD>:FreeBSD>\n    $<$<PLATFORM_ID:OpenBSD>:OpenBSD>\n    $<$<PLATFORM_ID:NetBSD>:NetBSD>\n    $<$<PLATFORM_ID:Darwin>:OSX>\n  PUBLIC\n    $<$<BOOL:${ASTERA_DISABLE_AUDIO_FX}>:ASTERA_AL_NO_FX>\n    $<$<BOOL:${ASTERA_PAK_WRITE}>:ASTERA_PAK_WRITE>)\n\n# Set the C Standard to C99\ntarget_compile_features(${PROJECT_NAME} PRIVATE c_std_99)\n\n# Add warning output for the different compilers\ntarget_compile_options(${PROJECT_NAME}\n  PRIVATE\n  $<$<NOT:$<C_COMPILER_ID:MSVC>>:-Wall -Wextra -pedantic>\n  $<$<C_COMPILER_ID:MSVC>:/W4>)\n\n# Enables ASAN & Pedantics\nif(ASTERA_DEBUG_ENGINE)\n  target_compile_options(${PROJECT_NAME}\n    PUBLIC\n    $<$<C_COMPILER_ID:MSVC>:/fsanitize=address>\n    $<$<NOT:$<C_COMPILER_ID:MSVC>>: -g -fsanitize=address -fno-omit-frame-pointer -O2 -g>)\n  \n  target_link_options(${PROJECT_NAME}\n    PUBLIC\n    $<$<C_COMPILER_ID:MSVC>:/fsanitize=address>\n    $<$<NOT:$<C_COMPILER_ID:MSVC>>:-g -fsanitize=address>)\nendif()\n\nif(ASTERA_HARDEN_ENGINE)\n  target_compile_options(${PROJECT_NAME} \n      PUBLIC\n      $<$<NOT:$<C_COMPILER_ID:MSVC>>: -O2 -Wall -Wformat=2 -Wconversion -Wtrampolines -Wimplicit-fallthrough -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS -fstack-protector-strong -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now>)\nendif()\n\n# Link against the various libraries we need\ntarget_link_libraries(${PROJECT_NAME}\n  PUBLIC\n    OpenGL::GL\n    $<$<NOT:$<PLATFORM_ID:Windows>>:m>\n    glfw\n    $<$<PLATFORM_ID:Windows>:XInput>\n    OpenAL::OpenAL)\n\nset_property(TARGET astera PROPERTY C_VISIBILITY_PRESET \"hidden\")\nset_property(TARGET astera PROPERTY VERSION ${PROJECT_VERSION})\n\ninstall(TARGETS ${PROJECT_NAME} glfw\n  EXPORT ${PROJECT_NAME}-targets\n  INCLUDES DESTINATION \"${CMAKE_INCLUDE_INSTALLDIR}\")\ninstall(EXPORT ${PROJECT_NAME}-targets\n  DESTINATION \"${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME}\"\n  NAMESPACE ${PROJECT_NAME})\ninstall(DIRECTORY include/ \"${PROJECT_BINARY_DIR}/include/\"\n  TYPE INCLUDE\n  FILES_MATCHING PATTERN \"*.h\")\n\nif(ASTERA_BUILD_EXAMPLES)\n  if(EXISTS \"${PROJECT_SOURCE_DIR}/examples\")\n    add_subdirectory(\"${PROJECT_SOURCE_DIR}/examples\")\n  else()\n    message(WARNING \"Unable to find examples directory, disabling ASTERA_BUILD_EXAMPLES\")\n    set(ASTERA_BUILD_EXAMPLES OFF)\n  endif()\nendif()\n\nif(ASTERA_BUILD_TOOLS)\n  if(EXISTS \"${PROJECT_SOURCE_DIR}/tools\")\n    add_subdirectory(\"${PROJECT_SOURCE_DIR}/tools\")\n  else()\n    message(WARNING \"Unable to find tools directory, disabling ASTERA_BUILD_TOOLS\")\n    set(ASTERA_BUILD_TOOLS OFF)\n  endif()\nendif()\n",
+      "byteSize": 6155
+    }
+  }
+}

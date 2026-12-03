@@ -1,0 +1,137 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTI3ODU0NTk=",
+    "nameWithOwner": "abobija/esp-idf-rc522",
+    "url": "https://github.com/abobija/esp-idf-rc522",
+    "stargazerCount": 211,
+    "pushedAt": "2026-09-15T13:54:30Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a44b3e774b838ac33841213eead4f66491ee84f5",
+        "tree": {
+          "oid": "25e4f88a79c31d2f2b7414328a8d2e2ea78cb582"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "95e68e2c4452140747c80b38b1072b7c048825d3"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "40a6dcb142cab966b5848c4f153f4d2fff6a3ceb"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e2d48dba09ca4339258af7d850609c7096cc2d2a"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "3d27989ee8a96d0ede2dc07904cd4b0fb60bc303"
+        },
+        {
+          "name": "Kconfig",
+          "type": "blob",
+          "oid": "1c78f8f09b2f5729e4a47317384d34b34a9d8cb9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "01a25507543e3bc09c10e6caf29f17cd0ea9553f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "48a137f131f1a077305cfc12c08db64cb3e8b799"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "e377eb22506f98f845b83361d4c2d249e6193c69"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "a4f915c8e36051dd584a80c8bd6caeecff506c2f"
+        },
+        {
+          "name": "idf_component.yml",
+          "type": "blob",
+          "oid": "16cf97208664828a364d0c6e8e8bfbe1f5aa2829"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "e640f766068122f739976dca607c19992de4c565"
+        },
+        {
+          "name": "internal",
+          "type": "tree",
+          "oid": "06b69661109146da20dfa92969fdac04ad344293"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "8d58972c60b86c28dc53189abbfa010ad2f26a67"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "c8b9d64bd4208a217b447e7c8da42469e3e07fe7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "pr_author_autoassign.yaml",
+          "type": "blob",
+          "oid": "8e4df2ccb91cae251e13abd8d8b346ca4ac94a80",
+          "object": {
+            "text": "name: Assign author to PR\n\non:\n  pull_request_target:\n    types: [ opened, reopened ]\n\npermissions:\n  pull-requests: write\n\njobs:\n  assign-author:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: toshimaru/auto-author-assign@v3.0.3\n",
+            "byteSize": 235
+          }
+        },
+        {
+          "name": "publish.yaml",
+          "type": "blob",
+          "oid": "935f7f1aa216ff0bf412ef2f999683a77a1ed57e",
+          "object": {
+            "text": "name: Publish Component\n\non:\n  release:\n    types: [ published ]\n\njobs:\n  publish:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v7\n      \n      - name: Upload\n        uses: espressif/upload-components-ci-action@v2\n        with:\n          components: \"rc522:.\"\n          namespace: abobija\n          api_token: ${{ secrets.IDF_COMPONENTS_API_TOKEN }}\n",
+            "byteSize": 375
+          }
+        },
+        {
+          "name": "validate.yaml",
+          "type": "blob",
+          "oid": "b0c161d9a35fa66801e0c1a6a959e465c82e7033",
+          "object": {
+            "text": "name: Validate\n\non:\n  pull_request:\n  push:\n    branches:\n      - main\n  schedule:\n    - cron: \"0 0 * * 6\"\n\njobs:\n  formatting:\n    name: \"Formatting\"\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-python@v7\n        with:\n           python-version: '3.x'\n      - run: pip install clang-format~=18.0\n      - name: 'clang-format check'\n        run: git ls-files *.c *.h *.cpp *.hpp | xargs clang-format -style=file --dry-run --Werror\n\n  tests:\n    name: \"Tests\"\n    runs-on: ubuntu-latest\n    needs:\n      - formatting\n    strategy:\n      matrix:\n        idf: [ release-v5.5 ]\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          path: rc522\n      - uses: espressif/esp-idf-ci-action@v1\n        with:\n          path: rc522/test\n          esp_idf_version: ${{ matrix.idf }}\n          target: linux\n          command: idf.py build && ./build/test.elf\n\n  examples:\n    name: \"Examples\"\n    runs-on: ubuntu-latest\n    needs:\n      - tests\n    strategy:\n      matrix:\n        example:\n          - basic\n          - basic_i2c\n          - memory_dump\n          - read_write\n          - multiple_scanners\n          - picc_nxp\n        idf: [ release-v5.5, release-v6.0 ]\n        target:\n          - esp32\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          path: rc522\n      - name: Build\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          path: rc522/examples/${{ matrix.example }}\n          esp_idf_version: ${{ matrix.idf }}\n          target: ${{ matrix.target }}\n\n  component:\n    name: \"Component\"\n    runs-on: ubuntu-latest\n    needs:\n      - examples\n    steps:\n      - uses: actions/checkout@v7\n      - uses: espressif/upload-components-ci-action@v2\n        with:\n          dry_run: true\n          components: \"rc522:.\"\n          namespace: abobija\n          api_token: ${{ secrets.IDF_COMPONENTS_API_TOKEN }}\n",
+            "byteSize": 1911
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "SET (RC522_REQUIRES\n    esp_event\n    esp_driver_gpio\n    esp_driver_i2c\n)\n\nif(${IDF_TARGET} STREQUAL \"linux\") # tests\n    list(APPEND RC522_REQUIRES driver)\nelse()\n    list(APPEND RC522_REQUIRES esp_driver_spi)\nendif()\n\nidf_component_register(\n    INCLUDE_DIRS\n        include\n    PRIV_INCLUDE_DIRS\n        internal\n    SRCS\n        src/rc522.c\n        src/rc522_helpers.c\n        src/rc522_pcd.c\n        src/rc522_picc.c\n        src/picc/rc522_mifare.c\n        src/picc/rc522_nxp.c\n        src/rc522_driver.c\n        src/driver/rc522_spi.c\n        src/driver/rc522_i2c.c\n    REQUIRES\n        ${RC522_REQUIRES}\n)\n\ntarget_compile_options(${COMPONENT_LIB} PRIVATE\n    -Werror # Warning as error\n    #-pedantic\n    -Wextra\n    -Wall\n    -Wshadow\n    -Wcast-qual\n    -Wswitch-default\n    #-Wswitch-enum\n    #-Wconversion\n    -Wunreachable-code\n    -Wuninitialized\n    -Winit-self\n    -Wpointer-arith\n    -Werror-implicit-function-declaration\n)\n",
+      "byteSize": 941
+    }
+  }
+}

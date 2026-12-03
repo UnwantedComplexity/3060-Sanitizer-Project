@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "R_kgDOSPgNLg",
+    "nameWithOwner": "tqbf/mdv",
+    "url": "https://github.com/tqbf/mdv",
+    "stargazerCount": 304,
+    "pushedAt": "2026-10-01T19:57:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "08555e987d03296b9358649c1f30b898853dc234",
+        "tree": {
+          "oid": "3dfaaac126f516a2569a1f9247819923934ab902"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0a329c09a18793fe55ec7ca68ff16604043ad0dc"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d3173f438f7a6c21446d90066524770a365cb3e2"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "f3e3718aee87dd06ce58478fe894df69bfa1d1f6"
+        },
+        {
+          "name": "MDV-SCREEN.png",
+          "type": "blob",
+          "oid": "f9483a57a7bc89bf5d2f68a2892f94f9dc88d14d"
+        },
+        {
+          "name": "MDV.png",
+          "type": "blob",
+          "oid": "a00cd7ac1108857617b8f2409ee0e7bf21eb8f2f"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "bc02c1bed32d4cf48c6a6310ff08a0d18b7b8cea"
+        },
+        {
+          "name": "Package.resolved",
+          "type": "blob",
+          "oid": "dc9bcf16cf7b513f8ad37377dd77429694f133aa"
+        },
+        {
+          "name": "Package.swift",
+          "type": "blob",
+          "oid": "085331cd1e58f5df51d86c25383338cb1221736f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "78ba70454687ec3353f95242ff1c85798fe40244"
+        },
+        {
+          "name": "TYPOGRAPHY.md",
+          "type": "blob",
+          "oid": "4ab10c279d77621efc9a36c2e4dd948c743b1da2"
+        },
+        {
+          "name": "Tests",
+          "type": "tree",
+          "oid": "9a892a9e93ebf50b22d3d91b190e8c8f2189749f"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "0fd7b38237bd6a30a3abd3b1c5f61e8fbf6f0319"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "a8f9261aced69b8292c9aeef22d302b90dfbc77e"
+        },
+        {
+          "name": "mdv",
+          "type": "tree",
+          "oid": "89ad134020bf165d7cac6fad7361e93f5d522b0f"
+        },
+        {
+          "name": "plans",
+          "type": "tree",
+          "oid": "4802be2c60902e2e187565336586b5f906154a13"
+        },
+        {
+          "name": "test-docs",
+          "type": "tree",
+          "oid": "26dadba6c1d100f513ac2c7d25e7c06121ed5966"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "4a371427a943750250d6e3ce273672722dd97984",
+          "object": {
+            "text": "name: build\n\non:\n  push:\n    branches: [main]\n  pull_request:\n  workflow_dispatch:\n\n# Cancel any older run for the same ref so the queue doesn't pile up\n# while you're force-pushing fixups to a PR.\nconcurrency:\n  group: build-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    name: build (${{ matrix.config }})\n    runs-on: macos-15\n    timeout-minutes: 20\n    strategy:\n      fail-fast: false\n      matrix:\n        config: [debug, release]\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Show toolchain\n        run: |\n          sw_vers\n          xcode-select -p\n          xcodebuild -version\n          swift --version\n\n      # SwiftPM checkout cache. The .build/checkouts/ directory holds the\n      # cloned dependencies (swift-markdown-ui, SwiftTreeSitter, swift-cmark,\n      # NetworkImage, tree-sitter); caching it shaves the second build down\n      # to compile-only.\n      - name: Cache SwiftPM checkouts\n        uses: actions/cache@v4\n        with:\n          path: .build\n          key: ${{ runner.os }}-spm-${{ matrix.config }}-${{ hashFiles('Package.resolved') }}\n          restore-keys: |\n            ${{ runner.os }}-spm-${{ matrix.config }}-\n            ${{ runner.os }}-spm-\n\n      - name: Build ${{ matrix.config }}\n        run: ./build.sh ${{ matrix.config }}\n\n      # Sanity-check that the assembled bundle has everything the app\n      # needs at runtime \u2014 Info.plist, the executable, fonts, tree-\n      # sitter highlight queries, AppIcon \u2014 and that codesign didn't\n      # error out.\n      - name: Verify .app bundle\n        run: |\n          set -euo pipefail\n          APP=\"build/mdv.app\"\n          test -d \"$APP\" || { echo \"\u2717 no $APP\"; exit 1; }\n          test -x \"$APP/Contents/MacOS/mdv\" || { echo \"\u2717 executable missing\"; exit 1; }\n          test -f \"$APP/Contents/Info.plist\" || { echo \"\u2717 Info.plist missing\"; exit 1; }\n          test -f \"$APP/Contents/Resources/AppIcon.icns\" || { echo \"\u2717 AppIcon missing\"; exit 1; }\n\n          ls \"$APP/Contents/Resources/\" | grep -q \"Alegreya-Regular.otf\" \\\n            || { echo \"\u2717 bundled fonts missing\"; exit 1; }\n          ls \"$APP/Contents/Resources/\" | grep -q \"rust-highlights.scm\" \\\n            || { echo \"\u2717 tree-sitter grammars missing\"; exit 1; }\n\n          file \"$APP/Contents/MacOS/mdv\"\n          codesign -dv \"$APP\" 2>&1\n          echo \"\u2713 bundle looks healthy\"\n\n      # Tar so symlinks / permissions / .app dir structure survive upload.\n      - name: Package artifact\n        if: matrix.config == 'release'\n        run: tar -czf mdv-release.tar.gz -C build mdv.app\n\n      - name: Upload release artifact\n        if: matrix.config == 'release'\n        uses: actions/upload-artifact@v4\n        with:\n          name: mdv-release-${{ github.sha }}\n          path: mdv-release.tar.gz\n          retention-days: 14\n\n  # Republishes the release-config build as the \"latest\" prerelease on every\n  # main-push, giving consumers a stable URL:\n  #   https://github.com/<owner>/<repo>/releases/download/latest/mdv-release.tar.gz\n  # Skipped on PRs (would noisy the releases page and PRs can't write to the\n  # repo's release stream anyway). Runs on Linux because we just need to\n  # download the artifact and call the GitHub API \u2014 no macOS toolchain\n  # required for that.\n  publish-latest:\n    name: publish \"latest\" prerelease\n    needs: build\n    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Download release artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: mdv-release-${{ github.sha }}\n          path: .\n\n      - name: Update \"latest\" prerelease\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: latest\n          name: Latest main build\n          prerelease: true\n          files: mdv-release.tar.gz\n          body: |\n            Auto-built from `main` @ ${{ github.sha }} on ${{ github.event.head_commit.timestamp }}.\n\n            ```sh\n            curl -L -o mdv.tar.gz https://github.com/${{ github.repository }}/releases/download/latest/mdv-release.tar.gz\n            tar -xzf mdv.tar.gz && mv mdv.app /Applications/\n            ```\n",
+            "byteSize": 4247
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

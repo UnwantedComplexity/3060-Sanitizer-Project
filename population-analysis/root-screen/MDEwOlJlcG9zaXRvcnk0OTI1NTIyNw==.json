@@ -1,0 +1,86 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0OTI1NTIyNw==",
+    "nameWithOwner": "0x09/hfsfuse",
+    "url": "https://github.com/0x09/hfsfuse",
+    "stargazerCount": 106,
+    "pushedAt": "2026-10-25T16:38:00Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "eed780cbe0445893de6f4aa8d74461da00756984",
+        "tree": {
+          "oid": "ef541b7e383ff31ec56116b0ad26b61a22c7c469"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "aa27342c72736762a0005b6aa2e8a4cd8af2ddc6"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5a2361a4909bc3bb08b888202e924598533e73e7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "48313f4f61b4d9bd81977bced0e323f35f1f5400"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "7379ad2d884ac057f7f6cfbf46c014f9d4b90f8b"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "6560366d4b076263d46e243f5d6b0ae69bd742c8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7c029678363ed9d9f560519bb159dc6ef135d713"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "f5823b643000b4618d8b69497eacb6d7d7063a21"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "396a328749faaa4ac1c5cc0bed65c2156ad132d0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "b7336751c96b2090988a9315eca5ac075eedf9bb",
+          "object": {
+            "text": "name: Build\non:\n  push:\n    branches-ignore:\n      - netbsd-libhfs\n  pull_request:\nenv:\n  LOCAL_CFLAGS:  -Werror\n  LIBHFS_CFLAGS: -Werror\njobs:\n  build-ubuntu:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        libfuse_ver: ['libfuse', 'libfuse3']\n    steps:\n      - uses: actions/checkout@v7\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y ${{matrix.libfuse_ver}}-dev libarchive-dev\n      - name: Build\n        run: make\n  build-macos:\n    runs-on: macos-latest\n    strategy:\n      matrix:\n        fuse: ['macfuse', 'fuse-t']\n    steps:\n      - uses: actions/checkout@v7\n      - name: Install dependencies\n        run: |\n          brew update\n          brew install --cask ${{matrix.fuse}}\n          brew install libarchive\n      - name: Build\n        run: make\n        env:\n          C_INCLUDE_PATH: /opt/homebrew/opt/libarchive/include\n          LIBRARY_PATH: /opt/homebrew/opt/libarchive/lib\n  build-windows:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v7\n      - name: Add MinGW to PATH\n        run: echo \"C:\\msys64\\mingw32\\bin\" >> $GITHUB_PATH\n        shell: bash\n      - name: Build\n        run: make\n        shell: bash\n        env:\n          CC: gcc\n  build-freebsd:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        version: ['14.5', '15.1']\n    defaults:\n      run:\n        shell: cpa.sh {0}\n    steps:\n      - uses: actions/checkout@v7\n      - name: Start VM\n        uses: cross-platform-actions/action@v1.7.0\n        with:\n          operating_system: freebsd\n          architecture: x86-64\n          version: ${{ matrix.version }}\n      - name: Build in default configuration\n        run: |\n          sudo pkg update\n          sudo pkg install -y gmake fusefs-libs3 libarchive\n          gmake\n      - name: Build with ports tree configuration\n        run: |\n          sudo pkg install -y gmake fusefs-libs libublio utf8proc libarchive\n          gmake clean\n          gmake WITH_UBLIO=system WITH_UTF8PROC=system config all\n  build-openbsd:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        shell: cpa.sh {0}\n    strategy:\n        matrix:\n          version: ['7.9', '8.0']\n    steps:\n      - uses: actions/checkout@v7\n      - name: Start VM\n        uses: cross-platform-actions/action@v1.7.0\n        with:\n          operating_system: openbsd\n          architecture: x86-64\n          version: ${{ matrix.version }}\n      - name: Build\n        run: |\n          sudo pkg_add gmake libarchive\n          gmake\n  build-netbsd:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        shell: cpa.sh {0}\n    strategy:\n      matrix:\n        version: ['10.2', '11.0']\n    steps:\n      - uses: actions/checkout@v7\n      - name: Start VM\n        uses: cross-platform-actions/action@v1.7.0\n        with:\n          operating_system: netbsd\n          architecture: x86-64\n          version: ${{ matrix.version }}\n      - name: Build\n        run: |\n          sudo pkgin update\n          sudo pkgin -y install gmake fuse\n          gmake\n  build-haiku:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        shell: cpa.sh {0}\n    strategy:\n        matrix:\n          version: ['r1beta5', 'r1beta6']\n    steps:\n      - uses: actions/checkout@v7\n      - name: Start VM\n        uses: cross-platform-actions/action@v1.7.0\n        with:\n          operating_system: haiku\n          architecture: x86-64\n          version: ${{ matrix.version }}\n      - name: Build\n        run: |\n          pkgman install -y userland_fs\n          make\n  build-release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libfuse3-dev libarchive-dev\n      - name: Build in release configuration\n        shell: bash\n        run: |\n          make dist RELEASE_NAME=hfsfuse RELEASE_BRANCH=HEAD\n          tar -C /tmp -xf hfsfuse.tar.gz\n          cd /tmp/hfsfuse\n          make\n  conformance-checks:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        cc: [clang, gcc]\n    env:\n      CC: ${{ matrix.cc }}\n    defaults:\n      run:\n        shell: sh\n    steps:\n      - uses: actions/checkout@v7\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libfuse3-dev libutf8proc-dev libarchive-dev\n      - name: Build\n        run: make all clean\n      - name: Build with conformance flags\n        env:\n          LOCAL_CFLAGS:  -std=c11 -D_POSIX_C_SOURCE=200809L -Werror\n          LIBHFS_CFLAGS: -std=c11 -D_POSIX_C_SOURCE=200809L -Werror\n        run: make all clean\n      - name: Build with system utf8proc\n        run: make all clean WITH_UTF8PROC=system\n      - name: Build without optional dependencies\n        run: make all clean WITH_UBLIO=none WITH_UTF8PROC=none\n      - name: Build with compatibility fallbacks\n        run: make all clean HAVE_BEXXTOH_ENDIAN_H=0 HAVE_VSYSLOG=0 HAVE_PREAD=0\n",
+            "byteSize": 4994
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

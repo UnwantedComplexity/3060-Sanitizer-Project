@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMTYwMDM2OTg=",
+    "nameWithOwner": "timotejroiko/sweph",
+    "url": "https://github.com/timotejroiko/sweph",
+    "stargazerCount": 197,
+    "pushedAt": "2026-08-24T00:53:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "57e74e8d0e805761e109c430d67980d58d3cfaf9",
+        "tree": {
+          "oid": "cf862309fada99950c90d2e7b8ad44412bb78bfa"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".eslintrc.json",
+          "type": "blob",
+          "oid": "61ec0403fc78f58c216ecc63e0e1ba0b378eed0b"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "dfe0770424b2a19faf507a501ebfc23be8f54e7b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "14189891cebe1fe9dbaddd3d82a5b936a48dae11"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5c19048aac1306d2fb22d9294bff1f594e238394"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e4183840461f4212acbe5b7e0b3a3c3e52220e89"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f654953c13d3608fb52c37c5cbe8bc11c4fe2a9c"
+        },
+        {
+          "name": "binding.gyp",
+          "type": "blob",
+          "oid": "351e9e3a581a146f919856264d81622352cb1348"
+        },
+        {
+          "name": "constants.js",
+          "type": "blob",
+          "oid": "cfb130e695e92878bac7363b7f426f0bab44cc93"
+        },
+        {
+          "name": "docs.gif",
+          "type": "blob",
+          "oid": "c304d274f790a2fa97b502d53cebb7e42590ce27"
+        },
+        {
+          "name": "index.d.ts",
+          "type": "blob",
+          "oid": "f1380e21a5ee08f44e1e05cf026d664fc0f3c0a2"
+        },
+        {
+          "name": "index.js",
+          "type": "blob",
+          "oid": "26b10980f9211f12ec1a0908458356a994ff607c"
+        },
+        {
+          "name": "index.mjs",
+          "type": "blob",
+          "oid": "f1d4d41304293126e9ce05ca446a832c002d0c54"
+        },
+        {
+          "name": "package.json",
+          "type": "blob",
+          "oid": "959a35b080d309e1b2ad364b4cb89454f18d33f7"
+        },
+        {
+          "name": "prebuilds",
+          "type": "tree",
+          "oid": "c05cfca1df155e132ded220269a27ea387590de7"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "c24267f8ebdd557862f9440e3e727423c82e4d9c"
+        },
+        {
+          "name": "swisseph",
+          "type": "tree",
+          "oid": "470cb797ffc8356b016c0b4a47ab1ff20ce6c9a3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "prebuild.yml",
+          "type": "blob",
+          "oid": "92590c5b477d030640de7201bc865b50efac5283",
+          "object": {
+            "text": "name: Prebuild\n\non:\n  workflow_dispatch:\n  push:\n    branches:\n      - main\n    paths:\n      - 'src/**'\n      - 'swisseph/**'\n      - 'binding.gyp'\n\ndefaults:\n  run:\n    shell: bash\n\npermissions: {}\n\njobs:\n  test:\n    name: test (${{ matrix.name }})\n    permissions:\n      contents: read\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-latest\n            name: linux\n          - os: ubuntu-24.04-arm\n            name: linux-arm64\n          - os: macos-latest\n            name: macos-arm64\n          - os: windows-2022\n            name: windows\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v6\n      - run: npm install --build-from-source\n\n  build:\n    name: ${{ matrix.artifact }}\n    needs: test\n    permissions:\n      contents: read\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-latest\n            container: ghcr.io/prebuild/almalinux-devtoolset11\n            artifact: linux-x64\n          - os: ubuntu-latest\n            container: ghcr.io/prebuild/linux-arm64\n            artifact: linux-arm64\n          - os: macos-latest\n            artifact: darwin-arm64\n          - os: windows-2022\n            artifact: win32-x64\n    runs-on: ${{ matrix.os }}\n    container:\n      image: ${{ matrix.container || '' }}\n      options: --user root\n    steps:\n      - uses: actions/checkout@v6\n      - run: rm -rf prebuilds/\n      - run: npm install --ignore-scripts\n      - run: npm run preinstall\n      - run: npm run prebuild\n      - uses: actions/upload-artifact@v7\n        with:\n          name: prebuild-${{ matrix.artifact }}\n          path: prebuilds/\n          compression-level: 0\n\n  commit:\n    needs: build\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          ref: main\n      - run: rm -rf prebuilds/\n      - uses: actions/download-artifact@v8\n        with:\n          path: prebuilds/\n          merge-multiple: true\n          pattern: prebuild-*\n      - run: |\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git add -A prebuilds/\n          git diff --staged --quiet || git commit -m \"chore: update prebuilds\"\n          git push\n",
+            "byteSize": 2320
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

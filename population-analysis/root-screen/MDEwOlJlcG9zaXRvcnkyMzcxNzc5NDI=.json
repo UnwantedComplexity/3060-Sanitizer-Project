@@ -1,0 +1,151 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMzcxNzc5NDI=",
+    "nameWithOwner": "espressif/esp-rainmaker",
+    "url": "https://github.com/espressif/esp-rainmaker",
+    "stargazerCount": 652,
+    "pushedAt": "2026-11-06T16:10:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "3816401d804668b58739f516c5399e8c203ae53e",
+        "tree": {
+          "oid": "e7ba4953353c3a0e96e5243d6e2a1e00c1649bcc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b74a41a64e2300d37095b667574ff6c0fdb5cbea"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3335489c8eb5ed7ea72c395c4c42897720387b02"
+        },
+        {
+          "name": ".gitlab-ci.yml",
+          "type": "blob",
+          "oid": "f9eb08a7c89f10b2024475d339d55e5758898ab2"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "CHANGES.md",
+          "type": "blob",
+          "oid": "fa5b62405559791fe1b114174d1209bd457749be"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "90116c510eac024e3bb19006957953ac3ee6ae83"
+        },
+        {
+          "name": "ci",
+          "type": "tree",
+          "oid": "26dbebce6c9ce6d82951713463977d3c2808b900"
+        },
+        {
+          "name": "components",
+          "type": "tree",
+          "oid": "7c9a201c85d53bb35a239ce9d2390d7f21313976"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "03753869ef0a4370458086dc961b7ec8b155b655"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "90330f68a42988955555f388ccf79be13ac40154"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "e221c652fa0098224c1bce593119ef2683918487"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "auto-tag.yml",
+          "type": "blob",
+          "oid": "22b20f09b5ea34120a568bd556b6db1272c0271f",
+          "object": {
+            "text": "name: Auto Tag from Component Version\n\non:\n  push:\n    branches: [ master ]\n    paths:\n      - 'components/esp_rainmaker/idf_component.yml'\n\n  # Allow manual trigger\n  workflow_dispatch:\n\npermissions:\n  contents: write  # Required to create tags\n\njobs:\n  auto-tag:\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Checkout code\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 0  # Get full history for tagging\n\n    - name: Extract version from component file\n      id: get_version\n      run: |\n        # Extract version from YAML file using grep and sed\n        VERSION=$(grep '^version:' components/esp_rainmaker/idf_component.yml | sed 's/version: *\"\\(.*\\)\"/\\1/')\n\n        if [ -z \"$VERSION\" ]; then\n          echo \"Error: Could not extract version from idf_component.yml\"\n          exit 1\n        fi\n\n        # Validate version format (basic semver check)\n        if ! echo \"$VERSION\" | grep -qE '^[0-9]+\\.[0-9]+\\.[0-9]+(-[a-zA-Z0-9.-]+)?(\\+[a-zA-Z0-9.-]+)?$'; then\n          echo \"Error: Invalid version format: $VERSION\"\n          exit 1\n        fi\n\n        echo \"Extracted version: $VERSION\"\n        echo \"version=$VERSION\" >> $GITHUB_OUTPUT\n        echo \"tag_name=v$VERSION\" >> $GITHUB_OUTPUT\n\n    - name: Check if tag already exists\n      id: check_tag\n      run: |\n        TAG_NAME=\"v${{ steps.get_version.outputs.version }}\"\n\n        # Check if tag exists locally\n        if git tag -l | grep -q \"^$TAG_NAME$\"; then\n          echo \"Tag $TAG_NAME already exists locally\"\n          echo \"tag_exists=true\" >> $GITHUB_OUTPUT\n          exit 0\n        fi\n\n        # Check if tag exists on remote\n        if git ls-remote --tags origin | grep -q \"refs/tags/$TAG_NAME$\"; then\n          echo \"Tag $TAG_NAME already exists on remote\"\n          echo \"tag_exists=true\" >> $GITHUB_OUTPUT\n          exit 0\n        fi\n\n        echo \"Tag $TAG_NAME does not exist\"\n        echo \"tag_exists=false\" >> $GITHUB_OUTPUT\n\n    - name: Create and push tag\n      if: steps.check_tag.outputs.tag_exists == 'false'\n      run: |\n        TAG_NAME=\"v${{ steps.get_version.outputs.version }}\"\n\n        # Configure git user (use GitHub Actions bot)\n        git config --local user.email \"action@github.com\"\n        git config --local user.name \"GitHub Action\"\n\n        # Create annotated tag\n        git tag -a \"$TAG_NAME\" -m \"Release $TAG_NAME - Auto-tagged from idf_component.yml\"\n\n        # Push tag to origin\n        git push origin \"$TAG_NAME\"\n\n        echo \"\u2705 Successfully created and pushed tag: $TAG_NAME\"\n\n    - name: Tag already exists\n      if: steps.check_tag.outputs.tag_exists == 'true'\n      run: |\n        TAG_NAME=\"v${{ steps.get_version.outputs.version }}\"\n        echo \"\u2139\ufe0f  Tag $TAG_NAME already exists. Skipping tag creation.\"\n\n    - name: Summary\n      run: |\n        echo \"## Auto-Tag Summary\" >> $GITHUB_STEP_SUMMARY\n        echo \"- **Component:** esp_rainmaker\" >> $GITHUB_STEP_SUMMARY\n        echo \"- **Version:** ${{ steps.get_version.outputs.version }}\" >> $GITHUB_STEP_SUMMARY\n        echo \"- **Tag:** ${{ steps.get_version.outputs.tag_name }}\" >> $GITHUB_STEP_SUMMARY\n\n        if [ \"${{ steps.check_tag.outputs.tag_exists }}\" == \"true\" ]; then\n          echo \"- **Status:** \u26a0\ufe0f Tag already exists\" >> $GITHUB_STEP_SUMMARY\n        else\n          echo \"- **Status:** \u2705 Tag created successfully\" >> $GITHUB_STEP_SUMMARY\n        fi",
+            "byteSize": 3363
+          }
+        },
+        {
+          "name": "issue_comment.yml",
+          "type": "blob",
+          "oid": "aaf3ed6ce4e2a38bb534bbe72cf4970fe2def86b",
+          "object": {
+            "text": "name: Sync issue comments to JIRA\n\n# This workflow will be triggered when new issue comment is created (including PR comments)\non: issue_comment\n\njobs:\n  sync_issue_comments_to_jira:\n    name: Sync Issue Comments to Jira\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@master\n      - name: Sync issue comments to JIRA\n        uses: espressif/github-actions/sync_issues_to_jira@master\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          JIRA_PASS: ${{ secrets.JIRA_PASS }}\n          JIRA_PROJECT: MEGH\n          JIRA_COMPONENT: GitHub\n          JIRA_URL: ${{ secrets.JIRA_URL }}\n          JIRA_USER: ${{ secrets.JIRA_USER }}\n",
+            "byteSize": 668
+          }
+        },
+        {
+          "name": "launchpad.yml",
+          "type": "blob",
+          "oid": "5174e036dccb0e318624a33356d886f51dfc0055",
+          "object": {
+            "text": "# Copyright 2024 Espressif Systems (Shanghai) PTE LTD\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# you may not use this file except in compliance with the License.\n# You may obtain a copy of the License at\n#\n#     http://www.apache.org/licenses/LICENSE-2.0\n#\n# Unless required by applicable law or agreed to in writing, software\n# distributed under the License is distributed on an \"AS IS\" BASIS,\n# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n# See the License for the specific language governing permissions and\n# limitations under the License.\n\n# This workflow build examples, store the artifacts and deploy them to github pages.\n# Generates the launchpad configuration file that can be used with the url.\n\nname: Build Examples\n\non:\n  # Runs on pushes targeting the default branch\n  push:\n    branches: [\"master\"]\n\n  # Allows you to run this workflow manually from the Actions tab\n  workflow_dispatch:\n\n# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\n# Allow one concurrent deployment\nconcurrency:\n  group: \"pages\"\n  cancel-in-progress: true\n\njobs:\n  Build:\n    # Disable the job in forks\n    if: ${{ github.repository_owner == 'espressif' }}\n\n    runs-on: ubuntu-latest\n    container:\n      image: ${{ matrix.idf_image || 'espressif/idf:v5.5.1' }}\n    continue-on-error: ${{ matrix.optional || false }}\n    strategy:\n      fail-fast: false\n      matrix:\n        example: [fan, led_light, multi_device, switch, temperature_sensor]\n        target: [esp32, esp32c3, esp32c6, esp32s3, esp32c2, esp32h2]\n        include:\n          # Camera standalone requires IDF v5.5.5 and the KVS WebRTC SDK\n          - example: camera/standalone\n            target: esp32s3\n            idf_image: espressif/idf:v5.5.5\n            kvs_sdk_branch: main\n          # Matter controller needs the ESP-Matter toolchain (gn, zap, host tools)\n          # bundled in the esp-matter docker image. esp32s3 only (octal PSRAM, 8 MB flash).\n          - example: matter/matter_controller\n            target: esp32s3\n            idf_image: espressif/esp-matter:release-v1.5_idf_v5.5.5\n            optional: true\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: 'recursive'\n\n      - name: Clone KVS WebRTC SDK\n        if: ${{ matrix.kvs_sdk_branch != '' }}\n        run: |\n          git clone --depth 1 --shallow-submodules --recursive \\\n            -b ${{ matrix.kvs_sdk_branch }} \\\n            https://github.com/espressif/esp-port-for-amazon-kvs-sdk.git \\\n            /opt/kvs-sdk\n\n      - run: mkdir -p images\n\n      - name: build application\n        run: |\n          . $IDF_PATH/export.sh\n          # esp-matter images carry ESP_MATTER_PATH; source its export.sh for gn/zap host tools\n          [ -n \"$ESP_MATTER_PATH\" ] && . $ESP_MATTER_PATH/export.sh\n          export ESP_RMAKER_PATH=$PWD\n          [ -d /opt/kvs-sdk ] && export KVS_SDK_PATH=/opt/kvs-sdk\n          cd examples/${{ matrix.example }}\n\n          # Lets use the assisted claim by default for launchpad examples\n          grep -q '^CONFIG_ESP_RMAKER_ASSISTED_CLAIM=y' sdkconfig.defaults || echo \"CONFIG_ESP_RMAKER_ASSISTED_CLAIM=y\" >> sdkconfig.defaults\n\n          idf.py set-target ${{ matrix.target }} build\n\n          cd build\n          TARGET_CHIP=`cat project_description.json | python3 -c 'import sys,json; print(json.load(sys.stdin)[\"target\"])'`\n          APP_BIN=`cat project_description.json | python3 -c 'import sys,json; print(json.load(sys.stdin)[\"app_bin\"])'`\n\n          OUT_BIN=$ESP_RMAKER_PATH/images/\"$TARGET_CHIP\"_RainMaker_\"$APP_BIN\"\n          esptool.py --chip $TARGET_CHIP merge_bin -o $OUT_BIN @flash_args\n\n      - name: Set artifact name\n        id: artifact\n        run: echo \"name=build-images-${{ matrix.target }}-$(echo '${{ matrix.example }}' | tr '/' '_')\" >> $GITHUB_OUTPUT\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ steps.artifact.outputs.name }}\n          path: images\n\n  deploy:\n    # Disable the job in forks\n    if: ${{ github.repository_owner == 'espressif' }}\n\n    needs: Build\n\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-latest\n    container:\n      image: espressif/idf:v5.5.1\n\n    steps:\n      - uses: actions/checkout@v4\n        id: checkout\n        with:\n          submodules: 'recursive'\n\n      - name: Download builds\n        uses: actions/download-artifact@v4\n        with:\n          pattern: build-images-*\n          path: images/\n          merge-multiple: true\n\n      - name: generate launchpad config\n        run: |\n          export ESP_RMAKER_PATH=$PWD\n\n          cd images\n          $ESP_RMAKER_PATH/tools/launchpad/generate_launchpad_config.sh ${{ github.repository_owner }} `basename ${{ github.repository }}`\n\n          echo \"#### Build Config\" >> build_cfg.md\n          echo \"\" >> build_cfg.md\n          echo \"\" >> build_cfg.md\n          echo \"- ESP-IDF: [`git -C $IDF_PATH rev-parse HEAD`](https://github.com/espressif/esp-idf/tree/`git -C $IDF_PATH rev-parse HEAD`)\" >> build_cfg.md\n          echo \"- ESP-RainMaker: [${{steps.checkout.outputs.commit}}](https://github.com/espressif/esp-rainmaker/tree/${{steps.checkout.outputs.commit}})\" >> build_cfg.md\n          echo \"\" >> build_cfg.md\n          echo \"\" >> build_cfg.md\n\n          cat $ESP_RMAKER_PATH/tools/launchpad/app_link_guide.md >> build_cfg.md\n\n          if ! command -v tree >/dev/null 2>&1; then\n            echo \"tree not found, installing...\"\n            apt-get update && apt-get install -y tree\n          fi\n\n          tree -H '.' -L 1 --noreport -T 'ESP RainMaker Launchpad Artifacts' -shi --charset utf-8 -I \"index.html\" -o index.html\n\n      - name: Setup Pages\n        uses: actions/configure-pages@v4\n\n      - name: Upload artifact\n        uses: actions/upload-pages-artifact@v3\n        with:\n          path: images/\n\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 6087
+          }
+        },
+        {
+          "name": "new_issues.yml",
+          "type": "blob",
+          "oid": "0041efcd054fb5cc307a627f9237d5fbd12b89e8",
+          "object": {
+            "text": "name: Sync issues to Jira\n\n# This workflow will be triggered when a new issue is opened\non: issues\n\njobs:\n  sync_issues_to_jira:\n    name: Sync issues to Jira\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@master\n      - name: Sync GitHub issues to Jira project\n        uses: espressif/github-actions/sync_issues_to_jira@master\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          JIRA_PASS: ${{ secrets.JIRA_PASS }}\n          JIRA_PROJECT: MEGH\n          JIRA_COMPONENT: GitHub\n          JIRA_URL: ${{ secrets.JIRA_URL }}\n          JIRA_USER: ${{ secrets.JIRA_USER }}\n",
+            "byteSize": 613
+          }
+        },
+        {
+          "name": "new_prs.yml",
+          "type": "blob",
+          "oid": "1511887d20ec6e283bc34195732c14a9329868fc",
+          "object": {
+            "text": "name: Sync remain PRs to Jira\n\n# This workflow will be triggered every hour, to sync remaining PRs (i.e. PRs with zero comment) to Jira project\n# Note that, PRs can also get synced when new PR comment is created\non:\n  schedule:\n    - cron: \"0 * * * *\"\n\njobs:\n  sync_prs_to_jira:\n    name: Sync PRs to Jira\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@master\n      - name: Sync PRs to Jira project\n        uses: espressif/github-actions/sync_issues_to_jira@master\n        with:\n          cron_job: true\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          JIRA_PASS: ${{ secrets.JIRA_PASS }}\n          JIRA_PROJECT: MEGH\n          JIRA_COMPONENT: GitHub\n          JIRA_URL: ${{ secrets.JIRA_URL }}\n          JIRA_USER: ${{ secrets.JIRA_USER }}\n",
+            "byteSize": 789
+          }
+        },
+        {
+          "name": "upload_components.yml",
+          "type": "blob",
+          "oid": "c2f74c2d199d9a2a206cbdaddf46bfccf2f95c62",
+          "object": {
+            "text": "name: Push components to Espressif Component Service\n\non:\n  push:\n    branches:\n      - master\n\njobs:\n  upload_components:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v2\n      - name: Upload ESP RainMaker components to Component Registry\n        uses: espressif/upload-components-ci-action@v1\n        with:\n          directories: >\n            components/esp_rainmaker;\n            examples/common/rmaker_app_reset;\n            examples/common/rmaker_app_network;\n            examples/common/rmaker_app_insights;\n            examples/common/rmaker_user_api;\n            examples/common/rmaker_matter_controller;\n          namespace: \"espressif\"\n          api_token: ${{ secrets.IDF_COMPONENT_API_TOKEN }}\n",
+            "byteSize": 730
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

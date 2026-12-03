@@ -1,0 +1,79 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNDg5NjY3NQ==",
+    "nameWithOwner": "mcuee/libusbk",
+    "url": "https://github.com/mcuee/libusbk",
+    "stargazerCount": 127,
+    "pushedAt": "2026-06-02T08:58:08Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "4dd2bdd5293bface1cb57a31a419c1917cadda65",
+        "tree": {
+          "oid": "27e6cb084fe03743d873304f0bd7550e1abeafa8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a072a3faff22eb8e4f0edc846a9465215c02f70a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d0f2a3fd0d04603c690d238e7a9f904f9df5c06d"
+        },
+        {
+          "name": "BmFW",
+          "type": "tree",
+          "oid": "b470f15cc7cbcc81fb28700cb0455f399198039c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6d8e0a4b3a5bd6715225a8fae182f1976fe0caa6"
+        },
+        {
+          "name": "libusbK",
+          "type": "tree",
+          "oid": "55d1d74874f4461325bfa6a48f9e463320c3b0e2"
+        },
+        {
+          "name": "linked_forum_examples",
+          "type": "tree",
+          "oid": "df135eea620d62c578a02a07ebd42480c58029f0"
+        },
+        {
+          "name": "redist",
+          "type": "tree",
+          "oid": "900ae9902321a58ae65f5f6cffebc5502d86412c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "builds.yml",
+          "type": "blob",
+          "oid": "8704b08f2bb79eba5b468ec03b0fbe14319cc049",
+          "object": {
+            "text": "name: libusbK builds with pre-installed WDK\n\non: [push, pull_request]\n\njobs:\n\n  build-project:\n    name: Build (${{ matrix.platform }})\n    runs-on: windows-2022   # WDK 10.0.26100.16 pre-installed\n\n    strategy:\n      fail-fast: false\n      matrix:\n        platform: [\"Win32\", \"x64\", \"ARM64\"]\n\n    steps:\n      - name: Checkout Repository\n        uses: actions/checkout@v6\n\n      - name: Setup MSBuild\n        uses: microsoft/setup-msbuild@v3\n\n      # Locate the pre-installed WDK and expose key tool paths as env vars\n      - name: Locate pre-installed WDK\n        shell: pwsh\n        run: |\n          $reg = Get-ItemProperty \"HKLM:\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots\" -ErrorAction Stop\n          $kitRoot = $reg.KitsRoot10\n          Write-Output \"WDK root: $kitRoot\"\n\n          # Find the highest build number under bin\\\n          $wdkBin = Get-ChildItem \"$kitRoot\\bin\" -Directory |\n            Where-Object { $_.Name -match '^\\d+\\.\\d+\\.\\d+\\.\\d+$' } |\n            Sort-Object Name -Descending |\n            Select-Object -First 1 -ExpandProperty FullName\n\n          Write-Output \"WDK bin: $wdkBin\"\n\n          $inf2cat  = \"$wdkBin\\x86\\Inf2Cat.exe\"\n          $signtool = \"$wdkBin\\x64\\signtool.exe\"\n          $stampinf = \"$wdkBin\\x64\\stampinf.exe\"\n\n          # Verify tools exist\n          foreach ($tool in $inf2cat, $signtool, $stampinf) {\n            if (Test-Path $tool) { Write-Output \"Found: $tool\" }\n            else                  { Write-Warning \"NOT found: $tool\" }\n          }\n\n          # Expose to subsequent steps\n          echo \"WDK_BIN=$wdkBin\"    >> $env:GITHUB_ENV\n          echo \"INF2CAT=$inf2cat\"   >> $env:GITHUB_ENV\n          echo \"SIGNTOOL=$signtool\" >> $env:GITHUB_ENV\n          echo \"STAMPINF=$stampinf\" >> $env:GITHUB_ENV\n\n      # Inject WDK include path via Directory.Build.props so MSBuild can\n      # find ntddk.h without a full WDK Visual Studio extension install\n      - name: Configure WDK Include Intercepts\n        shell: pwsh\n        run: |\n          $reg = Get-ItemProperty \"HKLM:\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots\"\n          $kitRoot = $reg.KitsRoot10\n\n          $wdkVer = Get-ChildItem \"$kitRoot\\bin\" -Directory |\n            Where-Object { $_.Name -match '^\\d+\\.\\d+\\.\\d+\\.\\d+$' } |\n            Sort-Object Name -Descending |\n            Select-Object -First 1 -ExpandProperty Name\n\n          $PropsContent = @\"\n          <Project>\n            <PropertyGroup>\n              <TargetVersion>Windows10</TargetVersion>\n              <TargetPlatformVersion>$wdkVer</TargetPlatformVersion>\n              <IncludeWdkHeaders>true</IncludeWdkHeaders>\n            </PropertyGroup>\n          </Project>\n          \"@\n          $PropsContent | Out-File -FilePath \"libusbK\\Directory.Build.props\" -Encoding utf8BOM\n          Write-Output \"Generated Directory.Build.props with TargetPlatformVersion=$wdkVer\"\n\n      # Build user-space library (all platforms)\n      - name: Build User Libraries\n        shell: cmd\n        working-directory: libusbK\n        run: |\n          echo === Building User Space Libs ===\n          msbuild src\\lib\\libusbK_lib.vcxproj ^\n            /p:Configuration=Release ^\n            /p:Platform=${{ matrix.platform }} ^\n            /m /nologo /v:minimal\n\n      - name: Build Dynamic DLLs\n        shell: cmd\n        working-directory: libusbK\n        run: |\n          echo === Building Dynamic DLLs ===\n          msbuild src\\dll\\libusbK_dll.vcxproj ^\n            /p:Configuration=Release ^\n            /p:Platform=${{ matrix.platform }} ^\n            /m /nologo /v:minimal\n\n      # Build kernel driver (x64 and ARM64 only)\n      - name: Build Kernel Drivers\n        if: matrix.platform != 'Win32'\n        shell: cmd\n        working-directory: libusbK\n        run: |\n          echo === Building Driver (.sys) ===\n          msbuild src\\sys\\libusbK_sys.vcxproj ^\n            /p:Configuration=Release ^\n            /p:Platform=${{ matrix.platform }} ^\n            /p:DriverTargetPlatform=Desktop ^\n            /p:ApiValidatorAnalyze=false ^\n            /p:InfVerif=false ^\n            /m /nologo /v:minimal\n\n      - name: Collect and Upload Artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: libusbK-windows-2022-${{ matrix.platform }}-Output\n          path: |\n            libusbK/**/*.dll\n            libusbK/**/*.lib\n            libusbK/**/*.sys\n            libusbK/**/*.inf\n            libusbK/**/*.cat\n          if-no-files-found: error\n",
+            "byteSize": 4443
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

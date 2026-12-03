@@ -1,0 +1,149 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2Nzk1MDg5NQ==",
+    "nameWithOwner": "DS-Homebrew/nds-bootstrap",
+    "url": "https://github.com/DS-Homebrew/nds-bootstrap",
+    "stargazerCount": 1411,
+    "pushedAt": "2026-11-07T03:06:29Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "260dd4acd287588d8b49a7bbd1cc02deafdcc683",
+        "tree": {
+          "oid": "5f2a05303bb24d0e13e522d74013e3a144a823cd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "bdb0cabc87cf50106df6e15097dff816c8c3eb34"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d7a9e973f761086d085993d05ea1f8f4971aaad3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "fc1ebc54c9e96d1ccb41925ec26fd165f47e64a1"
+        },
+        {
+          "name": "AI-GUIDELINES.md",
+          "type": "blob",
+          "oid": "ad13ea7dbac8af6c272d767cb48750a56abc44ec"
+        },
+        {
+          "name": "DOCUMENTATION.md",
+          "type": "blob",
+          "oid": "143aa2a7549844f25ec7862bd85eec5a38369a1e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "a22e7a3ce6e04e2f31c1d5f107ecfdf483e4f603"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9b9cadb9d5afecb48fb8827ce56aa91daeb9f843"
+        },
+        {
+          "name": "crowdin.yml",
+          "type": "blob",
+          "oid": "18dbc5e64d2b7f8f2e358ee582c7952c64a8a5f0"
+        },
+        {
+          "name": "hb",
+          "type": "tree",
+          "oid": "5178b43e7b6db34460df2ddc425d3d7a4c50ae52"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "e4019ce56b3d29920069738ecf1fb6b2b987b612"
+        },
+        {
+          "name": "logo.png",
+          "type": "blob",
+          "oid": "f23f0f36dbe7407a1f594d21b895bdd60dea6d36"
+        },
+        {
+          "name": "logo_old.png",
+          "type": "blob",
+          "oid": "dd33f008d7aa718e5412b4186f7b9022caf0f741"
+        },
+        {
+          "name": "lzss.c",
+          "type": "blob",
+          "oid": "41d9e5ec15205992a72701312dea3e175883d681"
+        },
+        {
+          "name": "retail",
+          "type": "tree",
+          "oid": "a5c2e373fa5a29370bb39f89f238c9fe3df9e073"
+        },
+        {
+          "name": "screenshots",
+          "type": "tree",
+          "oid": "0a6090dac28a88d8a6d8acfa37fb98d7a3682b5e"
+        },
+        {
+          "name": "xcf",
+          "type": "tree",
+          "oid": "19ad551443be46d59de71d32476dfda1951e1c10"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "9054381ffca322b3515b59f13210bfc1ca2f458f",
+          "object": {
+            "text": "name: Build nds-bootstrap\n\non:\n  push:\n    branches: [\"*\"]\n    paths-ignore:\n      - 'README.md'\n  pull_request:\n    branches: [\"*\"]\n    paths-ignore:\n      - 'README.md'\n  release:\n    types: [created]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: devkitpro/devkitarm:20241104\n    name: Build with Docker using devkitARM\n    steps:\n      - name: Checkout repo\n        uses: actions/checkout@v7\n        with:\n          submodules: recursive\n      - name: Install tools\n        run: |\n          sudo sed -i \"/bullseye-security/d\" /etc/apt/sources.list\n          sudo apt-get update\n          sudo apt-get install p7zip-full gcc -y\n\n          sudo gcc lzss.c -o /usr/local/bin/lzss\n      - name: Setup environment\n        run: git config --global safe.directory '*'\n      - name: Build nightly\n        if: ${{ !startsWith(github.ref, 'refs/tags') }}\n        run: make package-nightly\n      - name: Build release\n        if: ${{ startsWith(github.ref, 'refs/tags') }}\n        run: make package-release\n      - name: Pack 7z nightly\n        if: ${{ !startsWith(github.ref, 'refs/tags') }}\n        run: |\n          printf \"${{ github.sha }}\\n\" >> bin/nightly-bootstrap.ver\n          mv bin/ nds-bootstrap/\n          7z a nds-bootstrap.7z nds-bootstrap/\n\n          mkdir -p ~/artifacts\n          cp nds-bootstrap.7z ~/artifacts\n      - name: Pack 7z release\n        if: ${{ startsWith(github.ref, 'refs/tags') }}\n        run: |\n          printf \"Release ${{ github.ref_name }}\\n\" >> bin/release-bootstrap.ver\n          cd bin\n          mkdir -p ~/artifacts\n\n          7z a nds-bootstrap.7z .\n          cp nds-bootstrap.7z ~/artifacts\n          rm nds-bootstrap.7z\n\n          7z a nds-bootstrap.zip .\n          cp nds-bootstrap.zip ~/artifacts\n      - name: Publish build to GH Actions\n        uses: actions/upload-artifact@v7\n        with:\n          path: ~/artifacts/*\n          name: build\n\n  # Only run this for non-PR jobs.\n  publish_build:\n    runs-on: ubuntu-latest\n    name: Publish build\n    if: ${{ success() && startsWith(github.ref, 'refs/tags') }}\n    needs: build\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          name: build\n          path: build\n      - name: Upload to ${{ github.repository }} release\n        run: |\n          ID=$(jq --raw-output '.release.id' $GITHUB_EVENT_PATH)\n\n          for file in ${{ github.workspace }}/build/*; do\n            AUTH_HEADER=\"Authorization: token ${{ secrets.GITHUB_TOKEN }}\"\n            CONTENT_LENGTH=\"Content-Length: $(stat -c%s $file)\"\n            CONTENT_TYPE=\"Content-Type: application/7z-x-compressed\"\n            UPLOAD_URL=\"https://uploads.github.com/repos/${{ github.repository }}/releases/$ID/assets?name=$(basename $file)\"\n\n            curl -XPOST -H \"$AUTH_HEADER\" -H \"$CONTENT_LENGTH\" -H \"$CONTENT_TYPE\" --upload-file \"$file\" \"$UPLOAD_URL\"\n          done\n",
+            "byteSize": 2892
+          }
+        },
+        {
+          "name": "crowdin-commit.yml",
+          "type": "blob",
+          "oid": "7f3bdeea94696b3550a924add6626fb2d30ae698",
+          "object": {
+            "text": "name: Import translations from Crowdin\n\non:\n  schedule:\n    - cron: \"0 0 1,15 * *\"\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: devkitpro/devkitarm:20241104\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n          submodules: recursive\n\n      - name: Setup environment\n        run: git config --global safe.directory '*'\n\n      - name: Install tools\n        run: |\n          sudo apt-get update\n          sudo apt-get install gcc -y\n\n          sudo gcc lzss.c -o /usr/local/bin/lzss\n\n      - uses: actions/setup-node@v4\n        with:\n          node-version: lts/*\n\n      - name: Setup Crowdin CLI\n        run: |\n          npm i -g @crowdin/cli\n\n      - name: Pull from Crowdin\n        env:\n          CROWDIN_TOKEN: ${{ secrets.CROWDIN_TOKEN }}\n        run: |\n          crowdin pull\n\n      - name: Pull origin\n        run: git pull origin master --ff-only # Pull origin in case a commit has been done while updating\n\n      # This makes sure that the app actually builds before pushing to master\n      - name: Build test\n        run: |\n          make nightly\n\n      - name: Commit changes\n        continue-on-error: true\n        run: |\n          git config user.email \"twlbot@flashcarts.net\"\n          git config user.name \"TWLBot\"\n\n          git checkout master\n          git commit -a -m \"Automatic translation import\"\n\n      - name: Push changes\n        uses: ad-m/github-push-action@master\n        with:\n          branch: master\n          github_token: ${{ secrets.TWLBOT_TOKEN }}\n",
+            "byteSize": 1567
+          }
+        },
+        {
+          "name": "crowdin-upload.yml",
+          "type": "blob",
+          "oid": "a29bcd2415cd8c460a5b19abd4ccda969e9e0251",
+          "object": {
+            "text": "name: Upload source files to Crowdin\n\non:\n  push:\n    branches: [ master ]\n    paths:\n      - 'retail/nitrofiles/languages/en/in_game_menu.ini'\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: devkitpro/devkitarm:20241104\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n          submodules: recursive\n\n      - name: Setup environment\n        run: git config --global safe.directory '*'\n\n      - name: Install tools\n        run: |\n          sudo apt-get update\n          sudo apt-get install gcc -y\n\n          sudo gcc lzss.c -o /usr/local/bin/lzss\n\n      - name: Build test\n        run: |\n          make nightly\n\n      - name: Push to Crowdin\n        uses: crowdin/github-action@v2\n        with:\n          upload_sources: true\n        env:\n          CROWDIN_TOKEN: ${{ secrets.CROWDIN_TOKEN }}\n",
+            "byteSize": 874
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

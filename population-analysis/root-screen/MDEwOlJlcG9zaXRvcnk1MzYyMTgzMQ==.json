@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1MzYyMTgzMQ==",
+    "nameWithOwner": "pauldmccarthy/indexed_gzip",
+    "url": "https://github.com/pauldmccarthy/indexed_gzip",
+    "stargazerCount": 117,
+    "pushedAt": "2026-08-01T17:03:32Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d87b55d872a6120423e33acfdf7e0a1c836f7816",
+        "tree": {
+          "oid": "880b59dee2ee266500460a84e311c5f37fe1c129"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".ci",
+          "type": "tree",
+          "oid": "790b728bf23eea699c923e1608867e1b57cd1bcb"
+        },
+        {
+          "name": ".coveragerc",
+          "type": "blob",
+          "oid": "d340f9d6e2435e2830522d1d425ca4c7828010d2"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a43c3ffbcf0d86609b85e433787f040ab1c0a1e0"
+        },
+        {
+          "name": "AUTHOR",
+          "type": "blob",
+          "oid": "becefeabd8b50e97c6556e596e5a44dc001c9cec"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "713bb6da317657ef717e8f5d840ecae1ee513c8d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e9a6155ff464c3c5c4edd2f52e85ee0d97c3860e"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "eb43e9b2fc27716cbf2e1385ca63a79351dade22"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7d6bd0b4da85cfb212b574f6245bdff4937fc87c"
+        },
+        {
+          "name": "indexed_gzip",
+          "type": "tree",
+          "oid": "87e275fc3c165aa3720a932874e53a477a1b2c5d"
+        },
+        {
+          "name": "performance.png",
+          "type": "blob",
+          "oid": "a08d8dfd7fc53d176b4b6642729b52c2364d8b17"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "902213899fd9dc4e5ffcba6141c608d56696f77f"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "462fe17f75877d641d151029eba90e866742c651"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yaml",
+          "type": "blob",
+          "oid": "f9c265d4be8f68a15dd0ec4208d75eb761667dc9",
+          "object": {
+            "text": "# This workflow runs the full set of of indexed_gzip\n# unit tests on a range of different versions of Python,\n# and on different operating systems and architectures.\n# It is run on pushes to the main branch.\n\n\non:\n  push:\n    branches:\n      - main\n\n\ndefaults:\n  run:\n    shell: bash\n\njobs:\n\n  # Quick tests run on all OSes/python versions\n  test-indexed_gzip:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os:             [\"ubuntu-latest\", \"macos-latest\", \"windows-latest\"]\n        python-version: [\"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\"]\n        extra-args:     [\"\", \"--concat\"]\n\n    env:\n      PLATFORM:       ${{ matrix.os }}\n      PYTHON_VERSION: ${{ matrix.python-version }}\n      TEST_SUITE:     \"not (slow_test or zran_test)\"\n      EXTRA_ARGS:     ${{ matrix.extra-args }}\n      ENV_DIR:        ./test.env\n\n    steps:\n      - uses: actions/checkout@v7\n      - name: Set up Python ${{ matrix.python-version }}\n        uses: actions/setup-python@v6\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: Create test environment\n        run:  bash ./.ci/create_test_env.sh \"$ENV_DIR\"\n      - name: Log test environment\n        run: |\n          source ./.ci/activate_env.sh \"$ENV_DIR\"\n          python -V\n          pip freeze\n      - name: Download zlib\n        if:   ${{ matrix.os == 'windows-latest' }}\n        run:  bash ./.ci/download_zlib.sh\n      - name: Build indexed_gzip\n        run:  bash ./.ci/build_dev_indexed_gzip.sh \"$ENV_DIR\"\n      - name: Run tests\n        if:   ${{ !(matrix.os             == 'windows-latest' &&\n                   (matrix.python-version == '3.12' ||\n                    matrix.python-version == '3.13')) }}\n        run:  bash  ./.ci/run_tests.sh \"$ENV_DIR\"\n\n\n  # Slow indexed_gzip tests run on all OSes\n  test-indexed_gzip-slow:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        include:\n         - os:         \"windows-latest\"\n           test-suite: \"indexed_gzip_test and slow_test\"\n           extra-args: \"\"\n         - os:         \"macos-latest\"\n           test-suite: \"indexed_gzip_test and slow_test\"\n           extra-args: \"\"\n         - os:         \"ubuntu-latest\"\n           test-suite: \"indexed_gzip_test and slow_test\"\n           extra-args: \"\"\n           nelems:     \"\"\n         - os:         \"windows-latest\"\n           test-suite: \"indexed_gzip_test and slow_test\"\n           extra-args: \"--concat\"\n           nelems:     \"\"\n         - os:         \"macos-latest\"\n           test-suite: \"indexed_gzip_test and slow_test\"\n           extra-args: \"--concat\"\n           nelems:     \"\"\n         - os:         \"ubuntu-latest\"\n           test-suite: \"indexed_gzip_test and slow_test\"\n           extra-args: \"--concat\"\n           nelems:     \"\"\n         # mmap test errors under windos (I think because\n         # memory needs to be alliocated for the mmap, but\n         # there's not enough RAM)\n         - os:         \"macos-latest\"\n           test-suite: \"indexed_gzip_test\"\n           extra-args: \"--use_mmap\"\n           nelems:     \"805306368\"\n         - os:         \"ubuntu-latest\"\n           test-suite: \"indexed_gzip_test\"\n           extra-args: \"--use_mmap\"\n           nelems:     \"805306368\"\n\n    env:\n      PLATFORM:       ${{ matrix.os }}\n      PYTHON_VERSION: 3.11\n      TEST_SUITE:     ${{ matrix.test-suite }}\n      EXTRA_ARGS:     ${{ matrix.extra-args }}\n      NELEMS:         ${{ matrix.nelems }}\n      ENV_DIR:        ./test.env\n\n    steps:\n      - uses: actions/checkout@v7\n      - name: Set up Python\n        uses: actions/setup-python@v6\n        with:\n          python-version: \"3.12\"\n      - name: Create test environment\n        run:  bash ./.ci/create_test_env.sh \"$ENV_DIR\"\n      - name: Log test environment\n        run: |\n          source ./.ci/activate_env.sh \"$ENV_DIR\"\n          python -V\n          pip freeze\n      - name: Download zlib\n        if:   ${{ matrix.os == 'windows-latest' }}\n        run:  bash ./.ci/download_zlib.sh\n      - name: Build indexed_gzip\n        run:  bash ./.ci/build_dev_indexed_gzip.sh \"$ENV_DIR\"\n      - name: Run tests\n        run:  bash  ./.ci/run_tests.sh \"$ENV_DIR\"\n\n\n  # zran tests run only on ubuntu\n  test-zran:\n    runs-on: \"ubuntu-latest\"\n    strategy:\n      matrix:\n        include:\n          - niters:       \"5000\"\n            nelems:       \"rnd_1000000\"\n            test-pattern: \"not test_readbuf_spacing_sizes and not test_seek_then_read_block\"\n            extra-args:   \"\"\n          - niters:       \"5000\"\n            nelems:       \"rnd_1000000\"\n            test-pattern: \"not test_readbuf_spacing_sizes and not test_seek_then_read_block\"\n            extra-args:   \"--concat\"\n          - niters:       \"5000\"\n            nelems:       \"rnd_1000000\"\n            test-pattern: \"test_readbuf_spacing_sizes\"\n            extra-args:   \"\"\n          - niters:       \"5000\"\n            nelems:       \"rnd_1000000\"\n            test-pattern: \"test_readbuf_spacing_sizes\"\n            extra-args:   \"--concat\"\n          - niters:       \"5000\"\n            nelems:       \"rnd_1000000\"\n            test-pattern: \"test_seek_then_read_block\"\n            extra-args:   \"\"\n          - niters:       \"5000\"\n            nelems:       \"rnd_1000000\"\n            test-pattern: \"test_seek_then_read_block\"\n            extra-args:   \"--concat\"\n          - niters:       \"5000\"\n            nelems:       \"rnd_2000000\"\n            test-pattern: \"not test_readbuf_spacing_sizes and not test_seek_then_read_block\"\n            extra-args:   \"\"\n          - niters:       \"5000\"\n            nelems:       \"rnd_2000000\"\n            test-pattern: \"not test_readbuf_spacing_sizes and not test_seek_then_read_block\"\n            extra-args:   \"--concat\"\n          - niters:       \"500\"\n            nelems:       \"rnd_2000000\"\n            test-pattern: \"test_readbuf_spacing_sizes\"\n            extra-args:   \"\"\n          - niters:       \"500\"\n            nelems:       \"rnd_2000000\"\n            test-pattern: \"test_readbuf_spacing_sizes\"\n            extra-args:   \"--concat\"\n          - niters:       \"500\"\n            nelems:       \"rnd_2000000\"\n            test-pattern: \"test_seek_then_read_block\"\n            extra-args:   \"\"\n          - niters:       \"500\"\n            nelems:       \"rnd_2000000\"\n            test-pattern: \"test_seek_then_read_block\"\n            extra-args:   \"--concat\"\n          - niters:       \"1000\"\n            nelems:       \"rnd_800000000\"\n            extra-args:   \"--use_mmap\"\n            test-pattern: \"not test_readbuf_spacing_sizes and not test_seek_then_read_block\"\n          - niters:       \"1000\"\n            nelems:       \"rnd_800000000\"\n            extra-args:   \"--use_mmap --concat\"\n            test-pattern: \"not test_readbuf_spacing_sizes and not test_seek_then_read_block\"\n          - niters:       \"50\"\n            nelems:       \"rnd_800000000\"\n            extra-args:   \"--use_mmap\"\n            test-pattern: \"test_readbuf_spacing_sizes\"\n          - niters:       \"50\"\n            nelems:       \"rnd_800000000\"\n            extra-args:   \"--use_mmap --concat\"\n            test-pattern: \"test_readbuf_spacing_sizes\"\n          - niters:       \"25\"\n            nelems:       \"rnd_800000000\"\n            extra-args:   \"--use_mmap\"\n            test-pattern: \"test_seek_then_read_block\"\n          - niters:       \"25\"\n            nelems:       \"rnd_800000000\"\n            extra-args:   \"--use_mmap --concat\"\n            test-pattern: \"test_seek_then_read_block\"\n\n    env:\n      PLATFORM:       ${{ matrix.os }}\n      PYTHON_VERSION: \"3.12\"\n      TEST_SUITE:     \"zran_test\"\n      TEST_PATTERN:   ${{ matrix.test-pattern }}\n      EXTRA_ARGS:     ${{ matrix.extra-args }}\n      NELEMS:         ${{ matrix.nelems }}\n      NITERS:         ${{ matrix.niters }}\n      ENV_DIR:        ./test.env\n\n    steps:\n      - uses: actions/checkout@v7\n      - name: Set up Python\n        uses: actions/setup-python@v6\n        with:\n          python-version: \"3.12\"\n      - name: Create test environment\n        run:  bash ./.ci/create_test_env.sh \"$ENV_DIR\"\n      - name: Log test environment\n        run: |\n          source ./.ci/activate_env.sh \"$ENV_DIR\"\n          python -V\n          pip freeze\n      - name: Build indexed_gzip\n        run:  bash ./.ci/build_dev_indexed_gzip.sh \"$ENV_DIR\"\n      - name: Run tests\n        run:  bash  ./.ci/run_tests.sh \"$ENV_DIR\"\n",
+            "byteSize": 8333
+          }
+        },
+        {
+          "name": "pull_request.yaml",
+          "type": "blob",
+          "oid": "f194375ff6d591367112c52d50b3351c416e6a7f",
+          "object": {
+            "text": "# This workflow runs a small set of indexed_gzip unit\n# tests on a range of different versions of Python.\n# It is run on pull requests.\n\non: pull_request\n\ndefaults:\n  run:\n    shell: bash\n\njobs:\n  test:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os:             [\"ubuntu-latest\", \"macos-latest\", \"windows-latest\"]\n        python-version: [\"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\"]\n        extra-args:     [\"\", \"--concat\"]\n\n    env:\n      PLATFORM:       ${{ matrix.os }}\n      PYTHON_VERSION: ${{ matrix.python-version }}\n      TEST_SUITE:     \"not slow_test\"\n      EXTRA_ARGS:     ${{ matrix.extra-args }}\n      ENV_DIR:        ./test.env\n\n    steps:\n      - uses: actions/checkout@v7\n      - name: Set up Python ${{ matrix.python-version }}\n        uses: actions/setup-python@v6\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: Create test environment\n        run:  bash ./.ci/create_test_env.sh \"$ENV_DIR\"\n      - name: Log test environment\n        run: |\n          source ./.ci/activate_env.sh \"$ENV_DIR\"\n          python -V\n          pip freeze\n      - name: Download zlib\n        if:   ${{ matrix.os == 'windows-latest' }}\n        run:  bash ./.ci/download_zlib.sh\n      - name: Build indexed_gzip\n        run:  bash ./.ci/build_dev_indexed_gzip.sh \"$ENV_DIR\"\n      - name: Run tests\n        if:   ${{ !(matrix.os             == 'windows-latest' &&\n                   (matrix.python-version == '3.12' ||\n                    matrix.python-version == '3.13')) }}\n        run:  bash  ./.ci/run_tests.sh \"$ENV_DIR\"\n",
+            "byteSize": 1572
+          }
+        },
+        {
+          "name": "release.yaml",
+          "type": "blob",
+          "oid": "e44eba67ff5333ffa094eb72885785f8ad7030aa",
+          "object": {
+            "text": "# This workflow builds binary wheels for indexed_gzip, for\n# different platforms and different Python versions, using\n# cibuildwheel. It is triggered manually. For git tags, the\n# built wheels are published to PyPi.\n\non:\n  workflow_dispatch\n\ndefaults:\n  run:\n    shell: bash\n\njobs:\n\n  build_sdist:\n    name:    Build source distribution\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: actions/setup-python@v6\n        name: Install Python\n        with:\n          python-version: \"3.12\"\n\n      - name: Build sdist\n        run:  bash ./.ci/build_sdist.sh\n\n      - uses: actions/upload-artifact@v7.0.1\n        with:\n          name: sdist\n          path: ./dist/*.tar.gz\n\n  build_macos_wheels:\n    name: Build macos wheels\n    runs-on: macos-latest\n\n    env:\n      PLATFORM:         ${{ matrix.os }}\n      CIBW_ARCHS_MACOS: \"x86_64 arm64 universal2\"\n\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-python@v6\n        name: Install Python\n        with:\n          python-version: \"3.12\"\n\n      - name: Build wheels\n        run:  bash ./.ci/build_wheels.sh\n\n      - uses: actions/upload-artifact@v7.0.1\n        with:\n          name: macos_wheels\n          path: ./dist/*.whl\n\n  build_windows_wheels:\n    name: Build Windows ${{ matrix.arch }} wheels\n    runs-on: windows-latest\n\n    strategy:\n      matrix:\n        arch: [\"AMD64\", \"x86\"]\n\n    env:\n      PLATFORM:           windows-latest\n      CIBW_ARCHS_WINDOWS: ${{ matrix.arch }}\n\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-python@v6\n        name: Install Python\n        with:\n          python-version: \"3.12\"\n      - name: Download zlib\n        run:  bash ./.ci/download_zlib.sh\n      - name: Build wheels\n        run:  bash ./.ci/build_wheels.sh\n      - uses: actions/upload-artifact@v7.0.1\n        with:\n          name: windows_${{ matrix.arch }}_wheels\n          path: ./dist/*.whl\n\n  build_linux_wheels:\n    # Typo left in for hilarity\n    name: Build Linux ${{ matrix.arch }} eels\n    runs-on: ubuntu-latest\n\n    strategy:\n      matrix:\n        arch: [\"x86_64\", \"i686\", \"aarch64\"]\n\n    env:\n      PLATFORM:         ubuntu-latest\n      CIBW_ARCHS_LINUX: ${{ matrix.arch }}\n\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-python@v6\n        name: Install Python\n        with:\n          python-version: \"3.12\"\n      - name: Set up QEMU for emulated (e.g. ARM) builds\n        if:   ${{ matrix.arch == 'aarch64' }}\n        uses: docker/setup-qemu-action@v4\n      - name: Build wheels\n        run:  bash ./.ci/build_wheels.sh\n      - uses: actions/upload-artifact@v7.0.1\n        with:\n          name: linux_${{ matrix.arch }}_wheels\n          path: ./dist/*.whl\n\n\n  # This job is restricted to run on tags only\n  publish_to_pypi:\n    name:    Publish indexed_gzip to PyPi\n    if:      startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-latest\n    needs:   [build_sdist, build_macos_wheels, build_windows_wheels, build_linux_wheels]\n    steps:\n\n      - name: Download wheels\n        uses: actions/download-artifact@v8\n        with:\n          path:           dist/\n          merge-multiple: true\n\n      - name: Publish archives to PyPI\n        uses: pypa/gh-action-pypi-publish@v1.14.0\n        with:\n          user:     __token__\n          password: ${{ secrets.PYPI_TOKEN }}\n",
+            "byteSize": 3346
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

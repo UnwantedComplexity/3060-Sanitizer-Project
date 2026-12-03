@@ -1,0 +1,102 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxODI0MTg0MzU=",
+    "nameWithOwner": "DiskCryptor/DiskCryptor",
+    "url": "https://github.com/DiskCryptor/DiskCryptor",
+    "stargazerCount": 664,
+    "pushedAt": "2026-10-03T11:11:24Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "4d6475fd62d78c6576943dca55e6ffa0ae0c0ae2",
+        "tree": {
+          "oid": "a6744d601196f7dc78bf827334bd213c3bd15a2e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "470b010adaf0568ce7073618d007d9168f9d6527"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a9965fd88f846b8ae294d2a37f4a209a9334d03d"
+        },
+        {
+          "name": "DCrypt",
+          "type": "tree",
+          "oid": "b27278bbb4d64a80d45e5b3b91d56c20af2fe389"
+        },
+        {
+          "name": "DcsPkg",
+          "type": "tree",
+          "oid": "283b5376e66da3ab0cf79012ce67a8a1cb941fce"
+        },
+        {
+          "name": "Doc",
+          "type": "tree",
+          "oid": "5a49ebad351c7e6c434c980bae582894c132864b"
+        },
+        {
+          "name": "Installer",
+          "type": "tree",
+          "oid": "2f387a30c9d20273336a488c95e7d658d9932290"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a408c041ed7041d66a095a7a8dd3c1d95e2b2480"
+        },
+        {
+          "name": "ntldr",
+          "type": "tree",
+          "oid": "a245ebe679819a31123dfaf9cf274205c063a461"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "dc.yml",
+          "type": "blob",
+          "oid": "4fed411e8940d77bee9a2b2a48622e9b02943c9e",
+          "object": {
+            "text": "name: DC\n\non:\n  workflow_dispatch:  # Allows manual triggering from GitHub UI\n\njobs:\n  build:\n\n    runs-on: windows-2022\n    #runs-on: windows-2019\n    \n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4.1.7\n\n      - name: Setup msbuild\n        uses: microsoft/setup-msbuild@v2\n\n      #- name: Build DCrypt x86\n      #  run: msbuild /t:build DCrypt\\dcrypt.sln /p:Configuration=\"Release\" /p:Platform=Win32\n\n      - name: Build DCrypt x64\n        run: msbuild /t:build DCrypt\\dcrypt.sln /p:Configuration=\"Release\" /p:Platform=x64 /m\n\n      - name: Upload DCrypt\n        uses: actions/upload-artifact@v4.4.3\n        with:\n          name: DCrypt\n          path: |\n            DCrypt/Bin/Release_amd64/*.exe\n            DCrypt/Bin/Release_amd64/*.dll\n            DCrypt/Bin/Release_amd64/*.sys\n            DCrypt/Bin/Release_amd64/*.pdb\n            #DCrypt/Bin/Release_i386/*.exe\n            #DCrypt/Bin/Release_i386/*.dll\n            #DCrypt/Bin/Release_i386/*.sys\n            #DCrypt/Bin/Release_i386/*.pdb\n",
+            "byteSize": 1026
+          }
+        },
+        {
+          "name": "dcs.yml",
+          "type": "blob",
+          "oid": "d6fefdf5508397851c4c33c27eb60076ee5a8cca",
+          "object": {
+            "text": "name: DCS\n\non:\n  workflow_dispatch:  # Allows manual triggering from GitHub UI\n\njobs:\n  build:\n\n    runs-on: windows-2022\n    \n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4.1.7\n\n      - name: Setup msbuild\n        uses: microsoft/setup-msbuild@v2\n      \n      - name: Compute parent workspace path\n        id: paths\n        shell: cmd\n        run: |\n          for %%I in (\"%GITHUB_WORKSPACE%\\..\") do echo PARENT_WS=%%~fI>>\"%GITHUB_ENV%\"\n      \n      - name: Restore clean edk2 cache\n        id: edk2-restore\n        uses: actions/cache/restore@v4\n        with:\n          path: ${{ env.PARENT_WS }}\\edk2\n          key: edk2-clean-edk2-stable202511-v1a-${{ runner.os }}\n      \n      - name: Clone edk2 (if cache miss)\n        if: steps.edk2-restore.outputs.cache-hit != 'true'\n        shell: cmd\n        run: DcsPkg\\ci_get_edk2.cmd\n      \n      - name: Save clean edk2 cache (checkout only)\n        if: steps.edk2-restore.outputs.cache-hit != 'true'\n        uses: actions/cache/save@v4\n        with:\n          path: ${{ env.PARENT_WS }}\\edk2\n          key: edk2-clean-edk2-stable202511-v1a-${{ runner.os }}\n            \n      - name: Build Dcs\n        shell: cmd\n        run: DcsPkg\\ci_build_dcs.cmd\n\n      - name: Upload Dcs\n        uses: actions/upload-artifact@v4.4.3\n        with:\n          name: DcsPkg\n          path: |\n            DcsPkg/Export/*\n            \n",
+            "byteSize": 1392
+          }
+        },
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "dd1e0cca168c89511180d7d49a0a8451d2d8bd8a",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [ master, main ]\n  pull_request:\n    branches: [ master, main ]\n  workflow_dispatch:  # Allows manual triggering from GitHub UI\n\njobs:\n  DCrypt_X64:\n\n    runs-on: windows-2022\n    #runs-on: windows-2019\n    \n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4.1.7\n\n      - name: Setup msbuild\n        uses: microsoft/setup-msbuild@v2\n\n      - name: Build DCrypt\n        run: msbuild /t:build DCrypt\\dcrypt.sln /p:Configuration=\"Release\" /p:Platform=x64 /m\n\n      - name: Upload DCrypt\n        uses: actions/upload-artifact@v4.4.3\n        with:\n          name: DCrypt_X64\n          path: |\n            DCrypt/Bin/Release_amd64/*.exe\n            DCrypt/Bin/Release_amd64/*.dll\n            DCrypt/Bin/Release_amd64/*.sys\n            DCrypt/Bin/Release_amd64/*.pdb\n\n\n  DCrypt_AA64:\n\n    runs-on: windows-2022\n    #runs-on: windows-2019\n    \n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4.1.7\n\n      - name: Setup msbuild\n        uses: microsoft/setup-msbuild@v2\n        \n      - name: Build DCrypt\n        run: msbuild /t:build DCrypt\\dcrypt.sln /p:Configuration=\"Release\" /p:Platform=ARM64 /m\n\n      - name: Upload DCrypt\n        uses: actions/upload-artifact@v4.4.3\n        with:\n          name: DCrypt_AA64\n          path: |\n            DCrypt/Bin/Release_arm64/*.exe\n            DCrypt/Bin/Release_arm64/*.dll\n            DCrypt/Bin/Release_arm64/*.sys\n            DCrypt/Bin/Release_arm64/*.pdb\n\n\n  DcsPkg_X64:\n\n    runs-on: windows-2022\n    #runs-on: windows-2019\n    \n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4.1.7\n\n      - name: Compute parent workspace path\n        id: paths\n        shell: cmd\n        run: |\n          for %%I in (\"%GITHUB_WORKSPACE%\\..\") do echo PARENT_WS=%%~fI>>\"%GITHUB_ENV%\"\n      \n      - name: Restore clean edk2 cache\n        id: edk2-restore\n        uses: actions/cache/restore@v4\n        with:\n          path: ${{ env.PARENT_WS }}\\edk2\n          key: edk2-clean-edk2-stable202511-v1a-${{ runner.os }}\n      \n      - name: Clone edk2 (if cache miss)\n        if: steps.edk2-restore.outputs.cache-hit != 'true'\n        shell: cmd\n        run: DcsPkg\\ci_get_edk2.cmd\n      \n      - name: Save clean edk2 cache (checkout only)\n        if: steps.edk2-restore.outputs.cache-hit != 'true'\n        uses: actions/cache/save@v4\n        with:\n          path: ${{ env.PARENT_WS }}\\edk2\n          key: edk2-clean-edk2-stable202511-v1a-${{ runner.os }}\n            \n      - name: Build Dcs\n        shell: cmd\n        run: DcsPkg\\ci_build_dcs.cmd X64Rel\n            \n      - name: Upload Dcs\n        uses: actions/upload-artifact@v4.4.3\n        with:\n          name: DcsPkg_X64\n          path: |\n            DcsPkg/ExportX64/*\n\n\n  DcsPkg_AA64:\n\n    runs-on: windows-2022\n    #runs-on: windows-2019\n    \n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4.1.7\n\n      - name: Compute parent workspace path\n        id: paths\n        shell: cmd\n        run: |\n          for %%I in (\"%GITHUB_WORKSPACE%\\..\") do echo PARENT_WS=%%~fI>>\"%GITHUB_ENV%\"\n      \n      - name: Restore clean edk2 cache\n        id: edk2-restore\n        uses: actions/cache/restore@v4\n        with:\n          path: ${{ env.PARENT_WS }}\\edk2\n          key: edk2-clean-edk2-stable202511-v1a-${{ runner.os }}\n      \n      - name: Clone edk2 (if cache miss)\n        if: steps.edk2-restore.outputs.cache-hit != 'true'\n        shell: cmd\n        run: DcsPkg\\ci_get_edk2.cmd\n      \n      - name: Save clean edk2 cache (checkout only)\n        if: steps.edk2-restore.outputs.cache-hit != 'true'\n        uses: actions/cache/save@v4\n        with:\n          path: ${{ env.PARENT_WS }}\\edk2\n          key: edk2-clean-edk2-stable202511-v1a-${{ runner.os }}\n            \n      - name: Build Dcs\n        shell: cmd\n        run: DcsPkg\\ci_build_dcs.cmd A64Rel\n        \n      - name: Upload Dcs\n        uses: actions/upload-artifact@v4.4.3\n        with:\n          name: DcsPkg_AA64\n          path: |\n            DcsPkg/ExportAA64/*\n",
+            "byteSize": 4032
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

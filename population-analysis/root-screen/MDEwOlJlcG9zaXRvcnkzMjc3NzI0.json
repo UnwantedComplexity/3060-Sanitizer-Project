@@ -1,0 +1,152 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMjc3NzI0",
+    "nameWithOwner": "twogood/unshield",
+    "url": "https://github.com/twogood/unshield",
+    "stargazerCount": 440,
+    "pushedAt": "2026-11-07T16:35:04Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "3914dffb32ad05ebcb3e7f64a033e69b59127f47",
+        "tree": {
+          "oid": "0a36373db79664c590ff073a812bb5979465ff6e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "344a864e432657137d5e45e68df91995e1dfe87f"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "bdea99e30000d161f9dae4b3bc5c1a5154edf377"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6b720e3f75f64d049efa5fadf07944b093b5082f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b27265f3b950a542b57aede180ef0057e297758c"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "62bcf1bcc99a5393f0deb40ac61f74198361a935"
+        },
+        {
+          "name": "ChangeLog",
+          "type": "blob",
+          "oid": "d489c817f81e0f1ff7ce81edf16494e21a1995bb"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "4aaf2705028173f5a4385b38c166ff5e8221326e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "053ba2908d097953a8e7c3e9d13fa4ca1149b2b4"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "0c3b85f6c4493e465e68ec1fa0131147eebd3000"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "70674efc948f011238be8044123279c596f77773"
+        },
+        {
+          "name": "libunshield.pc.in",
+          "type": "blob",
+          "oid": "fb7aaaa3b76252c7d270e3e97fb678bd66f3725e"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "128dfd826b5f1af1599e787778e53001427ee0c0"
+        },
+        {
+          "name": "rebuild.sh",
+          "type": "blob",
+          "oid": "f89a56865e6881538115a3fba00916c32d885e04"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "db91749a425a5648c9b012294f8c8789c88f0646"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "2a5a0814399d6a7d30247039dc84a24d69fa2dc1"
+        },
+        {
+          "name": "valgrind.sh",
+          "type": "blob",
+          "oid": "1c15c50700e04d7527b7e4f18eac9df07041a6f8"
+        },
+        {
+          "name": "win32_msvc",
+          "type": "tree",
+          "oid": "282557ae4a1177853aff3cb6ba7425dc981cba8a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-msvc.yml",
+          "type": "blob",
+          "oid": "4c4a1d71e20b16f21f1d3cff940513885e662d9a",
+          "object": {
+            "text": "name: Build MSVC\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  build:\n    runs-on: ${{ matrix.platform.os }}\n\n    defaults:\n      run:\n        shell: ${{ matrix.platform.shell }}\n\n    strategy:\n      fail-fast: false\n      matrix:\n        platform:\n        - { name: windows-msvc-x86, os: windows-latest, shell: pwsh, triplet: x86-windows, arch: Win32 }\n        - { name: windows-msvc-x64, os: windows-latest, shell: pwsh, triplet: x64-windows, arch: x64 }\n        build-type: [ Release ]\n        build-static:\n        - { name: static-md, value: ON, triplet_suffix: -static-md }\n        - { name: dynamic, value: OFF, triplet_suffix: '' }\n    steps:\n    - uses: actions/checkout@v7\n\n    - name: Setup Windows dependencies\n      run: c:\\vcpkg\\vcpkg.exe install openssl zlib --triplet ${{ matrix.platform.triplet }}${{ matrix.build-static.triplet_suffix }}\n\n    - name: Configure CMake\n      run: cmake -B build -G \"Visual Studio 18 2026\" -DBUILD_STATIC=${{ matrix.build-static.value }} -DVCPKG_TARGET_TRIPLET=${{ matrix.platform.triplet }}${{ matrix.build-static.triplet_suffix }} -A ${{ matrix.platform.arch }} -DCMAKE_TOOLCHAIN_FILE=\"c:/vcpkg/scripts/buildsystems/vcpkg.cmake\"\n\n    - name: Build\n      run: cmake --build build --config ${{ matrix.build-type }} --parallel\n\n    - name: Test\n      run: ctest --test-dir build --build-config ${{ matrix.build-type }} --output-on-failure\n\n    - name: Install\n      run: cmake --install build --strip --prefix install\n\n    - name: Upload\n      uses: actions/upload-artifact@v7\n      with:\n        name: unshield_${{ github.sha }}_${{ matrix.platform.name }}_${{ matrix.build-static.name }}\n        path: install\n        if-no-files-found: error\n",
+            "byteSize": 1730
+          }
+        },
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "3c089185b001e4a9260e82ee9d3b71a5a4169e08",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  build:\n    runs-on: ${{ matrix.platform.os }}\n\n    defaults:\n      run:\n        shell: ${{ matrix.platform.shell }}\n\n    strategy:\n      fail-fast: false\n      matrix:\n        platform:\n        - { name: macos-clang,     os: macos-latest,   shell: sh }\n        - { name: ubuntu_gcc14,    os: ubuntu-26.04,   shell: sh, gcc: 14 }\n        - { name: ubuntu_gcc15,    os: ubuntu-26.04,   shell: sh, gcc: 15 }\n        - { name: windows-mingw32-deprecated, os: windows-latest, shell: 'msys2 {0}', msystem: mingw32, msys-env: mingw-w64-i686 }\n        - { name: windows-ucrt64,  os: windows-latest, shell: 'msys2 {0}', msystem: ucrt64, msys-env: mingw-w64-ucrt-x86_64 }\n\n        build-type: [Release]\n        build-static:\n        - { name: static, value: ON }\n        - { name: dynamic, value: OFF }\n        exclude:\n          # macOS does not support fully static executables\n        - platform: { name: macos-clang, os: macos-latest, shell: sh }\n          build-static: { name: static, value: ON }\n    steps:\n    - uses: actions/checkout@v7\n\n    - name: Setup GNU/Linux dependencies\n      if: runner.os == 'Linux'\n      run: |\n        sudo apt-get update\n        sudo apt-get install \\\n            libjitterentropy3-dev libssl-dev ninja-build zlib1g-dev\n\n    - name: Select GCC version\n      if: runner.os == 'Linux'\n      run: |\n        sudo add-apt-repository ppa:ubuntu-toolchain-r/ppa -y\n        sudo apt-get update\n        sudo apt-get install -y gcc-${{matrix.platform.gcc}}\n        sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-${{matrix.platform.gcc}} 100\n\n    - name: Setup macOS dependencies\n      if: runner.os == 'macOS'\n      run: |\n        brew install zlib\n        echo \"CMAKE_PREFIX_PATH=$(brew --prefix openssl):$(brew --prefix zlib)\" >> $GITHUB_ENV\n\n\n    - name: Setup Windows dependencies\n      if: runner.os == 'Windows'\n      uses: msys2/setup-msys2@v2\n      with:\n        msystem: ${{ matrix.platform.msystem }}\n        suppress-deprecation-warnings: ${{ matrix.platform.msystem == 'mingw32' && 'msystem-mingw32' || '' }}\n        install: >-\n          ${{matrix.platform.msys-env}}-gcc\n          ${{matrix.platform.msys-env}}-cmake\n          ${{matrix.platform.msys-env}}-ninja\n          ${{matrix.platform.msys-env}}-openssl\n          ${{matrix.platform.msys-env}}-zlib\n\n    - name: Configure CMake\n      run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build-type }} -DBUILD_STATIC=${{ matrix.build-static.value }} -DBUILD_TESTING=ON -DCMAKE_C_FLAGS=\"-Wall -Werror -Wpedantic\"\n\n    - name: Build\n      run: cmake --build build\n\n    - name: Test\n      run: ctest --test-dir build --output-on-failure\n\n    - name: Install\n      run: cmake --install build --strip --prefix install\n\n    - name: Upload\n      uses: actions/upload-artifact@v7\n      with:\n        name: unshield_${{ github.sha }}_${{ matrix.platform.name }}_${{ matrix.build-static.name }}\n        path: install\n        if-no-files-found: error\n",
+            "byteSize": 3049
+          }
+        },
+        {
+          "name": "codeql-analysis.yml",
+          "type": "blob",
+          "oid": "2c00467a5bdd9c19380e5ecf8ded960a55fa4bb9",
+          "object": {
+            "text": "# For most projects, this workflow file will not need changing; you simply need\n# to commit it to your repository.\n#\n# You may wish to alter this file to override the set of languages analyzed,\n# or to provide custom queries or build logic.\nname: \"CodeQL\"\n\non:\n  push:\n    branches: [main]\n  pull_request:\n    # The branches below must be a subset of the branches above\n    branches: [main]\n  schedule:\n    - cron: '0 1 * * 3'\n\njobs:\n  analyze:\n    runs-on: ubuntu-24.04\n\n    env:\n      # Overlay databases do not support C/C++ analysis with a build.\n      CODEQL_OVERLAY_DATABASE_MODE: none\n\n    permissions:\n      # required for all workflows\n      contents: read\n      security-events: write\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n\n      # Initializes the CodeQL tools for scanning.\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v4\n        with:\n          languages: cpp\n          build-mode: autobuild\n\n      - name: Perform CodeQL Analysis\n        uses: github/codeql-action/analyze@v4\n",
+            "byteSize": 1058
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.27)\nproject(unshield VERSION 1.6.2 LANGUAGES C)\n\nif(POLICY CMP0207)\n    cmake_policy(SET CMP0207 OLD) # normalized paths (since 4.3)\nendif()\n\nset(CMAKE_C_STANDARD 23)\n\ninclude(CheckIncludeFiles)\ninclude(CheckSymbolExists)\ninclude(CheckCSourceCompiles)\ninclude(GNUInstallDirs)\n\ncheck_include_files(dlfcn.h HAVE_DLFCN_H)\ncheck_include_files(inttypes.h HAVE_INTTYPES_H)\ncheck_include_files(memory.h HAVE_MEMORY_H)\ncheck_include_files(stdbool.h HAVE_STDBOOL_H)\ncheck_include_files(stdint.h HAVE_STDINT_H)\ncheck_include_files(stdlib.h HAVE_STDLIB_H)\ncheck_include_files(strings.h HAVE_STRINGS_H)\ncheck_include_files(string.h HAVE_STRING_H)\ncheck_include_files(sys/stat.h HAVE_SYS_STAT_H)\ncheck_include_files(sys/types.h HAVE_SYS_TYPES_H)\ncheck_include_files(unistd.h HAVE_UNISTD_H)\ncheck_symbol_exists(fnmatch fnmatch.h HAVE_FNMATCH)\ncheck_symbol_exists(iconv iconv.h HAVE_ICONV)\n\nset(SIZE_FORMAT \"zi\")\ncheck_c_source_compiles(\"#include <stdio.h>\\nint main(void) { size_t value = 0; printf(\\\"%${SIZE_FORMAT}\\\", value); return 0; }\" SIZE_FORMAT_ZI)\nif(NOT SIZE_FORMAT_ZI)\n    set(SIZE_FORMAT \"i\")\n    check_c_source_compiles(\"#include <stdio.h>\\nint main(void) { size_t value = 0; printf(\\\"%${SIZE_FORMAT}\\\", value); return 0; }\" SIZE_FORMAT_I)\n    if(NOT SIZE_FORMAT_I)\n        set(SIZE_FORMAT \"li\")\n        check_c_source_compiles(\"#include <stdio.h>\\nint main(void) { size_t value = 0; printf(\\\"%${SIZE_FORMAT}\\\", value); return 0; }\" SIZE_FORMAT_LI)\n        if(NOT SIZE_FORMAT_LI)\n            message(FATAL_ERROR \"You must be using a really weird platform!\")\n        endif()\n    endif()\nendif()\n\nif(MSVC)\n    add_definitions(-D_CRT_SECURE_NO_WARNINGS)\n    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/win32_msvc)\nendif()\n\noption(BUILD_STATIC \"Build static version of unshield and libunshield\" OFF)\nif(BUILD_STATIC)\n    set(BUILD_SHARED_LIBS OFF)\n    set(OPENSSL_USE_STATIC_LIBS ON)\n    set(ZLIB_USE_STATIC_LIBS ON)\nelse()\n    set(BUILD_SHARED_LIBS ON)\nendif()\n\nfind_package(ZLIB REQUIRED)\nfind_package(OpenSSL COMPONENTS Crypto)\n\nif(${OpenSSL_FOUND})\n    option(USE_OUR_OWN_MD5 \"Build using own md5 implementation\" OFF)\nelse()\n    option(USE_OUR_OWN_MD5 \"Build using own md5 implementation\" ON)\nendif()\n\nmessage(STATUS \"OpenSSL_FOUND: ${OpenSSL_FOUND}\")\nmessage(STATUS \"USE_OUR_OWN_MD5: ${USE_OUR_OWN_MD5}\")\nmessage(STATUS \"BUILD_STATIC: ${BUILD_STATIC}\")\n\nset(UNSHIELD_RUNTIME_DEPENDENCY_ARGS)\nif(WIN32)\n    list(APPEND UNSHIELD_RUNTIME_DEPENDENCY_ARGS\n        RUNTIME_DEPENDENCY_SET WIN_DLL_SET)\nendif()\n\nif(IS_DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}/test\")\n    include(CTest)\n    message(STATUS \"BUILD_TESTING: ${BUILD_TESTING}\")\n    if(BUILD_TESTING)\n        add_subdirectory(test)\n    endif()\nelse()\n    set(BUILD_TESTING OFF)\nendif()\n\nadd_definitions(-DHAVE_CONFIG_H)\nconfigure_file(${CMAKE_CURRENT_SOURCE_DIR}/lib/unshield_config.h.in ${CMAKE_CURRENT_BINARY_DIR}/lib/unshield_config.h)\nconfigure_file(${CMAKE_CURRENT_SOURCE_DIR}/libunshield.pc.in ${CMAKE_CURRENT_BINARY_DIR}/libunshield.pc @ONLY)\ninclude_directories(${CMAKE_CURRENT_BINARY_DIR})\ninclude_directories(${CMAKE_CURRENT_BINARY_DIR}/lib)\n\nadd_subdirectory(lib)\nadd_subdirectory(src)\n\ninstall(FILES man/unshield.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)\ninstall(FILES ${CMAKE_CURRENT_BINARY_DIR}/libunshield.pc DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)\ninstall(EXPORT unshieldConfig NAMESPACE unshield:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/unshield)\n\nif(WIN32)\n    set(WIN_DLL_DIRS \"$<TARGET_RUNTIME_DLL_DIRS:unshield>\")\n    if(BUILD_SHARED_LIBS)\n        list(APPEND WIN_DLL_DIRS \"$<TARGET_RUNTIME_DLL_DIRS:libunshield>\")\n    endif()\n\n    if(MINGW)\n        get_filename_component(MINGW_RUNTIME_DLL_DIR \"${CMAKE_C_COMPILER}\" DIRECTORY)\n        list(APPEND WIN_DLL_DIRS \"${MINGW_RUNTIME_DLL_DIR}\")\n    endif()\n\n    install(RUNTIME_DEPENDENCY_SET WIN_DLL_SET\n        DIRECTORIES\n            ${WIN_DLL_DIRS}\n        PRE_EXCLUDE_REGEXES\n            \"api-ms-.*\"\n            \"ext-ms-.*\"\n            \"wtdccm\\\\.dll\"\n        POST_EXCLUDE_REGEXES\n            \"[/\\\\\\\\][Ss]ystem32[/\\\\\\\\].*\"\n            \"[/\\\\\\\\][Ss]ysWOW64[/\\\\\\\\].*\"\n        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}\n    )\nendif()\n",
+      "byteSize": 4199
+    }
+  }
+}

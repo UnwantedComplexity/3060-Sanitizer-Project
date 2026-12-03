@@ -1,0 +1,163 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNDc5NTg0MjU=",
+    "nameWithOwner": "kubernetes-client/c",
+    "url": "https://github.com/kubernetes-client/c",
+    "stargazerCount": 192,
+    "pushedAt": "2026-10-19T03:03:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "edf13194dbd50792b8ac8132d1ed7c191cecabd0",
+        "tree": {
+          "oid": "21875c91a941bcc3b19bae22ddbefaf29e1210c6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".devcontainer",
+          "type": "tree",
+          "oid": "d10a672037e7162aff7162e34c3115697a4c6bdc"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "224ec5c80828a7ed47a0635ad7f437156ec06711"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d7deb13886991225c12acc9b5965ae5e7a2aaca3"
+        },
+        {
+          "name": "BUILD",
+          "type": "blob",
+          "oid": "7e04f3cdbc62f512e591c29b6072fcbc1fb31802"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "3cbbabb5292ed4c862cea728e0b3a81e6a0e7768"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8dada3edaf50dbc082c9a125058f25def75e625a"
+        },
+        {
+          "name": "MODULE.bazel",
+          "type": "blob",
+          "oid": "b6d3992a52bc7f224987ebbb154c9eb0aa5efc22"
+        },
+        {
+          "name": "OWNERS",
+          "type": "blob",
+          "oid": "beac87c64b7d0859cbf6615ceb2383e37a39ec81"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "80381669c07fbd84ecf3c3e048e330bf3a8e426f"
+        },
+        {
+          "name": "RELEASE.md",
+          "type": "blob",
+          "oid": "da07731068a8830d478a6c3df2c511778a34b8bc"
+        },
+        {
+          "name": "SECURITY_CONTACTS",
+          "type": "blob",
+          "oid": "9415286fb7c592ee23df353d8bd9539a70d313b7"
+        },
+        {
+          "name": "WORKSPACE",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "code-check",
+          "type": "tree",
+          "oid": "04cedd46c0f4ef74eda4e1912c69f21b3ba995bd"
+        },
+        {
+          "name": "code-of-conduct.md",
+          "type": "blob",
+          "oid": "0d15c00cf32529a51f1db0697ab8b0b0669fdc13"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "15e626f0cd92fe40ebd621107ca931a546c118b0"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "2b5c3e4482cea9b14a3e61c094ab3e08c496d7ca"
+        },
+        {
+          "name": "kubernetes",
+          "type": "tree",
+          "oid": "0ff06b92047672fb911221d2a87449c6561787c0"
+        },
+        {
+          "name": "settings",
+          "type": "blob",
+          "oid": "696980f8558a7090f431d6764e2a061154c19980"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "60ceedba0a9bdbb39e9c72cdbc1982b0c2cc2939",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n    types: [assigned, opened, synchronize, reopened]\n\njobs:\n  build-library-and-examples:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n    - name: Prepare\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y libssl-dev libcurl4-openssl-dev libwebsockets-dev uncrustify valgrind\n    - name: Prepare libyaml\n      run: |\n        git clone https://github.com/yaml/libyaml --depth 1 --branch release/0.2.5\n        cd libyaml\n        mkdir build\n        cd build\n        cmake .. -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=ON\n        make -j $(cat /proc/cpuinfo | grep processor | wc -l)\n        sudo make install\n    - name: Build client library\n      run: |\n        cd kubernetes\n        mkdir build\n        cd build\n        cmake ..\n        make -j $(cat /proc/cpuinfo | grep processor | wc -l)\n    - name: Build authentication plugin - oidc\n      run: |\n        cd kubernetes/config/authn_plugin/plugins/oidc\n        mkdir build\n        cd build\n        cmake ..\n        make\n    - name: Build Debian package\n      run: |\n        cd kubernetes/build\n        cpack -G DEB\n    - name: Build examples\n      run: |\n        cd examples/\n        make\n    - name: Create k8s kind cluster\n      uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0\n    - name: Test examples\n      run: |\n        kubectl cluster-info --context kind-chart-testing\n        kubectl describe node\n        cd examples/\n        LD_LIBRARY_PATH=$GITHUB_WORKSPACE/kubernetes/build/:/usr/local/lib make test\n    - name: Valgrind memory check for examples\n      run: |\n        kubectl cluster-info --context kind-chart-testing\n        kubectl describe node\n        cd examples/\n        LD_LIBRARY_PATH=$GITHUB_WORKSPACE/kubernetes/build/:/usr/local/lib make memcheck\n    - name: use bazel for examples\n      run: |\n        curl -LO \"https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-amd64\"\n        chmod +x bazelisk-linux-amd64\n        sudo mv bazelisk-linux-amd64 /usr/local/bin/bazel\n        bazel build kube_c_library\n        ",
+            "byteSize": 2218
+          }
+        },
+        {
+          "name": "code-check.yml",
+          "type": "blob",
+          "oid": "b7bedc7c13ebb24ae77a6741acd7f7407a699cd3",
+          "object": {
+            "text": "name: Code Check\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n    types: [assigned, opened, synchronize, reopened]\njobs:\n  code-static-check:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n    - name: Prepare\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y cppcheck\n    - name: Code static check for config\n      run: sh ./code-check/code-static-check.sh ./kubernetes/config/\n    - name: Code static check for examples\n      run: sh ./code-check/code-static-check.sh ./examples/\n  code-style-check:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n    - name: Prepare\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y indent\n    - name: Code style check for config\n      run: |\n        find ./kubernetes/config/ -type f -regextype posix-extended -regex \".*\\.(c|h)\" -exec sh ./code-check/code-style-check.sh {} \\;\n        find ./kubernetes/config/ -type f -regextype posix-extended -regex \".*\\.(c|h)\" -exec diff {} {}~ \\;\n    - name: Code style check for examples\n      run: |\n        find ./examples/ -type f -regextype posix-extended -regex \".*\\.(c|h)\" -exec sh ./code-check/code-style-check.sh {} \\;\n        find ./examples/ -type f -regextype posix-extended -regex \".*\\.(c|h)\" -exec diff {} {}~ \\;\n",
+            "byteSize": 1413
+          }
+        },
+        {
+          "name": "generate.yml",
+          "type": "blob",
+          "oid": "4705b558da8928ca0ae965fd2ebce8fdd4a5ab99",
+          "object": {
+            "text": "name: Generate\n\non:\n  workflow_dispatch:\n    inputs:\n      kubernetesBranch:\n        type: string\n        required: true\n        description: 'The remote kubernetes release branch to fetch openapi spec. e.g. \"release-1.28\"'\n      genCommit:\n        type: string\n        required: true\n        default: 'master'\n        description: 'The commit to use for the kubernetes-client/gen repo'\n      oagCommit:\n        type: string\n        required: true\n        default: 'master'\n        description: 'The commit to use for the OpenAPITools/openapi-generator repo. e.g. \"v7.0.0\"'\n      clientVersion:\n        type: string\n        required: true\n        default: '0.8.0'\n        description: 'Semvar to use for the version number' \n\n\njobs:\n  generate:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout C\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5\n        with:\n          distribution: 'temurin'\n          java-version: '17'\n      - name: Checkout Gen\n        run: |\n          git clone https://github.com/kubernetes-client/gen\n          pushd gen\n          git checkout \"${{ github.event.inputs.genCommit }}\"\n      - name: Generate Branch Name\n        run: |\n          SUFFIX=$(openssl rand -hex 4)\n          echo \"BRANCH=automated-generate-$SUFFIX\" >> $GITHUB_ENV\n      - name: Remove old files\n        run: |\n          find kubernetes/model -type f -not -name \"int_or_string*\" -exec rm -r {} \\;\n          find kubernetes/api -type f -not -name \"int_or_string*\" -exec rm -r {} \\;\n          find kubernetes/unit-test -type f -not -name \"manual*\" -exec rm -r {} \\;\n      - name: Generate Openapi\n        run: |\n          pushd gen/openapi\n          cat <<\"EOF\"> settings\n          # Kubernetes branch/tag to get the OpenAPI spec from.\n          export KUBERNETES_BRANCH=\"${{ github.event.inputs.kubernetesBranch }}\"\n\n          # client version is not currently used by the code generator.\n          export CLIENT_VERSION=\"${{github.event.inputs.clientVersion}}\"\n\n          # Name of the release package\n          export PACKAGE_NAME=\"client\"\n\n          # OpenAPI-Generator branch/tag to generate the client library\n          export OPENAPI_GENERATOR_COMMIT=\"${{ github.event.inputs.oagCommit }}\"\n\n          export USERNAME=kubernetes\n          EOF\n          bash c.sh ../../kubernetes settings\n          cp settings ../../settings\n          popd\n          rm -rf gen\n      - name: Update version\n        run: |\n          perl -pi -e \"s/PROJECT_VERSION_MAJOR \\\\d/PROJECT_VERSION_MAJOR $(echo ${{ github.event.inputs.clientVersion }} | awk -F. '{print $1}')/\" kubernetes/PreTarget.cmake \n          perl -pi -e \"s/PROJECT_VERSION_MINOR \\\\d/PROJECT_VERSION_MINOR $(echo ${{ github.event.inputs.clientVersion }} | awk -F. '{print $2}')/\" kubernetes/PreTarget.cmake \n          perl -pi -e \"s/PROJECT_VERSION_PATCH \\\\d/PROJECT_VERSION_PATCH $(echo ${{ github.event.inputs.clientVersion }} | awk -F. '{print $3}')/\" kubernetes/PreTarget.cmake \n      - name: Commit and push\n        run: |\n          # Commit and push\n          git config user.email \"k8s-publishing-bot@users.noreply.github.com\"\n          git config user.name \"Kubernetes Publisher\"\n          git checkout -b \"$BRANCH\"\n          git add .\n          git commit -s -m 'Automated openapi generation from ${{ github.event.inputs.kubernetesBranch }}'\n          git push origin \"$BRANCH\"\n      - name: Pull Request\n        uses: repo-sync/pull-request@7e79a9f5dc3ad0ce53138f01df2fad14a04831c5 # v2\n        with:\n          source_branch: ${{ env.BRANCH }}\n          destination_branch: ${{ github.ref_name }}\n          github_token: ${{ secrets.GITHUB_TOKEN }}\n          pr_title: \"Automated Generate from openapi ${{ github.event.inputs.kubernetesBranch }}\"",
+            "byteSize": 3825
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "dd119f4ef6281ffab18a83421cff9324c6fa4ed8",
+          "object": {
+            "text": "name: Release\n\non:\n  workflow_dispatch:\n    inputs:\n      releaseVersion:\n        type: string\n        required: true\n        description: The release version of this release. Must be a semantic version of the form X.Y.Z\n      dry-run:\n        type: boolean\n        required: true\n        description: Dry run, will not push tags to branch and release.\n\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Validate Input\n        run: |\n          echo \"${{ github.ref_type }}\" | perl -ne 'die unless m/^branch$/'\n          echo \"${{ github.ref_name }}\" | perl -ne 'die unless m/^release-\\d+\\.\\d+$/'\n          echo \"${{ github.event.inputs.releaseVersion }}\" | perl -ne 'die unless m/^\\d+\\.\\d+\\.\\d+$/'\n      - name: Checkout\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n      - name: Check Actor\n        run: |\n          # Release actor should be in the OWNER list\n          cat OWNERS | grep ${{ github.actor }}\n      - name: Prepare\n        run: |\n          git config user.email \"k8s-publishing-bot@users.noreply.github.com\"\n          git config user.name \"Kubernetes Publisher\"\n      - name: Release Prepare\n        run: |\n          git tag -a v${{ github.event.inputs.releaseVersion }} -m \"version ${{ github.event.inputs.releaseVersion }}\"\n      - name: Release Perform\n        if: ${{ github.event.inputs.dry-run != 'true' }}\n        run: |\n          git push https://${{ github.token }}@github.com/${{ github.repository }}.git v${{ github.event.inputs.releaseVersion }}\n      - name: Publish Release\n        if: ${{ github.event.inputs.dry-run != 'true' }}\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          gh release create -d --generate-notes v${{ github.event.inputs.releaseVersion }}",
+            "byteSize": 1782
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "repository": {
+    "id": "R_kgDOJSL6cQ",
+    "nameWithOwner": "pulp-bio/wulpus",
+    "url": "https://github.com/pulp-bio/wulpus",
+    "stargazerCount": 133,
+    "pushedAt": "2026-09-30T08:51:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d052666902aea8f33dc5baef47c861b189aa9a16",
+        "tree": {
+          "oid": "37e9d455654d1cd2daddb880e7e23bf2b3517106"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4e58e27b20eedde6c2a969c7f7330ab578af8e4f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5d735b10d30d9b2c0b9d3c1c25764ad7174e94c6"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "3711a2a8ea1065e3bec9f54bbaf84ef29729f6cd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3db0bc479de2f76cc8d7027a3b68c27825a9b3a7"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "5b5023ff46e85ec5b01c60ce54f8d721f6ae06bd"
+        },
+        {
+          "name": "fw",
+          "type": "tree",
+          "oid": "13cc5fb1a935df1ec6093ef3d7c62c653099b92b"
+        },
+        {
+          "name": "hw",
+          "type": "tree",
+          "oid": "bf71e92ca65079fa20998a1205039cb5d0384895"
+        },
+        {
+          "name": "sw",
+          "type": "tree",
+          "oid": "0bb2c219afb5dbe8d90e965eb065a4ebcb9d049a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release-gui.yml",
+          "type": "blob",
+          "oid": "0ff17f45346bcc565d1920918f3db64683408fa7",
+          "object": {
+            "text": "name: GUI Release\non:\n  push:\n  pull_request:\n    branches:\n      - main\njobs:\n  Build-Action:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-node@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.9\"\n      - name: Install uv\n        uses: astral-sh/setup-uv@v6\n      - name: Install npm dependencies\n        run: npm ci\n        working-directory: ./sw/wulpus-frontend\n      - name: Build UI (react)\n        run: python build.py\n        working-directory: ./sw/wulpus-frontend\n      - name: Install python dependencies\n        working-directory: ./sw\n        run: uv sync --locked\n      - name: Build .exe\n        working-directory: ./sw\n        run: uv run pyinstaller ./wulpus/main.spec --noconfirm\n      - name: Bump version and push tag\n        id: tag_version\n        uses: mathieudutour/github-tag-action@v6.2\n        with:\n          github_token: ${{ secrets.GITHUB_TOKEN }}\n          dry_run: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main'}}\n      - name: Write version info to artifact\n        working-directory: ./sw\n        shell: pwsh\n        run: |\n          $commitHash = (git rev-parse HEAD).Trim()\n          $commitDateFull = (git show -s --format=%cd --date=iso-strict HEAD).Trim()\n          $commitDate = $commitDateFull.Split('T')[0]\n          $text = \"$commitHash from $commitDate (${{ steps.tag_version.outputs.new_tag }})\"\n          $target = \"./dist/main/_internal/wulpus/version.txt\"\n          New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null\n          Set-Content -Path $target -Value $text -Encoding UTF8\n      - uses: actions/upload-artifact@v4\n        id: artifact-upload-step\n        with:\n          name: wulpus-all-in-one\n          path: ./sw/dist/main/\n          compression-level: 8\n      - name: Create release\n        uses: softprops/action-gh-release@v2\n        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main'}}\n        with:\n          tag_name: ${{ steps.tag_version.outputs.new_tag }}\n          name: UI-Release ${{ steps.tag_version.outputs.new_tag }}\n          body: Automated release of Wulpus GUI version ${{ steps.tag_version.outputs.new_tag }}. The release can be downloaded here [${{ steps.artifact-upload-step.outputs.artifact-url }}](${{ steps.artifact-upload-step.outputs.artifact-url }}) (github-login required)\n",
+            "byteSize": 2440
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

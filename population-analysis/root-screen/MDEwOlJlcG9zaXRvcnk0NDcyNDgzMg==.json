@@ -1,0 +1,81 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0NDcyNDgzMg==",
+    "nameWithOwner": "cpc/openasip",
+    "url": "https://github.com/cpc/openasip",
+    "stargazerCount": 199,
+    "pushedAt": "2026-10-28T07:35:20Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e2d97baef889abf708d6b84564391722ac32128b",
+        "tree": {
+          "oid": "fd9b1972147d4b0b7e986b497759888c2d9cb8c9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f5d5caae1a6d363a962a0f9c616f4a14fff73af2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "721e91fd51f3fc13adabbe5f0fb9cc8eb428d316"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "ad029e46b6a8d0ce3c42400faf4bddbc1448106d"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "b8f930f2e9494f9c78320a00dc04f936e943d9aa"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "69ac21142647ed41b1e87555bc5c9b6173f9f682"
+        },
+        {
+          "name": "openasip",
+          "type": "tree",
+          "oid": "2d222d2b931a9ea9cac4ebd01b0ac89a0e63ca2f"
+        },
+        {
+          "name": "testsuite",
+          "type": "tree",
+          "oid": "742787aade7e3383cae100bb20c7ffb3e2e96bff"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "eb1a21297b4119d206e0927ce627f074dff4f7bb",
+          "object": {
+            "text": "name: Build and Test\n\non:\n  push:\n    branches:\n      - main\n  pull_request:\n    branches:\n      - main\n      - openasip-2.2\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n\n    env:\n      LLVM_VERSION: 22\n\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v4\n\n      - name: Set environment variables\n        run: |\n          echo \"LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${{ github.workspace }}/local/lib\" >> $GITHUB_ENV\n          echo \"PATH=${{ github.workspace }}/local/bin:$PATH\" >> $GITHUB_ENV\n          echo \"LDFLAGS=-L${{ github.workspace }}/local/lib\" >> $GITHUB_ENV\n\n          ## TMPDIR\n          TMPDIR=$HOME/tmp\n          echo \"TMPDIR=$TMPDIR\" >> $GITHUB_ENV\n          mkdir -p $TMPDIR\n\n      - name: Print envs\n        run: |\n          echo \"LD_LIBRARY_PATH=$LD_LIBRARY_PATH\"\n          echo \"LDFLAGS=$LDFLAGS\"\n          echo \"PATH=$PATH\"\n          echo \"TMPDIR=$TMPDIR\"\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y \\\n            libwxgtk3.2-dev \\\n            libboost-all-dev \\\n            tcl8.6-dev \\\n            libedit-dev \\\n            libsqlite3-dev \\\n            sqlite3 \\\n            libxerces-c-dev \\\n            g++ \\\n            make \\\n            latex2html \\\n            libffi-dev \\\n            autoconf \\\n            automake \\\n            libtool \\\n            subversion \\\n            git \\\n            cmake \\\n            graphviz \\\n            bc \\\n            ghdl iverilog verilator \\\n            python3 ninja-build pkg-config libglib2.0-dev \\\n            libpixman-1-dev libslirp-dev flex bison file device-tree-compiler \\\n            zlib1g-dev libfdt-dev python3-tomli \\\n            gcc-riscv64-unknown-elf\n\n          sudo apt-get purge -y 'llvm-*' 'clang-*' 'libllvm-*' 'lld-*'\n\n      - name: Create workspace directory\n        run: |\n          mkdir -p ${{ github.workspace }}/local\n\n      - name: Restore LLVM cache\n        id: llvm-cache-restore\n        uses: actions/cache/restore@v4\n        with:\n          path: |\n            ${{ github.workspace }}/local\n          key: ${{ runner.os }}-llvm-${{ hashFiles('openasip/tools/scripts/install_llvm_${{ env.LLVM_VERSION }}.sh') }}\n\n      - name: Install LLVM\n        run: |\n          if [[ \"${{ steps.llvm-cache-restore.outputs.cache-hit }}\" != \"true\" ]]; then\n            echo \"Cache not found. Installing LLVM...\"\n            cd openasip\n            ./tools/scripts/install_llvm_${{ env.LLVM_VERSION }}.sh ${{ github.workspace }}/local\n          else\n            echo \"Cache hit! LLVM ${{ env.LLVM_VERSION }} is already installed, skipping installation.\"\n          fi\n\n      - name: Save LLVM cache\n        id: llvm-cache-save\n        uses: actions/cache/save@v4\n        with:\n          path: ${{ github.workspace }}/local\n          key: ${{ steps.llvm-cache-restore.outputs.cache-primary-key }}\n\n      - name: Compile and install\n        run: |\n          cd openasip\n          ./autogen.sh\n          ./configure --prefix=${{ github.workspace }}/local\n          make -j$(nproc)\n          make install\n\n      - name: Install QEMU-OpenASIP\n        run: |\n          cd openasip\n          python3 ./tools/scripts/install_qemu.py $HOME/qemu-openasip\n\n      - name: oa-selftest\n        run: |\n          oa-selftest -v -f\n\n      - name: Unit tests\n        run: |\n          cd openasip/test\n          make -s\n\n      - name: System tests\n        run: |\n          python3 openasip/tools/scripts/systemtest.py -os -p$(nproc)\n\n      - name: Dump error logs\n        if: failure()\n        run: |\n          if [ -f difference.txt ]; then\n             echo \"### systemtest difference.txt\"\n             cat difference.txt\n          fi\n",
+            "byteSize": 3707
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

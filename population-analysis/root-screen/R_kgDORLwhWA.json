@@ -1,0 +1,133 @@
+{
+  "repository": {
+    "id": "R_kgDORLwhWA",
+    "nameWithOwner": "Josh-writes/microslate-firmware",
+    "url": "https://github.com/Josh-writes/microslate-firmware",
+    "stargazerCount": 200,
+    "pushedAt": "2026-10-15T06:12:55Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "01b72f444095f12868ffd333a78a4f9d99dc839b",
+        "tree": {
+          "oid": "e78884fcd08abd0e5ae203fb299809cec8f21fac"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "dfe0770424b2a19faf507a501ebfc23be8f54e7b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c466d98832c5347ee6a06117c0e6cc9bfafef132"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bfebd1a3b438daa7fc920113cfa8d36fa521d6f9"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "5e1ebc6ba26512784c5b007e3500769946a157a3"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "3489c9a413f9524cd2db1decd21daff40724f681"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7fa0a88dbaa12e037d761e5308cbcd6b3d501b7a"
+        },
+        {
+          "name": "config.json",
+          "type": "blob",
+          "oid": "1cc2336770867fd012f2297398e2dded5721b793"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "3bedc09e7d94a40c13237daa95b48cefcfa859f1"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "1e427dd74a01a0bc16bad50e9d6592dd9afceb89"
+        },
+        {
+          "name": "partitions.csv",
+          "type": "blob",
+          "oid": "0776ce9f85e0ba2b9a40dd692dd00b3db5eeff1a"
+        },
+        {
+          "name": "platformio.ini",
+          "type": "blob",
+          "oid": "69b5b0223fc628c39b228d72f1be0ceb7ecbd8a8"
+        },
+        {
+          "name": "sdkconfig.defaults",
+          "type": "blob",
+          "oid": "33e9205f655f9bb31676380c897b06d0d0a16b16"
+        },
+        {
+          "name": "sdkconfig.xteink_x4",
+          "type": "blob",
+          "oid": "381e74f9eaf34684a39d8d70ed09744cbc84f0c1"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e8764ff57f4f18c245639e0cdc0d222253fcc0a9"
+        },
+        {
+          "name": "sync",
+          "type": "tree",
+          "oid": "dbc0a789ba04abaee0bd1ddc2bf0e0832e623af3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "3403dcd9fba1ab58c34e945fc99ef93fa5e9439e",
+          "object": {
+            "text": "name: Build (CI)\n\n# Builds the merged firmware .bin on every push / PR / manual run and uploads it as a\n# downloadable artifact. No tags, no GitHub release, no website push, no secrets \u2014 so it\n# runs cleanly on a fork (unlike release.yml, which fires only on v* tags and pushes to\n# the production typeslate website with a secret you won't have).\n#\n# To flash the artifact on macOS (no local toolchain needed):\n#   1. Download the \"microslate-firmware\" artifact and unzip it.\n#   2. Open https://espressif.github.io/esptool-js/ in Chrome, Connect, and flash\n#      microslate-ci.bin at offset 0x0.  (Or: esptool.py --chip esp32c3 write_flash 0x0 microslate-ci.bin)\n# Rollback at any time by reinstalling the official build from typeslate.com/tools/microslate.\n\non:\n  push:\n    branches: ['**']\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/cache@v4\n        with:\n          path: |\n            ~/.platformio\n            .pio/build\n          key: pio-${{ hashFiles('platformio.ini', 'sdkconfig.defaults') }}\n          restore-keys: pio-\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n\n      - name: Install PlatformIO\n        run: pip install platformio\n\n      - name: Build firmware\n        run: pio run\n\n      - name: Merge standalone binary\n        run: |\n          pip install esptool\n          BOOT_APP0=$(find ~/.platformio -name \"boot_app0.bin\" | head -1)\n\n          esptool.py --chip esp32c3 merge_bin \\\n            --flash_mode dio --flash_size 16MB \\\n            -o microslate-ci.bin \\\n            0x0     .pio/build/xteink_x4/bootloader.bin \\\n            0x8000  .pio/build/xteink_x4/partitions.bin \\\n            0xe000  \"$BOOT_APP0\" \\\n            0x10000 .pio/build/xteink_x4/firmware.bin\n\n      - name: Upload firmware artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: microslate-firmware\n          path: |\n            microslate-ci.bin\n            .pio/build/xteink_x4/firmware.bin\n          if-no-files-found: error\n",
+            "byteSize": 2103
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "b12688b11cb69ece3507b1ede513da2e26c4fecf",
+          "object": {
+            "text": "name: Build and Release\n\non:\n  push:\n    tags:\n      - 'v*'\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/cache@v4\n        with:\n          path: |\n            ~/.platformio\n            .pio/build\n          key: pio-${{ hashFiles('platformio.ini', 'sdkconfig.defaults') }}\n          restore-keys: pio-\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n\n      - name: Install PlatformIO\n        run: pip install platformio\n\n      - name: Build firmware\n        run: pio run\n\n      - name: Merge binaries\n        run: |\n          pip install esptool\n          BOOT_APP0=$(find ~/.platformio -name \"boot_app0.bin\" | head -1)\n\n          esptool.py --chip esp32c3 merge_bin \\\n            --flash_mode dio --flash_size 16MB \\\n            -o microslate-${{ github.ref_name }}.bin \\\n            0x0     .pio/build/xteink_x4/bootloader.bin \\\n            0x8000  .pio/build/xteink_x4/partitions.bin \\\n            0xe000  \"$BOOT_APP0\" \\\n            0x10000 .pio/build/xteink_x4/firmware.bin\n\n          if curl -f -o crosspoint-app.bin https://typeslate.com/tools/crosspoint/firmware/app.bin; then\n            esptool.py --chip esp32c3 merge_bin \\\n              --flash_mode dio --flash_size 16MB \\\n              -o dualboot-${{ github.ref_name }}.bin \\\n              0x0      .pio/build/xteink_x4/bootloader.bin \\\n              0x8000   .pio/build/xteink_x4/partitions.bin \\\n              0xe000   \"$BOOT_APP0\" \\\n              0x10000  crosspoint-app.bin \\\n              0x650000 .pio/build/xteink_x4/firmware.bin\n            echo \"DUALBOOT_BUILT=true\" >> $GITHUB_ENV\n          else\n            echo \"CrossPoint app.bin not on website yet, skipping dual-boot build\"\n            echo \"DUALBOOT_BUILT=false\" >> $GITHUB_ENV\n          fi\n\n      - name: Create release\n        uses: softprops/action-gh-release@v2\n        with:\n          files: |\n            microslate-${{ github.ref_name }}.bin\n            dualboot-${{ github.ref_name }}.bin\n          fail_on_unmatched_files: false\n          generate_release_notes: true\n\n      - name: Update firmware on typeslate website\n        env:\n          WEBSITE_PAT: ${{ secrets.WEBSITE_PAT }}\n        run: |\n          git clone https://x-access-token:${WEBSITE_PAT}@github.com/josh-websites/typeslate-website.git website\n          cp microslate-${{ github.ref_name }}.bin website/tools/microslate/firmware/latest.bin\n          echo '{\"version\":\"${{ github.ref_name }}\"}' > website/tools/microslate/firmware/version.json\n\n          if [ \"$DUALBOOT_BUILT\" = \"true\" ]; then\n            cp dualboot-${{ github.ref_name }}.bin website/tools/microslate/firmware/dualboot-latest.bin\n            echo '{\"version\":\"${{ github.ref_name }}\"}' > website/tools/microslate/firmware/dualboot-version.json\n            git -C website add tools/microslate/firmware/dualboot-latest.bin tools/microslate/firmware/dualboot-version.json\n          fi\n\n          cd website\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git add tools/microslate/firmware/latest.bin tools/microslate/firmware/version.json\n          git commit -m \"Update MicroSlate firmware to ${{ github.ref_name }}\"\n          git push\n",
+            "byteSize": 3338
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16.0)\ninclude($ENV{IDF_PATH}/tools/cmake/project.cmake)\nproject(xteink-writer-firmware)\nadd_compile_options(-Wno-error=int-in-bool-context)\n",
+      "byteSize": 173
+    }
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "repository": {
+    "id": "R_kgDOQ71rLA",
+    "nameWithOwner": "daniel-g-carrasco/wayland-scroll-factor",
+    "url": "https://github.com/daniel-g-carrasco/wayland-scroll-factor",
+    "stargazerCount": 262,
+    "pushedAt": "2026-11-06T23:30:40Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "883c700502f5975a6078763b7cc889096f6644ae",
+        "tree": {
+          "oid": "8a790b9b6d485dca8bea2c28bb32d93c2467d0b4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "56b5ec1ed378c429c2c77bf3ea8c75bbea791242"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4275880d4deca4f856fc0e2c04fb03780b207105"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "b68cddbbc39813cff292ee826878ef34464f9e47"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "eb1be35d6150ea8c8e98252fe5f492224fdca082"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "906549bdbab6da559be80ba781f49cdb9a86f566"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "2f1d7ab21facc9ac0ca39ab65dad371928898340"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b7186a4b7f57a3edbd2467bc7f4e988d7296d9ca"
+        },
+        {
+          "name": "flake.lock",
+          "type": "blob",
+          "oid": "62ec88ad8c574d185c12f0230c4b7f67929970aa"
+        },
+        {
+          "name": "flake.nix",
+          "type": "blob",
+          "oid": "fa49f18da8a284f932d776e16aefd90b0a1a5473"
+        },
+        {
+          "name": "gui",
+          "type": "tree",
+          "oid": "4cb1710969c11adfb700aec641162e547d928426"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "84a9a42f856b80656bd2d379a265888f8b32d60e"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "10797fe8aedb8e21b7b3c92cd5c9f4e5e852e265"
+        },
+        {
+          "name": "packaging",
+          "type": "tree",
+          "oid": "acddd02598bab07aafdb33b13e3a1bde6e71cc66"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "f4fd1426d374493abbeafbb68323d803777d6708"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "127fb337c229c667cc2457c315fc2804ea8d534f"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "be326e38b49b879a1c1d0a8bd8d332b9a54c4aeb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "aur.yml",
+          "type": "blob",
+          "oid": "13fb5e55928de74b38c0a1fd8bc272805fe3cdf3",
+          "object": {
+            "text": "name: Publish AUR\n\n# Publishes the stable package on every clean semver tag (vX.Y.Z), the same\n# way COPR ships the Fedora package \u2014 but fully automatic on the tag rather\n# than a manual dispatch. Pre-release tags (v1.2.3-rc1, \u2026) are skipped. The\n# -git package is refreshed alongside so a PKGBUILD change reaches the AUR too.\n#\n# workflow_dispatch is kept for bootstrapping / re-publishing an existing tag\n# if a push failed (it does not change the normal automatic-on-tag flow).\n#\n# Requires the AUR_SSH_KEY secret: the PRIVATE half of an SSH key whose public\n# half is registered on an AUR account that (co-)maintains both packages.\n\non:\n  push:\n    tags:\n      - \"v*\"\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"Existing tag to (re)publish, e.g. v0.3.5\"\n        required: true\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: aur-publish\n  cancel-in-progress: false\n\njobs:\n  publish:\n    name: Publish to AUR\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n      - name: Resolve tag\n        id: tag\n        env:\n          DISPATCH_TAG: ${{ inputs.tag }}\n        run: |\n          set -euo pipefail\n          if [ -n \"${DISPATCH_TAG:-}\" ]; then\n            tag=\"$DISPATCH_TAG\"\n          else\n            tag=\"${GITHUB_REF_NAME}\"\n          fi\n          echo \"tag=$tag\" >> \"$GITHUB_OUTPUT\"\n          # Skip pre-releases (anything with a '-' after the version).\n          if [[ \"$tag\" == *-* ]]; then\n            echo \"Pre-release tag '$tag' \u2014 skipping AUR publish.\"\n            echo \"skip=true\" >> \"$GITHUB_OUTPUT\"\n          else\n            echo \"skip=false\" >> \"$GITHUB_OUTPUT\"\n          fi\n\n      # Check out the triggering ref for the packaging templates + the\n      # publish script \u2014 NOT the input tag. On a tag push that ref already\n      # is the tag; on a manual dispatch it is the default branch. Checking\n      # out the input tag breaks bootstrapping a tag that predates this\n      # workflow (the script would be absent from that older tree). The\n      # package SOURCE is still pinned to the tag: the script downloads the\n      # release tarball for $TAG and hashes it.\n      - name: Check out packaging + scripts\n        if: steps.tag.outputs.skip != 'true'\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n\n      - name: The tag and the version files agree\n        # Only on a tag push, where the checkout above is the tag itself: a\n        # manual dispatch checks out the default branch, whose files may\n        # already be past the tag being republished.\n        if: steps.tag.outputs.skip != 'true' && github.event_name == 'push'\n        env:\n          TAG: ${{ steps.tag.outputs.tag }}\n        run: scripts/check-version.sh \"${TAG#v}\"\n\n      - name: Publish (stable + -git) to the AUR\n        if: steps.tag.outputs.skip != 'true'\n        env:\n          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}\n          TAG: ${{ steps.tag.outputs.tag }}\n        run: |\n          set -euo pipefail\n          if [ -z \"${AUR_SSH_KEY:-}\" ]; then\n            echo \"::error::Missing AUR_SSH_KEY secret (private deploy key for the AUR account).\"\n            exit 1\n          fi\n          mkdir -p aur-ssh\n          printf '%s\\n' \"$AUR_SSH_KEY\" > aur-ssh/aur\n          chmod 600 aur-ssh/aur\n\n          docker run --rm \\\n            -v \"$PWD:/work\" \\\n            -v \"$PWD/aur-ssh:/aur-ssh:ro\" \\\n            -e TAG \\\n            docker.io/library/archlinux:latest \\\n            bash -c '\n              set -euo pipefail\n              pacman -Sy --noconfirm --needed base-devel git openssh curl\n              useradd -m builder\n              install -d -m 700 /home/builder/.ssh\n              cp /aur-ssh/aur /home/builder/.ssh/aur\n              chmod 600 /home/builder/.ssh/aur\n              ssh-keyscan -t ed25519,rsa aur.archlinux.org \\\n                > /home/builder/.ssh/known_hosts 2>/dev/null\n              printf \"Host aur.archlinux.org\\n  User aur\\n  IdentityFile ~/.ssh/aur\\n  IdentitiesOnly yes\\n\" \\\n                > /home/builder/.ssh/config\n              # Only chown the keys. /work is left runner-owned (builder just\n              # reads it) so the post-job git cleanup on the checkout still\n              # works \u2014 chowning /work/.git was what produced the harmless\n              # \"could not lock config file\" errors at the end of the run.\n              chown -R builder:builder /home/builder/.ssh\n              su builder -c \"TAG=$TAG REPO_ROOT=/work /work/.github/scripts/aur-publish.sh\"\n            '\n",
+            "byteSize": 4497
+          }
+        },
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "8be37fd45aefb7c3e16ffc821942a70a89185606",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  source:\n    name: Source build\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n\n      - name: Install build and validation dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends \\\n            build-essential \\\n            meson \\\n            ninja-build \\\n            pkg-config \\\n            python3 \\\n            python3-gi \\\n            gir1.2-adw-1 \\\n            gir1.2-gdkpixbuf-2.0 \\\n            librsvg2-common \\\n            libgtk-4-1 \\\n            libadwaita-1-0 \\\n            desktop-file-utils \\\n            appstream \\\n            cppcheck\n\n      - name: Check shell scripts\n        run: |\n          find scripts -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n\n\n      - name: Version files agree\n        # meson.build, the rpm spec, the Debian changelog, the metainfo, the\n        # CHANGELOG and the README carry the version by hand; v1.0.1 shipped\n        # .deb files called 1.0.0 because one of them was forgotten.\n        run: scripts/check-version.sh\n\n      - name: The bump script still writes all six\n        # On a copy of the tree, with a stand-in Unreleased entry when the\n        # CHANGELOG has none (right after a release): the six files must\n        # agree afterwards and dpkg must read the new Debian version.\n        run: |\n          set -euo pipefail\n          cp -a . \"$RUNNER_TEMP/bump\" && cd \"$RUNNER_TEMP/bump\"\n          if ! grep -q '^## \\[Unreleased\\]' CHANGELOG.md; then\n            awk '/^## \\[/ && !done { print \"## [Unreleased]\\n\\n### Fixed\\n- Stand-in entry for the CI self-test.\\n\"; done = 1 } { print }' \\\n              CHANGELOG.md > CHANGELOG.new && mv CHANGELOG.new CHANGELOG.md\n          fi\n          scripts/bump-version.sh 99.0.0 --date 2030-01-01\n          dpkg-parsechangelog -l packaging/debian/debian/changelog -S Version | grep -qx '99.0.0-1'\n          grep -q '^\\* Tue Jan 01 2030 .* - 99.0.0-1$' packaging/rpm/wayland-scroll-factor.spec\n          grep -q '<release version=\"99.0.0\" date=\"2030-01-01\">' data/io.github.danielgrasso.WaylandScrollFactor.metainfo.xml\n          appstreamcli validate --no-net data/io.github.danielgrasso.WaylandScrollFactor.metainfo.xml\n          ! scripts/bump-version.sh 99.0.0 --date 2030-01-01 2>/dev/null\n          sed -i 's/Current release: 99.0.0\\./Current release: 98.0.0./' README.md\n          ! scripts/check-version.sh 99.0.0 >/dev/null 2>&1\n\n      - name: Static analysis (cppcheck)\n        run: |\n          # -DWSF_LIBDIR / -DWSF_VERSION mirror meson's compile-time\n          # defines (passed to the tools target). Without them cppcheck\n          # explores the consuming branches with each macro auto-assumed\n          # as int 1, producing bogus `%s requires char*` warnings on the\n          # snprintf/printf that consume them. The values are irrelevant\n          # to the analysis; they only have to be the string literals the\n          # real build uses.\n          cppcheck --enable=warning,performance,portability \\\n            --inline-suppr --error-exitcode=2 --quiet -I src \\\n            -DWSF_LIBDIR='\"/usr/lib/wayland-scroll-factor\"' \\\n            -DWSF_VERSION='\"0.0.0\"' \\\n            src/ tools/wsf.c\n\n      - name: Build (warnings are errors)\n        run: |\n          meson setup build --prefix=/usr --buildtype=release --werror\n          meson compile -C build\n\n      - name: Validate installed metadata inputs\n        run: |\n          python3 -m py_compile gui/wsf_gui.py\n          desktop-file-validate build/data/io.github.danielgrasso.WaylandScrollFactor.desktop\n          # Default builds must ship NO Hyprland artifacts (opt-in module).\n          test ! -e build/data/wayland-scroll-factor-hyprland.desktop\n          appstreamcli validate --no-net data/io.github.danielgrasso.WaylandScrollFactor.metainfo.xml\n          # The app icon must load the way GNOME loads it (#45: a comment before\n          # the <svg> tag made gdk-pixbuf miss the format, blank icon in menus).\n          scripts/check-icons.sh\n\n      - name: Build + validate the Hyprland opt-in module\n        # The module is unsupported but must keep compiling; its session\n        # desktop is only generated in a -Dhyprland=enabled build.\n        run: |\n          meson setup build-hypr --prefix=/usr --buildtype=release --werror -Dhyprland=enabled\n          meson compile -C build-hypr\n          grep '^Exec=' build-hypr/data/wayland-scroll-factor-hyprland.desktop\n          grep '^DesktopNames=Hyprland' build-hypr/data/wayland-scroll-factor-hyprland.desktop\n\n      - name: Exercise CLI config I/O\n        run: |\n          mkdir -p \"$RUNNER_TEMP/wsf-home\"\n          HOME=\"$RUNNER_TEMP/wsf-home\" ./build/tools/wsf set 0.35\n          HOME=\"$RUNNER_TEMP/wsf-home\" ./build/tools/wsf get --json | grep 'scroll_vertical_factor'\n          HOME=\"$RUNNER_TEMP/wsf-home\" ./build/tools/wsf status --json | grep '\"config\"'\n\n  distro-smoke:\n    name: Distro smoke (${{ matrix.target }})\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n    needs: source\n\n    strategy:\n      fail-fast: false\n      matrix:\n        target:\n          - fedora\n          - ubuntu\n          - debian\n          - arch\n          - opensuse\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n\n      - name: Run container smoke test\n        run: CONTAINER_ENGINE=docker scripts/test-containers.sh \"${{ matrix.target }}\"\n",
+            "byteSize": 5708
+          }
+        },
+        {
+          "name": "copr.yml",
+          "type": "blob",
+          "oid": "754b44f6355acd040c5d135a886b8a1e2f2bd7c4",
+          "object": {
+            "text": "name: Publish COPR\n\n# Runs automatically on every release tag (v*) so COPR tracks releases\n# without a manual step (gap found at 1.0.0: AUR and the GitHub Release\n# were tag-triggered, COPR was dispatch-only and got forgotten).\n# workflow_dispatch stays as the manual fallback/override.\non:\n  push:\n    tags:\n      - \"v*\"\n  workflow_dispatch:\n    inputs:\n      project:\n        description: \"COPR project, e.g. wayland-scroll-factor or username/wayland-scroll-factor\"\n        required: true\n        default: \"wayland-scroll-factor\"\n      nowait:\n        description: \"Submit build and return without waiting\"\n        required: true\n        type: boolean\n        default: true\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: copr-${{ inputs.project || 'wayland-scroll-factor' }}\n  cancel-in-progress: false\n\njobs:\n  publish:\n    name: Build SRPM and submit to COPR\n    runs-on: ubuntu-latest\n    timeout-minutes: 60\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n\n      - name: The tag and the version files agree\n        # The SRPM takes its version from the spec, not from the tag. On a\n        # manual dispatch the ref may be a branch: then only the files are\n        # compared with each other.\n        run: |\n          if [[ \"$GITHUB_REF\" == refs/tags/v* ]]; then\n            scripts/check-version.sh \"${GITHUB_REF_NAME#v}\"\n          else\n            scripts/check-version.sh\n          fi\n\n      - name: Build RPM/SRPM artifacts\n        run: |\n          mkdir -p package-artifacts/rpm\n          CONTAINER_ENGINE=docker \\\n          WSF_PACKAGE_OUTDIR=\"$PWD/package-artifacts/rpm\" \\\n            scripts/test-packages.sh rpm\n\n      - name: Upload RPM/SRPM artifacts\n        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7\n        with:\n          name: wayland-scroll-factor-copr-input-${{ github.sha }}\n          path: package-artifacts/rpm/*\n          if-no-files-found: error\n\n      - name: Submit SRPM to COPR\n        env:\n          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}\n          # Tag runs have no inputs: fall back to the standard project.\n          # The nowait expression keeps an explicit dispatch-time `false`\n          # working (a bare `inputs.nowait || true` would swallow it).\n          COPR_PROJECT: ${{ inputs.project || 'wayland-scroll-factor' }}\n          COPR_NOWAIT: ${{ (github.event_name == 'workflow_dispatch' && inputs.nowait == false) && 'false' || 'true' }}\n        run: |\n          set -euo pipefail\n\n          if [ -z \"${COPR_CONFIG:-}\" ]; then\n            echo \"::error::Missing COPR_CONFIG repository secret. See docs/copr.md.\"\n            exit 1\n          fi\n\n          case \"$COPR_PROJECT\" in\n            \"\"|*[!A-Za-z0-9_.@/-]*)\n              echo \"::error::Invalid COPR project name: $COPR_PROJECT\"\n              exit 2\n              ;;\n          esac\n\n          mkdir -p \"$RUNNER_TEMP/copr-config\"\n          printf '%s\\n' \"$COPR_CONFIG\" > \"$RUNNER_TEMP/copr-config/copr\"\n          chmod 600 \"$RUNNER_TEMP/copr-config/copr\"\n\n          docker run --rm \\\n            -v \"$PWD/package-artifacts/rpm:/work:ro\" \\\n            -v \"$RUNNER_TEMP/copr-config:/root/.config:ro\" \\\n            -e COPR_PROJECT \\\n            -e COPR_NOWAIT \\\n            docker.io/library/fedora:latest \\\n            bash -lc '\n              set -euo pipefail\n              dnf -y --setopt=install_weak_deps=False install copr-cli findutils\n              srpm=\"$(find /work -maxdepth 1 -name \"*.src.rpm\" -print -quit)\"\n              if [ -z \"$srpm\" ]; then\n                echo \"No source RPM found in /work\" >&2\n                exit 1\n              fi\n\n              extra=()\n              if [ \"$COPR_NOWAIT\" = \"true\" ]; then\n                extra=(--nowait)\n              fi\n\n              copr-cli build \"${extra[@]}\" \"$COPR_PROJECT\" \"$srpm\"\n            '\n",
+            "byteSize": 3877
+          }
+        },
+        {
+          "name": "packages.yml",
+          "type": "blob",
+          "oid": "df7e16ecaee5cee16f08da521624259b8e472d1a",
+          "object": {
+            "text": "name: Packages\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: packages-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  package:\n    name: Build ${{ matrix.target }} package\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n\n    strategy:\n      fail-fast: false\n      matrix:\n        target:\n          - rpm\n          - deb\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n\n      - name: Build package in container\n        run: |\n          mkdir -p \"package-artifacts/${{ matrix.target }}\"\n          CONTAINER_ENGINE=docker \\\n          WSF_PACKAGE_OUTDIR=\"$PWD/package-artifacts/${{ matrix.target }}\" \\\n            scripts/test-packages.sh \"${{ matrix.target }}\"\n\n      - name: Upload package artifacts\n        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7\n        with:\n          name: wayland-scroll-factor-${{ matrix.target }}-${{ github.sha }}\n          path: package-artifacts/${{ matrix.target }}/*\n          if-no-files-found: error\n",
+            "byteSize": 1108
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "26764d7591b69140cb19fd0e93884cf666414c12",
+          "object": {
+            "text": "name: GitHub Release\n\non:\n  push:\n    tags:\n      - \"v*\"\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"Existing tag to publish, e.g. v0.3.3\"\n        required: true\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}\n  cancel-in-progress: false\n\njobs:\n  release:\n    name: Build packages and publish release assets\n    runs-on: ubuntu-latest\n    timeout-minutes: 60\n\n    env:\n      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}\n      GH_TOKEN: ${{ github.token }}\n\n    steps:\n      - name: Check out release tag\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n        with:\n          ref: ${{ env.RELEASE_TAG }}\n          fetch-depth: 0\n\n      - name: The tag and the version files agree\n        # Every package below takes its version from a file, not from the\n        # tag (v1.0.1 shipped .deb files called 1.0.0). Nothing is published\n        # from a tag that disagrees with its tree.\n        run: scripts/check-version.sh \"${RELEASE_TAG#v}\"\n\n      - name: Build RPM and Debian packages\n        run: |\n          mkdir -p package-artifacts\n          CONTAINER_ENGINE=docker \\\n          WSF_PACKAGE_OUTDIR=\"$PWD/package-artifacts\" \\\n            scripts/test-packages.sh all\n\n      - name: Generate checksums\n        run: |\n          cd package-artifacts\n          find . -maxdepth 1 -type f -printf '%P\\n' | sort | xargs sha256sum > SHA256SUMS\n          cat SHA256SUMS\n\n      - name: Upload workflow artifacts\n        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7\n        with:\n          name: wayland-scroll-factor-release-${{ env.RELEASE_TAG }}\n          path: package-artifacts/*\n          if-no-files-found: error\n\n      - name: Create or update GitHub Release\n        run: |\n          set -euo pipefail\n\n          if gh release view \"$RELEASE_TAG\" >/dev/null 2>&1; then\n            gh release upload \"$RELEASE_TAG\" package-artifacts/* --clobber\n          else\n            gh release create \"$RELEASE_TAG\" package-artifacts/* \\\n              --verify-tag \\\n              --title \"$RELEASE_TAG\" \\\n              --generate-notes\n          fi\n",
+            "byteSize": 2265
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

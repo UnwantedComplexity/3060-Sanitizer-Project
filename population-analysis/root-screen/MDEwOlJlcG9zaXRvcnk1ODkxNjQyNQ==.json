@@ -1,0 +1,163 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1ODkxNjQyNQ==",
+    "nameWithOwner": "stapelberg/scan2drive",
+    "url": "https://github.com/stapelberg/scan2drive",
+    "stargazerCount": 172,
+    "pushedAt": "2026-09-02T07:08:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "3c1d2020a4f3f0d573a0c14748e7d8ecf1c6a5e7",
+        "tree": {
+          "oid": "745ab75d3971ccfc5bb1f4cd1df7cb4bc57de258"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "086a15e13245a6203c8ecad9f313338b41cb08da"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "75f92465c5ec09dc6a2316493bc6d6a7ba94066a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8dada3edaf50dbc082c9a125058f25def75e625a"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "b5f82b2c7970f7aa9ee4f470501e15d97fc6aa0f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9b4a37987242bf1cd49c8fc1ec458765964c7e64"
+        },
+        {
+          "name": "_bundled_turbojpeg",
+          "type": "tree",
+          "oid": "3e41eb04c2479a4d87731cf68a797e79054f3e6b"
+        },
+        {
+          "name": "_m5unified",
+          "type": "tree",
+          "oid": "75fa6caf59b8b2f9231b31b084c7cd5af775e66e"
+        },
+        {
+          "name": "cmd",
+          "type": "tree",
+          "oid": "35ef394531bc14a391cd87df9f58b9e35647a680"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "5147063b35d0d25006f97b89075ba6395ee0c25e"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "05e1c6e5d764b9621e5a1782ed69663dd609166b"
+        },
+        {
+          "name": "go.mod",
+          "type": "blob",
+          "oid": "88883b1d901f44d9c7c68a4ea2348b3a0a3a0d0a"
+        },
+        {
+          "name": "go.sum",
+          "type": "blob",
+          "oid": "3fa64532c11b1664da9b4d4c5b458621d0ab7563"
+        },
+        {
+          "name": "img",
+          "type": "tree",
+          "oid": "f43f85dd80e86f8555b31dfef7c376dbd7e377fc"
+        },
+        {
+          "name": "internal",
+          "type": "tree",
+          "oid": "5a97013cc3bf0484e5adae840ca84d485ca66cf5"
+        },
+        {
+          "name": "scan2drive.go",
+          "type": "blob",
+          "oid": "c00b19d4fdc37079668820562ed97bbd827b183a"
+        },
+        {
+          "name": "scan2drive.png",
+          "type": "blob",
+          "oid": "8f8314339b7bbe3c646bd08ba1143421635bd708"
+        },
+        {
+          "name": "scan2drive.service",
+          "type": "blob",
+          "oid": "ae289a639b4a18acf564876fab7723b83e0c0cea"
+        },
+        {
+          "name": "testdata",
+          "type": "tree",
+          "oid": "9da256862b75717d5a6a596ae890618dbd9a3bad"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "c2d12678376457755eb2193f3d70213c9f55a980",
+          "object": {
+            "text": "# vim:ft=Dockerfile\nFROM debian:sid\n\nRUN echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/docker-apt-speedup\n# Paper over occasional network flakiness of some mirrors.\nRUN echo 'APT::Acquire::Retries \"5\";' > /etc/apt/apt.conf.d/80retry\n\n# NOTE: I tried exclusively using gce_debian_mirror.storage.googleapis.com\n# instead of httpredir.debian.org, but the results (Fetched 123 MB in 36s (3357\n# kB/s)) are not any better than httpredir.debian.org (Fetched 123 MB in 34s\n# (3608 kB/s)). Hence, let\u2019s stick with httpredir.debian.org (default) for now.\n\nRUN apt-get update && \\\n    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\\n    crossbuild-essential-arm64 golang-go ca-certificates git && \\\n    rm -rf /var/lib/apt/lists/*\n\nWORKDIR /usr/src/scan2drive\n",
+            "byteSize": 778
+          }
+        },
+        {
+          "name": "build-scan2drive.bash",
+          "type": "blob",
+          "oid": "990abb587e12e8dc4d6fb818fa11f0ba5ae059bf",
+          "object": {
+            "text": "#!/bin/bash\n\nset -x\n\ncd $(mktemp -d)\ngit config --global --add safe.directory /usr/src/scan2drive/.git\ngit clone /usr/src/scan2drive\ncd scan2drive\nGOARCH=arm64 CGO_ENABLED=1 CC=aarch64-linux-gnu-gcc go install '-ldflags=-linkmode external -extldflags -static' -tags turbojpeg -v ./cmd/scan2drive\n",
+            "byteSize": 296
+          }
+        },
+        {
+          "name": "gokrazy.yml",
+          "type": "blob",
+          "oid": "d9ee3125b010d4c82f31df4d298d4d2265034275",
+          "object": {
+            "text": "name: gokrazy appliance build\n\non:\n  push:\n  pull_request:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v2\n\n    - uses: actions/setup-go@v2\n      with:\n        # Latest minor release of Go 1.19:\n        go-version: ^1.19\n\n    - name: install gok CLI\n      run: |\n        go install github.com/gokrazy/tools/cmd/gok@main\n        echo \"PATH=$PATH:$(go env GOPATH)/bin\" >> $GITHUB_ENV\n\n    - name: create new gokrazy instance\n      run: gok new\n\n    - name: add this program to the gokrazy instance\n      run: gok add .\n\n    - name: generate gokrazy disk image\n      run: gok overwrite --root root.squashfs\n",
+            "byteSize": 643
+          }
+        },
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "39912be91bd80b2814189427b9c4280201be6269",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  testandinstall:\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v2\n\n    # Ensure we are on Go 1.18:\n    - uses: actions/setup-go@v2\n      with:\n        go-version: '^1.18'\n\n    - run: go version\n\n    - name: Ensure all files were formatted as per gofmt\n      run: |\n        [ \"$(gofmt -l $(find . -name '*.go') 2>&1)\" = \"\" ]\n\n    - name: run tests\n      run: go test ./...\n\n    - name: install binaries\n      run: go install github.com/stapelberg/scan2drive github.com/stapelberg/scan2drive/cmd/...\n\n    - name: Build Docker container for scan2drive\n      run: |\n        docker build --pull --no-cache --rm -t=scan2drive -f .github/workflows/Dockerfile .\n\n    - name: build scan2drive with bundled libturbojpeg\n      run: |\n        docker run \\\n        --init \\\n        --volume $PWD:/usr/src/scan2drive \\\n        scan2drive \\\n        .github/workflows/build-scan2drive.bash\n",
+            "byteSize": 988
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

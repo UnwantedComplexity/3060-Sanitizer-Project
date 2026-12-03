@@ -1,0 +1,100 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNjgwMjcwMjg=",
+    "nameWithOwner": "GetPageSpeed/ngx_security_headers",
+    "url": "https://github.com/GetPageSpeed/ngx_security_headers",
+    "stargazerCount": 118,
+    "pushedAt": "2026-06-13T07:07:30Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8953d7be39105cc595c2093e7622b0f948f2ca56",
+        "tree": {
+          "oid": "e6cbad62e63a70c0e93dc94495fac16cef1d5f2d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".cppcheck-suppressions",
+          "type": "blob",
+          "oid": "f05a9c6bd294c19587008da45893652cee5f7437"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b7c23a6861db1f5f18900662917bbdc5b962815f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "53ecbc1b7d06a82f2c6c6baa39d95474925aa169"
+        },
+        {
+          "name": ".idea",
+          "type": "tree",
+          "oid": "2717acd00aa0cb6c69cb4429c7bf05b3a6a1ca35"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "29ee993b43120bf1767290eedf898ec51c274f08"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "fe865fd5cf5ea096f510ec3f815d3b54d9d77545"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5ac59b0184768e1834ae7b4f42d0682d57ead929"
+        },
+        {
+          "name": "config",
+          "type": "blob",
+          "oid": "9fe782f562872b6309f5fb7fea057554256776b2"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "28480eba088b6c8122393cda167f2078c72994d3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "f702ce93fc595bd4845db7391038ea013d3b51af",
+          "object": {
+            "text": "name: Build\n\non: [push, pull_request]\n\njobs:\n  build:\n\n    runs-on: ubuntu-latest\n    strategy:\n      max-parallel: 2\n      matrix:\n        nginx-branch: [stable, mainline]\n    steps:\n      - uses: actions/checkout@v3\n\n      - name: Install build dependencies\n        run: |\n          sudo apt-get --yes update\n          sudo apt-get install --yes libpcre3-dev libssl-dev\n\n      - name: Create NGINX download directory\n        run: mkdir nginx\n\n      - name: Download ${{ matrix.nginx-branch }} NGINX\n        uses: dvershinin/lastversion-action@main\n        with:\n          repository: 'nginx'\n          action: 'unzip'\n          branch: ${{ matrix.nginx-branch }}\n          working_directory: ./nginx\n\n      - name: Configure NGINX to compile with the module statically\n        run: |\n          cd nginx && ./configure --with-debug --add-module=..\n\n      - name: Make NGINX\n        run: |\n          cd nginx && make -j$(nproc)\n",
+            "byteSize": 928
+          }
+        },
+        {
+          "name": "static-analysis.yml",
+          "type": "blob",
+          "oid": "05156cb8f92d16aa23a8edf31b19d67e30fa4858",
+          "object": {
+            "text": "name: Static Analysis\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n\njobs:\n  cppcheck:\n    runs-on: ubuntu-latest\n    env:\n      NGINX_VERSION: release-1.27.2\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install cppcheck and nginx build deps\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y cppcheck \\\n            build-essential libpcre3-dev libssl-dev zlib1g-dev git\n\n      - name: Fetch nginx headers\n        run: |\n          git clone --depth 1 --branch \"${NGINX_VERSION}\" \\\n            https://github.com/nginx/nginx.git /tmp/nginx-src\n          cd /tmp/nginx-src\n          ./auto/configure --with-debug --with-compat\n\n      - name: Run cppcheck\n        run: |\n          cppcheck --enable=warning,portability,performance \\\n            --check-level=exhaustive \\\n            --error-exitcode=1 \\\n            --suppressions-list=.cppcheck-suppressions \\\n            --suppress=missingIncludeSystem \\\n            --std=c11 \\\n            -I /tmp/nginx-src/src/core -I /tmp/nginx-src/src/event \\\n            -I /tmp/nginx-src/src/http -I /tmp/nginx-src/src/http/modules \\\n            -I /tmp/nginx-src/src/os/unix -I /tmp/nginx-src/objs \\\n            src/ngx_http_security_headers_module.c\n\n  codeql:\n    runs-on: ubuntu-latest\n    # Public repo: real upload to the Security tab; permissions: security-events\n    # needs write.\n    permissions:\n      actions: read\n      contents: read\n      security-events: write\n    env:\n      NGINX_VERSION: release-1.27.2\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v3\n        with:\n          languages: c-cpp\n          config-file: ./.github/codeql/codeql-config.yml\n\n      - name: Build nginx with the module (static)\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y build-essential \\\n            libpcre3-dev libssl-dev zlib1g-dev git\n          git clone --depth 1 --branch \"${NGINX_VERSION}\" \\\n            https://github.com/nginx/nginx.git /tmp/nginx-src\n          cd /tmp/nginx-src\n          ./auto/configure --with-compat \\\n            --add-module=\"${GITHUB_WORKSPACE}\"\n          make -j\"$(nproc)\"\n\n      - name: Perform CodeQL Analysis\n        uses: github/codeql-action/analyze@v3\n",
+            "byteSize": 2313
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

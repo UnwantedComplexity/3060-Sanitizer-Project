@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1Nzg2MjQwNw==",
+    "nameWithOwner": "pnill/cartographer",
+    "url": "https://github.com/pnill/cartographer",
+    "stargazerCount": 199,
+    "pushedAt": "2026-10-24T19:05:38Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "development-new",
+      "target": {
+        "oid": "d978132e0e0ee1a9e96b3137afb369608ff06562",
+        "tree": {
+          "oid": "9abe3db75f015f5b435c6e4c20aec6983a7ead20"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "bdb0cabc87cf50106df6e15097dff816c8c3eb34"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1a83143b6a939983f82fe9bc6505ff78d7215ce9"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6a4faedb717c31b29e1ba2fd0d05b599d3e9c491"
+        },
+        {
+          "name": "CreateJunctionToGame.bat",
+          "type": "blob",
+          "oid": "c957c85a983a94360c9a550eadee37efa9fee200"
+        },
+        {
+          "name": "CreateJunctionToServer.bat",
+          "type": "blob",
+          "oid": "c1ba7c0ab0322d56415722cf48b4de0ed46b5cb5"
+        },
+        {
+          "name": "GIT-VS-VERSION-GEN.bat",
+          "type": "blob",
+          "oid": "8cf9c01fcb8ef3b4c62112b4ff9cfea20f2e842e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Project_Cartographer.sln",
+          "type": "blob",
+          "oid": "3cf47a345161f85811d54b19f6c3358cdf583da6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f9bf84a2bbbfa4fa8ba14cef086881037a7a535f"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "c7e1afb91e6ea1451db7ec6048e75351c371b5fe"
+        },
+        {
+          "name": "build dx9 shaders.bat",
+          "type": "blob",
+          "oid": "dfe6efa9443e5016fbff177197781667d8f0d932"
+        },
+        {
+          "name": "build dx9 vertex shaders.bat",
+          "type": "blob",
+          "oid": "a6625ebda1464d5073c76d5555c4fcf2af99cac2"
+        },
+        {
+          "name": "tags",
+          "type": "tree",
+          "oid": "902865f5c67bec35daa7fdb0c71a58274a64e336"
+        },
+        {
+          "name": "xlive",
+          "type": "tree",
+          "oid": "bedb51e6593be916a127dc3c96175ec99b531f6a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "914b8802e8788fdee052e5b7ecc0594e176ccda7",
+          "object": {
+            "text": "name: Build Cartographer\n\non: [push, pull_request]\n\npermissions:\n  contents: read\n\njobs:\n  fetch-dxsdk2010:\n    runs-on: windows-2025\n    outputs:\n      dxsdk-path: ${{steps.dxsdk-set-path.outputs.DXSDK_DIR}}\n\n    steps:\n      - name: Check if DXSDK is cached\n        id: cache-dxsdk\n        uses: actions/cache@v5.0.5\n        with:\n          path: D:\\depends\\DXSDK\n          key: dxsdk-june2010\n\n      - name: Download DirectX SDK (June 2010)\n        if: steps.cache-dxsdk.outputs.cache-hit != 'true'\n        run: |\n          $ErrorActionPreference = \"Stop\"\n          $url = \"https://download.microsoft.com/download/a/e/7/ae743f1f-632b-4809-87a9-aa1bb3458e31/DXSDK_Jun10.exe\"\n          $destSdkExec = \"$env:RUNNER_TEMP\\DXSDK_Jun10.exe\"\n          $extractPath = \"D:\\depends\\DXSDK\"\n          Write-Host \"Downloading DirectX SDK from $url ...\"\n          Start-BitsTransfer -Source $url -Destination $destSdkExec -DisplayName \"DXSDK_Jun10\" -Description \"Downloading DXSDK\" -TransferType Download\n          Write-Host \"Download complete. Extracting...\"\n          Write-Host \"Extracting DirectX SDK using 7-Zip...\"\n          & 7z x $destSdkExec DXSDK/Include DXSDK/Lib -oD:\\depends\\ -y > $null\n\n      - name: Set DXSDK_DIR environment variable\n        id: dxsdk-set-path\n        run: |\n          echo 'DXSDK_DIR=D:\\depends\\DXSDK' >> $env:GITHUB_OUTPUT\n\n  build-win:\n    needs: fetch-dxsdk2010\n    runs-on: windows-2025\n\n    env:\n      SOLUTION_FILE_PATH: .\n      PLATFORM: x86\n    strategy:\n      matrix:\n        BUILD_CONFIGURATION: [symbols_msvc, debug_msvc, play_msvc, profile_msvc, release_msvc, release_min_msvc]\n\n    steps:\n    - uses: actions/checkout@v6.0.2\n\n    - name: Add MSBuild to PATH\n      uses: microsoft/setup-msbuild@v3\n\n    - name: Install cached DXSDK\n      id: cache-dxsdk\n      uses: actions/cache@v5.0.5\n      with:\n        path: ${{needs.fetch-dxsdk2010.outputs.dxsdk-path}}\n        key: dxsdk-june2010\n\n    - name: Verify DXSDK installation\n      run: |\n        if (-Not (Test-Path -Path \"${{needs.fetch-dxsdk2010.outputs.dxsdk-path}}\")) { exit 1 }\n\n    - name: Build\n      working-directory: ${{env.GITHUB_WORKSPACE}}\n      run: msbuild /m /p:Configuration=${{matrix.BUILD_CONFIGURATION}} /p:Platform=${{env.PLATFORM}} ${{matrix.SOLUTION_FILE_PATH}} /p:DXSDK_DIR=${{needs.fetch-dxsdk2010.outputs.dxsdk-path}}/\n      \n    - name: Upload Artifacts\n      uses: actions/upload-artifact@v7.0.1\n      with:\n        name: xlive ${{matrix.BUILD_CONFIGURATION}}\n        path: |\n            ./bin/h2admin.exe\n            ./bin/h2admin.pdb\n            ./Halo2/xlive.dll\n            ./Halo2/xlive.map\n            ./xlive/objects/${{matrix.BUILD_CONFIGURATION}}/xlive.pdb\n",
+            "byteSize": 2680
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

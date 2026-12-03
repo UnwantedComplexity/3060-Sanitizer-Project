@@ -1,0 +1,150 @@
+{
+  "repository": {
+    "id": "R_kgDOMXV8uQ",
+    "nameWithOwner": "sysprog21/mado",
+    "url": "https://github.com/sysprog21/mado",
+    "stargazerCount": 126,
+    "pushedAt": "2026-10-21T09:15:14Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "2c6992dc54155aba714930a11a5c8112f4531816",
+        "tree": {
+          "oid": "3ac9734c5239f36eed6c35670bb8b2b24b3aa4c7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".ci",
+          "type": "tree",
+          "oid": "75e14a0a5a683095f3a3b763718befe4f91d8166"
+        },
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "9705d27f7125d140d4d17d0d4db470a1361d3c34"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "44adc84f4f9632b516184927f92288593e5a8bf5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d2afd883bcb097d8a08156c3fab6bc5599ec87bf"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "3a0a1f5735ad4d7f182304fca8297294a5adc0b6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "22a52a59b420dd81fde477e9fcafb8fb9bd875b2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "ccd4343f84feec699f442324a8936c19f06dcfdf"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "802222c860d2f98b49a34de3ab557d2219329deb"
+        },
+        {
+          "name": "apps",
+          "type": "tree",
+          "oid": "89d7fc667abd262cd085d06f743d3a09cb9eaa5d"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "ca31eb47d263fbf16744848490651ead80f42698"
+        },
+        {
+          "name": "backend",
+          "type": "tree",
+          "oid": "79715c97033ecb43adcf19d741d6b085e68403f8"
+        },
+        {
+          "name": "configs",
+          "type": "tree",
+          "oid": "616b3ef44c8bcd4446e4de929386ab74bc5ae3b9"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "71740a57ac81ffeef281db741843f3135a584ac5"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "5c65e5ba4eed5fcfb96e9a38c2409e96cf7e8e6e"
+        },
+        {
+          "name": "mk",
+          "type": "tree",
+          "oid": "f58d62fc302536ca753cb17ca3fe1411cf080972"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "d31cd04d156c4a6364bcb8a06b068b90d1922f92"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2f244c7bff869787e670212279e6cd64c1369b9f"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "e961ef305fcbc572cc8515c13cca7c1cb1a029f0"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "096416450f6dfa94f046a1333a8a0160808475fa"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "headless-test.yml",
+          "type": "blob",
+          "oid": "3d5fb99a1729c5eac177e90f5d8f9878a9f41d5b",
+          "object": {
+            "text": "name: Headless Backend Tests\n\non: [push, pull_request]\n\njobs:\n  headless-test:\n    runs-on: ubuntu-24.04\n\n    steps:\n    - uses: actions/checkout@v6\n\n    - name: Install dependencies\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y valgrind imagemagick python3\n\n    - name: Configure build\n      run: |\n        make defconfig\n        python3 tools/kconfig/setconfig.py --kconfig configs/Kconfig \\\n          BACKEND_HEADLESS=y \\\n          TOOLS=y \\\n          TOOL_HEADLESS_CTL=y \\\n          APP_MULTI=y\n\n    - name: Build with headless backend\n      run: |\n        make -j$(nproc)\n\n    - name: Verify build outputs\n      run: |\n        test -x ./demo-headless || (echo \"demo-headless not built\" && exit 1)\n        test -x ./headless-ctl || (echo \"headless-ctl not built\" && exit 1)\n        echo \"Build outputs verified successfully\"\n\n    - name: Run headless test suites\n      run: |\n        make check\n\n    - name: Run basic headless test\n      run: |\n        # Start demo in background, capture stderr for memory stats\n        timeout 30s ./demo-headless 2>demo_stderr.log &\n        DEMO_PID=$!\n        echo \"Started demo-headless with PID $DEMO_PID\"\n\n        # Wait for backend to initialize\n        sleep 3\n\n        # Test control tool commands\n        ./headless-ctl status\n        ./headless-ctl shot test_output.png\n\n        # Inject mouse events\n        ./headless-ctl mouse move 100 100\n        ./headless-ctl mouse down 100 100 1\n        ./headless-ctl mouse up 100 100 1\n\n        # Check status again after events\n        ./headless-ctl status\n\n        # Shutdown gracefully\n        ./headless-ctl shutdown || true\n\n        # Wait for process to exit\n        wait $DEMO_PID || true\n        echo \"Basic test completed\"\n\n    - name: Report memory statistics\n      if: always()\n      run: |\n        echo \"=== Mado Memory Statistics ===\"\n        grep -i \"memory\" demo_stderr.log 2>/dev/null || echo \"(no memory stats in output)\"\n        cat demo_stderr.log 2>/dev/null || true\n\n    - name: Verify screenshot output\n      run: |\n        test -f test_output.png || (echo \"Screenshot not created\" && exit 1)\n        file test_output.png | grep -q PNG || (echo \"Screenshot is not a valid PNG\" && exit 1)\n        echo \"Screenshot verification passed\"\n\n    - name: Test deterministic rendering\n      env:\n        MADO_FROZEN_TIME: \"1\"\n      run: |\n        # Run twice and compare outputs for determinism\n        echo \"First run...\"\n        timeout 10s ./demo-headless &\n        PID1=$!\n        sleep 3\n        ./headless-ctl shot run1.png\n        ./headless-ctl shutdown\n        wait $PID1 || true\n\n        echo \"Second run...\"\n        timeout 10s ./demo-headless &\n        PID2=$!\n        sleep 3\n        ./headless-ctl shot run2.png\n        ./headless-ctl shutdown\n        wait $PID2 || true\n\n        # Verify PNGs are valid before comparing\n        for f in run1.png run2.png; do\n          if ! identify \"$f\" > /dev/null 2>&1; then\n            echo \"ERROR: $f is not a valid PNG\"\n            exit 1\n          fi\n        done\n\n        # Compare images exactly\n        # compare writes the metric to stderr, stdout gets the diff image\n        DIFF=$(compare -metric AE run1.png run2.png null: 2>&1) || true\n        # Extract just the numeric value (AE metric is an integer)\n        DIFF=$(echo \"$DIFF\" | grep -oE '^[0-9]+' | head -1)\n        if [ -z \"$DIFF\" ]; then\n          echo \"ERROR: Failed to get pixel difference from compare\"\n          exit 1\n        fi\n        echo \"Pixel difference: $DIFF\"\n\n        if [ \"$DIFF\" -ne \"0\" ]; then\n          echo \"ERROR: Renderings differ\"\n          exit 1\n        fi\n        echo \"Deterministic rendering test passed\"\n\n    - name: Memory leak detection with Valgrind\n      run: |\n        export DEBUGINFOD_URLS=\n        # Run with Valgrind for leak detection\n        timeout 15s valgrind \\\n          --leak-check=full \\\n          --show-leak-kinds=definite,possible \\\n          --errors-for-leak-kinds=definite \\\n          --error-exitcode=1 \\\n          --log-file=valgrind.log \\\n          ./demo-headless 2>valgrind_demo_stderr.log &\n        VALGRIND_PID=$!\n\n        sleep 5\n\n        # Perform some operations\n        ./headless-ctl mouse move 50 50 || true\n        ./headless-ctl shot valgrind_screenshot.png || true\n        ./headless-ctl shutdown || true\n\n        # Wait for Valgrind to finish\n        wait $VALGRIND_PID || VALGRIND_EXIT=$?\n\n        # Display Valgrind summary\n        echo \"=== Valgrind Summary ===\"\n        grep -A 10 \"LEAK SUMMARY\" valgrind.log || true\n        grep \"ERROR SUMMARY\" valgrind.log || true\n\n        # Display memory statistics from twin_destroy\n        echo \"=== Mado Memory Statistics (Valgrind run) ===\"\n        grep -i \"memory\" valgrind_demo_stderr.log 2>/dev/null || true\n\n        # Check for definite leaks\n        if grep -q \"definitely lost: [1-9]\" valgrind.log; then\n          echo \"ERROR: Memory leaks detected\"\n          cat valgrind.log\n          exit 1\n        fi\n        echo \"No definite memory leaks detected\"\n\n    - name: Rebuild with the mobile window manager\n      run: |\n        python3 tools/kconfig/setconfig.py --kconfig configs/Kconfig WM_MOBILE=y\n        python3 tools/kconfig/genconfig.py configs/Kconfig\n        make -j$(nproc)\n        make check\n\n    - name: Phone end-to-end\n      run: |\n        # Boot the phone shell, unlock, open Calculator, type, screenshot\n        timeout 30s ./demo-headless 2>phone_stderr.log &\n        PID=$!\n        sleep 2\n        ./headless-ctl shot phone_lock.png\n        # Slide to unlock: drag the knob along the track\n        ./headless-ctl mouse down 33 295 1\n        for x in 60 100 140 180 220 230; do\n          ./headless-ctl mouse move $x 295 1\n          sleep 0.05\n        done\n        ./headless-ctl mouse up 230 295 1\n        sleep 1\n        ./headless-ctl shot phone_home.png\n        # Calculator icon (second row, first column)\n        ./headless-ctl mouse down 40 128 1\n        ./headless-ctl mouse up 40 128 1\n        sleep 1\n        ./headless-ctl type \"12+30=\"\n        sleep 1\n        ./headless-ctl shot phone_calc.png\n        ./headless-ctl shutdown || true\n        wait $PID || true\n        for f in phone_lock.png phone_home.png phone_calc.png; do\n          identify \"$f\" > /dev/null || (echo \"$f invalid\" && exit 1)\n        done\n        # The three screens must differ\n        for a in \"phone_lock.png phone_home.png\" \"phone_home.png phone_calc.png\"; do\n          set -- $a\n          DIFF=$(compare -metric AE $1 $2 null: 2>&1 | grep -oE '^[0-9]+' | head -1)\n          echo \"$1 vs $2: $DIFF pixels differ\"\n          [ \"${DIFF:-0}\" -gt 1000 ] || (echo \"navigation did not change the screen\" && exit 1)\n        done\n\n    - name: Upload phone screenshots\n      if: always()\n      uses: actions/upload-artifact@v4\n      with:\n        name: phone-screenshots\n        path: phone_*.png\n",
+            "byteSize": 6862
+          }
+        },
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "55d4722b1a622c6ebdeae61a815579ab780401ee",
+          "object": {
+            "text": "name: CI\n\non: [push, pull_request]\n\njobs:\n  detect-code-related-file-changes:\n    runs-on: ubuntu-24.04\n    outputs:\n      has_code_related_changes: ${{ steps.set_has_code_related_changes.outputs.has_code_related_changes }}\n    steps:\n      - name: Check out the repository\n        uses: actions/checkout@v6\n      - name: Test changed files\n        id: changed-files\n        uses: tj-actions/changed-files@v47\n        with:\n          files: |\n              .ci/**\n              .github/workflows/**\n              mk/**\n              include/**\n              src/**\n              backend/**\n              apps/**\n              tools/**\n              tests/**\n              configs/**\n              .clang-format\n              Makefile\n      - name: Set has_code_related_changes\n        id: set_has_code_related_changes\n        run: |\n          if [[ ${{ steps.changed-files.outputs.any_changed }} == true ]]; then\n            echo \"has_code_related_changes=true\" >> $GITHUB_OUTPUT\n          else\n            echo \"has_code_related_changes=false\" >> $GITHUB_OUTPUT\n          fi\n\n  host-x64:\n    needs: [detect-code-related-file-changes]\n    if: needs.detect-code-related-file-changes.outputs.has_code_related_changes == 'true'\n    runs-on: ubuntu-24.04\n    steps:\n    - uses: actions/checkout@v6\n    - name: install-dependencies\n      run: |\n            sudo apt-get update -q -y\n            sudo apt-get install -y libsdl2-dev libjpeg-dev libpng-dev libcairo2-dev\n      shell: bash\n    - name: default build (desktop window manager)\n      run: |\n            make defconfig\n            make\n    - name: headless tests\n      run: |\n            make check\n    - name: headless tests under Valgrind\n      run: |\n            sudo apt-get install -y -q valgrind\n            for t in test-core test-wm test-lifetime test-demos; do\n              DEBUGINFOD_URLS= valgrind -q --error-exitcode=1 \\\n                --leak-check=full --errors-for-leak-kinds=definite ./$t\n            done\n      shell: bash\n    - name: mobile build (phone and demos)\n      run: |\n            python3 tools/kconfig/setconfig.py --kconfig configs/Kconfig WM_MOBILE=y\n            python3 tools/kconfig/genconfig.py configs/Kconfig\n            make\n    - name: headless tests (mobile)\n      run: |\n            make check\n    - name: headless tests under Valgrind (mobile)\n      run: |\n            for t in test-core test-wm test-lifetime test-demos test-cellphone; do\n              DEBUGINFOD_URLS= valgrind -q --error-exitcode=1 \\\n                --leak-check=full --errors-for-leak-kinds=definite ./$t\n            done\n      shell: bash\n\n  sanitizers:\n    needs: [detect-code-related-file-changes]\n    if: needs.detect-code-related-file-changes.outputs.has_code_related_changes == 'true'\n    runs-on: ubuntu-24.04\n    steps:\n    - uses: actions/checkout@v6\n    - name: install-dependencies\n      run: |\n            sudo apt-get update -q -y\n            sudo apt-get install -y libsdl2-dev libjpeg-dev libpng-dev\n    - name: AddressSanitizer + UndefinedBehaviorSanitizer\n      run: |\n            for wm in WM_DESKTOP WM_MOBILE WM_NONE; do\n              make defconfig\n              python3 tools/kconfig/setconfig.py --kconfig configs/Kconfig $wm=y\n              python3 tools/kconfig/genconfig.py configs/Kconfig\n              make clean\n              make check \\\n                CFLAGS=\"-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined\" \\\n                LDFLAGS=\"-fsanitize=address,undefined\"\n            done\n      shell: bash\n\n  config-matrix:\n    needs: [detect-code-related-file-changes]\n    if: needs.detect-code-related-file-changes.outputs.has_code_related_changes == 'true'\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: no window manager\n            options: WM_NONE=y\n          - name: no coverage cache\n            options: WM_MOBILE=y CACHE_SIZE=0\n          - name: no mobile eviction\n            options: WM_MOBILE=y WM_MOBILE_EVICT=n\n          - name: no shadows\n            options: DROP_SHADOW=n\n          - name: no allocator stats\n            options: MEMORY_STATS=n\n          - name: no widget toolkit\n            options: WM_MOBILE=y WIDGETS=n\n          - name: RGB565 phone surfaces\n            options: WM_MOBILE=y APP_CELLPHONE_RGB16=y\n          - name: TLSF heap\n            options: WM_MOBILE=y MEM_TLSF=y MEM_TLSF_POOL_SIZE=4194304\n          - name: Pixman renderer\n            options: WM_MOBILE=y RENDERER_PIXMAN=y\n          - name: Pixman renderer, desktop\n            options: RENDERER_PIXMAN=y\n          - name: size-optimized, heap masks only\n            options: WM_MOBILE=y OPTIMIZE_SIZE=y SCRATCH_SIZE=0\n    name: config (${{ matrix.name }})\n    steps:\n    - uses: actions/checkout@v6\n    - name: install-dependencies\n      run: |\n            sudo apt-get update -q -y\n            sudo apt-get install -y libsdl2-dev libjpeg-dev libpng-dev libpixman-1-dev\n    - name: build and test\n      run: |\n            make defconfig\n            python3 tools/kconfig/setconfig.py --kconfig configs/Kconfig ${{ matrix.options }}\n            python3 tools/kconfig/genconfig.py configs/Kconfig\n            make\n            make check\n\n  coding-style:\n    needs: [detect-code-related-file-changes]\n    if: needs.detect-code-related-file-changes.outputs.has_code_related_changes == 'true'\n    runs-on: ubuntu-24.04\n    steps:\n    - uses: actions/checkout@v6\n    - name: coding convention\n      run: |\n            wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null\n            echo \"deb http://apt.llvm.org/noble/ llvm-toolchain-noble-20 main\" | sudo tee /etc/apt/sources.list.d/llvm.list > /dev/null\n            sudo apt-get update -q -y\n            sudo apt-get install -q -y clang-format-20\n            .ci/check-newline.sh\n            .ci/check-format.sh\n      shell: bash\n",
+            "byteSize": 5940
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

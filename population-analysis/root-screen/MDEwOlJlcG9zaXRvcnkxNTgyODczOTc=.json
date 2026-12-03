@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNTgyODczOTc=",
+    "nameWithOwner": "hypre-space/hypre",
+    "url": "https://github.com/hypre-space/hypre",
+    "stargazerCount": 876,
+    "pushedAt": "2026-11-12T03:31:13Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8ab0063381b0651510730eda0be9756035eade2b",
+        "tree": {
+          "oid": "e7a7e734abc586e583345212638a7ba882aa7966"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0cb33b68f5bd21e1d15e4955ba68a0cf04537735"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f159ca4c59e2ab3e81362c2154f95189561c3f9e"
+        },
+        {
+          "name": ".readthedocs.yml",
+          "type": "blob",
+          "oid": "85287ed97175b4d9b9f7372a613c13c2d88df714"
+        },
+        {
+          "name": "AUTOTEST",
+          "type": "tree",
+          "oid": "b56cbf1c688cb6ca013e73a541f04dee032ca092"
+        },
+        {
+          "name": "CHANGELOG",
+          "type": "blob",
+          "oid": "8ca5b78719ad830e70598a5d0ee079c6a4871c85"
+        },
+        {
+          "name": "CITATION.cff",
+          "type": "blob",
+          "oid": "8cc4e64b291210dcc7f2b9b2cc9cbb44a37fb929"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "d4ec6471e1fef94be795bc6d5e548ebf3f184d9e"
+        },
+        {
+          "name": "COPYRIGHT",
+          "type": "blob",
+          "oid": "6dcc2b50d549146df8816d34857a4cd5f572cadb"
+        },
+        {
+          "name": "INSTALL.md",
+          "type": "blob",
+          "oid": "49cc2ad8985d8721d942278d7c028b840b209ee7"
+        },
+        {
+          "name": "LICENSE-APACHE",
+          "type": "blob",
+          "oid": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+        },
+        {
+          "name": "LICENSE-MIT",
+          "type": "blob",
+          "oid": "d24d1c2087159a3917275c55e98973095f9aef78"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "e325e6065470cd1b8c27b1d44562a7161be4c17b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "23e270d4e7b2ce1cad8990263eb2d6138fee0009"
+        },
+        {
+          "name": "SUPPORT.md",
+          "type": "blob",
+          "oid": "05a0d541f21ac305c5a3910724cc9a72b16673af"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "f3aa77a08ec6a50bb796b6454c28b7b3638a8afe"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "7c7ade4bc77a0edacb6cd59433b72fa76081f3ba"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "3dbea374a24206857a8ecf1d327a8b99d08075aa",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [\"master\"]\n  pull_request:\n    branches: [\"**\"]\n    types: [opened, reopened, synchronize, labeled, unlabeled]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  require-label:\n    name: Require Run CI label\n    runs-on: ubuntu-latest\n    permissions: {}\n    if: github.event_name == 'pull_request'\n    steps:\n      - name: Ensure Run CI label is present\n        env:\n          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'Run CI') }}\n        run: |\n          if [ \"${HAS_LABEL}\" != \"true\" ]; then\n            echo \"::error::Add the 'Run CI' label to this pull request to trigger CI.\"\n            exit 1\n          fi\n        shell: bash\n\n  build-and-check:\n    name: Build & Check (${{ matrix.os }}-${{ matrix.mpi }})\n    runs-on: ${{ matrix.os }}\n    needs: [require-label]\n    if: github.event_name != 'pull_request' || needs.require-label.result == 'success'\n    strategy:\n      matrix:\n        include:\n          - os: ubuntu-latest\n            mpi: openmpi\n          - os: macos-latest\n            mpi: openmpi\n          - os: windows-latest\n            mpi: msmpi\n          - os: windows-latest\n            mpi: off\n\n    steps:\n      - name: Checkout sources\n        uses: actions/checkout@v6\n\n      - name: Install dependencies (Linux)\n        if: runner.os == 'Linux'\n        shell: bash\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libopenmpi-dev openmpi-bin\n\n      - name: Install dependencies (macOS)\n        if: runner.os == 'macOS'\n        shell: bash\n        run: |\n          brew update\n          brew install open-mpi\n\n      - name: Install dependencies (Windows, MS-MPI)\n        if: runner.os == 'Windows' && matrix.mpi == 'msmpi'\n        shell: powershell\n        run: |\n          # Download MS-MPI runtime and SDK from Microsoft's GitHub releases\n          # Disable progress bar for faster downloads on CI\n          $ProgressPreference = 'SilentlyContinue'\n          $msmpiVersion = \"10.1.1\"\n          $baseUrl = \"https://github.com/microsoft/Microsoft-MPI/releases/download/v$msmpiVersion\"\n\n          Write-Host \"Downloading MS-MPI runtime...\"\n          Invoke-WebRequest -Uri \"$baseUrl/msmpisetup.exe\" -OutFile msmpisetup.exe -UseBasicParsing\n\n          Write-Host \"Downloading MS-MPI SDK...\"\n          Invoke-WebRequest -Uri \"$baseUrl/msmpisdk.msi\" -OutFile msmpisdk.msi -UseBasicParsing\n\n          Write-Host \"Installing MS-MPI runtime...\"\n          Start-Process -FilePath .\\msmpisetup.exe -ArgumentList \"-unattend\" -Wait\n\n          Write-Host \"Installing MS-MPI SDK...\"\n          Start-Process -FilePath msiexec.exe -ArgumentList \"/i msmpisdk.msi /quiet /qn /l*v sdk_install.log\" -Wait\n          if (Test-Path sdk_install.log) {\n            Write-Host \"SDK install log (last 50 lines):\"\n            Get-Content sdk_install.log -Tail 50\n          }\n\n          # SDK installs to a different location - check both\n          $sdkRoot = \"C:\\Program Files (x86)\\Microsoft SDKs\\MPI\"\n          if (Test-Path \"$sdkRoot\\Include\\mpi.h\") {\n            Write-Host \"SDK found at: $sdkRoot\"\n            # Copy SDK files to runtime location for CMake to find\n            $destRoot = \"C:\\Program Files\\Microsoft MPI\"\n            New-Item -ItemType Directory -Path \"$destRoot\\Include\" -Force | Out-Null\n            New-Item -ItemType Directory -Path \"$destRoot\\Lib\\x64\" -Force | Out-Null\n            Copy-Item -Path \"$sdkRoot\\Include\\*\" -Destination \"$destRoot\\Include\\\" -Recurse -Force\n            Copy-Item -Path \"$sdkRoot\\Lib\\x64\\*\" -Destination \"$destRoot\\Lib\\x64\\\" -Recurse -Force\n          } else {\n            Write-Host \"ERROR: SDK Include not found at expected location\"\n            Write-Host \"Checking alternative locations...\"\n            Get-ChildItem \"C:\\Program Files (x86)\\Microsoft SDKs\" -Recurse -ErrorAction SilentlyContinue | Select-Object FullName\n          }\n\n          # Verify installation\n          $msmpiRoot = \"C:\\Program Files\\Microsoft MPI\"\n          Write-Host \"Verifying MS-MPI installation...\"\n          Get-ChildItem \"$msmpiRoot\" -Recurse -ErrorAction SilentlyContinue | Select-Object FullName\n          Write-Host \"mpi.h exists: $(Test-Path \"$msmpiRoot\\Include\\mpi.h\")\"\n          Write-Host \"msmpi.lib exists: $(Test-Path \"$msmpiRoot\\Lib\\x64\\msmpi.lib\")\"\n\n          # Set environment variables for CMake to find MPI\n          Add-Content $env:GITHUB_ENV \"MSMPI_BIN=$msmpiRoot\\Bin\"\n          Add-Content $env:GITHUB_ENV \"MSMPI_INC=$msmpiRoot\\Include\"\n          Add-Content $env:GITHUB_ENV \"MSMPI_LIB64=$msmpiRoot\\Lib\\x64\"\n          Add-Content $env:GITHUB_PATH \"$msmpiRoot\\Bin\"\n\n      - name: Setup MSVC (Windows)\n        if: runner.os == 'Windows'\n        uses: ilammy/msvc-dev-cmd@v1\n\n      - name: Configure (Debug)\n        run: >\n          cmake -S src -B build\n          ${{ runner.os == 'Windows' && '-G Ninja' || '' }}\n          -DHYPRE_BUILD_TESTS=ON\n          -DHYPRE_ENABLE_MPI=${{ matrix.mpi == 'off' && 'OFF' || 'ON' }}\n          -DCMAKE_BUILD_TYPE=Debug\n          ${{ runner.os == 'Windows' && matrix.mpi == 'msmpi' && '-DMPI_GUESS_LIBRARY_NAME=MSMPI -DMPI_C_LIB_NAMES=msmpi -DMPI_msmpi_LIBRARY=\"C:/Program Files/Microsoft MPI/Lib/x64/msmpi.lib\" -DMPI_C_HEADER_DIR=\"C:/Program Files/Microsoft MPI/Include\"' || '' }}\n\n      - name: Build\n        run: cmake --build build --parallel\n\n      - name: Run check target\n        run: cmake --build build --target check\n\n  code-formatting:\n    name: Check Code Formatting\n    runs-on: ubuntu-latest\n    needs: [require-label]\n    if: github.event_name != 'pull_request' || needs.require-label.result == 'success'\n    steps:\n      - name: Checkout sources\n        uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y astyle=3.1-3build1\n\n      - name: Check code formatting\n        working-directory: src\n        run: |\n          # Configure git to recognize the workspace\n          git config --global --add safe.directory ${{ github.workspace }}\n\n          # Run astyle-apply.sh to check and apply formatting\n          # This will modify files in place if formatting is needed\n          ./config/astyle-apply.sh .\n\n          # Check if any source files were modified (formatting changes)\n          if ! git diff --exit-code -- '*.c' '*.h' '*.hpp'; then\n            echo \"::error::Code formatting check failed. Some source files need formatting.\"\n            echo \"::error::Run './config/astyle-apply.sh .' from the src directory to fix formatting issues.\"\n            echo \"::error::Then commit the formatted files.\"\n            echo \"::error::Modified files:\"\n            git diff --name-only -- '*.c' '*.h' '*.hpp'\n            exit 1\n          fi\n          echo \"Code formatting check passed\"\n\n  mixed-precision-check:\n    name: Check Mixed-Precision Code\n    runs-on: ubuntu-latest\n    needs: [require-label]\n    if: github.event_name != 'pull_request' || needs.require-label.result == 'success'\n    steps:\n      - name: Checkout sources\n        uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y autoconf automake libtool build-essential libopenmpi-dev openmpi-bin\n\n      - name: Check mixed-precision code\n        working-directory: src\n        run: |\n          # Run mixed-precision check\n          echo \"Running mixed-precision code check...\"\n          ./mup_check\n          MUP_EXIT_CODE=$?\n\n          if [ $MUP_EXIT_CODE -ne 0 ]; then\n            echo \"::error::Mixed-precision code check failed\"\n            exit 1\n          fi\n          echo \"Mixed-precision code check passed\"\n          ./mup_clean\n\n  headers-check:\n    name: Check Headers\n    runs-on: ubuntu-latest\n    needs: [require-label]\n    if: github.event_name != 'pull_request' || needs.require-label.result == 'success'\n    steps:\n      - name: Checkout sources\n        uses: actions/checkout@v6\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y gcc g++ make autoconf automake libtool build-essential libopenmpi-dev openmpi-bin\n\n      - name: Check headers\n        working-directory: AUTOTEST\n        env:\n          AR: \"ar -rc\"\n        run: |\n          SRC_DIR=\"${{ github.workspace }}/src\"\n          ./test.sh check-headers.sh \"$SRC_DIR\"\n          if [ -s check-headers.err ]; then\n            echo \"::error::Headers check failed\"\n            cat check-headers.err\n            exit 1\n          fi\n          echo \"Headers check passed\"\n\n  code-checks:\n    name: Code Checks (${{ matrix.check }})\n    runs-on: ubuntu-latest\n    needs: [require-label]\n    if: github.event_name != 'pull_request' || needs.require-label.result == 'success'\n    strategy:\n      fail-fast: false\n      matrix:\n        check:\n          - license\n          - integer\n          - double\n          - mpi\n          - memory\n          - case\n          - annotation\n    steps:\n      - name: Checkout sources\n        uses: actions/checkout@v6\n\n      - name: Install code-check dependencies\n        run: sudo apt-get update && sudo apt-get install -y python3 universal-ctags\n\n      - name: Check ${{ matrix.check }}\n        working-directory: AUTOTEST\n        env:\n          AR: \"ar -rc\"\n        run: |\n          SRC_DIR=\"${{ github.workspace }}/src\"\n          case \"${{ matrix.check }}\" in\n            license)\n              ./test.sh check-license.sh \"$SRC_DIR/..\"\n              if [ -s check-license.err ]; then\n                echo \"::error::License header check failed\"\n                cat check-license.err\n                exit 1\n              fi\n              echo \"License header check passed\"\n              ;;\n            integer)\n              ./test.sh check-int.sh \"$SRC_DIR\"\n              if [ -s check-int.err ]; then\n                echo \"::error::Integer usage check failed\"\n                cat check-int.err\n                exit 1\n              fi\n              echo \"Integer usage check passed\"\n              ;;\n            double)\n              ./test.sh check-double.sh \"$SRC_DIR\"\n              if [ -s check-double.err ]; then\n                echo \"::error::Double usage check failed\"\n                cat check-double.err\n                exit 1\n              fi\n              echo \"Double usage check passed\"\n              ;;\n            mpi)\n              ./test.sh check-mpi.sh \"$SRC_DIR\"\n              if [ -s check-mpi.err ]; then\n                echo \"::error::MPI usage check failed\"\n                cat check-mpi.err\n                exit 1\n              fi\n              echo \"MPI usage check passed\"\n              ;;\n            memory)\n              ./test.sh check-mem.sh \"$SRC_DIR\"\n              if [ -s check-mem.err ]; then\n                echo \"::error::Memory usage check failed\"\n                cat check-mem.err\n                exit 1\n              fi\n              echo \"Memory usage check passed\"\n              ;;\n            case)\n              ./test.sh check-case.sh \"$SRC_DIR/..\"\n              if [ -s check-case.err ]; then\n                echo \"::error::Case-insensitive filename check failed\"\n                cat check-case.err\n                exit 1\n              fi\n              echo \"Case-insensitive filename check passed\"\n              ;;\n            annotation)\n              python3 \"$SRC_DIR/config/check_annotation.py\"\n              echo \"Annotation check passed\"\n              ;;\n          esac\n",
+            "byteSize": 11436
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

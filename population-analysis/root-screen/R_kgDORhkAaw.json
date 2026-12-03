@@ -1,0 +1,159 @@
+{
+  "repository": {
+    "id": "R_kgDORhkAaw",
+    "nameWithOwner": "Niko11111/SpoolmanScale",
+    "url": "https://github.com/Niko11111/SpoolmanScale",
+    "stargazerCount": 156,
+    "pushedAt": "2026-11-11T19:58:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "5f1a07a2ef57fe2c839781be395cbf95c6ca16ed",
+        "tree": {
+          "oid": "a7aaff637d904543b86f46d0019d658bb978432f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "405880436dfeea07f1c49926bcdfdbc53a9155eb"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6cc263b1a8145fe33f4d63971d5b95293ebb70ab"
+        },
+        {
+          "name": "BUILDING.md",
+          "type": "blob",
+          "oid": "71791bd22b84e397bd6e09bd18df51939cba72f9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "aecb59ca674eec16e833f5620e193afe2c37f015"
+        },
+        {
+          "name": "copy_release.py",
+          "type": "blob",
+          "oid": "8efdf0dca55edd1c495a9e7dbe2f3871f9f86393"
+        },
+        {
+          "name": "dependencies.lock",
+          "type": "blob",
+          "oid": "343c15df7037300fe9444212b1c9a35b81240d73"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "70a1e55a1a31a3643bc6e8b1cced53c8c59e9258"
+        },
+        {
+          "name": "index.html",
+          "type": "blob",
+          "oid": "5108d06aafae3804fb2bf58b9f697c8c0c97c5f5"
+        },
+        {
+          "name": "lvgl_speed.py",
+          "type": "blob",
+          "oid": "081e31b635b553654f830a14e5c843463beeba68"
+        },
+        {
+          "name": "manifest.json",
+          "type": "blob",
+          "oid": "6f40dd8bfd88fe38349fe4a88dcae5bc5a76672c"
+        },
+        {
+          "name": "partitions.csv",
+          "type": "blob",
+          "oid": "f4b82078f02e7bbca63d16be3777ec78e231d4fe"
+        },
+        {
+          "name": "platformio.ini",
+          "type": "blob",
+          "oid": "98018d718dbbbf544bdb0d5f49dbb52da0b65f40"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "b35204aab360cdb8777a23c11b1d54efd64f29e1"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "35ae031400b37f2322837c6645dfd06e7a40bd62"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "60cc6125a989e3050b93d89e6ab8bb926504bb4b"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "f09a76e956b52b8964d10bf78c22e09ca8bebfc2"
+        },
+        {
+          "name": "version.json",
+          "type": "blob",
+          "oid": "a0d19e670779f7a1c0da75592c088071683d03d1"
+        },
+        {
+          "name": "webflasher",
+          "type": "tree",
+          "oid": "b862d0f9826c49acefda7d2ed904491709b3fb21"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-all-boards.yml",
+          "type": "blob",
+          "oid": "fb4da300b2700d10ac0d8d1c459b3dd2483cb17f",
+          "object": {
+            "text": "name: Build and Release\non:\n  push:\n    tags:\n      - 'v*'\n  workflow_dispatch:\njobs:\n  build:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    strategy:\n      matrix:\n        env: [wt32-sc01-plus]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Cache PlatformIO\n        uses: actions/cache@v4\n        with:\n          path: |\n            ~/.cache/pip\n            ~/.platformio/.cache\n          key: ${{ runner.os }}-pio-${{ hashFiles('**/platformio.ini') }}\n      - name: Setup Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n      - name: Install PlatformIO\n        run: pip install --upgrade platformio\n      - name: Build ${{ matrix.env }}\n        run: pio run -e ${{ matrix.env }}\n      - name: Refuse a binary an installed device could not take\n        # Installs since v0.8.0 get 6 MB app slots (partitions.csv). Since\n        # v0.8.3 the firmware may outgrow the 3 MB slots of scales flashed\n        # before that: such a scale reads the size from version.json, offers\n        # the web flasher instead of the update, and moves to the new table\n        # over USB once. More than 6 MB fits no device at all.\n        run: |\n          SIZE=$(stat -c %s .pio/build/${{ matrix.env }}/firmware.bin)\n          echo \"firmware.bin: $SIZE bytes of 6291456\"\n          if [ \"$SIZE\" -gt 6291456 ]; then\n            echo \"::error::firmware.bin is $SIZE bytes, more than the 6 MB app slot\"\n            exit 1\n          fi\n      - name: Read version from app_config.h\n        id: version\n        run: |\n          # FW_VERSION moved out of main.cpp into app_config.h during the\n          # refactor. The old grep silently returned an empty string, which\n          # would have produced a release named \"SpoolmanScale \" with an empty\n          # version in manifest.json instead of failing.\n          VERSION=$(grep '#define FW_VERSION' src/app_config.h | sed 's/.*\"\\(.*\\)\"/\\1/')\n          if [ -z \"$VERSION\" ]; then\n            echo \"::error::FW_VERSION not found in src/app_config.h\"\n            exit 1\n          fi\n          # Only on a tag push. A manual workflow_dispatch run has a branch\n          # name in GITHUB_REF_NAME and must not be held to this.\n          if [ \"$GITHUB_REF_TYPE\" = \"tag\" ] && [ \"$VERSION\" != \"$GITHUB_REF_NAME\" ]; then\n            echo \"::error::Tag $GITHUB_REF_NAME does not match FW_VERSION $VERSION\"\n            exit 1\n          fi\n          echo \"Building $VERSION\"\n          echo \"version=$VERSION\" >> $GITHUB_OUTPUT\n      - name: Refuse a tag that is not newer than what is published\n        if: github.ref_type == 'tag'\n        run: |\n          # The check above only compares the tag against FW_VERSION, so two\n          # matching but too low numbers pass it. Since the firmware now\n          # compares itself against version.json, a tag ranking below the\n          # published one would put a red dot on every device and offer them a\n          # downgrade. The ranking must stay identical to\n          # src/services/version_compare.cpp.\n          python3 - \"${{ steps.version.outputs.version }}\" <<'PY'\n          import json, re, sys\n\n          def rank(v):\n              if not v:\n                  return -1\n              m = re.search(r\"(\\d+)\\.(\\d+)\\.(\\d+)\", v)\n              if not m:\n                  return -1\n              major, minor, patch = (int(g) for g in m.groups())\n              beta = 999                  # no \"beta\" in the tag: final release\n              b = v.find(\"beta\")\n              if b != -1:\n                  beta = 0                # \"-beta\": the public release\n                  m2 = re.match(r\"\\.(\\d+)\", v[b + 4:])\n                  if m2:\n                      beta = int(m2.group(1))\n              return major * 10**9 + minor * 10**6 + patch * 10**3 + beta\n\n          tag = sys.argv[1]\n          try:\n              with open(\"version.json\") as f:\n                  data = json.load(f)\n          except FileNotFoundError:\n              print(\"no version.json yet, nothing to compare against\")\n              sys.exit(0)\n\n          published = max((data.get(\"stable\") or \"\", data.get(\"prerelease\") or \"\"),\n                          key=rank)\n          if rank(tag) <= rank(published):\n              print(f\"::error::Tag {tag} does not rank above the published \"\n                    f\"{published}. Every device would be offered a downgrade.\")\n              sys.exit(1)\n          print(f\"{tag} ranks above {published}, ok\")\n          PY\n      - name: Prepare release assets\n        run: |\n          # Always, for both kinds of tag. The device downloads\n          # releases/download/<tag>/SpoolmanScale.bin, so every release needs an\n          # asset under that exact name - and it has to be the binary just\n          # built, not whatever webflasher/ happens to hold from the last public\n          # release.\n          VERSION=${{ steps.version.outputs.version }}\n          cp .pio/build/${{ matrix.env }}/firmware.bin SpoolmanScale.bin\n          cp .pio/build/${{ matrix.env }}/firmware.bin SpoolmanScale_${VERSION}.bin\n      - name: Update the public web flasher\n        # Public tags only. An internal beta.N build would otherwise switch the\n        # flasher on the docs page to a test version that nobody outside the\n        # test should be offered.\n        if: \"!contains(github.ref_name, '-beta.')\"\n        run: |\n          VERSION=${{ steps.version.outputs.version }}\n          cp .pio/build/${{ matrix.env }}/bootloader.bin webflasher/bootloader.bin\n          cp .pio/build/${{ matrix.env }}/partitions.bin  webflasher/partitions.bin\n          # otadata, blank: boots app0 after a flash. Without it a device that\n          # last ran from app1 keeps booting the old firmware from there.\n          cp \"$(find ~/.platformio/packages -path '*framework-arduinoespressif32*' -name boot_app0.bin | head -1)\" webflasher/boot_app0.bin\n          cp .pio/build/${{ matrix.env }}/firmware.bin    webflasher/SpoolmanScale.bin\n          sed -i \"s/\\\"version\\\": \\\".*\\\"/\\\"version\\\": \\\"$VERSION\\\"/\" manifest.json\n          # The whole suffix is optional, in both directions. Without the\n          # counter group a second beta.N in a row matched only the prefix and\n          # produced \"v0.6.3-beta.14.13\"; without making \"-beta\" itself optional\n          # the line would stop matching for good after the first suffix-free\n          # release and index.html would freeze at that version.\n          sed -i -E \"s/Firmware v[0-9]+\\.[0-9]+\\.[0-9]+(-beta(\\.[0-9]+)?)?/Firmware $VERSION/\" index.html\n      - name: Update version.json\n        run: |\n          # Read by the firmware's background update check. Deliberately a\n          # static file on Pages rather than api.github.com: that API allows\n          # 60 requests per hour and IP, which users behind carrier grade NAT\n          # share, and its release list runs to over a hundred kilobytes.\n          #\n          # A tag carrying a beta counter (v0.6.0-beta.3) is an internal build\n          # and only ever lands in \"prerelease\". A public tag (v0.6.0-beta)\n          # updates both, so devices with pre-releases switched off see it too.\n          #\n          # The checksum of the image goes next to the tag. The device sums\n          # the download as it writes it and refuses to commit on a mismatch,\n          # so a corrupt or foreign image cannot be booted - TLS covers the\n          # path, this covers the bytes.\n          VERSION=${{ steps.version.outputs.version }}\n          SHA=$(sha256sum SpoolmanScale.bin | cut -d' ' -f1)\n          # The size too: a device on the old 3 MB partition table compares it\n          # with its app slot and offers the web flasher instead of an update\n          # that would not fit. Firmware from before this ignores the key.\n          SIZE=$(stat -c%s SpoolmanScale.bin)\n          python3 - \"$VERSION\" \"$SHA\" \"$SIZE\" <<'PY'\n          import json, re, sys\n          version, sha, size = sys.argv[1], sys.argv[2], int(sys.argv[3])\n          data = {\n              \"stable\": \"\",\n              \"stable_sha256\": \"\",\n              \"prerelease\": \"\",\n              \"prerelease_sha256\": \"\",\n              \"url\": \"https://github.com/Niko11111/SpoolmanScale/releases/latest\",\n          }\n          try:\n              with open(\"version.json\") as f:\n                  data.update(json.load(f))\n          except FileNotFoundError:\n              pass\n          data[\"prerelease\"] = version\n          data[\"prerelease_sha256\"] = sha\n          data[\"prerelease_size\"] = size\n          if not re.search(r\"-beta\\.\\d+$\", version):\n              data[\"stable\"] = version\n              data[\"stable_sha256\"] = sha\n              data[\"stable_size\"] = size\n          with open(\"version.json\", \"w\") as f:\n              json.dump(data, f, indent=2)\n              f.write(\"\\n\")\n          print(\"version.json:\", data)\n          PY\n      - name: Publish the changed files to main\n        run: |\n          # GitHub Pages serves version.json, index.html, manifest.json and\n          # webflasher/ from main, so the files have to land there - but only\n          # the files.\n          #\n          # This used to be \"git pull origin main --rebase\" followed by\n          # \"git push origin HEAD:main\". The checkout sits on the tagged commit,\n          # so tagging any branch other than main pushed that branch's entire\n          # history onto main as a fast-forward. Tagging dev would have merged\n          # dev into main as a side effect of cutting a release.\n          #\n          # Instead: carry the generated files aside, check out main, put them\n          # back, and commit there. One commit, only the intended files, no\n          # foreign history.\n          VERSION=${{ steps.version.outputs.version }}\n          mkdir -p /tmp/ci-out/webflasher\n          cp version.json /tmp/ci-out/\n          if [ -z \"$(echo \"$VERSION\" | grep -E -- '-beta\\.[0-9]+$')\" ]; then\n            cp manifest.json index.html /tmp/ci-out/\n            cp webflasher/bootloader.bin webflasher/partitions.bin webflasher/boot_app0.bin webflasher/SpoolmanScale.bin /tmp/ci-out/webflasher/\n          fi\n\n          git config user.name  \"github-actions[bot]\"\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git fetch origin main\n          # -f discards the working tree, which by now holds a rewritten\n          # version.json. Without it the checkout refuses whenever that file\n          # differs between the tagged commit and main - which is exactly what\n          # happens as soon as a previous release has advanced main without the\n          # tagged branch following. Everything worth keeping is in /tmp/ci-out\n          # at this point.\n          git checkout -f -B ci-main origin/main\n\n          cp /tmp/ci-out/version.json version.json\n          git add version.json\n          if [ -f /tmp/ci-out/manifest.json ]; then\n            cp /tmp/ci-out/manifest.json manifest.json\n            cp /tmp/ci-out/index.html index.html\n            cp /tmp/ci-out/webflasher/*.bin webflasher/\n            git add manifest.json index.html webflasher/bootloader.bin webflasher/partitions.bin webflasher/boot_app0.bin webflasher/SpoolmanScale.bin\n          fi\n\n          git diff --cached --quiet || git commit -m \"CI: publish $VERSION\"\n          git push origin ci-main:main\n      - name: Create GitHub Release\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ github.ref_name }}\n          name: SpoolmanScale ${{ steps.version.outputs.version }}\n          # Only internal builds carrying a beta counter are pre-releases.\n          # A public tag has to become the real \"latest\", because the update\n          # button downloads from releases/latest/download/ and that path skips\n          # pre-releases. Marked wrong, the device would announce the new\n          # version and then install the previous binary.\n          prerelease: ${{ contains(github.ref_name, '-beta.') }}\n          files: |\n            SpoolmanScale.bin\n            SpoolmanScale_${{ steps.version.outputs.version }}.bin\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 12133
+          }
+        },
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "d6112a077c8b72cfb988adc5ef58b060130f2031",
+          "object": {
+            "text": "name: CI\n\n# Every push to a working branch and every pull request: the house rules of\n# this project as a script, and a firmware build. The release itself stays\n# in build-all-boards.yml and runs on a tag push only.\non:\n  push:\n    branches: [dev, main, 'feature/**', 'fix/**', 'feat/**']\n    paths-ignore: ['manifest.json', 'index.html', 'version.json', 'webflasher/**', 'images/**', '*.md']\n  pull_request:\n    paths-ignore: ['manifest.json', 'index.html', 'version.json', 'webflasher/**', 'images/**', '*.md']\n\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  checks:\n    name: House rules\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Setup Node (node --check for the page scripts)\n        uses: actions/setup-node@v4\n        with:\n          node-version: '22'\n      - name: Run scripts/check.sh\n        run: scripts/check.sh\n      - name: Test Bluetooth discovery\n        run: python3 test/test_ble_discovery.py\n      - name: Test FilaMan label orientation\n        run: python3 test/test_label_fit.py\n      - name: Test label raster crop\n        run: python3 test/test_label_raster_crop.py\n      - name: Test label empty fields\n        run: python3 test/test_label_gaps.py\n      - name: Test local date parser\n        run: python3 test/test_local_date.py\n      - name: Test accent fold\n        run: python3 test/test_accent_fold.py\n      - name: Test card uids merge\n        run: python3 test/test_card_uids_merge.py\n      - name: Test spool start rules\n        run: python3 test/test_spool_start.py\n\n  build:\n    name: Build ${{ matrix.env }}\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        env: [wt32-sc01-plus]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Cache PlatformIO\n        uses: actions/cache@v4\n        with:\n          path: |\n            ~/.cache/pip\n            ~/.platformio/.cache\n          key: ${{ runner.os }}-pio-${{ hashFiles('**/platformio.ini') }}\n      - name: Setup Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n      - name: Install PlatformIO\n        run: pip install --upgrade platformio\n      - name: Build\n        run: pio run -e ${{ matrix.env }}\n      - name: Refuse a binary an installed device could not take\n        # Installs since v0.8.0 get 6 MB app slots (partitions.csv). Since\n        # v0.8.3 the firmware may outgrow the 3 MB slots of scales flashed\n        # before that: such a scale reads the size from version.json, offers\n        # the web flasher instead of the update, and moves to the new table\n        # over USB once. More than 6 MB fits no device at all.\n        run: |\n          SIZE=$(stat -c %s .pio/build/${{ matrix.env }}/firmware.bin)\n          echo \"firmware.bin: $SIZE bytes of 6291456\"\n          if [ \"$SIZE\" -gt 6291456 ]; then\n            echo \"::error::firmware.bin is $SIZE bytes, more than the 6 MB app slot\"\n            exit 1\n          fi\n      # Here rather than in the house-rules job: both tools measure icons from\n      # LVGL's symbol header, and that only exists once the build has unpacked\n      # the library.\n      - name: French column and width budgets\n        run: |\n          if [ -f tools/lang_fr.py ]; then\n            python3 tools/lang_fr.py check\n            python3 tools/fit_check.py --gate\n          fi\n      - name: Upload firmware.bin\n        uses: actions/upload-artifact@v4\n        with:\n          name: firmware-${{ matrix.env }}-${{ github.sha }}\n          path: .pio/build/${{ matrix.env }}/firmware.bin\n          retention-days: 14\n",
+            "byteSize": 3627
+          }
+        },
+        {
+          "name": "pr-base.yml",
+          "type": "blob",
+          "oid": "cd76d662e2a59a751da33526fb73b58cadaca812",
+          "object": {
+            "text": "name: Pull request base\n\n# Pull requests from forks go to dev: main only holds released versions, and\n# every pull request against it so far had to be moved by hand. No paths\n# filter on purpose, so the check also runs on a pull request that only\n# changes text.\non:\n  pull_request:\n    branches: [main]\n\njobs:\n  base:\n    name: Target dev\n    runs-on: ubuntu-latest\n    steps:\n      - name: Refuse a fork pull request against main\n        if: github.event.pull_request.head.repo.full_name != github.repository\n        run: |\n          echo \"::error::Pull requests go to dev, not main. Click 'Edit' next to the title and choose dev as the base branch. See .github/CONTRIBUTING.md\"\n          exit 1\n",
+            "byteSize": 698
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

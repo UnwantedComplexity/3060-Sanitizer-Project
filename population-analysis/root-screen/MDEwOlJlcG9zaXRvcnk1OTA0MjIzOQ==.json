@@ -1,0 +1,134 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1OTA0MjIzOQ==",
+    "nameWithOwner": "OpenBoardView/OpenBoardView",
+    "url": "https://github.com/OpenBoardView/OpenBoardView",
+    "stargazerCount": 1936,
+    "pushedAt": "2026-09-05T12:23:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "cc76e697c85efd2285134dfe2df0b7809e4a49d0",
+        "tree": {
+          "oid": "40202458604ce153df4d2d72af9793f9a4e94299"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "d4656c51a23e6ad4c322ea5acb844b18ca6647cf"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "694be426e7e542e0edc7e40de2926c10c7504299"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6c0c9e06be65b0878ab2659b269214ddba27d0ac"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2990cc3da459184a6a5c5331ad93c3186dcb9f08"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "ce8099912cbefbdf5629fe079d0b6725f62206cd"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "7565eb76d2ae98f52831dc9d1213b08a440918ca"
+        },
+        {
+          "name": "CMakeModules",
+          "type": "tree",
+          "oid": "c312a06cd99077addf2f5062350f6e97a3b8f726"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "9a5591b3691e95d2107f1dda55db19546ce979cc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "cffb779b913263c59dbd2910cdfd3f5f0afad46c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ed80d19f8f631513b14830d1b9d657b18f92e0e6"
+        },
+        {
+          "name": "Toolchain-mingw64.cmake",
+          "type": "blob",
+          "oid": "c01c3ee8771fe9935df2d0ba1a3d136fa362b059"
+        },
+        {
+          "name": "asset",
+          "type": "tree",
+          "oid": "ec830c82e46079ca26b22f6f112805c6f48cb8ea"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "6450ddfb140d97a3bb8d9a35937beceb34ca0e85"
+        },
+        {
+          "name": "openboardview.sh",
+          "type": "blob",
+          "oid": "321d7da478167e426b5349c50b2ca5d2a4394d03"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "599f2b515ac55d5269f6fe14696678c134b9d40b"
+        },
+        {
+          "name": "utilities",
+          "type": "tree",
+          "oid": "4085fbf216f97c1f7635a98b4fa8b6c6f5cd70f9"
+        },
+        {
+          "name": "version.cmake",
+          "type": "blob",
+          "oid": "2be9a635c5ec4b5c565db590d1591a06a632b9af"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "make_packages.yml",
+          "type": "blob",
+          "oid": "a85eb83cab60e347964da115d00c353aeefe5cdb",
+          "object": {
+            "text": "name: Build and make packages\non: [push, pull_request]\njobs:\n  build-and-package_DEB_RPM:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n          fetch-depth: 0\n      - uses: docker/setup-buildx-action@v3 # enable caching support for action below\n      - uses: docker/build-push-action@v6\n        with:\n          context: .\n          load: true\n          tags: openboardview.org/linux-build-env:latest\n          cache-from: type=gha,scope=linux-build-env\n          cache-to: type=gha,scope=linux-build-env\n          target: linux-build-env\n        env:\n          DOCKER_BUILD_CHECKS_ANNOTATIONS: false\n          DOCKER_BUILD_SUMMARY: false\n          DOCKER_BUILD_RECORD_UPLOAD: false\n      - name: Linux build_DEBUG\n        run: >\n          docker run --rm -t -v \"$PWD:$PWD\" -w \"$PWD\" -u \"$(id -u):$(id -g)\" openboardview.org/linux-build-env:latest sh -c '\n          bash ./build.sh --recompile --debug &&\n          mv bin/openboardview bin/openboardview_DEBUG\n          '\n      - uses: actions/upload-artifact@v4\n        with:\n          name: \"openboardview_DEBUG_linux_elf.${{ github.sha }}\"\n          path: bin/openboardview_DEBUG\n      - name: Linux build\n        run: >\n          docker run --rm -t -v \"$PWD:$PWD\" -w \"$PWD\" -u \"$(id -u):$(id -g)\" openboardview.org/linux-build-env:latest sh -c '\n          bash ./build.sh --recompile &&\n          cd release_build &&\n          make package\n          '\n      - uses: actions/upload-artifact@v4\n        with:\n          name: \"openboardview_package_linux_deb.${{ github.sha }}\"\n          path: '*.deb'\n      - uses: actions/upload-artifact@v4\n        with:\n          name: \"openboardview_package_linux_rpm.${{ github.sha }}\"\n          path: '*.rpm'\n  crossbuild-32bit-exe-on-mingw:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n          fetch-depth: 0\n      - uses: docker/setup-buildx-action@v3 # enable caching support for action below\n      - uses: docker/build-push-action@v6\n        with:\n          context: .\n          load: true\n          tags: openboardview.org/mingw-deb-based-build-env:latest\n          cache-from: type=gha,scope=mingw-deb-based-build-env\n          cache-to: type=gha,scope=mingw-deb-based-build-env\n          target: mingw-deb-based-build-env\n        env:\n          DOCKER_BUILD_CHECKS_ANNOTATIONS: false\n          DOCKER_BUILD_SUMMARY: false\n          DOCKER_BUILD_RECORD_UPLOAD: false\n      - name: Mingw build debug\n        run: >\n            docker run --rm -t -v \"$PWD:$PWD\" -w \"$PWD\" -u \"$(id -u):$(id -g)\" openboardview.org/mingw-deb-based-build-env:latest sh -c '\n            CROSS=mingw64 ./build.sh --recompile --debug &&\n            mv bin/openboardview.exe bin/openboardview_DEBUG.exe\n            '\n      - uses: actions/upload-artifact@v4\n        with:\n          name: \"openboardview_DEBUG-32bit.exe.${{ github.sha }}\"\n          path: bin/openboardview_DEBUG.exe\n      - name: Mingw build\n        run: >\n            docker run --rm -t -v \"$PWD:$PWD\" -w \"$PWD\" -u \"$(id -u):$(id -g)\" openboardview.org/mingw-deb-based-build-env:latest sh -c '\n            CROSS=mingw64 ./build.sh --recompile\n            '\n      - uses: actions/upload-artifact@v4\n        with:\n          name: \"openboardview-32bit.exe.${{ github.sha }}\"\n          path: bin/openboardview.exe\n  build-and-package_intel-DMG:\n    runs-on: macos-15-intel\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n          fetch-depth: 0\n      - name: MacOS dependencies\n        run: |\n          pip3 install jinja2 --break-system-packages\n          brew tap-new local/oldermacos\n          ln -s $(pwd)/utilities/brew_oldermacos/sdl2.rb \"$(brew --repository local/oldermacos)/Formula/sdl2.rb\"\n          brew install local/oldermacos/sdl2\n      - name: MacOS build\n        run: TERM=xterm bash ./build.sh --recompile\n      - uses: actions/upload-artifact@v4\n        with:\n          name: \"openboardview_unsigned_macos_intel_dmg.${{ github.sha }}\"\n          path: '*.dmg'\n  build-and-package_universal-DMG:\n    runs-on: macos-15\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n          fetch-depth: 0\n      - name: MacOS dependencies (jinja2)\n        run: pip3 install jinja2 --break-system-packages\n      - name: MacOS dependencies (SDL2)\n        uses: BrettDong/setup-sdl2-frameworks@v2 # Installing as a framework to build univeral x86_64 + arm64 binary\n        with:\n          sdl2: 2.32.0\n      - name: MacOS build\n        run: TERM=xterm SIGNER=- bash ./build.sh --recompile\n      - uses: actions/upload-artifact@v4\n        with:\n          name: \"openboardview_adhoc_signed_macos15_universal_dmg.${{ github.sha }}\"\n          path: '*.dmg'\n  build-64bit-exe-on-windows:\n    runs-on: windows-2025\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n          fetch-depth: 0\n      - name: Set up shell\n        shell: bash\n        run: |\n          echo 'C:\\msys64\\usr\\bin\\' >> \"$GITHUB_PATH\"\n          echo 'C:\\msys64\\ucrt64\\bin\\' >> \"$GITHUB_PATH\"\n      - name: Install dependencies\n        shell: bash\n        run: |\n          pacman -Sy\n          pacman -S --noconfirm make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-SDL2\n          # Preinstalled python forced into UTF8 mode is used\n      - uses: actions/setup-python@v6\n        with:\n          python-version: '3.14'\n      - name: Install dependencies (jinja2)\n        shell: bash\n        run: PYTHONUTF8=1 python3 -m pip install jinja2 --break-system-packages\n      - name: Build ucrt64 debug\n        if: always()\n        shell: bash\n        run: |\n          PYTHONUTF8=1 ./build.sh --debug --recompile\n          mv bin/openboardview.exe bin/openboardview_DEBUG.exe\n      - uses: actions/upload-artifact@v4\n        if: always()\n        with:\n          name: \"openboardview_DEBUG-ucrt64.exe.${{ github.sha }}\"\n          path: bin/openboardview_DEBUG.exe\n      - name: Build ucrt64\n        if: always()\n        shell: bash\n        run: |\n          PYTHONUTF8=1 ./build.sh --recompile\n      - uses: actions/upload-artifact@v4\n        if: always()\n        with:\n          name: \"openboardview-ucrt64.exe.${{ github.sha }}\"\n          path: bin/openboardview.exe\n",
+            "byteSize": 6362
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.11)\n\n# Set OSX target version, before calling project() (inside version.cmake). FORCE is needed when project() is called within an included file\nset(CMAKE_OSX_DEPLOYMENT_TARGET \"10.9\" CACHE STRING \"Minimum OS X deployment version\" FORCE)\n\n# Set a default build type like suggested in official blog https://www.kitware.com/cmake-and-the-default-build-type/\nif(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n  message(STATUS \"Setting build type to Release as none was specified.\")\n  set(CMAKE_BUILD_TYPE \"Release\" CACHE STRING \"Choose the type of build.\" FORCE)\nendif()\n\n# According to CMake doc, project() must be called in the top-level file, not in an included file\n# Also since CMake 3.0 version should be defined using project() too\n# VERSION must be up to 4 groups of digits separated by a period.\n# major.90 are alpha releases\n# major.95 are beta releases\nproject(OpenBoardView VERSION 10.0.0)\n\n# Include our project variables\ninclude(\"version.cmake\")\n\n# Colorized output. Checks TERM to exclude Windows command prompt\nif(DEFINED ENV{TERM})\n\tstring(ASCII 27 Esc)\n\tset(CGreenB \"${Esc}[1;32m\")\n\tset(CReset \"${Esc}[m\")\nendif()\n\n# Build info\nif (NOT DEFINED OBV_BUILD)\n\tif(EXISTS \"${PROJECT_SOURCE_DIR}/.git/\")\n\t\texecute_process(\n\t\t\tCOMMAND git rev-list HEAD --count\n\t\t\tOUTPUT_VARIABLE GIT_REVISION\n\t\t\tOUTPUT_STRIP_TRAILING_WHITESPACE\n\t\t)\n\t\texecute_process(\n\t\t\tCOMMAND git name-rev --name-only HEAD\n\t\t\tOUTPUT_VARIABLE GIT_BRANCH\n\t\t\tOUTPUT_STRIP_TRAILING_WHITESPACE\n\t\t)\n\t\texecute_process(\n\t\t\tCOMMAND git config branch.${GIT_BRANCH}.remote\n\t\t\tOUTPUT_VARIABLE GIT_REMOTE\n\t\t\tOUTPUT_STRIP_TRAILING_WHITESPACE\n\t\t)\n\t\texecute_process(\n\t\t\tCOMMAND git config remote.${GIT_REMOTE}.url\n\t\t\tOUTPUT_VARIABLE GIT_URL\n\t\t\tOUTPUT_STRIP_TRAILING_WHITESPACE\n\t\t)\n\t\tstring(REGEX REPLACE \".*/(.+)/.+$\" \"\\\\1\" GIT_REPO \"${GIT_URL}\") # Extract the user from a Github repo URL\n\t\tset(OBV_BUILD \"R${GIT_REVISION} ${GIT_REPO}/${GIT_BRANCH}\")\n\telse()\n\t\tset(OBV_BUILD \"${PROJECT_VERSION}\")\n\tendif()\nendif()\nmessage(\"${PROJECT_NAME} release:${CGreenB} ${OBV_BUILD}${CReset}\")\n\n# GCC version check\nif(CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\")\n\tif(CMAKE_CXX_COMPILER_VERSION VERSION_LESS \"4.8\")\n\t\tmessage(FATAL_ERROR \"GCC version needs to be >= 4.8\")\n\tendif()\nendif()\n\n# Extra CMake modules (Find*.cmake) are in CMakeModules/\nset(CMAKE_MODULE_PATH\n\t${CMAKE_MODULE_PATH}\n\t${CMAKE_CURRENT_SOURCE_DIR}/CMakeModules)\n\nset(INSTALL_RUNTIME_DIR bin)\nset(INSTALL_ARCHIVE_DIR lib)\n\nif(APPLE)\n\tset(BUNDLE_OUTPUT_PATH \"${CMAKE_BINARY_DIR}/src/openboardview/openboardview.app\")\n#\tset(LIBRARY_OUTPUT_PATH \"${BUNDLE_OUTPUT_PATH}/Contents/MacOS\") # We don't want to put static lib inside the bundle\n\tset(INSTALL_LIBRARY_DIR \"openboardview.app/Contents/MacOS\")\n\tset(INSTALL_BUNDLE_DIR .)\nelse()\n\tset(INSTALL_LIBRARY_DIR lib)\nendif()\n\n# Warning with CMake 3.0 on OS X\nset(CMAKE_MACOSX_RPATH ON)\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wall\")\nset(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -Wall\")\nif(NOT MSVC)\n\tset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wextra\")\n\tset(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -Wextra -Werror=format-security\")\nendif()\n# Workaround type bug of kSecKeyUsageCritical in SecCertificate.h for Xcode 8.2.1 SDK 10.12\nif(APPLE)\n\texecute_process(\n\t\tCOMMAND xcrun --show-sdk-version\n\t\tOUTPUT_VARIABLE OSX_SDK_VERSION\n\t\tOUTPUT_STRIP_TRAILING_WHITESPACE\n\t)\n\tif(OSX_SDK_VERSION VERSION_EQUAL 10.12)\n\t\tset(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -Wno-c++11-narrowing\")\n\tendif()\nendif()\nset(CMAKE_CXX_STANDARD 11)\n\n# Inject variables into version.h\nconfigure_file(\"${PROJECT_SOURCE_DIR}/src/openboardview/version.in.h\"\n\t\t\t   \"${PROJECT_BINARY_DIR}/include/version.h\"\n\t\t\t   @ONLY ESCAPE_QUOTES)\ninclude_directories(\"${PROJECT_BINARY_DIR}/include\")\n\nadd_subdirectory(asset)\nadd_subdirectory(src)\n\nset(CPACK_BUNDLE_NAME \"${PROJECT_NAME}\")\nset(CPACK_PACKAGE_NAME \"${PROJECT_NAME}\")\nset(CPACK_PACKAGE_VERSION \"${PROJECT_VERSION}\")\nset(CPACK_PACKAGE_DESCRIPTION_SUMMARY \"${PROJECT_DESCRIPTION}\")\nset(CPACK_PACKAGE_CONTACT \"piernov <piernov@piernov.org>\")\nset(CPACK_OUTPUT_FILE_PREFIX  \"${CMAKE_CURRENT_SOURCE_DIR}\")\nif(NOT \"${CMAKE_BUILD_TYPE}\" STREQUAL \"DEBUG\")\n\tset(CPACK_STRIP_FILES 1)\nendif()\n\nif(APPLE)\n\tset(CPACK_GENERATOR DragNDrop CACHE STRING \"List of generators to build packages with\")\n\tset(CPACK_DMG_VOLUME_NAME \"OpenBoardView\")\n#\tset(CPACK_DMG_FORMAT \"UDRW\") # Read-write DMG\n\tset(CPACK_DMG_BACKGROUND_IMAGE ${CMAKE_CURRENT_SOURCE_DIR}/asset/screenshot.png)\n\tset(CPACK_DMG_DS_STORE ${CMAKE_CURRENT_SOURCE_DIR}/asset/DMG.DS_Store)\n\n\tset(DIRS \"\\${LIBRARY_OUTPUT_PATH};/Library/Frameworks\")\n\n\tINSTALL(CODE \"\n\t\tset(BU_CHMOD_BUNDLE_ITEMS ON)\n\t\tfile(GLOB_RECURSE LIBS\n\t\t\t\\\"${BUNDLE_OUTPUT_PATH}/Contents/MacOS/*${CMAKE_SHARED_LIBRARY_SUFFIX}\\\")\n\t\tinclude(BundleUtilities)\n\t\tfixup_bundle(\\\"${BUNDLE_OUTPUT_PATH}\\\" \\\"\\${LIBS}\\\" \\\"${DIRS}\\\")\n\t\")\nelseif(UNIX)\n\tset(CPACK_GENERATOR DEB RPM CACHE STRING \"List of generators to build packages with\")\n\tset(CPACK_DEBIAN_PACKAGE_DEPENDS \"zlib1g, libgtk-3-0, sqlite3, libsdl2-2.0-0, libfontconfig1\")\n\tset(CPACK_DEBIAN_PACKAGE_SECTION \"electronics\")\n\tset(CPACK_DEBIAN_PACKAGE_RELEASE 1)\n\tset(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)\n\tset(CPACK_RPM_PACKAGE_GROUP \"Applications/Engineering\")\n\tset(CPACK_RPM_PACKAGE_REQUIRES \"gtk3\") # Probably not working\n\tset(CPACK_RPM_PACKAGE_LICENSE \"${PROJECT_LICENSE}\")\n\tset(CPACK_RPM_FILE_NAME RPM-DEFAULT)\n\tset(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION\n\t    \"/usr/share/appdata\"\n\t    \"/usr/share/applications\"\n\t    \"/usr/share/icons\"\n\t    \"/usr/share/icons/hicolor\"\n\t    \"/usr/share/icons/hicolor/scalable\"\n\t    \"/usr/share/icons/hicolor/scalable/apps\"\n\t    \"/usr/share/mime\"\n\t    \"/usr/share/mime/packages\"\n\t    \"/usr/share/metainfo\")\nelseif(WIN32)\n\tset(CPACK_GENERATOR ZIP CACHE STRING \"List of generators to build packages with\")\n\tset(CPACK_INCLUDE_TOPLEVEL_DIRECTORY FALSE)\nendif()\nINCLUDE(CPack)\n",
+      "byteSize": 5857
+    }
+  }
+}

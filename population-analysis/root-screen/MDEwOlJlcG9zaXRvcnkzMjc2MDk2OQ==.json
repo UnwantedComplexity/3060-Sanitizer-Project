@@ -1,0 +1,142 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMjc2MDk2OQ==",
+    "nameWithOwner": "kuba--/zip",
+    "url": "https://github.com/kuba--/zip",
+    "stargazerCount": 1615,
+    "pushedAt": "2026-10-28T08:53:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b7c63224ed78596cef8567fe7bfeef045961b8a0",
+        "tree": {
+          "oid": "7f268141b8d9fc678d3af8108f0b1b97aadad860"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "15a5c58091afb6a94589d8366c623c129a78fe40"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "61e02af2696e6959f8d98944742c6b4860603f65"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3a6596d227d0445b950c33543ce8e20f70492089"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "44bcd00a8addc63959af3ac7eee8b6b059339c4f"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "848f5498fc715a364fa37774538be46592a4ba44"
+        },
+        {
+          "name": "Doxyfile.in",
+          "type": "blob",
+          "oid": "7f03b183327c0ed2633af4c09e48e353eeaed576"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "a29f3653df3fb9ec1e509fe8ce86231bef25b6cf"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f014415ad55d37aa151ff67db6fcd8a0d79b95d1"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "9116c3141189a36205e9e4e4460f0c93cf636cf3"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "f5cf4cbd5d231ffd4ccad58f5ce9f42a3e181f85"
+        },
+        {
+          "name": "cmd",
+          "type": "tree",
+          "oid": "52aae205014ea2e5cefedb0f4aa2449ab75f4ddf"
+        },
+        {
+          "name": "fuzz",
+          "type": "tree",
+          "oid": "0d7c302c3e7fe1afce261e21bfd806a4bdeda6ac"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "08589bd6ee2d012cf43cff1b9bb1356b5a54d09b"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "d04fcb3a719098f1ec19f386994cc0446715f2ce"
+        },
+        {
+          "name": "zip.png",
+          "type": "blob",
+          "oid": "244681007ce84500da511872192f176ccbe0edc3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "33b26221c230ff4a60ea1dc04f9eddd7e7291446",
+          "object": {
+            "text": "name: build\n\npermissions:\n  contents: read\n\non: [push, pull_request]\n\njobs:\n  ubuntu:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v2\n      - name: Tools\n        run: sudo apt-get -y install tree ninja-build\n      - name: Configure\n        run: |\n          cmake -DSANITIZE_ADDRESS=ON  -S . -B build -GNinja\n      - name: Build\n        run: |\n          cmake --build build\n          tree -sha build\n      - name: CTest\n        run: |\n          cd build\n          ctest -VV -C \"Debug\" --output-on-failure\n      - name: Test\n        run: ASAN_OPTIONS=detect_leaks=0 LSAN_OPTIONS=verbosity=1:log_threads=1 cmake --build build --target test\n\n  macos:\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v2\n      - name: Tools\n        run: brew install tree ninja\n      - name: Configure\n        run: |\n          cmake -DSANITIZE_ADDRESS=ON -S . -B build -GNinja\n      - name: Build\n        run: |\n          cmake --build build\n          tree -sha build\n      - name: CTest\n        run: |\n          cd build\n          ctest -VV -C \"Debug\" --output-on-failure\n      - name: Test\n        run: cmake --build build --target test\n\n  windows-msvc:\n    runs-on: \"windows-latest\"\n    steps:\n      - uses: actions/checkout@v2\n      - name: Configure\n        run: cmake -S . -B build\n      - name: Build\n        run: |\n          cmake --build build  --config \"Debug\"\n          tree /a /f build\n      - name: Test\n        run: |\n          cd build\n          ctest -VV -C \"Debug\"\n\n  windows-mingw:\n    runs-on: \"windows-latest\"\n    steps:\n      - uses: actions/checkout@v2\n      - name: Configure\n        run: cmake -S . -B build -G \"MinGW Makefiles\"\n      - name: Build\n        run: |\n          cmake --build build\n          tree /a /f build\n      - name: Test\n        run: |\n          cd build\n          ctest -VV -C \"Debug\" --output-on-failure\n\n  compile-flags:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: no-inflate\n            flags: -DZIP_ENABLE_INFLATE=OFF\n          - name: no-deflate\n            flags: -DZIP_ENABLE_DEFLATE=OFF\n          - name: no-symlink\n            flags: -DZIP_HAVE_SYMLINK=OFF\n          - name: no-inflate-no-deflate\n            flags: -DZIP_ENABLE_INFLATE=OFF -DZIP_ENABLE_DEFLATE=OFF\n          - name: no-inflate-no-symlink\n            flags: -DZIP_ENABLE_INFLATE=OFF -DZIP_HAVE_SYMLINK=OFF\n          - name: no-deflate-no-symlink\n            flags: -DZIP_ENABLE_DEFLATE=OFF -DZIP_HAVE_SYMLINK=OFF\n          - name: all-disabled\n            flags: -DZIP_ENABLE_INFLATE=OFF -DZIP_ENABLE_DEFLATE=OFF -DZIP_HAVE_SYMLINK=OFF\n          - name: no-stdio\n            flags: -DMINIZ_NO_STDIO=ON\n          - name: release\n            flags: -DCMAKE_BUILD_TYPE=Release\n    name: compile-flags (${{ matrix.name }})\n    steps:\n      - uses: actions/checkout@v2\n      - name: Configure\n        run: cmake -DCMAKE_DISABLE_TESTING=ON ${{ matrix.flags }} -S . -B build\n      - name: Build\n        run: cmake --build build\n",
+            "byteSize": 3031
+          }
+        },
+        {
+          "name": "format.yml",
+          "type": "blob",
+          "oid": "a828563c9f4f8ab12b724446bda8ced3eb98a162",
+          "object": {
+            "text": "name: clang-format\n\non: [pull_request]\n\npermissions:\n  contents: read\n\njobs:\n  format:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        path:\n          - \".\"\n          - \"src\"\n          - \"test\"\n          - \"fuzz\"\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          # check out the exact PR head commit\n          ref: ${{ github.event.pull_request.head.sha }}\n          # grab one parent commit as well for formatting comparisons\n          fetch-depth: 2\n      # format the latest commit\n      - uses: jidicula/clang-format-action@v4.15.0\n        with:\n          clang-format-version: \"21\"\n          check-path: ${{ matrix.path }}\n          fallback-style: \"LLVM\"\n",
+            "byteSize": 695
+          }
+        },
+        {
+          "name": "fuzz.yml",
+          "type": "blob",
+          "oid": "7b7e388c4beec8baf0daf28610c3de0c82a012c5",
+          "object": {
+            "text": "name: fuzz\n\non: [pull_request]\n\njobs:\n  fuzzing:\n    runs-on: ubuntu-latest\n    permissions:\n      security-events: write\n    steps:\n    - name: Build Fuzzers\n      uses: google/oss-fuzz/infra/cifuzz/actions/build_fuzzers@master\n      with:\n        oss-fuzz-project-name: 'zip'\n        language: c\n        dry-run: false\n    - name: Run Fuzzers\n      uses: google/oss-fuzz/infra/cifuzz/actions/run_fuzzers@master\n      with:\n        oss-fuzz-project-name: 'zip'\n        language: c\n        fuzz-seconds: 300\n    - name: Upload Crash\n      uses: actions/upload-artifact@v4\n      if: failure() && steps.build.outcome == 'success'\n      with:\n        name: artifacts\n        path: ./out/artifacts\n    - name: Upload Sarif\n      if: always() && steps.build.outcome == 'success'\n      uses: github/codeql-action/upload-sarif@v3\n      with:\n        # Path to SARIF file relative to the root of the repository\n        sarif_file: cifuzz-sarif/results.sarif\n        checkout_path: cifuzz-sarif\n",
+            "byteSize": 986
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.15)\n\nproject(zip\n  LANGUAGES C\n  VERSION \"0.3.15\")\nset(CMAKE_MODULE_PATH \"${PROJECT_SOURCE_DIR}/cmake\" ${CMAKE_MODULE_PATH})\nset(CMAKE_VERBOSE_MAKEFILE ON)\n\n# Enable building tests only if the project is being built as a standalone one\nif (CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)\n    option(CMAKE_DISABLE_TESTING \"Disable test creation\" OFF)\nelse ()\n    option(CMAKE_DISABLE_TESTING \"Disable test creation\" ON)\nendif ()\n\noption(CMAKE_ENABLE_SANITIZERS \"Enable zip sanitizers\" OFF)\noption(ZIP_STATIC_PIC \"Build static zip with PIC\" ON)\noption(ZIP_BUILD_DOCS \"Generate API documentation with Doxygen\" OFF)\noption(ZIP_BUILD_FUZZ \"Build fuzz targets\" OFF)\noption(ZIP_BUILD_TOOLS \"Build command-line tools (zipcli, unzipcli)\" OFF)\noption(ZIP_ENABLE_INFLATE \"Enable decompression / extraction support\" ON)\noption(ZIP_ENABLE_DEFLATE \"Enable compression / archive creation support\" ON)\noption(ZIP_HAVE_SYMLINK \"Enable symlink support during extraction\" ON)\noption(MINIZ_NO_STDIO \"Disable stdio usage in miniz\" OFF)\n\nif(ZIP_ENABLE_SHARABLE_FILE_OPEN)\n    add_definitions(-DZIP_ENABLE_SHARABLE_FILE_OPEN)\nendif()\n\n\nif(CMAKE_SIZEOF_VOID_P EQUAL 4)\n    # large file support\n    add_definitions(-D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64)\nendif()\n\n# zip\nset(SRC src/miniz.h src/zip.h src/zip.c)\nadd_library(${PROJECT_NAME} ${SRC})\nadd_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})\n\nif(ZIP_STATIC_PIC)\n    set_property(TARGET ${PROJECT_NAME} PROPERTY POSITION_INDEPENDENT_CODE 1)\nendif()\n\nset_property(TARGET ${PROJECT_NAME} PROPERTY C_VISIBILITY_PRESET hidden)\nif(BUILD_SHARED_LIBS)\n    target_compile_definitions(${PROJECT_NAME}\n    PUBLIC ZIP_SHARED\n    PRIVATE ZIP_BUILD_SHARED\n  )\nendif()\n\ntarget_include_directories(${PROJECT_NAME} PUBLIC\n  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>\n  $<INSTALL_INTERFACE:include>\n)\n\nif(NOT ZIP_ENABLE_INFLATE)\n    target_compile_definitions(${PROJECT_NAME} PUBLIC ZIP_ENABLE_INFLATE=0)\nendif()\nif(NOT ZIP_ENABLE_DEFLATE)\n    target_compile_definitions(${PROJECT_NAME} PUBLIC ZIP_ENABLE_DEFLATE=0)\nendif()\nif(NOT ZIP_HAVE_SYMLINK)\n    target_compile_definitions(${PROJECT_NAME} PUBLIC ZIP_HAVE_SYMLINK=0)\nendif()\nif(MINIZ_NO_STDIO)\n    target_compile_definitions(${PROJECT_NAME} PUBLIC MINIZ_NO_STDIO)\nendif()\n\n# test\nif (NOT CMAKE_DISABLE_TESTING)\n    enable_testing()\n    add_subdirectory(test)\nendif()\nif (CMAKE_ENABLE_SANITIZERS)\n    find_package(Sanitizers)\n    add_sanitizers(${PROJECT_NAME})\nendif()\n\nset(CMAKE_C_STANDARD 90)\nif (MSVC)\n    # Use secure functions by default and suppress warnings about \"deprecated\" functions\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} /D _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES=1\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} /D _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES_COUNT=1\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} /D _CRT_NONSTDC_NO_WARNINGS=1 /D _CRT_SECURE_NO_WARNINGS=1\")\n\nelseif (\"${CMAKE_C_COMPILER_ID}\" STREQUAL \"GNU\" OR\n        \"${CMAKE_C_COMPILER_ID}\" STREQUAL \"Clang\" OR\n        \"${CMAKE_C_COMPILER_ID}\" STREQUAL \"AppleClang\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wall -Wextra -Werror -pedantic -Wno-implicit-function-declaration\")\nendif (MSVC)\n\n####\n\n# tools\nif (ZIP_BUILD_TOOLS)\n    add_executable(zipcli cmd/zipcli.c)\n    target_link_libraries(zipcli ${PROJECT_NAME})\n    set_target_properties(zipcli PROPERTIES C_STANDARD 99)\n\n    add_executable(unzipcli cmd/unzipcli.c)\n    target_link_libraries(unzipcli ${PROJECT_NAME})\n    set_target_properties(unzipcli PROPERTIES C_STANDARD 99)\n\n    install(TARGETS zipcli unzipcli RUNTIME DESTINATION bin)\nendif()\n\n# fuzz\nif (ZIP_BUILD_FUZZ)\n    if (NOT DEFINED ENV{LIB_FUZZING_ENGINE})\n        message(FATAL_ERROR \"LIB_FUZZING_ENGINE is not defined\")\n    endif()\n    add_subdirectory(fuzz)\nendif()\n###\n\nset(CONFIG_INSTALL_DIR \"lib/cmake/${PROJECT_NAME}\")\nset(INCLUDE_INSTALL_DIR \"include\")\n\nset(GENERATED_DIR \"${CMAKE_CURRENT_BINARY_DIR}/generated\")\n\n# Configuration\nset(VERSION_CONFIG \"${GENERATED_DIR}/${PROJECT_NAME}ConfigVersion.cmake\")\nset(PROJECT_CONFIG \"${GENERATED_DIR}/${PROJECT_NAME}Config.cmake\")\nset(TARGETS_EXPORT_NAME \"${PROJECT_NAME}Targets\")\nset(NAMESPACE \"${PROJECT_NAME}::\")\n\n# Include module with function 'write_basic_package_version_file'\ninclude(CMakePackageConfigHelpers)\n\n# Note: PROJECT_VERSION is used as a VERSION\nwrite_basic_package_version_file(\n    \"${VERSION_CONFIG}\" COMPATIBILITY SameMajorVersion\n)\n\n# Use variables:\n#   * TARGETS_EXPORT_NAME\n#   * PROJECT_NAME\nconfigure_package_config_file(\n    \"cmake/Config.cmake.in\"\n    \"${PROJECT_CONFIG}\"\n    INSTALL_DESTINATION \"${CONFIG_INSTALL_DIR}\"\n)\n\ninstall(\n    FILES \"${PROJECT_CONFIG}\" \"${VERSION_CONFIG}\"\n    DESTINATION \"${CONFIG_INSTALL_DIR}\"\n)\n\ninstall(\n    EXPORT \"${TARGETS_EXPORT_NAME}\"\n    NAMESPACE \"${NAMESPACE}\"\n    DESTINATION \"${CONFIG_INSTALL_DIR}\"\n)\n\ninstall(TARGETS ${PROJECT_NAME}\n        EXPORT ${TARGETS_EXPORT_NAME}\n        RUNTIME DESTINATION bin\n        ARCHIVE DESTINATION lib\n        LIBRARY DESTINATION lib\n        INCLUDES DESTINATION ${INCLUDE_INSTALL_DIR}\n)\n\ninstall(FILES ${PROJECT_SOURCE_DIR}/src/zip.h DESTINATION ${INCLUDE_INSTALL_DIR}/zip)\n\n# uninstall target (https://gitlab.kitware.com/cmake/community/wikis/FAQ#can-i-do-make-uninstall-with-cmake)\nif(NOT TARGET uninstall)\n    configure_file(\n        \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/cmake_uninstall.cmake.in\"\n        \"${CMAKE_CURRENT_BINARY_DIR}/cmake/cmake_uninstall.cmake\"\n        IMMEDIATE @ONLY)\n\n    add_custom_target(uninstall\n        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_BINARY_DIR}/cmake/cmake_uninstall.cmake)\nendif()\n\nif(ZIP_BUILD_DOCS)\n    find_package(Doxygen REQUIRED)\n    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/Doxyfile.in ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile @ONLY)\n    add_custom_target(doc\n        ${DOXYGEN_EXECUTABLE} ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile\n        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}\n        COMMENT \"Generating API documentation with Doxygen\" VERBATIM)\nendif()\n",
+      "byteSize": 5980
+    }
+  }
+}

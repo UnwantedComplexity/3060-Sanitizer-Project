@@ -1,0 +1,103 @@
+{
+  "repository": {
+    "id": "R_kgDOVAs2AQ",
+    "nameWithOwner": "brushknight/agents-deck",
+    "url": "https://github.com/brushknight/agents-deck",
+    "stargazerCount": 318,
+    "pushedAt": "2026-11-01T11:57:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e8422c83203e454eb8e1a157e64cf4dfc13be027",
+        "tree": {
+          "oid": "aa28f439d0da44b30567b85f447e7eb8d6071bcd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2d7abba7a31b9010a51a75defa60b3ce313cb103"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4d72ec99a2a273a49af5e75247e2587fc9c1b3b4"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "8abf44e14f1bb935d6a1ab3245cee7b5d1ab27e8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "838e5abe8b7c810fd43a0c9e57a8daa0baf9e30c"
+        },
+        {
+          "name": "backend",
+          "type": "tree",
+          "oid": "0c49dbfd71c6044fc0d3a79a7a0694d476fe8cd2"
+        },
+        {
+          "name": "clients",
+          "type": "tree",
+          "oid": "454566149bd2540c926f2d4a4e36e0490e6e9a7a"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "116f380d90fba7d714d3fee17a9633cf218ba894"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "e7655e63de95daf2906aaba0fd9c5a1e37c7db79"
+        },
+        {
+          "name": "install.sh",
+          "type": "blob",
+          "oid": "ff22bd1e3990edf5661284ec22bb8dd8a8ea1a60"
+        },
+        {
+          "name": "proto",
+          "type": "tree",
+          "oid": "9106f838f21684a26fcee9e80ca1e78f03a4244a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "f70f3eb1be7944bd46d096c8ebf6a4347dbef0fd",
+          "object": {
+            "text": "# Tests on every push and pull request: the Go daemon/CLI, the deck UI, the\n# Linux tray app and the firmware.\nname: ci\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n  go:\n    runs-on: macos-14\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-go@v7\n        with:\n          go-version-file: backend/go.mod\n          cache: false # standard library only: nothing to cache\n      - run: brew install tmux protobuf # tmux: daemon tests; protoc: the Deck Link drift check\n      - name: vet and test\n        working-directory: backend\n        run: |\n          go vet ./...\n          go test -race ./...\n      - name: Deck Link code matches link.proto\n        working-directory: backend\n        run: |\n          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10\n          PATH=\"$(go env GOPATH)/bin:$PATH\" go generate ./internal/link\n          git diff --exit-code -I '^// .protoc  ' -- internal/link/linkpb # the protoc version line may differ\n      - name: cross-compile (targets the release matrix will grow into)\n        working-directory: backend\n        run: |\n          for t in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do\n            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/agentctl\n          done\n\n  flutter:\n    runs-on: macos-14\n    steps:\n      - uses: actions/checkout@v7\n      - uses: subosito/flutter-action@v2\n        with:\n          flutter-version: 3.44.6\n          channel: stable\n          cache: true\n      - name: deck UI package\n        working-directory: clients/flutter/agents_ui\n        run: |\n          flutter pub get\n          flutter analyze\n          flutter test\n      - name: menu bar app\n        working-directory: clients/macos\n        run: |\n          flutter pub get\n          flutter analyze\n          flutter test\n\n  tray-linux:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - name: GTK build tools, and what the smoke test drives the app with\n        run: |\n          sudo apt-get update -qq # the runner image's package lists go stale: install alone can 404\n          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev \\\n            xvfb xauth xdotool dbus libglib2.0-bin python3-gi >/dev/null\n      - uses: subosito/flutter-action@v2\n        with:\n          flutter-version: 3.44.6\n          channel: stable\n          cache: true\n      - name: build the tray app\n        working-directory: clients/macos\n        run: |\n          flutter pub get\n          flutter build linux --release\n      - name: smoke test (tray icon, menu, deck window, headless)\n        run: xvfb-run -a dbus-run-session -- clients/macos/linux/test/smoke.sh\n\n  firmware:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - name: tools (nanopb, PlatformIO)\n        run: |\n          sudo apt-get update -qq # the runner image's package lists go stale: install alone can 404\n          sudo apt-get install -y --no-install-recommends protobuf-compiler >/dev/null # nanopb's generator runs protoc\n          python3 -m venv \"$RUNNER_TEMP/venv\"\n          \"$RUNNER_TEMP/venv/bin/pip\" install --quiet nanopb==0.4.9.1 platformio\n          echo \"$RUNNER_TEMP/venv/bin\" >> \"$GITHUB_PATH\"\n      - name: generated C matches link.proto\n        run: firmware/deck-link/tools/generate.sh --check\n      - name: host tests\n        run: |\n          make -C firmware/deck-link/test/host test\n          for t in firmware/panel-core/tests/run.sh firmware/devices/*/tests/run.sh; do\n            [ -x \"$t\" ] || continue\n            echo \"::group::$t\"\n            \"$t\"\n            echo \"::endgroup::\"\n          done\n      - name: build every example and device\n        run: |\n          for d in firmware/deck-link/examples/*/ firmware/devices/*/; do\n            [ -f \"$d/platformio.ini\" ] || continue\n            echo \"::group::$d\"\n            pio run -d \"$d\"\n            echo \"::endgroup::\"\n          done\n",
+            "byteSize": 4013
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "668e348dd3310044d9461df28bc37f30d0205427",
+          "object": {
+            "text": "# Release builds. Push a tag (v0.1.0) and this creates the GitHub release; or\n# publish a release from the GitHub UI and this fills it. Either way it\n# builds the executables and the board firmware and attaches them, with\n# SHA256SUMS.\n#\n# Today: macOS arm64 (agentctl + the menu bar app), and one firmware image\n# per board (flashed at 0x0) with an ESP Web Tools manifest each and\n# firmware-manifest.json listing them all. Linux amd64/arm64 and Windows\n# join the matrix once those platforms are supported (see docs/releasing.md).\n#\n# Signing is optional: with the MACOS_* / APPLE_* secrets set, both are\n# signed with your Developer ID and the app is notarized; without them they\n# are ad-hoc signed (macOS will ask before opening them).\nname: release\n\non:\n  push:\n    tags: [\"v*\"]\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: existing tag to (re)build and attach\n        required: true\n\npermissions:\n  contents: write\n\nenv:\n  FLUTTER_VERSION: 3.44.6\n  # pioarduino's PlatformIO Core (what pioarduino's platform is made for; it\n  # builds PlatformIO's own espressif32 platform for the 2.0.17 boards too).\n  PLATFORMIO_VERSION: 6.2.0\n  ESPTOOL_VERSION: 5.6.0\n\njobs:\n  meta:\n    runs-on: ubuntu-latest\n    outputs:\n      tag: ${{ steps.v.outputs.tag }}\n      version: ${{ steps.v.outputs.version }}\n    steps:\n      - id: v\n        run: |\n          tag=\"${{ github.event.inputs.tag || github.event.release.tag_name || github.ref_name }}\"\n          echo \"tag=$tag\" >> \"$GITHUB_OUTPUT\"\n          echo \"version=${tag#v}\" >> \"$GITHUB_OUTPUT\"\n\n  macos-arm64:\n    needs: meta\n    runs-on: macos-14 # Apple Silicon\n    env:\n      VERSION: ${{ needs.meta.outputs.version }}\n      HAVE_CERT: ${{ secrets.MACOS_CERT_P12 != '' }}\n      HAVE_NOTARY: ${{ secrets.APPLE_ID != '' }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ needs.meta.outputs.tag }}\n      - uses: actions/setup-go@v7\n        with:\n          go-version-file: backend/go.mod\n          cache: false # standard library only: nothing to cache\n      - uses: subosito/flutter-action@v2\n        with:\n          flutter-version: ${{ env.FLUTTER_VERSION }}\n          channel: stable\n          cache: true\n\n      - name: agentctl\n        working-directory: backend\n        run: |\n          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath \\\n            -ldflags \"-s -w -X main.version=$VERSION\" -o ../dist/agentctl ./cmd/agentctl\n          ../dist/agentctl version\n\n      - name: menu bar app\n        working-directory: clients/macos\n        run: |\n          flutter pub get\n          flutter build macos --release --build-name \"$VERSION\" --build-number \"${{ github.run_number }}\"\n          cp -R \"build/macos/Build/Products/Release/agents deck.app\" ../../dist/\n\n      - name: signing keychain\n        if: env.HAVE_CERT == 'true'\n        env:\n          P12: ${{ secrets.MACOS_CERT_P12 }}\n          P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}\n        run: |\n          kc=\"$RUNNER_TEMP/signing.keychain-db\"\n          pw=\"$(openssl rand -hex 16)\"\n          security create-keychain -p \"$pw\" \"$kc\"\n          security set-keychain-settings -lut 3600 \"$kc\"\n          security unlock-keychain -p \"$pw\" \"$kc\"\n          echo \"$P12\" | base64 --decode > \"$RUNNER_TEMP/cert.p12\"\n          security import \"$RUNNER_TEMP/cert.p12\" -k \"$kc\" -P \"$P12_PASSWORD\" -T /usr/bin/codesign\n          security set-key-partition-list -S apple-tool:,apple: -s -k \"$pw\" \"$kc\"\n          security list-keychains -d user -s \"$kc\" $(security list-keychains -d user | tr -d '\"')\n          rm \"$RUNNER_TEMP/cert.p12\"\n\n      - name: sign\n        env:\n          IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}\n        run: |\n          if [ \"$HAVE_CERT\" = \"true\" ]; then\n            id=\"$IDENTITY\"; opts=(--options runtime --timestamp)\n          else\n            id=\"-\"; opts=()\n            echo \"::warning::no MACOS_CERT_P12 secret: ad-hoc signing (macOS will warn on first open)\"\n          fi\n          codesign --force \"${opts[@]}\" -s \"$id\" -i dev.agents-deck.agentctl dist/agentctl\n          codesign --force --deep \"${opts[@]}\" -s \"$id\" \\\n            --entitlements clients/macos/macos/Runner/Release.entitlements \"dist/agents deck.app\"\n          codesign --verify --strict --verbose=2 \"dist/agents deck.app\"\n\n      - name: notarize\n        if: env.HAVE_CERT == 'true' && env.HAVE_NOTARY == 'true'\n        env:\n          APPLE_ID: ${{ secrets.APPLE_ID }}\n          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}\n          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}\n        run: |\n          cd dist\n          ditto -c -k --keepParent \"agents deck.app\" notarize.zip\n          xcrun notarytool submit notarize.zip --apple-id \"$APPLE_ID\" --team-id \"$APPLE_TEAM_ID\" \\\n            --password \"$APPLE_APP_PASSWORD\" --wait\n          xcrun stapler staple \"agents deck.app\"\n          rm notarize.zip\n          # A bare binary can't be stapled; notarizing it registers the ticket online.\n          zip -q agentctl.zip agentctl\n          xcrun notarytool submit agentctl.zip --apple-id \"$APPLE_ID\" --team-id \"$APPLE_TEAM_ID\" \\\n            --password \"$APPLE_APP_PASSWORD\" --wait\n          rm agentctl.zip\n\n      - name: package\n        run: |\n          cd dist\n          tar -czf \"agentctl_${VERSION}_darwin_arm64.tar.gz\" agentctl\n          ditto -c -k --keepParent \"agents deck.app\" \"agents-deck_${VERSION}_macos_arm64.zip\"\n          rm -rf agentctl \"agents deck.app\"\n          ls -la\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: macos-arm64\n          path: dist/*\n\n  # One merged image per board, built with the PlatformIO CLI in a pinned\n  # container. The env is each board's recommended firmware (docs/flashing.md):\n  # idf5 (pioarduino, arduino-esp32 3.x) where it has Wi-Fi, 2.0.17 otherwise.\n  # idf5 projects keep their tools in a PlatformIO home of their own, as on a\n  # Mac, with the SCons fix from docs/flashing.md applied before the build.\n  # Each board has its own cache, keyed on the PlatformIO version and its\n  # platformio.ini.\n  firmware:\n    needs: meta\n    runs-on: ubuntu-24.04\n    container: python:3.12.15-slim-bookworm\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - board: waveshare-touch-lcd-28c\n            name: Waveshare ESP32-S3-Touch-LCD-2.8C\n            project: firmware/devices/waveshare-touch-lcd-28c/idf5\n            env: idf5\n            home: .platformio-pioarduino\n          - board: waveshare-touch-lcd-21\n            name: Waveshare ESP32-S3-Touch-LCD-2.1\n            project: firmware/devices/waveshare-touch-lcd-21/idf5\n            env: idf5\n            home: .platformio-pioarduino\n          - board: waveshare-touch-amoled-18\n            name: Waveshare ESP32-S3-Touch-AMOLED-1.8\n            project: firmware/devices/waveshare-touch-amoled-18/idf5\n            env: idf5\n            home: .platformio-pioarduino\n          - board: lilygo-t4-s3\n            name: LilyGO T4-S3\n            project: firmware/devices/lilygo-t4-s3/idf5\n            env: idf5\n            home: .platformio-pioarduino\n          - board: waveshare-touch-lcd-4 # 2.0.17 until its idf5 build is out of experimental\n            name: Waveshare ESP32-S3-Touch-LCD-4\n            project: firmware/devices/waveshare-touch-lcd-4\n            env: waveshare-touch-lcd-4\n            home: .platformio\n          - board: waveshare-lcd-147 # no Wi-Fi: 2.0.17 is its only firmware\n            name: Waveshare ESP32-S3-LCD-1.47B\n            project: firmware/devices/waveshare-lcd-147\n            env: waveshare-s3-147b\n            home: .platformio\n    env:\n      VERSION: ${{ needs.meta.outputs.version }}\n      PLATFORMIO_CORE_DIR: /github/home/${{ matrix.home }}\n    steps:\n      - name: system packages\n        run: |\n          apt-get update -qq\n          apt-get install -y -qq --no-install-recommends git zstd >/dev/null\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ needs.meta.outputs.tag }}\n      - uses: actions/cache@v6\n        with:\n          path: |\n            ${{ env.PLATFORMIO_CORE_DIR }}\n            /github/home/.cache/pip\n          key: pio-${{ env.PLATFORMIO_VERSION }}-${{ matrix.board }}-${{ matrix.env }}-${{ hashFiles(format('{0}/platformio.ini', matrix.project)) }}\n      - name: PlatformIO and esptool\n        run: |\n          pip install --quiet \"https://github.com/pioarduino/platformio-core/archive/refs/tags/v$PLATFORMIO_VERSION.zip\" \\\n            \"esptool==$ESPTOOL_VERSION\"\n          pio --version\n      - name: \"pioarduino: one SCons for Core and the platform\"\n        if: matrix.home == '.platformio-pioarduino'\n        run: .github/scripts/pioarduino-scons.sh \"${{ matrix.project }}\" \"${{ matrix.env }}\"\n      - name: build and merge\n        run: |\n          python .github/scripts/firmware_release.py build --board \"${{ matrix.board }}\" \\\n            --name \"${{ matrix.name }}\" --dir \"${{ matrix.project }}\" --env \"${{ matrix.env }}\" \\\n            --version \"$VERSION\" --out dist\n          python -m esptool --chip esp32s3 image-info \"dist/agents-deck-${{ matrix.board }}-$VERSION.bin\"\n      - uses: actions/upload-artifact@v7\n        with:\n          name: firmware-${{ matrix.board }}\n          path: dist/*\n\n  firmware-index:\n    needs: [meta, firmware]\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ needs.meta.outputs.tag }}\n      - uses: actions/download-artifact@v8\n        with:\n          pattern: firmware-*\n          path: dist\n          merge-multiple: true\n      - name: firmware-manifest.json\n        run: python3 .github/scripts/firmware_release.py index --version \"${{ needs.meta.outputs.version }}\" --dir dist\n      - uses: actions/upload-artifact@v7\n        with:\n          name: firmware\n          path: dist/*\n\n  publish:\n    needs: [meta, macos-arm64, firmware-index]\n    runs-on: ubuntu-latest\n    env:\n      GH_TOKEN: ${{ github.token }}\n      TAG: ${{ needs.meta.outputs.tag }}\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          name: macos-arm64\n          path: dist\n      - uses: actions/download-artifact@v8\n        with:\n          name: firmware\n          path: dist\n      - name: checksums\n        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS\n      - name: release\n        run: |\n          if ! gh release view \"$TAG\" -R \"$GITHUB_REPOSITORY\" >/dev/null 2>&1; then\n            gh release create \"$TAG\" -R \"$GITHUB_REPOSITORY\" --generate-notes --title \"agents deck $TAG\"\n          fi\n          gh release upload \"$TAG\" -R \"$GITHUB_REPOSITORY\" --clobber dist/*\n",
+            "byteSize": 10622
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

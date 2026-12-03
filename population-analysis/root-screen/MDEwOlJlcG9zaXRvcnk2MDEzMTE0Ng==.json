@@ -1,0 +1,143 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2MDEzMTE0Ng==",
+    "nameWithOwner": "binji/binjgb",
+    "url": "https://github.com/binji/binjgb",
+    "stargazerCount": 615,
+    "pushedAt": "2026-09-25T16:59:08Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "16621111ed0ee73bcc45c912a823bcebedcffc0f",
+        "tree": {
+          "oid": "92bd0bfb948e5693edcf6acbb93a5a7bc9770928"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "f6cb8ad931f5442a5e2276ed66ba7b5a733b82c6"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "88e7c02752784857f58881234b887e93718be44e"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8ec2ab8b1e0888ece769eacddb44fd633fe75e83"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f6fe82ddb7c2217d332ee21ae36de05db766d85a"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "fa04725dd99538324102122b26a8286ad9c6b5b1"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "96191a1d640c5357da174fb4491ac9e632217d1c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "4c7fadabac0cb3f0d415f87ddd2d902e5e5f0b0c"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "6d64612ec74a21b15779dac55fdbcce9c97aa092"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1fa2b81bf63a7c36e572b85dee730a1088abe66a"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "6b3b2555d7f0dc558bd79f2124a480f35cee8604"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b6d84eb4bde5607236d157b965bd97a5dd58af91"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "66a7322059d30c905ffbcf51e69cc049b4b78bf0"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "27f17efb3df3e883db78ad2a9d372412468c097c"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "69bcabf82dfc07cd099e856b99e100d1357e1d0f"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "ff366b3fd509590bfe6c43d67f903f037948e5ea"
+        },
+        {
+          "name": "test_results.md",
+          "type": "blob",
+          "oid": "99e32d3aceb37ebce15848a18d60b441680d9b84"
+        },
+        {
+          "name": "third_party",
+          "type": "tree",
+          "oid": "0dd6923720ee2ff6b9ab8edf15cdeece01d8ac55"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "c0b4760d3aa43533b2cf4474c48fd93fa8a98e10",
+          "object": {
+            "text": "name: CI\n\non:\n  create:\n    tags:\n  push:\n    branches:\n      - main\n  pull_request:\n\nenv:\n  EM_VERSION: 4.0.8\n  EM_CACHE_FOLDER: 'emsdk-cache'\n\njobs:\n  build:\n    name: build\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-latest]\n    steps:\n    - uses: actions/setup-python@v5\n      with:\n        python-version: '3.x'\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n    - name: install packages (linux)\n      run: |\n        sudo apt-get update\n        sudo apt-get install ninja-build libsdl2-dev\n      if: matrix.os == 'ubuntu-latest'\n\n    - name: install packages (macos)\n      run: brew install ninja SDL2\n      if: matrix.os == 'macos-latest'\n\n    - name: mkdir bin\n      run: mkdir -p bin\n      if: matrix.os == 'windows-latest'\n\n    - name: download sdl2 (windows)\n      uses: albin-johansson/download-sdl2@v2\n      with:\n        version: 2.0.14\n        sources_destination: .\n        binaries_destination: bin\n      if: matrix.os == 'windows-latest'\n\n    - name: mkdir out\n      run: mkdir -p out\n\n    - name: cmake (linux + macos)\n      run: cmake -S . -B out -G Ninja\n      if: matrix.os != 'windows-latest'\n\n    - name: cmake (windows)\n      run: cmake -S . -B out \"-DSDL2_ROOT_DIR=SDL2-2.0.14\"\n      if: matrix.os == 'windows-latest'\n\n    - name: build\n      run: cmake --build out\n\n    - name: tests\n      run: |\n        python scripts/build_tests.py\n        python scripts/tester.py -vv --exe bin/binjgb-tester\n      if: matrix.os != 'windows-latest'\n\n  build-wasm-variants:\n    name: build-${{ matrix.target }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        target: [wasm, rgbds-live, gbstudio]\n        include:\n          - target: wasm\n            cmake_flags: \"\"\n          - target: rgbds-live\n            cmake_flags: '-DWERROR=ON -DRGBDS_LIVE=ON -DCMAKE_C_FLAGS=\"-DBREAKPOINTS_MAX_BANKS_NUMBER=256\"'\n          - target: gbstudio\n            cmake_flags: \"-DWERROR=ON -DGBSTUDIO=ON\"\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: true\n\n      - name: install packages\n        run: sudo apt-get install ninja-build\n\n      - name: setup cache\n        uses: actions/cache@v4\n        with:\n          path: ${{ env.EM_CACHE_FOLDER }}\n          key: ${{ env.EM_VERSION }}-${{ runner.os }}\n\n      - name: emsdk install\n        uses: mymindstorm/setup-emsdk@v14\n        with:\n          version: ${{ env.EM_VERSION }}\n          actions-cache-folder: ${{ env.EM_CACHE_FOLDER }}\n\n      - name: mkdir\n        run: mkdir -p out\n\n      - name: cmake\n        run: emcmake cmake -S . -B out -G Ninja -DCMAKE_BUILD_TYPE=Release -DWASM=true ${{ matrix.cmake_flags }}\n\n      - name: build\n        run: emmake cmake --build out\n",
+            "byteSize": 2805
+          }
+        },
+        {
+          "name": "build_release.yml",
+          "type": "blob",
+          "oid": "fd29892e8489cec406724a542c6b2fbab1386b9b",
+          "object": {
+            "text": "name: Release\n\non:\n  release:\n    types:\n      - created\n\njobs:\n  build:\n    name: build\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-latest]\n    defaults:\n      run:\n        shell: bash\n    steps:\n    - uses: actions/setup-python@v1\n      with:\n        python-version: '3.x'\n    - uses: actions/checkout@v1\n      with:\n        submodules: true\n\n    - name: install packages (linux)\n      run: |\n        sudo apt-get update\n        sudo apt-get install ninja-build libsdl2-dev\n      if: matrix.os == 'ubuntu-latest'\n\n    - name: install packages (macos)\n      run: brew install ninja SDL2\n      if: matrix.os == 'macos-latest'\n\n    - name: mkdir bin\n      run: mkdir -p bin\n      if: matrix.os == 'windows-latest'\n\n    - name: download sdl2 (windows)\n      uses: albin-johansson/download-sdl2@v1\n      with:\n        version: 2.0.14\n        sources_destination: .\n        binaries_destination: bin\n      if: matrix.os == 'windows-latest'\n\n    - name: mkdir out\n      run: mkdir -p out\n\n    - name: cmake (linux + macos)\n      run: cmake -S . -B out -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=out/install\n      if: matrix.os != 'windows-latest'\n\n    - name: cmake (windows)\n      run: cmake -S . -B out -DCMAKE_BUILD_TYPE=Release \"-DSDL2_ROOT_DIR=SDL2-2.0.14\" -DCMAKE_INSTALL_PREFIX=out/install\n      if: matrix.os == 'windows-latest'\n\n    - name: build\n      run: cmake --build out --config Release --target install\n\n    - name: strip\n      run: find out/install/ -type f -perm -u=x -exec strip -x {} +\n      if: matrix.os != 'windows-latest'\n\n    - name: archive\n      id: archive\n      run: |\n        OSNAME=$(echo ${{ matrix.os }} | sed 's/-latest//')\n        VERSION=${{ github.event.release.tag_name }}\n        PKGNAME=\"binjgb-$OSNAME\"\n        TARBALL=$PKGNAME.tar.gz\n        mv out/install binjgb-$VERSION\n        tar -czf $TARBALL binjgb-$VERSION\n        echo \"::set-output name=tarball::$TARBALL\"\n\n    - name: upload tarball\n      uses: actions/upload-release-asset@v1\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      with:\n        upload_url: ${{ github.event.release.upload_url }}\n        asset_path: ./${{ steps.archive.outputs.tarball }}\n        asset_name: ${{ steps.archive.outputs.tarball }}\n        asset_content_type: application/gzip\n\n",
+            "byteSize": 2349
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# Copyright (C) 2016 Ben Smith\n#\n# This software may be modified and distributed under the terms\n# of the MIT license.  See the LICENSE file for details.\ncmake_minimum_required(VERSION 3.10)\nproject(binjgb)\nset(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/cmake)\n\noption(WERROR \"Build with warnings as errors\" OFF)\noption(WASM \"Build for WebAssembly\" OFF)\noption(RGBDS_LIVE \"Build for rgbds-live (Wasm only)\" OFF)\noption(GBSTUDIO \"Build for GB Studio (Wasm only. Sets rgbds-live.)\" OFF)\n\nif (MSVC)\n  add_definitions(-W3 -D_CRT_SECURE_NO_WARNINGS)\n  if (WERROR)\n    add_definitions(-WX)\n  endif ()\nelse ()\n  add_definitions(\n    -Wall -Wextra -Wpointer-arith -Wno-unused-parameter -g\n    -Wno-unused-function -Wno-unused-variable\n    -Wno-implicit-fallthrough\n  )\n  if (WERROR)\n    add_definitions(-Werror)\n  endif ()\nendif ()\n\nfunction (target_copy_to_bin name)\nadd_custom_target(${name}-copy-to-bin ALL\n  COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_SOURCE_DIR}/bin\n  COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${name}> ${PROJECT_SOURCE_DIR}/bin\n  DEPENDS ${name}\n)\nendfunction ()\n\nif (NOT EMSCRIPTEN)\n  set(OpenGL_GL_PREFERENCE LEGACY)\n  find_package(SDL2)\n  find_package(OpenGL)\n\n  if (SDL2_FOUND AND OPENGL_FOUND)\n    add_executable(binjgb\n      src/memory.c\n      src/common.c\n      src/options.c\n      src/emulator.c\n      src/host.c\n      src/host-gl.c\n      src/host-ui-simple.c\n      src/joypad.c\n      src/rewind.c\n      src/binjgb.c\n    )\n    target_link_libraries(binjgb SDL2::SDL2 SDL2::SDL2main ${OPENGL_gl_LIBRARY})\n\n    install(TARGETS binjgb DESTINATION bin)\n    target_copy_to_bin(binjgb)\n    if (SDL2_DYNAMIC)\n      install(FILES ${SDL2_RUNTIME_LIBRARY} DESTINATION bin)\n    endif ()\n\n    add_executable(binjgb-debugger\n      third_party/imgui/imgui.cpp\n      third_party/imgui/imgui_draw.cpp\n      third_party/imgui/imgui_tables.cpp\n      third_party/imgui/imgui_widgets.cpp\n      src/memory.c\n      src/common.c\n      src/options.c\n      src/emulator-debug.c\n      src/host.c\n      src/host-gl.c\n      src/host-ui-imgui.cc\n      src/joypad.c\n      src/rewind.c\n      src/debugger/main.cc\n      src/debugger/debugger.cc\n      src/debugger/audio-window.cc\n      src/debugger/emulator-window.cc\n      src/debugger/disassembly-window.cc\n      src/debugger/io-window.cc\n      src/debugger/map-window.cc\n      src/debugger/memory-window.cc\n      src/debugger/obj-window.cc\n      src/debugger/rewind-window.cc\n      src/debugger/rom-window.cc\n      src/debugger/tiledata-window.cc\n    )\n    set_property(TARGET binjgb-debugger PROPERTY CXX_STANDARD 11)\n    set_property(TARGET binjgb-debugger PROPERTY CXX_STANDARD_REQUIRED ON)\n\n    if (CMAKE_COMPILER_IS_GNUCXX)\n      if (CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 8)\n        set(IMGUI_EXTRA_FLAGS \"-Wno-stringop-truncation -Wno-class-memaccess\")\n      endif ()\n      set_source_files_properties(\n        third_party/imgui/imgui.cpp\n        third_party/imgui/imgui_draw.cpp\n        third_party/imgui/imgui_tables.cpp\n        third_party/imgui/imgui_widgets.cpp\n        PROPERTIES\n        COMPILE_FLAGS \"${IMGUI_EXTRA_FLAGS} -Wno-extra -Wno-unused-but-set-variable  -Wno-maybe-uninitialized\"\n      )\n      # Turn off warnings as errors, imgui has too many.\n      add_definitions(-Wno-error)\n    endif ()\n\n    target_include_directories(binjgb-debugger PUBLIC\n        ${PROJECT_SOURCE_DIR}/src\n        ${PROJECT_SOURCE_DIR}/third_party/imgui\n        ${PROJECT_SOURCE_DIR}/third_party/imgui_memory_editor)\n    target_compile_definitions(binjgb-debugger PUBLIC BINJGB_HOST_IMGUI)\n    target_link_libraries(binjgb-debugger SDL2::SDL2 SDL2::SDL2main ${OPENGL_gl_LIBRARY})\n    install(TARGETS binjgb-debugger DESTINATION bin)\n    target_copy_to_bin(binjgb-debugger)\n  endif ()\n\n  add_executable(binjgb-tester\n    src/memory.c\n    src/common.c\n    src/options.c\n    src/emulator.c\n    src/joypad.c\n    src/tester.c\n  )\n  install(TARGETS binjgb-tester DESTINATION bin)\n  target_copy_to_bin(binjgb-tester)\n\n  add_executable(binjgb-tester-debug\n    src/memory.c\n    src/common.c\n    src/options.c\n    src/emulator-debug.c\n    src/joypad.c\n    src/tester.c\n  )\n  target_compile_definitions(binjgb-tester-debug PUBLIC TESTER_DEBUGGER)\n  install(TARGETS binjgb-tester-debug DESTINATION bin)\n  target_copy_to_bin(binjgb-tester-debug)\nelse (EMSCRIPTEN)\n  add_executable(binjgb\n    src/memory.c\n    src/common.c\n    src/emulator.c\n    src/joypad.c\n    src/rewind.c\n    src/emscripten/wrapper.c)\n  set(EXPORTED_JSON ${PROJECT_SOURCE_DIR}/src/emscripten/exported.json)\n  target_include_directories(binjgb PUBLIC ${PROJECT_SOURCE_DIR}/src)\n\n  if (RGBDS_LIVE)\n    target_compile_definitions(binjgb PUBLIC RGBDS_LIVE)\n  endif ()\n\n  if (GBSTUDIO)\n    # If GBSTUDIO is set, set RGBDS_LIVE too\n    target_compile_definitions(binjgb PUBLIC GBSTUDIO RGBDS_LIVE)\n  endif ()\n\n  set(LINK_FLAGS\n    -s EXPORTED_FUNCTIONS=\\\"@${EXPORTED_JSON}\\\"\n    -s EXPORTED_RUNTIME_METHODS=\\\"['HEAP8','HEAPU8','HEAP16','HEAPU16','HEAP32','HEAPU32','HEAPF32','HEAPF64']\\\"\n    -s MALLOC=emmalloc\n    -s ASSERTIONS=0\n    -s ENVIRONMENT=web\n    -s FILESYSTEM=0\n    -s EXIT_RUNTIME=0\n    -s MODULARIZE=1\n    -s EXPORT_NAME=\"Binjgb\"\n  )\n  if (WASM)\n    set(LINK_FLAGS ${LINK_FLAGS} -s WASM=1)\n  else ()\n    set(LINK_FLAGS ${LINK_FLAGS} -s WASM=0)\n  endif ()\n\n  string(REPLACE \";\" \" \" LINK_FLAGS_STR \"${LINK_FLAGS}\")\n\n  set_target_properties(binjgb\n    PROPERTIES\n    LINK_FLAGS \"${LINK_FLAGS_STR}\"\n    LINK_DEPENDS \"${EXPORTED_JSON}\"\n  )\nendif ()\n",
+      "byteSize": 5494
+    }
+  }
+}

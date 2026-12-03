@@ -1,0 +1,147 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0ODQyNjQwNA==",
+    "nameWithOwner": "XboxDev/nxdk",
+    "url": "https://github.com/XboxDev/nxdk",
+    "stargazerCount": 603,
+    "pushedAt": "2026-11-02T20:54:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "004fefbfe8fd93a5ea8ee9a95ff187b0f58ec8ed",
+        "tree": {
+          "oid": "d4a165b53a300a59b291b47e3b5373b43dd0380c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".ci_build_samples.sh",
+          "type": "blob",
+          "oid": "c3b824546bd637729d7e87ca2780cf0cb6750b7d"
+        },
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "0e18b843768645860f4b0ab3b56bb9e57b2806e1"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "8972970c7177fe86f25838341ea13628be7690fb"
+        },
+        {
+          "name": ".git-blame-ignore-revs",
+          "type": "blob",
+          "oid": "e1525e5bbdd826550f06c0dc0080a8f9231676d0"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9b3c4233dd3cda9053125ae131971243735dee61"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "33facbb329230847103ee45a00ed49187e6cff61"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "db49e0a5682cae656d9295a8769a6be13ef0ddbb"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "753b9b19dc3b8c63e3a872bed95273806cc754b9"
+        },
+        {
+          "name": "LICENSES",
+          "type": "tree",
+          "oid": "d42b7d1227563dd5952b86ae5d2fea60a0ebcbb2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "ca3511d218e25ac2cd580a06ee5075546a664b38"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "da55de532286294adabade584b00e84c24ba472c"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "fe0ae95b47c85198808eba7b1c93f6dd893db7af"
+        },
+        {
+          "name": "docker_entry.sh",
+          "type": "blob",
+          "oid": "acff03b4fa7191da6686e9caed625ae5754c0669"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "f6033c8da65dcd476052e14adf6718d2f45f0faf"
+        },
+        {
+          "name": "samples",
+          "type": "tree",
+          "oid": "bbc93c2061f123ead4793ecbf2115002a9a5fe30"
+        },
+        {
+          "name": "share",
+          "type": "tree",
+          "oid": "f8faa02765a195dfcb533f52a1ce46102c8aabb8"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "28b1cfa59e3e2cfff02160d28a60d310b6234c0e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_docker_image.yml",
+          "type": "blob",
+          "oid": "42951a4f1c5c0613513c2358c7064b4f4731273d",
+          "object": {
+            "text": "name: Build Docker image\n\non: [push, pull_request]\n\njobs:\n  main:\n    name: Docker\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    strategy:\n      fail-fast: false\n      matrix:\n        image-name: [nxdk, nxdk-debug]\n        include:\n          - image-name: nxdk\n            build-args: buildparams=CFLAGS=\"-O2 -flto -ffat-lto-objects\" CXXFLAGS=\"-O2 -flto -ffat-lto-objects\" ASFLAGS=\"-O2 -flto -ffat-lto-objects\"\n            tag: latest\n          - image-name: nxdk-debug\n            build-args: buildparams=DEBUG=y\n            tag: debug\n    steps:\n      - name: Clone Tree\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          submodules: recursive\n      - name: Set variables\n        run: |\n          echo \"DOCKER_TAG=$(echo ghcr.io/${{ github.repository }}:${{ matrix.tag }}|tr '[:upper:]' '[:lower:]')\" >> $GITHUB_ENV\n          echo \"CREATED=$(date --rfc-3339=seconds --utc)\" >> $GITHUB_ENV\n          echo \"SHORT_SHA=${GITHUB_SHA::8}\" >> $GITHUB_ENV\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1\n      - name: Build Docker image\n        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0\n        with:\n          load: true\n          push: false\n          tags: ${{ env.DOCKER_TAG}}\n          build-args: ${{ matrix.build-args }}\n      - name: Test Docker image\n        run: |\n          cd samples\n          for dir in */\n          do\n            cd \"$dir\"\n            docker run --rm -v `pwd`:/usr/src/app -t \"${DOCKER_TAG}\" make -j`nproc`\n            cd ..\n          done\n      - name: Test Docker image with LTO\n        if: matrix.tag == 'latest'\n        run: |\n          cd samples\n          sudo git clean -xf . >/dev/null\n          for dir in */\n          do\n            cd \"$dir\"\n            docker run --rm -v `pwd`:/usr/src/app -t \"${DOCKER_TAG}\" make -j`nproc` CFLAGS=\"-O2 -flto -ffat-lto-objects\" CXXFLAGS=\"-O2 -flto -ffat-lto-objects\" LDFLAGS=\"-fat-lto-objects\"\n            cd ..\n          done\n\n      - name: Login to Docker Registry\n        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0\n        if: github.ref == 'refs/heads/master'\n        with:\n          registry: ghcr.io\n          username: ${{ github.repository_owner }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      - name: Push Docker Image\n        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0\n        if: github.ref == 'refs/heads/master' && matrix.tag == 'latest'\n        with:\n          push: true\n          build-args: ${{ matrix.build-args }}\n          labels: |\n            org.opencontainers.image.revision=${{ github.sha }}\n            org.opencontainers.image.created=${{ env.CREATED }}\n          tags: ${{ env.DOCKER_TAG }}\n\n      - name: Push to XboxDev Group\n        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0\n        if: github.repository_owner == 'XboxDev' && github.ref == 'refs/heads/master'\n        with:\n          push: true\n          build-args: ${{ matrix.build-args }}\n          labels: |\n            org.opencontainers.image.revision=${{ github.sha }}\n            org.opencontainers.image.created=${{ env.CREATED }}\n          tags: |\n            ghcr.io/xboxdev/${{ matrix.image-name }}:latest\n            ghcr.io/xboxdev/${{ matrix.image-name }}:git-${{ env.SHORT_SHA }}\n\n      - name: Login to Docker Hub\n        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0\n        if: github.repository_owner == 'XboxDev' && github.ref == 'refs/heads/master'\n        with:\n          username: ${{ secrets.DOCKERHUB_USERNAME }}\n          password: ${{ secrets.DOCKERHUB_TOKEN }}\n      - name: Push to Docker Hub\n        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0\n        if: github.repository_owner == 'XboxDev' && github.ref == 'refs/heads/master'\n        with:\n          push: true\n          build-args: ${{ matrix.build-args }}\n          labels: |\n            org.opencontainers.image.revision=${{ github.sha }}\n            org.opencontainers.image.created=${{ env.CREATED }}\n          tags: |\n            xboxdev/${{ matrix.image-name }}:latest\n            xboxdev/${{ matrix.image-name }}:git-${{ env.SHORT_SHA }}\n",
+            "byteSize": 4351
+          }
+        },
+        {
+          "name": "build_samples.yml",
+          "type": "blob",
+          "oid": "b07da68c8ea3c8ea35afb8c0d0e8ef6950be0a92",
+          "object": {
+            "text": "name: Build Samples\n\non: [push, pull_request]\n\njobs:\n  windows:\n    name: Windows\n    runs-on: windows-latest\n    timeout-minutes: 20\n    env:\n      POWERSHELL_TELEMETRY_OPTOUT: 1\n    steps:\n      - name: Clone Tree\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          submodules: recursive\n      - name: Install MSYS2 & Dependencies\n        run: |\n          echo \"Downloading MSYS2 environment...\"\n          curl -fLO \"https://github.com/XboxDev/nxdk-ci-environment-msys2/releases/latest/download/msys64.7z\"\n          echo \"Extracting MSYS2 environment...\"\n          7z x -y msys64.7z \"-oC:\\tools\\\"\n          echo \"Updating MSYS2 environment...\"\n          C:\\tools\\msys64\\usr\\bin\\bash.exe -elc \"pacman -Syu --noconfirm\"\n      - name: Build\n        env:\n          MSYS2_ARCH: x86_64\n          MSYSTEM: MINGW64\n        run: C:\\tools\\msys64\\usr\\bin\\bash.exe -elc \"cd $(cygpath $env:GITHUB_WORKSPACE) && ./.ci_build_samples.sh\"\n  macos:\n    name: macOS\n    runs-on: macOS-latest\n    timeout-minutes: 20\n    steps:\n      - name: Clone Tree\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          submodules: recursive\n      - name: Install Dependencies\n        env:\n          HOMEBREW_NO_AUTO_UPDATE: 1\n          HOMEBREW_NO_ANALYTICS: 1\n          HOMEBREW_NO_INSTALL_CLEANUP: 1\n        run: |\n          brew install lld llvm coreutils pkgconf\n      - name: Build\n        run: ./.ci_build_samples.sh\n  ubuntu:\n    name: Ubuntu\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n      - name: Clone Tree\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          submodules: recursive\n      - name: Install Dependencies\n        run: |\n          sudo apt-get -y update\n          sudo apt-get -y install llvm lld pkgconf\n      - name: Build\n        run: ./.ci_build_samples.sh\n",
+            "byteSize": 1928
+          }
+        },
+        {
+          "name": "check_formatting.yml",
+          "type": "blob",
+          "oid": "613be90b0a6e75c05115d48544eb876710bffbd1",
+          "object": {
+            "text": "name: Formatting checks\n\non:\n  pull_request:\n    branches:\n      - master\n\njobs:\n  line_endings:\n    name: Check for CRLF line endings\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    strategy:\n      fail-fast: false\n    steps:\n      - name: Clone Tree\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0\n      - name: Check each commit for CRLF line endings\n        env:\n          PR_SHA: ${{ github.event.pull_request.head.sha }}\n        run: |\n          git fetch origin master\n          error_found=0\n          for commit in $(git log origin/master..$PR_SHA --pretty=format:\"%H\"); do\n            title=$(git log -1 --pretty=format:\"%s\" $commit)\n            echo \"Checking commit $commit: $title\"\n            if git show \"$commit\" | grep -qP '^\\+.*\\r$'; then\n              echo \"CRLF line endings added in commit $commit\"\n              error_found=1\n            fi\n          done\n          if [ $error_found -eq 1 ]; then\n            exit 1\n          fi\n",
+            "byteSize": 1031
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

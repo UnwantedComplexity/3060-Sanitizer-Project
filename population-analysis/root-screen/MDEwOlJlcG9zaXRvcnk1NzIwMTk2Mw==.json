@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1NzIwMTk2Mw==",
+    "nameWithOwner": "python-lz4/python-lz4",
+    "url": "https://github.com/python-lz4/python-lz4",
+    "stargazerCount": 305,
+    "pushedAt": "2026-06-22T16:24:02Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "029f36597b8d182484f3c38c6be6a71ad07ddc96",
+        "tree": {
+          "oid": "b053b105a4decf6bb90dd04ae4c0e8009e96f87e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d06359d6e7bcb832bdc04135afde7cfec277072a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "be998566a1cac42366e2fe5328632c5aaef89fe4"
+        },
+        {
+          "name": ".readthedocs.yml",
+          "type": "blob",
+          "oid": "1ad8c58fb95990a594781f733a59beca36bf8782"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "518770111c77311c0f1172a3a5c65ea8cc0e2331"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "9561fb1061f6de114633c70871232a6896dcbe8a"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "a75bc4d4e65af417392d48f93e6100d4255d3f48"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "9dfce907b0b4435abc44f9491979ae753efd87fd"
+        },
+        {
+          "name": "lz4",
+          "type": "tree",
+          "oid": "54ca2eef3c2964f2b2cd6eb96f1f7d5bcc24e1f1"
+        },
+        {
+          "name": "lz4libs",
+          "type": "tree",
+          "oid": "3d65a56094de8c98dec9cab87750350ef497c3da"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "c5541b0adcb1655628a6312da96b18b5a47bc59d"
+        },
+        {
+          "name": "requirements.txt",
+          "type": "blob",
+          "oid": "65529dedd368e77c47936b5fa134f225db9e3f22"
+        },
+        {
+          "name": "setup.cfg",
+          "type": "blob",
+          "oid": "505bf4d005f18ddccea8a92c981c018a7a33ee04"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "eb9030fa228a4650e2a8bb9df45b542329a63dfc"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "1047b0341f626cbe6d00e518b930b0d7e666c873"
+        },
+        {
+          "name": "tox.ini",
+          "type": "blob",
+          "oid": "6c52f84ad244d17a9c20ae09d3dbd031cf6ea1ce"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_dist.yml",
+          "type": "blob",
+          "oid": "d33b3520749b584d20410eeb6d7d65f84705955a",
+          "object": {
+            "text": "name: Build\n\n# on: [push, pull_request, release]\n\non:\n  push:\n    branches:\n  release:\n    types: [created]\n  pull_request:\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  sdist:\n    name: Build source distribution\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0 # To ensure tags are retrieved to enable setuptools_scm to work\n      - name: Install Python 3.x\n        uses: actions/setup-python@v6\n        with:\n          python-version: 3.x\n      - name: Build sdist\n        run: pipx run build --sdist\n      - name: Save sdist\n        uses: actions/upload-artifact@v5\n        with:\n          name: cibw-sdist.tar.gz\n          path: dist/*.tar.gz\n\n  wheels:\n    name: Build wheels on ${{ matrix.os }} CIBW_BUILD=${{ matrix.cibw_build }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      # since multiple builds run at the same time, cancelling them all when one\n      # fails is wasteful and forces handling build problems one by one instead\n      # of showing a \"full picture\"\n      fail-fast: false\n      matrix:\n        os:\n          - ubuntu-latest\n          - macos-15-intel # x86\n          - macos-latest # arm\n          - windows-latest\n        cibw_build: [cp39-*, cp310-*, cp311-*, cp312-*, cp313-*, cp313t-*, cp314-*, cp314t-*]\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0 # To ensure tags are retrieved to enable setuptools_scm to work\n      - name: Install Python 3.x\n        uses: actions/setup-python@v6\n        with:\n          python-version: 3.x\n      - name: Set up QEMU # Needed to build aarch64 wheels\n        if: runner.os == 'Linux'\n        uses: docker/setup-qemu-action@v3\n        with:\n          platforms: all\n\n      - name: Setup free-threading variables\n        if: ${{ endsWith(matrix.cibw_build, 't-*') }}\n        shell: bash -l {0}\n        run: |\n          echo \"CIBW_BEFORE_TEST=pip install pytest pytest-run-parallel\" >> \"$GITHUB_ENV\"\n          echo \"CIBW_ENVIRONMENT=PYLZ4_USE_SYSTEM_LZ4=False PYTEST_ADDOPTS=--parallel-threads=4\" >> \"$GITHUB_ENV\"\n          echo \"CIBW_TEST_COMMAND=tox -x testenv.deps+=pytest-run-parallel -x testenv.pass_env+=PYTEST_ADDOPTS -c {project}\" >> \"$GITHUB_ENV\"\n      - name: Setup environment\n        if: ${{ !endsWith(matrix.cibw_build, 't-*') }}\n        shell: bash -l {0}\n        run: |\n          echo \"CIBW_ENVIRONMENT=PYLZ4_USE_SYSTEM_LZ4=False\" >> \"$GITHUB_ENV\"\n          echo \"CIBW_TEST_COMMAND=tox -c {project}\" >> \"$GITHUB_ENV\"\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v3.3.0\n        env:\n          # CIBW_ARCHS_LINUX: \"x86_64 i686 aarch64\"\n          CIBW_ARCHS_LINUX: \"x86_64 i686\"\n          CIBW_ARCHS_MACOS: \"auto64\" # since we have both runner arches\n          CIBW_ARCHS_WINDOWS: \"AMD64 x86 ARM64\"\n          CIBW_ENABLE: cpython-freethreading\n          CIBW_BUILD: ${{ matrix.cibw_build }}\n          CIBW_SKIP: \"cp*-musllinux*\"\n          CIBW_TEST_SKIP: \"*-macosx_arm64 *-macosx_universal2:arm64 *-*linux_{ppc64le,s390x} *-win_arm64\"\n          CIBW_BEFORE_BUILD: \"python -m pip install -U pip && python -m pip install tox\"\n      - name: Save wheels\n        uses: actions/upload-artifact@v5\n        with:\n          name: cibw-wheels-${{ matrix.os }}-${{ strategy.job-index }}\n          path: ./wheelhouse/*.whl\n\n  wheels_linux_arm:\n    name: Build wheels on ${{ matrix.os }} CIBW_BUILD=${{ matrix.cibw_build }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      # since multiple builds run at the same time, cancelling them all when one\n      # fails is wasteful and forces handling build problems one by one instead\n      # of showing a \"full picture\"\n      fail-fast: false\n      matrix:\n        os:\n          - ubuntu-24.04-arm\n        cibw_build: [cp39-*, cp310-*, cp311-*, cp312-*, cp313-*, cp313t-*, cp314-*, cp314t-*]\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0 # To ensure tags are retrieved to enable setuptools_scm to work\n      - name: Install Python 3.x\n        uses: actions/setup-python@v6\n        with:\n          python-version: 3.x\n      - name: Setup environment\n        shell: bash -l {0}\n        run: |\n          echo \"CIBW_ENVIRONMENT=PYLZ4_USE_SYSTEM_LZ4=False\" >> \"$GITHUB_ENV\"\n          echo \"CIBW_TEST_COMMAND=tox -c {project}\" >> \"$GITHUB_ENV\"\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v3.3.0\n        env:\n          CIBW_ARCHS_LINUX: \"aarch64\"\n          CIBW_BUILD: ${{ matrix.cibw_build }}\n          CIBW_SKIP: \"cp*-musllinux*\"\n          CIBW_ENABLE: cpython-freethreading\n          CIBW_BEFORE_BUILD: \"python -m pip install -U pip && python -m pip install tox\"\n      - name: Save wheels\n        uses: actions/upload-artifact@v5\n        with:\n          name: cibw-wheels-${{ matrix.os }}-${{ strategy.job-index }}\n          path: ./wheelhouse/*.whl\n\n  upload_pypi:\n    name: Upload to PyPI\n    needs: [sdist, wheels, wheels_linux_arm]\n    runs-on: ubuntu-latest\n    if: startsWith(github.ref, 'refs/tags/')\n    steps:\n      - uses: actions/download-artifact@v6\n        with:\n          pattern: cibw-*\n          path: dist\n          merge-multiple: true\n      - uses: pypa/gh-action-pypi-publish@release/v1\n        with:\n          password: ${{ secrets.PYPI_API_TOKEN }}\n          skip-existing: true\n",
+            "byteSize": 5435
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

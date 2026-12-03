@@ -1,0 +1,143 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMzcwNDA2ODk=",
+    "nameWithOwner": "Xilinx-CNS/onload",
+    "url": "https://github.com/Xilinx-CNS/onload",
+    "stargazerCount": 852,
+    "pushedAt": "2026-10-27T14:18:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "6caaed92a4887e45e2854ef7a9966d02ec8cea7e",
+        "tree": {
+          "oid": "ac026bbbc652e5f8494de8e75355926c5327afb2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "93a74a7cb5d50192b30ec514e5a2ae6a5f312dc6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "58e011b26b17e870b34f1034835a5e84cebe1d58"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "46bd5299f974910bdc69ae38938016675f9c395d"
+        },
+        {
+          "name": "DEVELOPING.md",
+          "type": "blob",
+          "oid": "a0ae7a00f1266f379f81845e348e126aaf2a72c1"
+        },
+        {
+          "name": "Jenkinsfile",
+          "type": "blob",
+          "oid": "f2e6fe39f806128e0a0825bf0a9c110b7e4ba660"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "fae4b7a737a8840eb1954c494ffc07b6004d9c06"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "ed314abead4beaeeadf838e2e663bcb869ee3920"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1ed601932cdd8abfc46f7f3e6f2b2ca118e5dec3"
+        },
+        {
+          "name": "imports.mk",
+          "type": "blob",
+          "oid": "2ac961a4400afe45358b861f1e7b7bf1ccc5511e"
+        },
+        {
+          "name": "mk",
+          "type": "tree",
+          "oid": "2395bf7e22c1ef2b066c67533fa04336a98af3c1"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "606a024a5eaefd2cb5d31bcb21ed61b345e89540"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "895b267cd45bcb5f9bb507a77a472148941935c4"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "f198cf7f3c63fe429b71fc688e51b3be2a8d4b8b"
+        },
+        {
+          "name": "versions.env",
+          "type": "blob",
+          "oid": "c5cd8c3ba5979ab8747452e290ceca1b3319d311"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compatibility_check.yml",
+          "type": "blob",
+          "oid": "c1c17902d30fb911c56399fcd93d8b453c6f43a9",
+          "object": {
+            "text": "# SPDX-License-Identifier: BSD-2-Clause\n# X-SPDX-Copyright-Text: (c) Copyright 2023 Advanced Micro Devices, Inc.\n\nname: \"repo_compatibility_check\"\n\non:\n  workflow_dispatch:\n  push:\n  pull_request:\n    types: [opened, synchronize, reopened]\n\npermissions:\n  contents: read\n\njobs:\n  ssa:\n    if: vars.INTERNAL_REPO\n    runs-on: ubuntu-latest\n    env:\n      SSA_TREE: ${{ github.workspace }}/ssa\n      ONLOAD_TREE: ${{ github.workspace }}/onload\n    steps:\n      - name: Checkout Onload\n        uses: actions/checkout@v5\n        with:\n          path: ${{ env.ONLOAD_TREE }}\n\n      - name: Checkout SSA\n        uses: actions/checkout@v5\n        with:\n          repository: ${{ github.repository_owner }}/simple_sockets_apps\n          ssh-key: ${{ secrets.SIMPLE_SOCKET_APPS_READ_PRIVATE_KEY }}\n          path: ${{ env.SSA_TREE }}\n\n      - name: Build SSA\n        working-directory: ${{ env.SSA_TREE }}\n        run: make -j $(nproc)\n\n  onload_tools:\n    if: vars.INTERNAL_REPO\n    runs-on: ubuntu-latest\n    env:\n      ONLOAD_TOOLS_TREE: ${{ github.workspace }}/onload_tools\n      ONLOAD_TREE: ${{ github.workspace }}/onload\n    steps:\n      - name: Checkout Onload\n        uses: actions/checkout@v5\n        with:\n          path: ${{ env.ONLOAD_TREE }}\n\n      - name: Install Onload Deps\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libcap-dev libmnl-dev python3 python3-pip\n          sudo pip3 install pytest pyroute2\n\n      - name: Checkout onload_tools\n        uses: actions/checkout@v5\n        with:\n          repository: ${{ github.repository_owner }}/onload_tools\n          ssh-key: ${{ secrets.ONLOAD_TOOLS_READ_PRIVATE_KEY }}\n          path: ${{ env.ONLOAD_TOOLS_TREE }}\n\n      - name: Build Onload Tools\n        working-directory: ${{ env.ONLOAD_TOOLS_TREE }}\n        run: |\n          make -j $(nproc)\n\n  tcpdirect:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    env:\n      TCPDIRECT_TREE: ${{ github.workspace }}/tcpdirect\n      ONLOAD_TREE: ${{ github.workspace }}/onload\n    steps:\n      - name: Checkout Onload\n        uses: actions/checkout@v5\n        with:\n          path: ${{ env.ONLOAD_TREE }}\n\n      - name: Extract version information\n        working-directory: ${{ env.ONLOAD_TREE }}\n        run: |\n          cat versions.env | sed -E \"s/^#.*$//g\" >> \"$GITHUB_ENV\"\n          echo \"ONLOAD_DEV_BRANCH=${GITHUB_HEAD_REF:-${GITHUB_REF#refs/heads/}}\" >> \"$GITHUB_ENV\"\n\n      # We try checking out TCPDirect with the current onload branch to support\n      # development workflows, but will fall back to the branch defined in our\n      # versions file.\n      - name: Checkout TCPDirect development branch\n        id: primary_tcpdirect_checkout\n        continue-on-error: true\n        uses: actions/checkout@v5\n        with:\n          repository: ${{ github.repository_owner }}/tcpdirect\n          path: ${{ env.TCPDIRECT_TREE }}\n          ref: ${{ env.ONLOAD_DEV_BRANCH }}\n\n      - name: Cleanup failed TCPDirect development branch checkout\n        if: ${{ ! cancelled() && steps.primary_tcpdirect_checkout.outcome == 'failure' }}\n        run: rm -rf \"$TCPDIRECT_TREE\"\n\n      - name: Checkout TCPDirect\n        uses: actions/checkout@v5\n        if: ${{ ! cancelled() && steps.primary_tcpdirect_checkout.outcome == 'failure' }}\n        with:\n          repository: ${{ github.repository_owner }}/tcpdirect\n          path: tcpdirect\n          ref: ${{ env.TCPDIRECT_VERSION }}\n\n      - name: Checkout packetdrill\n        uses: actions/checkout@v5\n        continue-on-error: true\n        with:\n          repository: ${{ github.repository_owner }}/packetdrill-tcpdirect\n          path: packetdrill-tcpdirect\n          ref: tcpdirect-8.1\n\n      - name: Install the TCPDirect build and test dependencies\n        uses: ./tcpdirect/.github/actions/install-dependencies\n\n      - name: Build the base TCPDirect library\n        uses: ./tcpdirect/.github/actions/build\n        with:\n          tcpdirect_tree: ${{ env.TCPDIRECT_TREE }}\n          onload_tree: ${{ env.ONLOAD_TREE }}\n          build_target: all\n          debug: true\n\n      - name: Build the TCPDirect socket shim\n        uses: ./tcpdirect/.github/actions/build\n        with:\n          tcpdirect_tree: ${{ env.TCPDIRECT_TREE }}\n          onload_tree: ${{ env.ONLOAD_TREE }}\n          build_target: shim\n          debug: true\n\n      - name: Run the TCPDirect unit tests\n        uses: ./tcpdirect/.github/actions/test\n        with:\n          tcpdirect_tree: ${{ env.TCPDIRECT_TREE }}\n          onload_tree: ${{ env.ONLOAD_TREE }}\n          test_timeout_multiplier: 2\n          run_slow_tests: false\n",
+            "byteSize": 4597
+          }
+        },
+        {
+          "name": "mkdist-containers.yml",
+          "type": "blob",
+          "oid": "c82ebf080841f3061b323715689918789e51ff8f",
+          "object": {
+            "text": "# SPDX-License-Identifier: BSD-2-Clause\n# X-SPDX-Copyright-Text: (c) Copyright 2023 Advanced Micro Devices, Inc.\n\nname: \"Mkdist Container Images\"\n\non:\n  workflow_dispatch:\n    inputs:\n      registry-prefix:\n        description: Registry host and org\n        type: string\n      mkdist-url:\n        description: Download tarball from (override mkdist)\n        type: string\n      mkdist-params:\n        description: onload_mkdist script params\n        type: string\n      product:\n        description: Onload product name (override mkdist)\n        type: string\n      brand:\n        description: Onload brand name (override mkdist)\n        type: string\n      version:\n        description: Onload version (override mkdist)\n        type: string\n      release-tag:\n        description: Release tag (no -dev suffix)\n        type: boolean\n        default: false\n      build-ubi-base:\n        description: Base image for builder (override workflow)\n        type: string\n      user-base:\n        description: Base image for user (override workflow)\n        type: string\n  push:\n    tags: [ onload-* ]\n\nenv:\n  REGISTRY_PREFIX: ${{ inputs.registry-prefix || format('ghcr.io/{0}', github.repository_owner) }}\n  IMAGE_TAG_SUFFIX: ${{ inputs.release-tag == false && '-dev' || '' }}\n  BUILDER_UBI_BASE: ${{ inputs.build-ubi-base || 'registry.access.redhat.com/ubi8-minimal:8.9' }}\n  USER_BASE: ${{ inputs.user-base || 'registry.access.redhat.com/ubi8-micro:8.9' }}\npermissions:\n  packages: write\n  contents: read\njobs:\n  mkdist-caller:\n    uses: ./.github/workflows/mkdist.yml\n    with:\n      mkdist-params: ${{ inputs.mkdist-params }}\n      mkdist-url: ${{ inputs.mkdist-url }}\n\n  source-container-build:\n    name: Source Container Build\n    needs: mkdist-caller\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    env:\n      IMAGE_NAME: ${{ inputs.product || needs.mkdist-caller.outputs.product }}-source\n      BRAND: ${{ inputs.brand || needs.mkdist-caller.outputs.brand }}\n      PRODUCT: ${{ inputs.product || needs.mkdist-caller.outputs.product }}\n      VERSION: ${{ inputs.version || needs.mkdist-caller.outputs.version }}\n      REVISION: ${{ needs.mkdist-caller.outputs.revision }}\n      CREATED: ${{ needs.mkdist-caller.outputs.created }}\n    outputs:\n      image: ${{ env.REGISTRY_PREFIX }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}\n      digest: ${{ steps.build.outputs.digest }}\n      brand: ${{ env.BRAND }}\n      product: ${{ env.PRODUCT }}\n      version: ${{ env.VERSION }}\n      revision: ${{ env.REVISION }}\n    steps:\n\n    - name: Checkout repository\n      uses: actions/checkout@v5\n      with:\n        sparse-checkout: |\n          scripts/onload-user.Dockerfile\n\n    - name: Get mkdist tarball\n      uses: actions/download-artifact@v5\n      with:\n        name: ${{ needs.mkdist-caller.outputs.dir }}\n\n    - name: Login to registry\n      if: ${{ contains(env.REGISTRY_PREFIX, 'ghcr.io') }}\n      uses: docker/login-action@v3\n      with:\n        registry: ghcr.io\n        username: ${{ github.actor }}\n        password: ${{ github.token }}\n\n    - name: Env - lowercase registry prefix\n      run: echo \"REGISTRY_PREFIX=${REGISTRY_PREFIX@L}\" >> \"$GITHUB_ENV\"\n\n    - name: Build and push image\n      id: build\n      uses: docker/build-push-action@v6\n      with:\n        context: .\n        file: scripts/onload-user.Dockerfile\n        target: onload-source-subdir\n        tags: |\n          ${{ env.REGISTRY_PREFIX }}/${{ env.IMAGE_NAME }}:${{ env.VERSION }}${{ env.IMAGE_TAG_SUFFIX }}\n          ${{ env.REGISTRY_PREFIX }}/${{ env.IMAGE_NAME }}:git-${{ env.REVISION }}\n        build-args: |\n          BRAND=${{ env.BRAND }}\n          PRODUCT=${{ env.PRODUCT }}\n          VERSION=${{ env.VERSION }}\n          REVISION=${{ env.REVISION }}\n          CREATED=${{ env.CREATED }}\n          SOURCE=${{ github.repositoryUrl }}\n        push: true\n\n    - name: Summarise\n      env:\n        DIGEST: ${{ steps.build.outputs.digest }}\n        IMAGEID: ${{ steps.build.outputs.imageid }}\n      run: |\n        echo \"\n        # $IMAGE_NAME\n        [\\`$REGISTRY_PREFIX/$IMAGE_NAME\\`](https://$REGISTRY_PREFIX/$IMAGE_NAME)@\\`$DIGEST\\`\n        Image ID (Config): \\`$IMAGEID\\`\n        \" >> \"$GITHUB_STEP_SUMMARY\"\n\n  user-container-build:\n    name: User Container Build\n    needs: source-container-build\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    env:\n      IMAGE_NAME: ${{ needs.source-container-build.outputs.product }}-user\n      SOURCE_IMAGE: ${{ needs.source-container-build.outputs.image }}\n      SOURCE_IMAGE_DIGEST: ${{ needs.source-container-build.outputs.digest }}\n      BRAND: ${{ needs.source-container-build.outputs.brand }}\n      PRODUCT: ${{ needs.source-container-build.outputs.product }}\n      VERSION: ${{ needs.source-container-build.outputs.version }}\n      REVISION: ${{ needs.source-container-build.outputs.revision }}\n    strategy:\n      matrix:\n        mode: [UBI8]\n        include:\n          - mode: UBI8\n            suffix: -ubi8\n            build-params:\n    steps:\n\n    - name: Checkout repository\n      uses: actions/checkout@v5\n      with:\n        sparse-checkout: |\n          scripts/onload-user.Dockerfile\n\n    - name: Login to registry\n      if: ${{ contains(env.REGISTRY_PREFIX, 'ghcr.io') }}\n      uses: docker/login-action@v3\n      with:\n        registry: ghcr.io\n        username: ${{ github.actor }}\n        password: ${{ github.token }}\n\n    - name: Date\n      id: date\n      run: echo \"created=$(date --rfc-3339=seconds)\" >> \"$GITHUB_OUTPUT\"\n\n    - name: Env - lowercase registry prefix\n      run: echo \"REGISTRY_PREFIX=${REGISTRY_PREFIX@L}\" >> \"$GITHUB_ENV\"\n\n    - name: Build and push image\n      id: build\n      uses: docker/build-push-action@v6\n      with:\n        context: .\n        file: scripts/onload-user.Dockerfile\n        tags: |\n          ${{ env.REGISTRY_PREFIX }}/${{ env.IMAGE_NAME }}:${{ env.VERSION }}${{ matrix.suffix }}${{ env.IMAGE_TAG_SUFFIX }}\n          ${{ env.REGISTRY_PREFIX }}/${{ env.IMAGE_NAME }}:git-${{ env.REVISION }}${{ matrix.suffix }}\n        build-args: |\n          BRAND=${{ env.BRAND }}\n          VERSION=${{ env.VERSION }}\n          REVISION=${{ env.REVISION }}\n          CREATED=${{ steps.date.outputs.created }}\n          SOURCE_IMAGE=${{ env.SOURCE_IMAGE }}\n          ONLOAD_BUILD_PARAMS=${{ matrix.build-params }}\n          SOURCE=${{ github.repositoryUrl }}\n          BUILDER_UBI_BASE=${{ env.BUILDER_UBI_BASE }}\n          USER_BASE=${{ env.USER_BASE }}\n        push: true\n\n    - name: Summarise\n      env:\n        MODE: ${{ matrix.mode }}\n        DIGEST: ${{ steps.build.outputs.digest }}\n        IMAGEID: ${{ steps.build.outputs.imageid }}\n      run: |\n        echo \"\n        # $IMAGE_NAME ($MODE)\n        [\\`$REGISTRY_PREFIX/$IMAGE_NAME\\`](https://$REGISTRY_PREFIX/$IMAGE_NAME)@\\`$DIGEST\\`\n        Image ID (Config): \\`$IMAGEID\\`\n        \" >> \"$GITHUB_STEP_SUMMARY\"\n",
+            "byteSize": 6853
+          }
+        },
+        {
+          "name": "mkdist.yml",
+          "type": "blob",
+          "oid": "439503909cfeb77912cf73bf680e574c2786327f",
+          "object": {
+            "text": "# SPDX-License-Identifier: BSD-2-Clause\n# X-SPDX-Copyright-Text: (c) Copyright 2023 Advanced Micro Devices, Inc.\n\nname: \"Mkdist\"\n\non:\n  workflow_dispatch:\n    inputs:\n      mkdist-params:\n        description: onload_mkdist script params\n        type: string\n  workflow_call:\n    inputs:\n      mkdist-params:\n        description: onload_mkdist script params\n        type: string\n      mkdist-url:\n        description: Download package (override generation)\n        type: string\n    outputs:\n      brand:\n        value: ${{ jobs.mkdist.outputs.brand }}\n      product:\n        value: ${{ jobs.mkdist.outputs.product }}\n      version:\n        value: ${{ jobs.mkdist.outputs.version }}\n      tarball:\n        value: ${{ jobs.mkdist.outputs.tarball }}\n      dir:\n        value: ${{ jobs.mkdist.outputs.dir }}\n      revision:\n        value: ${{ jobs.mkdist.outputs.revision }}\n      created:\n        value: ${{ jobs.mkdist.outputs.created }}\n\npermissions:\n  contents: read\njobs:\n\n  mkdist:\n    name: onload_mkdist\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    env:\n      MKDIST_PARAMS: ${{ inputs.mkdist-params }}\n    outputs:\n      brand: ${{ steps.mkcontainer.outputs.brand }}\n      product: ${{ steps.mkcontainer.outputs.product }}\n      version: ${{ steps.mkcontainer.outputs.version }}\n      tarball: ${{ steps.mkcontainer.outputs.tarball_name }}\n      dir: ${{ steps.mkcontainer.outputs.tarball_subdir }}\n      revision: ${{ steps.mkcontainer.outputs.readme_revision }}\n      created: ${{ steps.mkcontainer.outputs.created }}\n    steps:\n\n    - name: Checkout repository\n      uses: actions/checkout@v5\n\n    - if: ${{ inputs.mkdist-url == '' }}\n      name: Run onload_mkdist\n      run: |\n        # shellcheck disable=SC2086\n        ./scripts/onload_mkdist $MKDIST_PARAMS\n\n    - if: ${{ inputs.mkdist-url }}\n      name: Download mkdist tarball\n      run: |\n        wget \"$URL\"\n        [ \"${URL##*.}\" == \"zip\" ] && unzip \"$(basename \"$URL\")\"\n      env:\n        URL: ${{ inputs.mkdist-url }}\n\n    - name: Output container vars\n      id: mkcontainer\n      run: |\n        ./scripts/onload_mkcontainer --output-vars ./*.tgz | tr -d '\"' >> \"$GITHUB_OUTPUT\"\n\n    - name: Cache tarball\n      uses: actions/upload-artifact@v4\n      with:\n        name: ${{ steps.mkcontainer.outputs.tarball_subdir }}\n        path: ${{ steps.mkcontainer.outputs.tarball_name }}\n",
+            "byteSize": 2357
+          }
+        },
+        {
+          "name": "perform_developing_md_build.yml",
+          "type": "blob",
+          "oid": "36635d4142d9274004bbee0e0e6a09fb893d6e0b",
+          "object": {
+            "text": "# SPDX-License-Identifier: BSD-2-Clause\n# X-SPDX-Copyright-Text: (c) Copyright 2023 Advanced Micro Devices, Inc.\n\nname: \"perform_developing_md_build\"\n\non:\n  workflow_dispatch:\n  push:\n  pull_request:\n    types: [opened, synchronize, reopened]\n\npermissions:\n  contents: read\n\njobs:\n  perform_developing_md_build:\n    runs-on: ubuntu-24.04\n    env:\n      ONLOAD_TREE: ${{ github.workspace }}/onload\n    steps:\n      - name: Checkout Onload\n        uses: actions/checkout@v5\n        with:\n          path: ${{ env.ONLOAD_TREE }}\n\n      - name: Install Onload Deps\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libcap-dev libmnl-dev python3 python3-pip\n          sudo pip3 install pytest pyroute2\n\n      - name: setup Env\n        run: |\n          echo \"${{ env.ONLOAD_TREE }}/scripts\" >> $GITHUB_PATH\n\n      - name: mmake buildtrees\n        working-directory: ${{ env.ONLOAD_TREE }}\n        run: |\n          mmakebuildtree --user\n\n      - name: build NDEBUG driver\n        run: |\n          make -C \"$(mmaketool --toppath)\" -j $(nproc) NDEBUG=1\n\n      - name: build NDEBUG user\n        run: |\n          make -C \"$(mmaketool --toppath)/build/$(mmaketool --userbuild)\" -j $(nproc) NDEBUG=1\n\n      - name: Remake mmake buildtrees\n        working-directory: ${{ env.ONLOAD_TREE }}\n        run: |\n          rm -rf build\n          mmakebuildtree --user\n\n      - name: build DEBUG driver (cloud)\n        env:\n          TRANSPORT_CONFIG_OPT_HDR: ci/internal/transport_config_opt_cloud.h\n        run: |\n          make -C \"$(mmaketool --toppath)\" -j $(nproc)\n\n      - name: build DEBUG user (cloud)\n        id: cloud_build_user\n        env:\n          TRANSPORT_CONFIG_OPT_HDR: ci/internal/transport_config_opt_cloud.h\n        run: |\n          make -C \"$(mmaketool --toppath)/build/$(mmaketool --userbuild)\" -j $(nproc)\n\n      - name: Check ef_vi char interface version hash\n        run: |\n          cd \"$(mmaketool --toppath)\"\n\n          # Get the hard-coded hash\n          pattern=\"^ *if\\( strcmp\\(EFCH_INTF_VER, \\\"([0-9a-f]+)\\\"\\) \\) \\{$\"\n          comparison=$(grep -E \"$pattern\" \"./src/lib/ciul/pt_endpoint.c\")\n          fixed_hash=$(echo \"$comparison\" | sed -E -e \"s/$pattern/\\1/g\")\n          echo \"Found fixed version hash: \\\"$fixed_hash\\\"\"\n\n          # Get the auto-generated hash\n          generated_hash=$(\n            cat \"./build/$(mmaketool --userbuild)/lib/ciul/efch_intf_ver.h\" \\\n            | sed -E -e \"s/^#define +EFCH_INTF_VER +\\\"([0-9a-f]+)\\\"$/\\1/g\"\n          )\n          echo \"Found generated version hash: \\\"$generated_hash\\\"\"\n\n          # Compare the hashes, and make sure they aren't the empty string\n          if [ -n \"$fixed_hash\" ] && [ \"$fixed_hash\" = \"$generated_hash\" ]; then\n            echo \"Succesfully found version hashes, and confirmed they match!\"\n          else\n            echo \"Failed to find version hashes, or they don't match!\"\n            echo \"Audit the change to check for compat breakages.\"\n            echo \"If compatible, then update the fixed hash in pt_endpoint.c\"\n            exit 1\n          fi\n\n      - name: cplane unit tests\n        if: ${{ ! cancelled() && steps.cloud_build_user.conclusion == 'success' }}\n        working-directory: ${{ env.ONLOAD_TREE }}/build/gnu_x86_64\n        run: |\n          {\n            echo \"# Test Summary\"\n            echo \"## CPlane Unit Tests\"\n            echo \"\\`\\`\\`\"\n          } >> $GITHUB_STEP_SUMMARY\n          make -C tests/onload/cplane_unit test UNIT_TEST_OUTPUT=$GITHUB_STEP_SUMMARY\n          echo \"\\`\\`\\`\" >> $GITHUB_STEP_SUMMARY\n\n      - name: cplane system tests\n        if: ${{ ! cancelled() && steps.cloud_build_user.conclusion == 'success' }}\n        working-directory: ${{ env.ONLOAD_TREE }}/build/gnu_x86_64\n        run: |\n          {\n            echo \"## CPlane System Tests\"\n            echo \"\\`\\`\\`\"\n          } >> $GITHUB_STEP_SUMMARY\n          make -C tests/onload/cplane_sysunit test UNIT_TEST_OUTPUT=$GITHUB_STEP_SUMMARY\n          echo \"\\`\\`\\`\" >> $GITHUB_STEP_SUMMARY\n\n      - name: orm tests\n        if: ${{ ! cancelled() && steps.cloud_build_user.conclusion == 'success' }}\n        working-directory: ${{ env.ONLOAD_TREE }}/build/gnu_x86_64\n        run: |\n          {\n            echo \"## Onload Remote Monitor Unit Tests\"\n            echo \"\\`\\`\\`\"\n          } >> $GITHUB_STEP_SUMMARY\n          make -C tests/onload/onload_remote_monitor/internal_tests test UNIT_TEST_OUTPUT=$GITHUB_STEP_SUMMARY\n          echo \"\\`\\`\\`\" >> $GITHUB_STEP_SUMMARY\n\n      - name: oof tests\n        if: ${{ ! cancelled() && steps.cloud_build_user.conclusion == 'success' }}\n        working-directory: ${{ env.ONLOAD_TREE }}/build/gnu_x86_64\n        run: |\n          {\n            echo \"## OOF Unit Tests\"\n            echo \"\\`\\`\\`\"\n          } >> $GITHUB_STEP_SUMMARY\n          make -C tests/onload/oof tests UNIT_TEST_OUTPUT=$GITHUB_STEP_SUMMARY\n          echo \"\\`\\`\\`\" >> $GITHUB_STEP_SUMMARY\n",
+            "byteSize": 4902
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

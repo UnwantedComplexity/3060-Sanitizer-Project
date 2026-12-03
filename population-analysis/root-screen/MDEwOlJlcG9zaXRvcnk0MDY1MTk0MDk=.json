@@ -1,0 +1,97 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MDY1MTk0MDk=",
+    "nameWithOwner": "cropinghigh/sdrpp-tetra-demodulator",
+    "url": "https://github.com/cropinghigh/sdrpp-tetra-demodulator",
+    "stargazerCount": 176,
+    "pushedAt": "2026-06-11T19:47:13Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "5256e602cef588dcd0c6a7fdede338cfe35135f3",
+        "tree": {
+          "oid": "898f2725bfe9adf67e43a260f4a7a1078d3e2fe2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7273016a679f9ca4446e7edf5a4b26ef24907ebd"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bf0e88aee3c034574d3715595fe58e4bdba11453"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "1d9bb5704c9fd54719cef1b4d6f50dfd01be194b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "10cdcff145cd2dc026210472b756fa2cd02caba0"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "fdcce4c34daad6ea68b38e348423ef37cc87c87e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_all.yml",
+          "type": "blob",
+          "oid": "33839ef4409d68689c8ca11a76a1be3e8a77f971",
+          "object": {
+            "text": "name: Build Module\non: push\n\nenv:\n    # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)\n    BUILD_TYPE: Debug\n    VCPKG_BINARY_SOURCES: \"clear;x-gha,readwrite\"\n\njobs:\n    build_linux_latest:\n        runs-on: ubuntu-latest\n        steps:\n        - name: Repo checkout\n          uses: actions/checkout@v4\n        - name: Get SDR++ master source\n          run: 'wget https://github.com/AlexandreRouma/SDRPlusPlus/archive/refs/heads/master.tar.gz && pwd && ls -lah'\n        - name: Get SDR++ nightly lib\n          uses: dsaltares/fetch-gh-release-asset@master\n          with:\n            repo: 'AlexandreRouma/SDRPlusPlus'\n            version: 'tags/nightly'\n            file: 'sdrpp_debian_sid_amd64.deb'\n            token: ${{ secrets.GITHUB_TOKEN }}\n        - name: Unpack SDR++ source and core lib\n          run: 'mkdir sdrpp_lib && tar -zxvf master.tar.gz -C sdrpp_lib && dpkg-deb -xv sdrpp_debian_sid_amd64.deb ./sdrpp_lib && cp ./.github/workflows/sdrpp_module_hack.cmake ./ && pwd && ls -lah && ls -lah sdrpp_lib'\n        - name: Install dependencies\n          run: 'sudo apt-get update && sudo apt-get install libtalloc-dev libfftw3-dev libglfw3-dev libvolk-dev libzstd-dev'\n        - name: Download ETSI codec\n          run: 'cd src/decoder/etsi_codec-patches && ./download_and_patch.sh'\n        - name: Cmake\n          run: 'mkdir build && cd build && ls -lah .. && cmake .. -DSDRPP_CORE_ROOT=\"$GITHUB_WORKSPACE/sdrpp_lib/SDRPlusPlus-master/core\" -DSDRPP_LIB_ROOT=\"$GITHUB_WORKSPACE/sdrpp_lib/usr/lib\" -DSDRPP_MODULE_CMAKE=\"$GITHUB_WORKSPACE/sdrpp_module_hack.cmake\"'\n        - name: Make\n          run: 'cd build && make -j4 && ldd tetra_demodulator.so'\n        - name: Upload library\n          uses: actions/upload-artifact@v4\n          with:\n              name: tetra_demodulator\n              path: ./build/tetra_demodulator.so\n    build_windows:\n        runs-on: windows-latest\n        steps:\n        - name: Repo checkout\n          uses: actions/checkout@v4\n        - name: Create Build Environment\n          run: cmake -E make_directory build\n        - name: Download PothosSDR\n          run: Invoke-WebRequest -Uri \"https://downloads.myriadrf.org/builds/PothosSDR/PothosSDR-2020.01.26-vc14-x64.exe\" -OutFile ${{runner.workspace}}/pothos.exe\n        - name: Install PothosSDR\n          run: mkdir \"C:/Program Files/PothosSDR\" ; 7z x ${{runner.workspace}}/pothos.exe -o\"C:/Program Files/PothosSDR/\"\n        - name: Download libusb\n          run: Invoke-WebRequest -Uri \"https://github.com/libusb/libusb/releases/download/v1.0.23/libusb-1.0.23.7z\" -OutFile ${{runner.workspace}}/libusb.7z\n        - name: Patch Pothos with earlier libusb version\n          working-directory: ${{runner.workspace}}\n          run: 7z x libusb.7z -olibusb_old ; rm \"C:/Program Files/PothosSDR/bin/libusb-1.0.dll\" ; cp \"libusb_old/MS64/dll/libusb-1.0.dll\" \"C:/Program Files/PothosSDR/bin/\" ; rm \"C:/Program Files/PothosSDR/lib/libusb-1.0.lib\" ; cp \"libusb_old/MS64/dll/libusb-1.0.lib\" \"C:/Program Files/PothosSDR/lib/\"\n        - name: Get SDR++ master source\n          run: Invoke-WebRequest -Uri \"https://github.com/AlexandreRouma/SDRPlusPlus/archive/refs/heads/master.zip\" -OutFile master.zip\n        - name: Get SDR++ nightly lib\n          uses: dsaltares/fetch-gh-release-asset@master\n          with:\n            repo: 'AlexandreRouma/SDRPlusPlus'\n            version: 'tags/nightly'\n            file: 'sdrpp_windows_x64.zip'\n            token: ${{ secrets.GITHUB_TOKEN }}\n        - name: Unpack SDR++ source and core lib\n          run: mkdir sdrpp_lib ; 7z x master.zip -osdrpp_lib ; 7z x sdrpp_windows_x64.zip -osdrpp_lib ; cp .github/workflows/sdrpp_module_hack.cmake ./\n        - name: Prepare MinGW\n          run: C:/msys64/msys2_shell.cmd -defterm -here -no-start -mingw64 -c \"pacman --noconfirm -S --needed base-devel mingw-w64-x86_64-binutils mingw-w64-x86_64-tools\"\n        - name: Generate .def file\n          working-directory: sdrpp_lib/sdrpp_windows_x64\n          run: C:/msys64/msys2_shell.cmd -defterm -here -no-start -mingw64 -c \"gendef sdrpp_core.dll\"\n        - name: Generate .lib file\n          working-directory: sdrpp_lib/sdrpp_windows_x64\n          # run: |\n          #   $path = \"C:/Program Files/Microsoft Visual Studio\"\n          #   $contents = Get-ChildItem -Path $path -Force -Recurse -Directory | Select-Object -First 1\n          #   $path = $path + \"/\" + $contents.Name + \"/Enterprise/VC/Tools/MSVC\"\n          #   $path\n          #   $contents = Get-ChildItem -Path $path -Force -Recurse -Directory | Select-Object -First 1\n          #   $path = $path + \"/\" + $contents.Name + \"/bin/HostX64/x64/Lib.exe\"\n          #   $path\n          #   & $path /DEF:sdrpp_core.def\n          run: C:/msys64/msys2_shell.cmd -defterm -here -no-start -mingw64 -c \"dlltool -d sdrpp_core.def -l sdrpp_core.lib\"\n        - name: Export GitHub Actions cache environment variables\n          uses: actions/github-script@v7\n          with:\n            script: |\n              core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');\n              core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');\n        - name: Download ETSI codec\n          shell: bash\n          run: 'cd src/decoder/etsi_codec-patches && ./download_and_patch.sh'\n        - name: ETSI codec patches\n          run: |\n            cd src/decoder/codec\n            git apply --ignore-space-change --ignore-whitespace --whitespace=nowarn \"../etsi_codec-patches/makefile-cleanups.patch\"\n            git apply --ignore-space-change --ignore-whitespace --whitespace=nowarn \"../etsi_codec-patches/fix_64bit.patch\"\n            git apply --ignore-space-change --ignore-whitespace --whitespace=nowarn \"../etsi_codec-patches/round_private.patch\"\n            git apply --ignore-space-change --ignore-whitespace --whitespace=nowarn \"../etsi_codec-patches/filename-case.patch\"\n            git apply --ignore-space-change --ignore-whitespace --whitespace=nowarn \"../etsi_codec-patches/log_stderr.patch\"\n        - name: Install vcpkg dependencies\n          run: vcpkg install fftw3:x64-windows glfw3:x64-windows portaudio:x64-windows zstd:x64-windows libusb:x64-windows\n        - name: Prepare CMake\n          working-directory: build\n          run: cmake \"$Env:GITHUB_WORKSPACE\" \"-DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake\" -DSDRPP_CORE_ROOT=\"$Env:GITHUB_WORKSPACE/sdrpp_lib/SDRPlusPlus-master/core\" -DSDRPP_LIB_ROOT=\"$Env:GITHUB_WORKSPACE/sdrpp_lib/sdrpp_windows_x64\" -DSDRPP_MODULE_CMAKE=\"$Env:GITHUB_WORKSPACE/sdrpp_module_hack.cmake\" -DCMAKE_BUILD_TYPE=RelWithDebInfo\n        - name: Build\n          working-directory: build\n          run: cmake --build . --config RelWithDebInfo --verbose\n        - name: Upload library\n          uses: actions/upload-artifact@v4\n          with:\n              name: tetra_demodulator_win\n              path: build/RelWithDebInfo/tetra_demodulator.dll\n        - name: Upload pdb\n          uses: actions/upload-artifact@v4\n          with:\n              name: tetra_demodulator_win_pdb\n              path: build/RelWithDebInfo/tetra_demodulator.pdb\n    build_macos:\n        runs-on: macos-latest\n        steps:\n        - name: Repo checkout\n          uses: actions/checkout@v4\n        - name: Install dependencies\n          run: brew install talloc glfw glew volk fftw\n        - name: Get SDR++ master source\n          run: 'wget https://github.com/AlexandreRouma/SDRPlusPlus/archive/refs/heads/master.tar.gz && tar -zxvf master.tar.gz'\n        - name: Get SDR++ nightly lib\n          uses: dsaltares/fetch-gh-release-asset@master\n          with:\n            repo: 'AlexandreRouma/SDRPlusPlus'\n            version: 'tags/nightly'\n            file: 'sdrpp_macos_arm.zip'\n            token: ${{ secrets.GITHUB_TOKEN }}\n        - name: Unpack SDR++ lib\n          run: 'unzip sdrpp_macos_arm.zip'\n        - name: Download ETSI codec\n          run: |\n            cd src/decoder/etsi_codec-patches\n            sed 's/md5sum/md5 -r/' download_and_patch.sh > download_and_patch_mac.sh\n            chmod +x download_and_patch_mac.sh\n            ./download_and_patch_mac.sh\n        - name: Cmake\n          run: 'mkdir build && cd build && cmake .. -DSDRPP_MODULE_CMAKE=\"$GITHUB_WORKSPACE/.github/workflows/sdrpp_module_macos.cmake\" -DSDRPP_CORE_ROOT=\"$GITHUB_WORKSPACE/SDRPlusPlus-master/core/src\" -DSDRPP_LIB_ROOT=\"$GITHUB_WORKSPACE/SDR++.app/Contents/Frameworks\" -DCMAKE_PREFIX_PATH=\"/opt/homebrew\" -DCMAKE_BUILD_TYPE=Release'\n        - name: Make\n          run: 'cd build && make -j$(sysctl -n hw.ncpu)'\n        - name: Upload library\n          uses: actions/upload-artifact@v4\n          with:\n              name: tetra_demodulator_macos\n              path: ./build/tetra_demodulator.dylib\n",
+            "byteSize": 8776
+          }
+        },
+        {
+          "name": "sdrpp_module_hack.cmake",
+          "type": "blob",
+          "oid": "e8c9abd35712b774700cd9c65bb195b84142e01d",
+          "object": {
+            "text": "# Get needed values depending on if this is in-tree or out-of-tree\nif (NOT SDRPP_CORE_ROOT)\n    set(SDRPP_CORE_ROOT \"../sdrpp_lib/SDRPlusPlus-master/core/src\")\nendif ()\nif (NOT SDRPP_LIB_ROOT)\n    set(SDRPP_LIB_ROOT \"/usr/lib\")\nendif ()\nif (NOT SDRPP_MODULE_COMPILER_FLAGS)\n    # Compiler flags\n    if (${CMAKE_BUILD_TYPE} MATCHES \"Debug\")\n        # Debug Flags\n        if (MSVC)\n            set(SDRPP_MODULE_COMPILER_FLAGS /std:c++17 /EHsc)\n        elseif (CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n            set(SDRPP_MODULE_COMPILER_FLAGS -g -Og -std=c++17 -Wno-unused-command-line-argument -undefined dynamic_lookup)\n        else ()\n            set(SDRPP_MODULE_COMPILER_FLAGS -g -Og -std=c++17)\n        endif ()\n    else()\n        # Normal Flags\n        if (MSVC)\n            set(SDRPP_MODULE_COMPILER_FLAGS /O2 /Ob2 /std:c++17 /EHsc )\n        elseif (CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n            set(SDRPP_MODULE_COMPILER_FLAGS -O3 -std=c++17 -Wno-unused-command-line-argument -undefined dynamic_lookup)\n        else ()\n            set(SDRPP_MODULE_COMPILER_FLAGS -O3 -std=c++17)\n        endif ()\n    endif()\nendif ()\n\n# Created shared lib and link to core\nadd_library(${PROJECT_NAME} SHARED ${SRC})\nif (MSVC)\n    target_link_libraries(${PROJECT_NAME} PRIVATE \"${SDRPP_LIB_ROOT}/sdrpp_core.lib\")\nelse ()\n    target_link_libraries(${PROJECT_NAME} PRIVATE \"${SDRPP_LIB_ROOT}/libsdrpp_core.so\")\nendif()\ntarget_include_directories(${PROJECT_NAME} PRIVATE \"${SDRPP_CORE_ROOT}/src/\" \"${SDRPP_CORE_ROOT}/src/imgui/\")\nset_target_properties(${PROJECT_NAME} PROPERTIES PREFIX \"\")\n\n# Set compile arguments\ntarget_compile_options(${PROJECT_NAME} PRIVATE ${SDRPP_MODULE_COMPILER_FLAGS})\n\n# if (MSVC)\n#     target_link_options(${PROJECT_NAME} PRIVATE /FORCE:UNRESOLVED)\n# endif ()\n\n# Install directives\ninstall(TARGETS ${PROJECT_NAME} DESTINATION lib/sdrpp/plugins)\n\nif (MSVC)\n    set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)\nendif ()\n\nif (MSVC)\n    # Lib path\n    target_link_directories(${PROJECT_NAME} PUBLIC \"C:/Program Files/PothosSDR/lib/\")\n\n    # Misc headers\n    target_include_directories(${PROJECT_NAME} PUBLIC \"C:/Program Files/PothosSDR/include/\")\n\n    # Volk\n    target_link_libraries(${PROJECT_NAME} PUBLIC volk)\n\n    # OpenGL\n    find_package(OpenGL REQUIRED)\n    target_link_libraries(${PROJECT_NAME} PUBLIC OpenGL::GL)\n\n    # GLFW3\n    find_package(glfw3 CONFIG REQUIRED)\n    target_link_libraries(${PROJECT_NAME} PUBLIC glfw)\n\n    # FFTW3\n    find_package(FFTW3f CONFIG REQUIRED)\n    target_link_libraries(${PROJECT_NAME} PUBLIC FFTW3::fftw3f)\n\n\n    add_compile_definitions(NOMINMAX)\n    add_compile_definitions(WIN32_LEAN_AND_MEAN)\n    add_compile_definitions(_WINSOCKAPI_)\n    # WinSock2\n    target_link_libraries(${PROJECT_NAME} PUBLIC wsock32 ws2_32 iphlpapi)\n\n    # ZSTD\n    find_package(zstd CONFIG REQUIRED)\n    target_link_libraries(${PROJECT_NAME} PUBLIC zstd::libzstd_shared)\nendif ()\n",
+            "byteSize": 2906
+          }
+        },
+        {
+          "name": "sdrpp_module_macos.cmake",
+          "type": "blob",
+          "oid": "9e9e596dd6aefa9bf065abe390a7aebde1104d80",
+          "object": {
+            "text": "# macOS-compatible CMake module for SDR++ plugins\n# Based on .github/workflows/sdrpp_module_hack.cmake with macOS fixes\n\n# Get needed values depending on if this is in-tree or out-of-tree\nif (NOT SDRPP_CORE_ROOT)\n    set(SDRPP_CORE_ROOT \"../SDRPlusPlus/core/src\")\nendif ()\nif (NOT SDRPP_LIB_ROOT)\n    set(SDRPP_LIB_ROOT \"/usr/lib\")\nendif ()\n\n# Use CMAKE_CXX_STANDARD instead of compiler flags to avoid applying C++ flags to C files\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n# Set compiler flags (without -std=c++17 since we use CMAKE_CXX_STANDARD)\nif (${CMAKE_BUILD_TYPE} MATCHES \"Debug\")\n    if (CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n        set(SDRPP_MODULE_COMPILER_FLAGS -g -Og -Wno-unused-command-line-argument)\n    else ()\n        set(SDRPP_MODULE_COMPILER_FLAGS -g -Og)\n    endif ()\nelse()\n    if (CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n        set(SDRPP_MODULE_COMPILER_FLAGS -O3 -Wno-unused-command-line-argument)\n    else ()\n        set(SDRPP_MODULE_COMPILER_FLAGS -O3)\n    endif ()\nendif()\n\n# Created shared lib and link to core\nadd_library(${PROJECT_NAME} SHARED ${SRC})\ntarget_link_libraries(${PROJECT_NAME} PRIVATE \"${SDRPP_LIB_ROOT}/libsdrpp_core.dylib\")\n\n# Use -undefined dynamic_lookup for macOS to handle symbols resolved at runtime\nset_target_properties(${PROJECT_NAME} PROPERTIES\n    LINK_FLAGS \"-undefined dynamic_lookup\"\n    PREFIX \"\"\n    SUFFIX \".dylib\"\n)\n\n# Include directories\n# SDRPP_CORE_ROOT points to core/src, so no need for extra /src/\ntarget_include_directories(${PROJECT_NAME} PRIVATE\n    \"${SDRPP_CORE_ROOT}/\"\n    \"${SDRPP_CORE_ROOT}/imgui/\"\n)\n\n# Homebrew include paths (for volk, fftw, talloc)\nif (EXISTS \"/opt/homebrew/include\")\n    target_include_directories(${PROJECT_NAME} PRIVATE \"/opt/homebrew/include\")\nendif()\n\n# Set compile arguments\ntarget_compile_options(${PROJECT_NAME} PRIVATE ${SDRPP_MODULE_COMPILER_FLAGS})\n\n# Find and link talloc\nfind_package(PkgConfig REQUIRED)\npkg_check_modules(TALLOC REQUIRED talloc)\ntarget_include_directories(${PROJECT_NAME} PRIVATE ${TALLOC_INCLUDE_DIRS})\ntarget_link_libraries(${PROJECT_NAME} PRIVATE ${TALLOC_LIBRARIES})\ntarget_link_directories(${PROJECT_NAME} PRIVATE ${TALLOC_LIBRARY_DIRS})\n\n# Install directives (for macOS, install to user's Library)\ninstall(TARGETS ${PROJECT_NAME} DESTINATION lib/sdrpp/plugins)\n",
+            "byteSize": 2317
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.13)\nproject(tetra_demodulator)\n\nset(CMAKE_INSTALL_PREFIX \"/usr/\")\ninclude(GNUInstallDirs)\n\nfile(GLOB SRC LIST_DIRECTORIES false \n    \"src/*.cpp\"\n    \"src/*.c\"\n    \"src/dsp/*.cpp\"\n    \"src/decoder/src/*.cpp\"\n    \"src/decoder/src/*.c\"\n    \"src/decoder/src/crypto/*.cpp\"\n    \"src/decoder/src/crypto/*.c\"\n    \"src/decoder/src/lower_mac/*.cpp\"\n    \"src/decoder/src/lower_mac/*.c\"\n    \"src/decoder/src/phy/*.cpp\"\n    \"src/decoder/src/phy/*.c\"\n    \"src/decoder/codec/c-code/cdec_tet.c\"\n    \"src/decoder/codec/c-code/sub_cd.c\"\n    \"src/decoder/codec/c-code/tetra_op.c\"\n    \"src/decoder/codec/c-code/sdec_tet.c\"\n    \"src/decoder/codec/c-code/sub_sc_d.c\"\n    \"src/decoder/codec/c-code/sub_dsp.c\"\n    \"src/decoder/codec/c-code/fbas_tet.c\"\n    \"src/decoder/codec/c-code/fexp_tet.c\"\n    \"src/decoder/codec/c-code/fmat_tet.c\"\n    \"src/decoder/codec/c-code/tetra_op.c\"\n    )\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -march=native\")\n\nif (NOT SDRPP_MODULE_CMAKE)\n    set(SDRPP_MODULE_CMAKE \"/usr/share/cmake/Modules/sdrpp_module.cmake\")\nendif ()\n\n\ninclude(${SDRPP_MODULE_CMAKE})\n\nif(MSVC)\n  # target_compile_options(tetra_demodulator PRIVATE /W4 /WX)\nelse()\n  # target_compile_options(tetra_demodulator PRIVATE -Wall -Wextra)\nendif()\n\ntarget_include_directories(tetra_demodulator PRIVATE BEFORE \"src/\" \"src/decoder/src\" \"src/decoder/codec\" )\n",
+      "byteSize": 1354
+    }
+  }
+}

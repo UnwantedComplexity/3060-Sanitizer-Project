@@ -1,0 +1,90 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0OTYxNjQ5",
+    "nameWithOwner": "strobejb/winspy",
+    "url": "https://github.com/strobejb/winspy",
+    "stargazerCount": 621,
+    "pushedAt": "2026-09-28T19:05:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c3871d951d484fbe06a7473ad2a2607d763260f9",
+        "tree": {
+          "oid": "ad04091ba39c55d0c6661029838e0b186a329259"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "397a5709a825eeace6df147b98beb6448325d93b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "de64e4bf8a792b22021ec2d6951c5d0be7a71dc0"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "f70dccb2cf197aabdfb227ce3139fd4c8b0c9e67"
+        },
+        {
+          "name": "LICENCE.TXT",
+          "type": "blob",
+          "oid": "6e46df753ba2818c399d9de013cd42ce62224199"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6bc70f256235811477d9de3cc0fad4cf412c9530"
+        },
+        {
+          "name": "WinSpy.sln",
+          "type": "blob",
+          "oid": "17023b130820343d5a8f896c99632f422378c752"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "67b17f79c3d67779211a5e40937d11dc1e3f0e5a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "msbuild.yml",
+          "type": "blob",
+          "oid": "1b133baec04b2656d3a30aecf5fea3824b661e9f",
+          "object": {
+            "text": "# This workflow uses actions that are not certified by GitHub.\n# They are provided by a third-party and are governed by\n# separate terms of service, privacy policy, and support\n# documentation.\n\nname: WinSpy\n\non:\n  push:\n    branches: [ \"master\" ]\n  pull_request:\n    branches: [ \"master\" ]\n\nenv:\n  # Path to the solution file relative to the root of the project.\n  SOLUTION_FILE_PATH: .\n\n  # Configuration type to build.\n  # You can convert this to a build matrix if you need coverage of multiple configuration types.\n  # https://docs.github.com/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix\n  BUILD_CONFIGURATION: Release\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    strategy:\n      matrix:\n        configuration: [Release]\n        platform: [x64, x86]\n        \n    runs-on: windows-latest\n\n    steps:\n    - uses: actions/checkout@v3\n\n   \n    - name: Add MSBuild to PATH\n      uses: microsoft/setup-msbuild@v1.1\n\n    - name: Build\n      working-directory: ${{env.GITHUB_WORKSPACE}}\n      # Add additional options to the MSBuild command line here (like platform or verbosity level).\n      # See https://docs.microsoft.com/visualstudio/msbuild/msbuild-command-line-reference\n      run: msbuild /m /p:Configuration=${{matrix.configuration}} /p:Platform=${{matrix.platform}} ${{env.SOLUTION_FILE_PATH}}\n   \n    - name: Package\n      uses: actions/upload-artifact@v3\n      with:\n        name: WinSpy_${{matrix.configuration}}_${{matrix.platform}}\n        path: bin\\${{matrix.platform}}\\${{matrix.configuration}}\\winspy.exe\n",
+            "byteSize": 1557
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "f46f7a56776cc110ea28a2718a56bbb48e298fef",
+          "object": {
+            "text": "# This workflow uses actions that are not certified by GitHub.\n# They are provided by a third-party and are governed by\n# separate terms of service, privacy policy, and support\n# documentation.\n\nname: Create Release\n\non:\n  release:\n    types:\n      - created\n      \nenv:\n  # Path to the solution file relative to the root of the project.\n  SOLUTION_FILE_PATH: .\n  TARGET_FILENAME: winspy.exe\n  VERSION_H: src\\\\resource\\\\version.h\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    strategy:\n      matrix:\n        configuration: [Release]\n        platform: [x64, x86]\n        \n    runs-on: windows-latest    \n    \n    steps:\n    - name: Checkout\n      uses: actions/checkout@v3\n    \n    - name: Set variables\n      run: \n        echo \"TARGET_PATH=bin\\${{matrix.platform}}\\${{matrix.configuration}}\\${{env.TARGET_FILENAME}}\" \n             \"PACKAGE_NAME=./WinSpy_${{matrix.configuration}}_${{matrix.platform}}.zip\" \n             \"RAW_NAME=./WinSpy_${{matrix.platform}}.exe\" | Out-File -FilePath $env:GITHUB_ENV\n\n    - name: Setup MSBuild\n      uses: microsoft/setup-msbuild@v1.1\n      \n    - name: Increment version\n      shell: python\n      run: |\n        import os\n        import re\n        r = re.match(r'v(\\d+)\\.(\\d+)\\.(\\d+)', '${{github.ref_name}}')\n        path = os.path.abspath(\"${{env.VERSION_H}}\")\n        with open(path, \"w\") as f:\n          print(\"#define BUILD_MAJ\", r.group(1), file=f)\n          print(\"#define BUILD_MIN\", r.group(2), file=f)\n          print(\"#define BUILD_PAT\", r.group(3), file=f)\n          print(\"#define BUILD_NUM\", ${{github.run_number}}, file=f)        \n          print(\"Writing: \", path)\n          \n    - name: Build\n      working-directory: ${{env.GITHUB_WORKSPACE}}\n      run: msbuild /m \n        /p:Configuration=${{matrix.configuration}} \n        /p:Platform=${{matrix.platform}} ${{env.SOLUTION_FILE_PATH}}\n\n    - name: Prepare standalone executable\n      run: Copy-Item \"${{env.TARGET_PATH}}\" \"${{env.RAW_NAME}}\"        \n    \n    - name: Package\n      run: \n        $compress = @{\n          Path = \"${{env.TARGET_PATH}}\", \"LICENCE.TXT\", \"README.md\";\n          CompressionLevel = \"Optimal\";\n          DestinationPath = \"${{env.PACKAGE_NAME}}\"\n        };\n        Compress-Archive @compress\n      \n    - name: Publish\n      run: >\n        gh release upload ${{github.ref_name}}\n        ${{env.PACKAGE_NAME}}\n        ${{env.RAW_NAME}}\n        --clobber\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      \n",
+            "byteSize": 2459
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

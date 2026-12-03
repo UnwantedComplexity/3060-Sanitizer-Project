@@ -1,0 +1,99 @@
+{
+  "repository": {
+    "id": "R_kgDOJaNjag",
+    "nameWithOwner": "betaflight/config",
+    "url": "https://github.com/betaflight/config",
+    "stargazerCount": 114,
+    "pushedAt": "2026-11-09T16:05:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "cacb3a06d7d90abd9c71255318ee95a59fa333f7",
+        "tree": {
+          "oid": "b2a4214c0860afd33bb44d518ee6741145e9130a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".coderabbit.yaml",
+          "type": "blob",
+          "oid": "566ca78b9ecd3212541bc3e519de432f71b36156"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "94304bfd03da3b0e70d42ac24434df65e41d8543"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "86721ec08f2c5f4304151d3d9f603ba5c4566956"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Manufacturers.md",
+          "type": "blob",
+          "oid": "791847110f0fc0e5d924777d74a62dcac03ccd35"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "cc63a1481e9a45d758b17af9f822c7b9e8cb419a"
+        },
+        {
+          "name": "configs",
+          "type": "tree",
+          "oid": "845aab717ef0b7e3337cf9bd910b750fc71d5bd0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "auto-close.yml",
+          "type": "blob",
+          "oid": "d4e8891532a78e558ee36f25816d21bc7b636c1f",
+          "object": {
+            "text": "name: Auto close bad PR\nenv:\n  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\non:\n  pull_request_target:\n\npermissions:\n  pull-requests: write\n  issues: write\n\njobs:\n  close-pr:\n    if: github.repository == 'betaflight/config'\n    runs-on: ubuntu-latest\n    steps:\n      - name: autoclose\n        shell: bash\n        if: github.head_ref == 'master'\n        run: gh pr close ${{github.event.pull_request.number}} --comment \"Auto-closing pull request because the source branch is named 'master'. Please create a feature branch instead. https://betaflight.com/docs/development#using-git-and-github\"\n",
+            "byteSize": 587
+          }
+        },
+        {
+          "name": "pr.yml",
+          "type": "blob",
+          "oid": "5f7284b4f79eb840fdb9890986495823f5105509",
+          "object": {
+            "text": "name: Config File Check\ndescription: Check config files are valid by performing a betaflight build (using master)\n\npermissions:\n  contents: read\n  pull-requests: read\n\non:\n  pull_request:\n    branches:\n      - master\n    paths:\n      - 'configs/**'\n\njobs:\n  # -------------------------------------------------------\n  # JOB 1.1: Prepares the Matrix using a Marketplace Action\n  # -------------------------------------------------------\n  prepare_matrix:\n    name: Prepare Build List\n    runs-on: ubuntu-latest\n\n    outputs:\n      changed_files_json: ${{ steps.changed_files.outputs.all_changed_files_json }}\n      board_list_json: ${{ steps.process_dirs.outputs.board_list_json }}\n      is_empty: ${{ steps.check_empty.outputs.is_empty }}\n\n    steps:\n      - name: Checkout Code\n        uses: actions/checkout@v5\n        with:\n          fetch-depth: 0\n\n      - name: Get Changed Files and Output JSON\n        id: changed_files\n        uses: tj-actions/changed-files@v44\n        with:\n          dir_names: true\n          json: true\n\n      - name: Display Debug Output\n        run: |\n          echo \"--- ALL CHANGED FILES ---\"\n          echo \"${{ steps.changed_files.outputs.all_changed_files }}\"\n          echo \"-------------------------\"\n\n      - name: Process Paths and Extract Board Names\n        id: process_dirs\n        run: |\n          RAW_DIR_JSON=\"${{ steps.changed_files.outputs.all_changed_files }}\"\n          MAX_MATRIX_SIZE=10 # limit the matrix size to 10... in case a bulk update is occurring.\n\n          BOARD_LIST=$(echo \"$RAW_DIR_JSON\" | jq -c \\\n              --argjson max_size \"$MAX_MATRIX_SIZE\" \\\n              '[\n                # Iterate, process, and collect into a new array\n                .[] |\n                select(startswith(\"configs/\")) |\n                rtrimstr(\"/\") |\n                split(\"/\") |\n                last |\n                select(. != \"\")\n              ] | unique | .[:$max_size]')\n\n          # Fallback check: if the list is empty, default to an empty JSON array\n          if [[ -z \"$BOARD_LIST\" || \"$BOARD_LIST\" == \"[]\" ]]; then\n            BOARD_LIST=\"[]\"\n            echo \"No relevant board directories were changed.\"\n          fi\n\n          echo \"Final Board List JSON: $BOARD_LIST\"\n          echo \"board_list_json=$BOARD_LIST\" >> $GITHUB_OUTPUT\n\n      - name: Check if the Board List is Empty\n        id: check_empty\n        env:\n          BOARD_LIST: ${{ steps.process_dirs.outputs.board_list_json }}\n        run: |\n          # JQ checks if the length of the array is 0\n          IS_EMPTY=$(echo \"$BOARD_LIST\" | jq 'length == 0')\n\n          echo \"Board list empty? $IS_EMPTY\"\n          echo \"is_empty=$IS_EMPTY\" >> $GITHUB_OUTPUT\n\n  # -------------------------------------------------------\n  # JOB 1.2: Prepare the build capability\n  # -------------------------------------------------------\n\n  setup:\n    name: Setup Build Environment\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout Firmware Repository\n        uses: actions/checkout@v5\n        with:\n          repository: 'betaflight/betaflight'\n          submodules: recursive\n          ref: 'master'\n          path: 'betaflight'\n          fetch-depth: 1\n\n      - name: Cache build toolchain\n        uses: actions/cache@v4\n        id: cache-toolchain\n        with:\n          path: betaflight/tools\n          key: ${{ runner.os }}-${{ hashFiles('betaflight/mk/tools.mk') }}\n\n      - name: Download and install toolchain\n        if: steps.cache-toolchain.outputs.cache-hit != 'true'\n        working-directory: ./betaflight\n        run: make arm_sdk_install\n\n      - name: Build pico tool and install\n        if: steps.cache-toolchain.outputs.cache-hit != 'true'\n        working-directory: ./betaflight\n        run: make picotool_install\n\n  # ----------------------------------------------------\n  # JOB 2: Runs the matrix for each Target Config\n  # ----------------------------------------------------\n  process_target:\n    name: Process Target ${{ matrix.target }}\n    needs: [prepare_matrix, setup]\n    runs-on: ubuntu-latest\n    if: ${{ needs.prepare_matrix.outputs.is_empty == 'false' }}\n\n    strategy:\n      fail-fast: false\n      matrix:\n        target: ${{ fromJson(needs.prepare_matrix.outputs.board_list_json) }}\n\n    steps:\n      - name: Checkout Config PR\n        uses: actions/checkout@v5\n        with:\n          path: 'config'\n          fetch-depth: 1\n\n      - name: Checkout Firmware Repository\n        uses: actions/checkout@v5\n        with:\n          repository: 'betaflight/betaflight'\n          submodules: recursive\n          ref: 'master'\n          path: 'betaflight'\n          fetch-depth: 1\n\n      - name: Fetch toolchain from cache\n        uses: actions/cache@v4\n        id: cache-toolchain\n        with:\n          path: betaflight/tools\n          key: ${{ runner.os }}-${{ hashFiles('betaflight/mk/tools.mk') }}\n\n      - name: Build Target ${{ matrix.target }}\n        working-directory: ./betaflight\n        run: |\n          TARGET=\"${{ matrix.target }}\"\n\n          echo \"--- Running check on $TARGET ---\"\n          make EXTRA_FLAGS=-Werror CONFIG=$TARGET BETAFLIGHT_CONFIG=../config\n\n      - name: Upload Firmware Artifact\n        uses: actions/upload-artifact@v4\n        if: success()\n        with:\n          name: firmware-${{ matrix.target }}\n          path: |\n            betaflight/obj/*.hex\n          retention-days: 30\n          if-no-files-found: warn\n",
+            "byteSize": 5404
+          }
+        },
+        {
+          "name": "target-creation.yml",
+          "type": "blob",
+          "oid": "47e9144c57a3e1c682b5c46df0bd574b66de229e",
+          "object": {
+            "text": "name: CI - Upload config.h to API\n\non:\n  push:\n    branches:\n      - 'master'\n    paths:\n      - 'configs/**'\n\njobs:\n  deploy:\n    if: github.repository == 'betaflight/config'\n    name: Create or Update Target\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v5\n\n    - id: files\n      uses: tj-actions/changed-files@v44\n      with:\n        files: |\n          configs/**\n\n    - if: steps.files.outputs.any_changed == 'true'\n      name: Upload configuration\n      env:\n        API_KEY: ${{secrets.API_KEY}}\n        URL: https://build.betaflight.com/api/config\n      run: |\n        for target_config in ${{ steps.files.outputs.all_changed_files }}; do\n\n            if [[ $target_config == */config.h ]]; then\n              BOARD_NAME=$(sed -n 's/^.*[[:space:]]BOARD_NAME \\([^#]\\+\\).*$/\\1/p' ${target_config} | sed -e 's/[[:space:]]*$//')\n              STATUS_RECEIVED=$(curl -s -o /dev/null --write-out \"%{http_code}\\n\" -X POST -H \"Content-Type: text/plain; charset=utf-8\" -H \"API_KEY: ${API_KEY}\" --data-binary @${target_config} ${URL} --silent);\n              echo \"${BOARD_NAME}  -->  ${STATUS_RECEIVED}\"\n\n              if [ $STATUS_RECEIVED -ne \"200\" ]; then\n                  echo \"Configuration upload not successful (${BOARD_NAME}) for target configuration ${target_config}.\"\n                  exit 1\n              fi\n            fi\n\n        done\n",
+            "byteSize": 1370
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

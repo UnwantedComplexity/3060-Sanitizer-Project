@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "R_kgDOVR-IYg",
+    "nameWithOwner": "HOSTED-POWER/php_uploadprogress_guard",
+    "url": "https://github.com/HOSTED-POWER/php_uploadprogress_guard",
+    "stargazerCount": 174,
+    "pushedAt": "2026-11-02T20:02:41Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "537a0062b569fbee97d6e5be3886f985664848e2",
+        "tree": {
+          "oid": "c38ba23662f1402167abe7790c5ac8bbaf0d5a7d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1d9ab695b8685eb30506dcebecbd9c3207854ac4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "bb7c2a22603306a77d48b685d6eba64a4ee5c28e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "074f6dbe4de8eb985c341ca0859c271a007da9bc"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fe6ce0fb7e1336a3428562c82ed90aa82a7b0560"
+        },
+        {
+          "name": "ansible",
+          "type": "tree",
+          "oid": "58a13e97db5141a5785fa3ae5b5ca33f9182af33"
+        },
+        {
+          "name": "apply-fix.sh",
+          "type": "blob",
+          "oid": "b61102d1264cc8c36c921f9db30e54b27826c93c"
+        },
+        {
+          "name": "build-legacy.sh",
+          "type": "blob",
+          "oid": "eaf40c71e9dc65dbf6755ed517b24479e8f1b5a0"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "ee669633dcaf4251b0304b689341a36f6c8eca9a"
+        },
+        {
+          "name": "config.w32",
+          "type": "blob",
+          "oid": "d7d5782b335a969d2c705f03cb68c66a0d66c1be"
+        },
+        {
+          "name": "dist",
+          "type": "tree",
+          "oid": "f48eedeeba4294767266f0cbe2664b5da14048d2"
+        },
+        {
+          "name": "install_guard.sh",
+          "type": "blob",
+          "oid": "d8fd5499046e59531b717447bada73fa52b6dc10"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "bdce721a4dbd3cc53835a08190c6bd8bf57479ed"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "8a580531b285b588f55c6051202bd7ebb90cc034"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "windows-php54.yml",
+          "type": "blob",
+          "oid": "f8c5f86942b7972f18d13b7885a995cc096403d4",
+          "object": {
+            "text": "name: Windows build PHP 5.4 (VC9)\n\n# PHP 5.4 on Windows is built with Visual C++ 9 (Visual Studio 2008), x86 only. This job installs Visual\n# Studio 2008 Express from Microsoft's ISO, builds PHP 5.4.45 in-tree with the extension as a shared module\n# and loads the DLL into the official 5.4.45 VC9 x86 zip from windows.php.net as the test (a 5.4.45 build\n# loads into every 5.4.x: same extension API). Manual trigger.\n\non:\n  workflow_dispatch:\n  push:\n    paths: ['.github/workflows/windows-php54.yml']\n\njobs:\n  build:\n    name: PHP 5.4 ${{ matrix.ts }} x86\n    runs-on: windows-2022\n    strategy:\n      fail-fast: false\n      matrix:\n        ts: [nts, ts]\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          path: ext\n\n      - name: Unpack the VC9 compiler and Windows SDK 6.0A from the Visual Studio 2008 Express ISO\n        # VS2008's setup.exe does not run on current Windows; its MSI packages unpack with an administrative\n        # install (msiexec /a: files only, no installer logic). The compiler environment is then set by hand.\n        shell: pwsh\n        run: |\n          $t = $env:RUNNER_TEMP\n          curl.exe -sSL -o \"$t\\vs2008.iso\" https://download.microsoft.com/download/E/8/E/E8EEB394-7F42-4963-A2D8-29559B738298/VS2008ExpressWithSP1ENUX1504728.iso\n          7z x -y \"-o$t\\iso\" \"$t\\vs2008.iso\" VCExpress\\Ixpvc.exe VCExpress\\WCU\\WinSDK VCExpress\\WCU\\vcredist_x86.exe | Out-Null\n          7z x -y \"-o$t\\ix\" \"$t\\iso\\VCExpress\\Ixpvc.exe\" | Out-Null\n          7z x -y \"-o$t\\sdkb\" \"$t\\iso\\VCExpress\\WCU\\WinSDK\\WinSDK_Build.exe\" | Out-Null\n          7z x -y \"-o$t\\sdkt\" \"$t\\iso\\VCExpress\\WCU\\WinSDK\\WinSDK_Exp32Tools.exe\" | Out-Null\n          function Admin($msi, $dir) {\n            $p = Start-Process msiexec.exe -ArgumentList '/a', \"`\"$msi`\"\", '/qn', \"TARGETDIR=`\"$dir`\"\" -Wait -PassThru\n            Write-Host \"msiexec /a $(Split-Path $msi -Leaf) -> exit $($p.ExitCode)\"\n          }\n          # vs_setup.msi refuses even an administrative install (1603); lessmsi reads its tables and writes the files\n          choco install lessmsi -y --no-progress | Out-Null\n          lessmsi x \"$t\\ix\\vs_setup.msi\" 'C:\\vc9\\' | Select-Object -Last 2 | Out-String | Write-Host\n          Admin \"$t\\sdkb\\winsdk_build.msi\" 'C:\\sdk6'\n          Admin \"$t\\sdkb\\VistaClientHeadersLibs-x86.msi\" 'C:\\sdk6'\n          Admin \"$t\\sdkt\\VistaClientExpressTools-x86.msi\" 'C:\\sdk6'\n          $p = Start-Process \"$t\\iso\\VCExpress\\WCU\\vcredist_x86.exe\" -ArgumentList '/q' -Wait -PassThru\n          Write-Host \"vcredist_x86 (VC9 runtime) -> exit $($p.ExitCode)\"\n          $cl  = Get-ChildItem C:\\vc9 -Recurse -Filter cl.exe -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -eq 'bin' } | Select-Object -First 1\n          $pdb = Get-ChildItem C:\\vc9 -Recurse -Filter mspdb80.dll -ErrorAction SilentlyContinue | Select-Object -First 1\n          $win = Get-ChildItem C:\\sdk6 -Recurse -Filter windows.h -ErrorAction SilentlyContinue | Select-Object -First 1\n          $rc  = Get-ChildItem C:\\sdk6 -Recurse -Filter rc.exe -ErrorAction SilentlyContinue | Select-Object -First 1\n          $mt  = Get-ChildItem C:\\sdk6 -Recurse -Filter mt.exe -ErrorAction SilentlyContinue | Select-Object -First 1\n          $k32 = Get-ChildItem C:\\sdk6 -Recurse -Filter kernel32.lib -ErrorAction SilentlyContinue | Select-Object -First 1\n          foreach ($x in @($cl, $pdb, $win, $rc, $mt, $k32)) { if ($x) { Write-Host \"found $($x.FullName)\" } }\n          if (-not ($cl -and $pdb -and $win -and $rc -and $mt -and $k32)) { throw \"VC9 toolchain incomplete\" }\n          $vc = $cl.Directory.Parent.FullName\n          $sdk = $win.Directory.Parent.FullName\n          # mc.exe (message compiler, for win32\\build\\wsyslog.mc) is not in the Express SDK subset; its output does not\n          # depend on the compiler, so the runner's current Windows SDK copy is appended at the END of the path\n          $mc = Get-ChildItem \"${env:ProgramFiles(x86)}\\Windows Kits\\10\\bin\" -Recurse -Filter mc.exe -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -eq 'x86' } | Sort-Object FullName -Descending | Select-Object -First 1\n          if (-not $mc) { throw \"mc.exe not found on the runner\" }\n          Write-Host \"found $($mc.FullName)\"\n          \"VC9_PATH=$($cl.DirectoryName);$($pdb.DirectoryName);$($rc.DirectoryName);$($mc.DirectoryName)\" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8\n          \"VC9_INCLUDE=$vc\\include;$sdk\\Include\" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8\n          \"VC9_LIB=$vc\\lib;$sdk\\Lib\" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8\n          & $cl.FullName 2>&1 | Select-Object -First 1 | Out-String | Write-Host\n          exit 0\n\n      - name: PHP SDK tools (legacy) and PHP 5.4.45 source\n        shell: pwsh\n        run: |\n          curl.exe -sSL -o sdk.zip https://github.com/php/php-sdk-binary-tools/archive/refs/heads/legacy.zip\n          Expand-Archive sdk.zip -DestinationPath sdk\n          curl.exe -sSL -o php-src.zip https://windows.php.net/downloads/releases/archives/php-5.4.45-src.zip\n          Expand-Archive php-src.zip -DestinationPath phpsrc\n          $src = Get-ChildItem phpsrc -Directory | Select-Object -First 1\n          Rename-Item $src.FullName php\n          Copy-Item -Recurse ext phpsrc\\php\\ext\\hp_uploadprogress_guard\n\n      - name: Build PHP 5.4.45 with the extension as a shared module\n        shell: cmd\n        run: |\n          set PATH=%CD%\\sdk\\php-sdk-binary-tools-legacy\\bin;%PATH%\n          set PATH=%VC9_PATH%;%PATH%\n          set INCLUDE=%VC9_INCLUDE%\n          set LIB=%VC9_LIB%\n          cl 2>&1 | findstr /C:\"Version\"\n          cd phpsrc\\php\n          call buildconf.bat\n          if \"${{ matrix.ts }}\"==\"nts\" (set ZTSFLAG=--disable-zts) else (set ZTSFLAG=)\n          call configure.bat --disable-all --enable-cli --enable-hp-uploadprogress-guard=shared %ZTSFLAG%\n          nmake\n          dir /s /b php_hp_uploadprogress_guard.dll php.exe\n\n      - name: Collect the DLL\n        shell: pwsh\n        run: |\n          $dll = Get-ChildItem phpsrc\\php -Recurse -Filter php_hp_uploadprogress_guard.dll | Select-Object -First 1\n          if (-not $dll) { throw \"DLL not built\" }\n          New-Item -ItemType Directory out | Out-Null\n          Copy-Item $dll.FullName \"out\\php_hp_uploadprogress_guard-5.4-${{ matrix.ts }}-vc9-x86.dll\"\n          Get-ChildItem out\n\n      - name: Load the DLL in the official PHP 5.4.45 VC9 x86 build\n        shell: pwsh\n        run: |\n          $nts = if ('${{ matrix.ts }}' -eq 'nts') { '-nts' } else { '' }\n          curl.exe -sSL -o php.zip \"https://windows.php.net/downloads/releases/archives/php-5.4.45${nts}-Win32-VC9-x86.zip\"\n          Expand-Archive php.zip -DestinationPath php54\n          $dll = (Get-ChildItem out\\*.dll).FullName\n          & php54\\php.exe -n -r \"echo PHP_VERSION, ' ', PHP_ZTS ? 'ts' : 'nts', ' ', PHP_INT_SIZE * 8, 'bit', PHP_EOL;\"\n          $out = & php54\\php.exe -n -d \"extension=$dll\" --ri hp_uploadprogress_guard 2>&1 | Out-String\n          Write-Host $out\n          if ($out -notmatch 'version => 3\\.' -or $out -match 'Unable to load|Warning') { throw \"DLL did not load\" }\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: php_hp_uploadprogress_guard-5.4-${{ matrix.ts }}-vc9-x86\n          path: out/*.dll\n",
+            "byteSize": 7290
+          }
+        },
+        {
+          "name": "windows-php56.yml",
+          "type": "blob",
+          "oid": "9276addf2529627b5c42b779e7911634066de871",
+          "object": {
+            "text": "name: Windows build PHP 5.6 (VC11)\n\n# PHP 5.6 on Windows is built with Visual C++ 11 (Visual Studio 2012); php-windows-builder starts at 7.2.\n# This job installs Visual Studio Express 2012 for Windows Desktop from Microsoft's ISO, builds PHP 5.6.40\n# in-tree with the extension as a shared module (no other extensions, no deps needed) and loads the DLL\n# into the official 5.6.40 VC11 zip from windows.php.net as the test. Manual trigger: it takes a while.\n\non:\n  workflow_dispatch:\n  push:\n    paths: ['.github/workflows/windows-php56.yml']\n\njobs:\n  build:\n    name: PHP 5.6 ${{ matrix.ts }} ${{ matrix.arch }}\n    runs-on: windows-2022\n    strategy:\n      fail-fast: false\n      matrix:\n        arch: [x64, x86]\n        ts: [nts, ts]\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          path: ext\n\n      - name: Install Visual Studio Express 2012 for Windows Desktop (VC11)\n        shell: pwsh\n        run: |\n          $iso = \"$env:RUNNER_TEMP\\VS2012_WDX_ENU.iso\"\n          curl.exe -sSL -o $iso https://download.microsoft.com/download/1/F/5/1F519CC5-0B90-4EA3-8159-33BFB97EF4D9/VS2012_WDX_ENU.iso\n          Write-Host \"ISO: $((Get-Item $iso).Length) bytes\"\n          $m = Mount-DiskImage -ImagePath $iso -PassThru\n          $drive = ($m | Get-Volume).DriveLetter\n          Get-ChildItem \"${drive}:\\\" | ForEach-Object { $_.Name }\n          $setup = Get-ChildItem \"${drive}:\\\" -Filter \"*.exe\" | Select-Object -First 1\n          $log = \"$env:RUNNER_TEMP\\vs2012.log\"\n          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/quiet','/norestart','/log',$log -Wait -PassThru\n          Write-Host \"setup exit code $($p.ExitCode)\"\n          $cl = \"C:\\Program Files (x86)\\Microsoft Visual Studio 11.0\\VC\\bin\\cl.exe\"\n          if (-not (Test-Path $cl)) { if (Test-Path $log) { Select-String -Path $log -Pattern \"Error 0x|result: 0x8\" | Select-Object -Last 20 | ForEach-Object { $_.Line } }; throw \"cl.exe not installed\" }\n          Get-ChildItem \"C:\\Program Files (x86)\\Microsoft Visual Studio 11.0\\VC\\bin\" -Recurse -Filter cl.exe | ForEach-Object { $_.FullName }\n          cmd /c \"`\"$cl`\" 2>&1 | findstr /C:`\"Version`\"\"\n          exit 0\n\n      - name: PHP SDK tools (legacy) and PHP 5.6.40 source\n        shell: pwsh\n        run: |\n          curl.exe -sSL -o sdk.zip https://github.com/php/php-sdk-binary-tools/archive/refs/heads/legacy.zip\n          Expand-Archive sdk.zip -DestinationPath sdk\n          curl.exe -sSL -o php-src.zip https://windows.php.net/downloads/releases/archives/php-5.6.40-src.zip\n          Expand-Archive php-src.zip -DestinationPath phpsrc\n          $src = Get-ChildItem phpsrc -Directory | Select-Object -First 1\n          Rename-Item $src.FullName php\n          Copy-Item -Recurse ext phpsrc\\php\\ext\\hp_uploadprogress_guard\n          Get-ChildItem phpsrc\\php\\ext\\hp_uploadprogress_guard | ForEach-Object { $_.Name }\n\n      - name: Build PHP 5.6.40 with the extension as a shared module\n        shell: cmd\n        run: |\n          set PATH=%CD%\\sdk\\php-sdk-binary-tools-legacy\\bin;%PATH%\n          if \"${{ matrix.arch }}\"==\"x64\" (set VCARCH=x86_amd64) else (set VCARCH=x86)\n          call \"C:\\Program Files (x86)\\Microsoft Visual Studio 11.0\\VC\\vcvarsall.bat\" %VCARCH%\n          cd phpsrc\\php\n          call buildconf.bat\n          if \"${{ matrix.ts }}\"==\"nts\" (set ZTSFLAG=--disable-zts) else (set ZTSFLAG=)\n          call configure.bat --disable-all --enable-cli --enable-hp-uploadprogress-guard=shared %ZTSFLAG%\n          nmake\n          dir /s /b php_hp_uploadprogress_guard.dll php.exe\n\n      - name: Collect the DLL\n        shell: pwsh\n        run: |\n          $dll = Get-ChildItem phpsrc\\php -Recurse -Filter php_hp_uploadprogress_guard.dll | Select-Object -First 1\n          if (-not $dll) { throw \"DLL not built\" }\n          New-Item -ItemType Directory out | Out-Null\n          Copy-Item $dll.FullName \"out\\php_hp_uploadprogress_guard-5.6-${{ matrix.ts }}-vc11-${{ matrix.arch }}.dll\"\n          Get-ChildItem out\n\n      - name: Load the DLL in the official PHP 5.6.40 VC11 build\n        shell: pwsh\n        run: |\n          $vc = \"$env:RUNNER_TEMP\\vcredist.exe\"\n          curl.exe -sSL -o $vc https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_${{ matrix.arch }}.exe\n          Start-Process -FilePath $vc -ArgumentList '/quiet','/norestart' -Wait\n          $nts = if ('${{ matrix.ts }}' -eq 'nts') { '-nts' } else { '' }\n          curl.exe -sSL -o php.zip \"https://windows.php.net/downloads/releases/archives/php-5.6.40${nts}-Win32-VC11-${{ matrix.arch }}.zip\"\n          Expand-Archive php.zip -DestinationPath php56\n          $dll = (Get-ChildItem out\\*.dll).FullName\n          & php56\\php.exe -n -r \"echo PHP_VERSION, ' ', PHP_ZTS ? 'ts' : 'nts', ' ', PHP_INT_SIZE * 8, 'bit', PHP_EOL;\"\n          $out = & php56\\php.exe -n -d \"extension=$dll\" --ri hp_uploadprogress_guard 2>&1 | Out-String\n          Write-Host $out\n          if ($out -notmatch 'version => 3\\.' -or $out -match 'Unable to load|Warning') { throw \"DLL did not load\" }\n\n      - name: Requests through php-cgi.exe (the binary IIS FastCGI runs)\n        shell: pwsh\n        run: |\n          $dll = (Get-ChildItem out\\*.dll).FullName\n          $doc = \"$env:RUNNER_TEMP\\doc\"; New-Item -ItemType Directory $doc -Force | Out-Null\n          Set-Content -Path \"$doc\\t.php\" -Value '<?php echo \"ok \", PHP_VERSION, \" guard=\", phpversion(\"hp_uploadprogress_guard\") ?: \"off\", \" post=\", count($_POST), \" files=\", count($_FILES), \" up=\", ini_get(\"session.upload_progress.enabled\"), \"\\n\";'\n          $b = \"--X`r`nContent-Disposition: form-data; name=`\"a`\"`r`n`r`n1`r`n--X`r`nContent-Disposition: form-data; name=`\"f`\"; filename=`\"f.txt`\"`r`nContent-Type: text/plain`r`n`r`nhello`r`n--X--`r`n\"\n          [IO.File]::WriteAllBytes(\"$doc\\body.bin\", [Text.Encoding]::ASCII.GetBytes($b))\n          $fail = $false\n          foreach ($ext in @('', \"-d extension=$dll\")) {\n            foreach ($method in @('GET', 'POST')) {\n              $env:REDIRECT_STATUS = '200'; $env:GATEWAY_INTERFACE = 'CGI/1.1'; $env:SCRIPT_FILENAME = \"$doc\\t.php\"; $env:REQUEST_METHOD = $method\n              if ($method -eq 'POST') { $env:CONTENT_TYPE = 'multipart/form-data; boundary=X'; $env:CONTENT_LENGTH = \"$($b.Length)\"; $in = \"< `\"$doc\\body.bin`\"\" } else { $env:CONTENT_TYPE = ''; $env:CONTENT_LENGTH = ''; $in = '< NUL' }\n              $o = cmd /c \"php56\\php-cgi.exe -n $ext $in 2>&1\" | Out-String\n              $rc = $LASTEXITCODE\n              $line = ($o -split \"`n\" | Where-Object { $_ -match '^ok ' }) -join ''\n              Write-Host (\"{0,-6} {1,-4} exit={2} {3}\" -f ($(if ($ext) { 'guard' } else { 'plain' })), $method, $rc, $line.Trim())\n              $want = if ($method -eq 'POST') { 'post=1 files=1' } else { 'post=0 files=0' }\n              if ($rc -ne 0 -or $line -notmatch $want -or ($ext -and $line -notmatch 'guard=3\\.')) { $fail = $true; Write-Host $o }\n            }\n          }\n          if ($fail) { throw \"php-cgi request failed\" }\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: php_hp_uploadprogress_guard-5.6-${{ matrix.ts }}-vc11-${{ matrix.arch }}\n          path: out/*.dll\n",
+            "byteSize": 7158
+          }
+        },
+        {
+          "name": "windows.yml",
+          "type": "blob",
+          "oid": "5c7a3622216cec0e7560bb5510b8941911246632",
+          "object": {
+            "text": "name: Windows build\n\non:\n  push:\n    branches: [main]\n    paths: ['src/**', 'config.w32', '.github/workflows/windows.yml']\n  workflow_dispatch:\n\njobs:\n  build:\n    name: PHP ${{ matrix.php-version }} ${{ matrix.ts }} ${{ matrix.arch }}\n    runs-on: windows-2022\n    strategy:\n      fail-fast: false\n      matrix:\n        php-version: ['8.5', '8.4', '8.3', '8.2', '8.1', '8.0', '7.4', '7.3', '7.2']\n        ts: [nts, ts]\n        arch: [x64, x86]\n    steps:\n      - uses: actions/checkout@v4\n      - name: Build the extension\n        uses: php/php-windows-builder/extension@v1\n        with:\n          php-version: ${{ matrix.php-version }}\n          arch: ${{ matrix.arch }}\n          ts: ${{ matrix.ts }}\n          args: --enable-hp-uploadprogress-guard\n          run-tests: 'false'\n      - name: Install a matching PHP to load the DLL\n        if: matrix.ts == 'nts' && matrix.arch == 'x64'\n        uses: shivammathur/setup-php@v2\n        with:\n          php-version: ${{ matrix.php-version }}\n          ini-values: display_errors=stderr\n      - name: Load the DLL and show --ri\n        if: matrix.ts == 'nts' && matrix.arch == 'x64'\n        shell: pwsh\n        run: |\n          Get-ChildItem -Path artifacts -Recurse | ForEach-Object { $_.FullName }\n          Get-ChildItem -Path artifacts -Filter *.zip -Recurse | ForEach-Object { Expand-Archive -Path $_.FullName -DestinationPath built -Force }\n          $dll = Get-ChildItem -Path artifacts, built -Filter \"php_hp_uploadprogress_guard*.dll\" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1\n          if (-not $dll) { Write-Error \"php_hp_uploadprogress_guard.dll not found\"; exit 1 }\n          Write-Host \"DLL: $($dll.FullName)\"\n          $out = & php -n -d \"extension=$($dll.FullName)\" --ri hp_uploadprogress_guard 2>&1 | Out-String\n          Write-Host $out\n          if ($out -notmatch 'version => 3\\.' -or $out -match 'Unable to load') { Write-Error \"DLL did not load\"; exit 1 }\n      - name: Load the x86 DLL in the official windows.php.net build\n        if: matrix.arch == 'x86'\n        shell: pwsh\n        run: |\n          # latest release of each branch and its compiler tag, as named on windows.php.net\n          $rel = @{ '7.2'='7.2.34 VC15'; '7.3'='7.3.33 VC15'; '7.4'='7.4.33 vc15'; '8.0'='8.0.30 vs16'; '8.1'='8.1.33 vs16';\n                    '8.2'='8.2.35 vs16'; '8.3'='8.3.36 vs16'; '8.4'='8.4.27 vs17'; '8.5'='8.5.12 vs17' }\n          $v, $cc = $rel['${{ matrix.php-version }}'].Split(' ')\n          $nts = if ('${{ matrix.ts }}' -eq 'nts') { '-nts' } else { '' }\n          $zip = \"php-$v$nts-Win32-$cc-x86.zip\"\n          $ok = $false\n          foreach ($base in 'releases', 'releases/archives') {\n            curl.exe -sfL -o php.zip \"https://windows.php.net/downloads/$base/$zip\"\n            if ($LASTEXITCODE -eq 0) { $ok = $true; Write-Host \"PHP: $base/$zip\"; break }\n          }\n          if (-not $ok) { Write-Error \"$zip not found on windows.php.net\"; exit 1 }\n          Expand-Archive php.zip -DestinationPath phpx86 -Force\n          Get-ChildItem -Path artifacts -Filter *.zip -Recurse | ForEach-Object { Expand-Archive -Path $_.FullName -DestinationPath built -Force }\n          $dll = Get-ChildItem -Path artifacts, built -Filter \"php_hp_uploadprogress_guard*.dll\" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1\n          if (-not $dll) { Write-Error \"php_hp_uploadprogress_guard.dll not found\"; exit 1 }\n          Write-Host \"DLL: $($dll.FullName)\"\n          & phpx86\\php.exe -n -r \"echo PHP_VERSION, ' ', PHP_ZTS ? 'ts' : 'nts', ' ', PHP_INT_SIZE * 8, 'bit', PHP_EOL;\"\n          $out = & phpx86\\php.exe -n -d \"extension=$($dll.FullName)\" --ri hp_uploadprogress_guard 2>&1 | Out-String\n          Write-Host $out\n          if ($out -notmatch 'version => 3\\.' -or $out -match 'Unable to load|Warning') { Write-Error \"DLL did not load\"; exit 1 }\n",
+            "byteSize": 3856
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

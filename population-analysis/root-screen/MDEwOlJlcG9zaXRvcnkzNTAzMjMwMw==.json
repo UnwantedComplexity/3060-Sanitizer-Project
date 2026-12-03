@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNTAzMjMwMw==",
+    "nameWithOwner": "soedinglab/hh-suite",
+    "url": "https://github.com/soedinglab/hh-suite",
+    "stargazerCount": 633,
+    "pushedAt": "2026-10-07T13:11:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "1f8d8c4bb98eba2ede0c161e56d59f124429f3fe",
+        "tree": {
+          "oid": "7874adf5c24ba222576296ea7e16129751f8a2f7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "596615322fb3e97de6b2ce208e3557e4b416a972"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ddfbf4cbb4f6c658c50980b62f6f870f59f2c8be"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "84af9af38b765797bc397edfe2b76d708dbd0fc1"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "dca7084f3b94ebcdcc1c21097a3adae6eec696fe"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "add675a488993c3a29b86b2a35a85f0bf4515f9b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f8681ddd8f95c3a2fefb0bc51acebf6131b02eb9"
+        },
+        {
+          "name": "azure-pipelines.yml",
+          "type": "blob",
+          "oid": "a84a30fd3b50c9f4c55579aa321d06deee86c3a4"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "72f71693e4247c02d22e208f81067ac1a02ac13f"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "405353901a8bad269da0455fb788cbb76609c799"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "747f0eb3bacf2bc691c40666a85d4c6e2a350999"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "9a68ca02abbae74ccdac467a94de4cded7c81a74"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "024a967a0522435a9f80a5efc8ac1b32145d9336"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "userguide.yml",
+          "type": "blob",
+          "oid": "debd03cff942209b490db92546c22bc7e2e9a887",
+          "object": {
+            "text": "name: Wiki PDF\n\non:\n  gollum\n\njobs:\n  build:\n    runs-on: ubuntu-20.04\n    steps:\n      - uses: actions/checkout@v2\n        with:\n          repository: ${{ github.repository }}.wiki\n      - name: Cache\n        uses: actions/cache@v2\n        with:\n          path: |\n            ~/.cache/Tectonic/\n          key: ${{ runner.os }}-${{ env.cache-name }}-tectonic\n      - name: Download pandoc+tectonic\n        run: |\n          wget -qO- https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.3.3/tectonic-0.3.3-x86_64-unknown-linux-gnu.tar.gz | tar xzvf - tectonic\n          wget -qO- https://github.com/jgm/pandoc/releases/download/2.11.3.1/pandoc-2.11.3.1-linux-amd64.tar.gz | tar --strip-components=2 -xzvf - pandoc-2.11.3.1/bin/pandoc\n          sudo mv -f pandoc tectonic /usr/local/bin\n      - name: Build PDF\n        run: |\n          cat Home.md | sed '1,/<!--- TOC END -->/d' | cat .pandoc/meta.yaml - | pandoc --from=markdown --template=.pandoc/eisvogel.tex --toc --pdf-engine tectonic -o userguide.pdf\n      - name: Upload PDF to release assets\n        uses: svenstaro/upload-release-action@483c1e56f95e88835747b1c7c60581215016cbf2\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          file: userguide.pdf\n          tag: userguide\n          overwrite: true\n",
+            "byteSize": 1307
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 2.8.12...3.31)\nproject(hhsuite C CXX)\nset(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} \"${CMAKE_CURRENT_SOURCE_DIR}/cmake\")\n\nset(ENABLE_SANITIZERS 0 CACHE BOOL \"Enable Sanitizers\")\n\nif (NOT CMAKE_BUILD_TYPE)\n    set(CMAKE_BUILD_TYPE Release)\nendif ()\n\nif (CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")\n    message(\"-- Compiler is clang(++)\")\n    set(CMAKE_COMPILER_IS_CLANG 1)\nelseif (CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\")\n    message(\"-- Compiler is GNU \")\n    if (CMAKE_CXX_COMPILER_VERSION VERSION_LESS \"4.8.0\")\n        message(FATAL_ERROR \"Insufficient gcc version\")\n    endif ()\nelseif (CMAKE_CXX_COMPILER_ID MATCHES \"Intel\")\n    message(\"-- Compiler is icc(++)\")\n    set(CMAKE_COMPILER_IS_ICC 1)\nendif ()\n\nif (ENABLE_SANITIZERS)\n    include(FindUBSan)\n    include(FindASan)\n    include(FindMSan)\n    include(FindTSan)\nendif ()\n\nset(HHSUITE_VERSION_MAJOR 3)\nset(HHSUITE_VERSION_MINOR 3)\nset(HHSUITE_VERSION_PATCH 0)\n\ninclude_directories(${CMAKE_BINARY_DIR}/generated)\ninclude_directories(${PROJECT_BINARY_DIR}/generated)\ninclude_directories(src)\ninclude_directories(lib/ffindex/src)\ninclude_directories(lib/simde)\ninclude_directories(lib/simd)\n\nadd_subdirectory(lib/ffindex)\nadd_subdirectory(data)\nadd_subdirectory(src)\nadd_subdirectory(scripts)\n\nset(CPACK_GENERATOR \"DEB;TGZ;ZIP;RPM\")\nset(CPACK_DEBIAN_PACKAGE_MAINTAINER \"Markus Meier\")\n\nset(CPACK_SOURCE_IGNORE_FILES\n        \"/rpm/\"\n        \"^${PROJECT_SOURCE_DIR}/build/\"\n        \"^${PROJECT_SOURCE_DIR}/.git/\"\n        \"^${PROJECT_SOURCE_DIR}/.gitignore\"\n        \"^${PROJECT_SOURCE_DIR}/.gitattributes\"\n        \"^${PROJECT_SOURCE_DIR}/lib/ffindex/.git\"\n        )\n\nset(CPACK_RESOURCE_FILE_LICENSE \"${CMAKE_CURRENT_SOURCE_DIR}/LICENSE\")\nset(CPACK_PACKAGE_VERSION_MAJOR \"${HHSUITE_VERSION_MAJOR}\")\nset(CPACK_PACKAGE_VERSION_MINOR \"${HHSUITE_VERSION_MINOR}\")\nset(CPACK_PACKAGE_VERSION_MINOR \"${HHSUITE_VERSION_PATCH}\")\ninclude(CPack)\n",
+      "byteSize": 1906
+    }
+  }
+}

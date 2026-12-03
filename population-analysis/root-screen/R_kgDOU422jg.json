@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "R_kgDOU422jg",
+    "nameWithOwner": "laobamac/itlwm",
+    "url": "https://github.com/laobamac/itlwm",
+    "stargazerCount": 232,
+    "pushedAt": "2026-11-01T09:51:46Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "7204c69d1bfa7f5cc0f7864e08fb03e55d0ec29e",
+        "tree": {
+          "oid": "85b13bbe867df526d942dbdc689438f5d19e2132"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "853a57a6879781b3fe393fe4ff253941e85ff0d9"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c3cc3d51569874c102d0de678407d06fa85100df"
+        },
+        {
+          "name": "AirportItlwm",
+          "type": "tree",
+          "oid": "5e6641dcce78d062d53b9e3717727d60d378673d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "50b0992a0bf164d3c73b7d7502b699f43f814bcc"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "bd83a6bc2e757fd81a658790bef3e16c618220a1"
+        },
+        {
+          "name": "index.html",
+          "type": "blob",
+          "oid": "08b79fd8484e233cde0ed20797736d0492d9cc8d"
+        },
+        {
+          "name": "itl80211",
+          "type": "tree",
+          "oid": "895e3f4d29d3525251b58df83139694d7fc238b6"
+        },
+        {
+          "name": "itlwm.xcodeproj",
+          "type": "tree",
+          "oid": "7c00fcfae5aa996d26b5875b59acf573a9691e0d"
+        },
+        {
+          "name": "itlwm",
+          "type": "tree",
+          "oid": "aff50428d27265fb463e8a14ae75fbfcbedf1e14"
+        },
+        {
+          "name": "iwlwifi-firmware-license",
+          "type": "blob",
+          "oid": "6bdd16d922b4e3e8f0f30265440f9ca972755aa9"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "2463df70a1f63e63e43f13019bf1b123118c3e0c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "3155645db6e00e41f6a4320ea75187035850bc38",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: build-${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  build:\n    name: ${{ matrix.platform }} (${{ matrix.configuration }})\n    runs-on: macos-15-intel\n    strategy:\n      fail-fast: false\n      matrix:\n        platform: [Sequoia, Tahoe]\n        configuration: [Debug, Release]\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install MacKernelSDK\n        uses: actions/checkout@v4\n        with:\n          repository: acidanthera/MacKernelSDK\n          ref: 3f750085caa17ec3a7880f11c11bf4f48cd6a164\n          path: MacKernelSDK\n      - name: Build AirportItlwm for ${{ matrix.platform }}\n        env:\n          CONFIGURATION: ${{ matrix.configuration }}\n          PLATFORM: ${{ matrix.platform }}\n        run: |\n          set -euo pipefail\n          mkdir -p logs\n          xcodebuild -project itlwm.xcodeproj -scheme \"AirportItlwm-$PLATFORM\" \\\n            -configuration \"$CONFIGURATION\" -jobs 3 ARCHS=x86_64 \\\n            SYMROOT=\"$PWD/build/products\" OBJROOT=\"$PWD/build/obj\" \\\n            CODE_SIGNING_ALLOWED=NO GIT_COMMIT=\"_$(git rev-parse --short HEAD)\" \\\n            build > \"logs/AirportItlwm-$PLATFORM.log\" 2>&1 || { tail -100 \"logs/AirportItlwm-$PLATFORM.log\"; exit 1; }\n      - name: Package kernel extension\n        env:\n          CONFIGURATION: ${{ matrix.configuration }}\n          PLATFORM: ${{ matrix.platform }}\n        run: |\n          set -euo pipefail\n          mkdir -p artifacts\n          products=\"$PWD/build/products/$CONFIGURATION\"\n          version=$(awk '/MODULE_VERSION =/ {gsub(/;/, \"\", $3); print $3; exit}' itlwm.xcodeproj/project.pbxproj)\n          short_sha=$(git rev-parse --short HEAD)\n          configuration=$(printf '%s' \"$CONFIGURATION\" | tr '[:lower:]' '[:upper:]')\n          suffix=\"v$version-$configuration-alpha-$short_sha\"\n          ditto -c -k --keepParent \"$products/$PLATFORM/AirportItlwm.kext\" \"artifacts/AirportItlwm-$PLATFORM-$suffix.zip\"\n      - uses: actions/upload-artifact@v4\n        with:\n          name: AirportItlwm-${{ matrix.platform }}-${{ matrix.configuration }}\n          path: artifacts/AirportItlwm-${{ matrix.platform }}-*.zip\n          if-no-files-found: error\n      - uses: actions/upload-artifact@v4\n        if: always()\n        with:\n          name: build-logs-${{ matrix.platform }}-${{ matrix.configuration }}\n          path: logs\n\n  prerelease:\n    name: Publish development build\n    needs: build\n    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 5\n      - uses: actions/download-artifact@v4\n        with:\n          pattern: AirportItlwm-*\n          path: artifacts\n          merge-multiple: true\n      - name: Publish alpha artifacts\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          set -euo pipefail\n          version=$(awk '/MODULE_VERSION =/ {gsub(/;/, \"\", $3); print $3; exit}' itlwm.xcodeproj/project.pbxproj)\n          tag=\"v$version-alpha\"\n          printf '%s\\n\\n' 'Development build. Hardware validation is required before daily use.' > ReleaseNotes.md\n          git log -5 --format='- %h %s' >> ReleaseNotes.md\n          if gh release view \"$tag\" --json isPrerelease > current-release.json 2>/dev/null; then\n            # Never replace a stable release with development artifacts.\n            jq -e '.isPrerelease == true' current-release.json > /dev/null\n            gh api --method PATCH \"repos/$GITHUB_REPOSITORY/git/refs/tags/$tag\" \\\n              -f sha=\"$GITHUB_SHA\" -F force=true\n            gh release edit \"$tag\" --prerelease --notes-file ReleaseNotes.md\n          else\n            gh release create \"$tag\" --target \"$GITHUB_SHA\" --prerelease --title \"$tag\" --notes-file ReleaseNotes.md\n          fi\n          gh release upload \"$tag\" artifacts/AirportItlwm-*.zip --clobber\n\n          # Remove obsolete assets only after the replacement set has uploaded.\n          gh api \"repos/$GITHUB_REPOSITORY/releases/tags/$tag\" \\\n            --jq '.assets[] | [.id, .name] | @tsv' > release-assets.tsv\n          while IFS=$'\\t' read -r asset_id asset_name; do\n            if [[ ! -f \"artifacts/$asset_name\" ]]; then\n              gh api --method DELETE \"repos/$GITHUB_REPOSITORY/releases/assets/$asset_id\"\n            fi\n          done < release-assets.tsv\n\n          # Keep exactly one prerelease; stable releases are retained.\n          gh api --paginate \"repos/$GITHUB_REPOSITORY/releases\" \\\n            --jq '.[] | select(.prerelease and (.draft | not)) | .tag_name' > prereleases.txt\n          while IFS= read -r old_tag; do\n            if [[ \"$old_tag\" != \"$tag\" ]]; then\n              gh release delete \"$old_tag\" --yes --cleanup-tag\n            fi\n          done < prereleases.txt\n",
+            "byteSize": 4973
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

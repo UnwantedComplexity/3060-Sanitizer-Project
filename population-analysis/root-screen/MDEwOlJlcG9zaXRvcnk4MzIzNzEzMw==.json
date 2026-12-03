@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4MzIzNzEzMw==",
+    "nameWithOwner": "szpajder/dumpvdl2",
+    "url": "https://github.com/szpajder/dumpvdl2",
+    "stargazerCount": 262,
+    "pushedAt": "2026-10-20T21:01:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "686e87f2294ef6275855ba7364bd4bb9a0f8f56a",
+        "tree": {
+          "oid": "90cd0352bf0d38c7ce99ca8731ce7392172816fc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d18c2b056a4417c4f0adc3ea918038284f9e1cc4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ca67f5c36e6f01bd3e8213c0858ec5e882b84854"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "9bf12fde67aaa2f792475164092ece430a7820f4"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c0824ed26b1ef08958f3e465effedd72c1752352"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "c5e12fa893b0ebd90b67d2ff2e1d9512c303d3e3"
+        },
+        {
+          "name": "etc",
+          "type": "tree",
+          "oid": "0ee45282e54e71bd1a0e852e2b98d9375b61d781"
+        },
+        {
+          "name": "example.png",
+          "type": "blob",
+          "oid": "8fc0f418a7ef847a273dd548eed96d48a5b03265"
+        },
+        {
+          "name": "extras",
+          "type": "tree",
+          "oid": "c21f6ff15544d35c1e0b066f191058df69ddca63"
+        },
+        {
+          "name": "proto",
+          "type": "tree",
+          "oid": "7f7dac95e89f3088214ec4b8cbbbf9c3735f06b1"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0092fb66e38a13f0996b7e7403015d201a1ed9a9"
+        },
+        {
+          "name": "statistics.png",
+          "type": "blob",
+          "oid": "c64b60eabc977cee8360f20808df5a19864dd87e"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "5cc443d849e166516c3639c87b012c0b47361b9e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "d429a97190a124bb7877558ea8a8b96b72550ad4",
+          "object": {
+            "text": "name: CMake\n\non:\n  [ push, pull_request ]\n\nenv:\n  BUILD_TYPE: Release\n\njobs:\n  build:\n    strategy:\n      matrix:\n        os: [ ubuntu-24.04, ubuntu-22.04, macos-15, macos-14 ]\n    runs-on: ${{ matrix.os }}\n    env:\n      VDL2_TEST1: \"--iq-file ${{github.workspace}}/test/vdl2_model_16b_1050kHz.wav --sample-format S16_LE --extended-header\"\n      VDL2_TEST1_EXPECT: \"20 2d 52 41 20 42 52 20 4f 56 43 30 30 35 0a|20 53 4c 50 31 33 35 0a\"\n      VDL2_TEST1_RESULT: 2\n      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1\n      HOMEBREW_NO_INSTALL_UPGRADE: 1\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v4\n\n    - name: Install packaged dependencies\n      run: |\n        if [[ \"$RUNNER_OS\" == \"Linux\" ]]; then sudo apt-get update; fi\n        if [[ \"$RUNNER_OS\" == \"Linux\" ]]; then sudo apt-get install libconfig++-dev libglib2.0-dev libsoapysdr-dev librtlsdr-dev libsqlite3-dev libzmq3-dev libprotobuf-c-dev; fi\n        if [[ \"$RUNNER_OS\" == \"macOS\" ]]; then brew update; fi\n        if [[ \"$RUNNER_OS\" == \"macOS\" ]]; then brew install libconfig glib soapysdr librtlsdr sqlite zmq protobuf-c ; fi\n\n    - name: Install libacars\n      run: |\n        cd \"$RUNNER_TEMP\"\n        git clone https://github.com/szpajder/libacars.git\n        cd libacars\n        if [[ \"${{ github.ref_name }}\" == \"master\" ]]; then branch=master; else branch=devel; fi\n        echo \"libacars branch used: $branch\"\n        git checkout $branch\n        mkdir build\n        cd build\n        cmake ..\n        make -j\n        sudo make install\n        if [[ \"$RUNNER_OS\" == \"Linux\" ]]; then sudo ldconfig; fi\n        if [[ \"$RUNNER_OS\" == \"macOS\" ]]; then sudo update_dyld_shared_cache; fi\n\n    - name: Configure CMake\n      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}\n\n    - name: Build\n      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}\n\n    - name: Install\n      run: sudo cmake --install ${{github.workspace}}/build\n\n    - name: Test run\n      run: |\n        /usr/local/bin/dumpvdl2 ${VDL2_TEST1}\n        res=$(/usr/local/bin/dumpvdl2 ${VDL2_TEST1} | egrep -c \"${VDL2_TEST1_EXPECT}\")\n        if [[ \"x$res\" = \"x\" ]]; then false; fi\n        if [[ $res -eq ${VDL2_TEST1_RESULT} ]]; then true; fi\n",
+            "byteSize": 2249
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required (VERSION 3.6)\nproject (dumpvdl2 C)\n\nset (DUMPVDL2_VERSION_MAJOR 2)\nset (DUMPVDL2_VERSION_MINOR 7)\nset (DUMPVDL2_VERSION_PATCH 0)\nset (DUMPVDL2_VERSION \"${DUMPVDL2_VERSION_MAJOR}.${DUMPVDL2_VERSION_MINOR}.${DUMPVDL2_VERSION_PATCH}\")\nset (CMAKE_C_STANDARD 11)\nset (C_STANDARD_REQUIRED ON)\nset (CMAKE_C_EXTENSIONS OFF)\n\nif(NOT CMAKE_BUILD_TYPE)\n   set(CMAKE_BUILD_TYPE Release)\n   message(STATUS \"Build type not specified: defaulting to Release\")\nendif(NOT CMAKE_BUILD_TYPE)\n\noption(EMIT_ASN_DEBUG, \"Enable debugging of ASN.1 decoder (requires\nCMAKE_BUILD_TYPE=Debug\" OFF)\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wall -Wextra\")\nset(CMAKE_C_FLAGS_DEBUG \"${CMAKE_C_FLAGS_DEBUG} -Og -DDEBUG\")\n\nadd_subdirectory (src)\n\n# build a CPack driven installer package\ninclude (InstallRequiredSystemLibraries)\nset (CPACK_RESOURCE_FILE_LICENSE\n\t\"${CMAKE_CURRENT_SOURCE_DIR}/LICENSE\")\nset (CPACK_RESOURCE_FILE_README\n\t\"${CMAKE_CURRENT_SOURCE_DIR}/README.md\")\nset (CPACK_PACKAGE_VERSION_MAJOR \"${DUMPVDL2_VERSION_MAJOR}\")\nset (CPACK_PACKAGE_VERSION_MINOR \"${DUMPVDL2_VERSION_MINOR}\")\nset (CPACK_PACKAGE_VERSION_PATCH \"${DUMPVDL2_VERSION_PATCH}\")\nset (CPACK_PACKAGE_CHECKSUM \"SHA256\")\nset (CPACK_STRIP_FILES TRUE)\nif (UNIX)\n\tset (CPACK_GENERATOR \"TGZ\")\nelseif (WIN32)\n\tset (CPACK_GENERATOR \"ZIP\")\nendif ()\ninclude (CPack)\n",
+      "byteSize": 1323
+    }
+  }
+}

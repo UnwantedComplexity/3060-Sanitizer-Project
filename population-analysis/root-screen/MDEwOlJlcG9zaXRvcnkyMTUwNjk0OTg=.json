@@ -1,0 +1,138 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTUwNjk0OTg=",
+    "nameWithOwner": "jellyfin/jellyfin-server-windows",
+    "url": "https://github.com/jellyfin/jellyfin-server-windows",
+    "stargazerCount": 126,
+    "pushedAt": "2026-11-11T03:59:09Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "6952a548230f0b9d4f75ee2335419a794817bba6",
+        "tree": {
+          "oid": "c8871a92b0276bfb03608f2b824330541b0cf737"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "b84e563efa775ce230bd75a12ba49b3eeb6e7099"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "59d748cc23516782396856fc4db9c35777c0a73c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a386018c86ab0331444263612c6d58c20b636715"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "5d89808b703a0c6b7bc70a014d56053a9008b451"
+        },
+        {
+          "name": "Jellyfin.Windows.Tray.sln",
+          "type": "blob",
+          "oid": "7971209e5fa23ab3d349bd8a52d369243b43ec86"
+        },
+        {
+          "name": "Jellyfin.Windows.Tray",
+          "type": "tree",
+          "oid": "194352a8d65b271939a9ac10c28082ce9abe9766"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "72b744ac276ab7e7b13dd699e9b2f458fd6feb13"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1f524f7a5dd004b8134e0b493e150fae5a56c24e"
+        },
+        {
+          "name": "Support Files",
+          "type": "tree",
+          "oid": "b97e0983043988545779b8641fd9dc9bf68356c3"
+        },
+        {
+          "name": "build-jellyfin.ps1",
+          "type": "blob",
+          "oid": "82810310a39a43276d3c66cf59436673dbf417cd"
+        },
+        {
+          "name": "jellyfin.ruleset",
+          "type": "blob",
+          "oid": "7adc35087fcfb17143027f251c9983c4b224ab39"
+        },
+        {
+          "name": "nsis",
+          "type": "tree",
+          "oid": "bb61f6f77f3b06671b028d9f45ef719c05b2b398"
+        },
+        {
+          "name": "renovate.json",
+          "type": "blob",
+          "oid": "f9c2c327040640d6aebeb989cb7656597f7cdb4e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "_meta-publish.yaml",
+          "type": "blob",
+          "oid": "f84195c32666bd0afe73f19649984fb3b840b2e2",
+          "object": {
+            "text": "\ufeffon:\n  workflow_call:\n    inputs:\n      jellyfin_version:\n        required: true\n        type: string\n      server_url:\n        required: true\n        type: string\n\njobs:\n  publish:\n    runs-on: windows-latest\n    env:\n      DOTNET_CLI_TELEMETRY_OPTOUT: 1\n    steps:\n      - name: Checkout Repository\n        uses: actions/checkout@v7\n\n      - name: Clone UX Repository\n        uses: actions/checkout@v7\n        with:\n          repository: jellyfin/jellyfin-ux\n          path: .\\jellyfin-ux\n\n      - name: Setup Jellyfin server\n        run: |\n          Invoke-WebRequest '${{ inputs.server_url }}' -OutFile 'jellyfin.zip'\n          Expand-Archive 'jellyfin.zip'\n          Copy-Item \".\\Support Files\\LICENSE\" -Destination $(Resolve-Path .\\jellyfin\\jellyfin)\n\n      - name: Add NSSM\n        run: |\n          Invoke-WebRequest 'https://repo.jellyfin.org/files/other/nssm.zip' -OutFile 'nssm.zip'\n          Expand-Archive 'nssm.zip'\n          Copy-Item \".\\nssm\\nssm.exe\" -Destination $(Resolve-Path .\\jellyfin\\jellyfin)\n\n      - name: Publish Tray\n        run: |\n          New-Item -Path .\\jellyfin\\jellyfin\\jellyfin-windows-tray -ItemType Directory\n          dotnet publish -c Release -r win-x64 --output $(Resolve-Path .\\jellyfin\\jellyfin\\jellyfin-windows-tray)\n\n      - name: Build installer\n        run: |\n          $env:InstallLocation = $(Resolve-Path .\\jellyfin\\jellyfin)\n          makensis /Dx64 /DUXPATH=$(Resolve-Path .\\jellyfin-ux) $(Join-Path -Path $(Resolve-Path .\\nsis) -ChildPath jellyfin.nsi)\n\n      - name: Rename Installer\n        run: |\n          cd .\\nsis\n          Rename-Item -Path .\\jellyfin_*_windows-x64.exe -NewName (\"jellyfin_${{ inputs.jellyfin_version }}_windows-x64.exe\")\n\n      - name: Upload Artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: windows-x64\n          retention-days: 30\n          if-no-files-found: error\n          path: .\\nsis\\jellyfin_*_windows-x64.exe\n\n      - name: Upload to GitHub Release\n        if: ${{ github.event_name == 'release' }}\n        uses: shogo82148/actions-upload-release-asset@v1.10.2\n        with:\n          upload_url: ${{ github.event.release.upload_url }}\n          overwrite: true\n          asset_path: .\\nsis\\jellyfin_*_windows-x64.exe\n",
+            "byteSize": 2237
+          }
+        },
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "7b1adafff3ed0f7dc4576c0ec3b4c7c8603205b7",
+          "object": {
+            "text": "name: 'Build'\n\non:\n  push:\n  pull_request:\n\njobs:\n  build:\n    runs-on: windows-latest\n    steps:\n      - name: Checkout Repository\n        uses: actions/checkout@v7\n\n      - name: Build\n        run: dotnet build -c Release\n",
+            "byteSize": 224
+          }
+        },
+        {
+          "name": "publish-stable.yaml",
+          "type": "blob",
+          "oid": "6e29e3368b7d42317652833c33d512d0f31ebfa9",
+          "object": {
+            "text": "name: 'Publish Stable'\n\non:\n  release:\n    types:\n      - \"released\"\n  workflow_dispatch:\n    inputs:\n      jellyfin_version:\n        required: true\n        type: string\n        description: \"The Jellyfin version (eg: 10.8.0, 10.7.7)\"\n\njobs:\n  publish:\n    uses: ./.github/workflows/_meta-publish.yaml\n    with:\n      jellyfin_version: ${{ github.event.release.tag_name || github.event.inputs.jellyfin_version }}\n      server_url: ${{ format('https://repo.jellyfin.org/files/server/windows/latest-stable/amd64/jellyfin_{0}-amd64.zip', (github.event.release.tag_name || github.event.inputs.jellyfin_version)) }}\n",
+            "byteSize": 611
+          }
+        },
+        {
+          "name": "publish-unstable.yaml",
+          "type": "blob",
+          "oid": "f86162b7302fa56ec8ffe2223f8a40c15cd402c6",
+          "object": {
+            "text": "name: 'Publish Unstable'\n\non:\n  workflow_dispatch:\n    inputs:\n      jellyfin_version:\n        required: true\n        type: string\n        description: \"The Jellyfin version (eg: 20220405.10)\"\n\njobs:\n  publish:\n    uses: ./.github/workflows/_meta-publish.yaml\n    with:\n      jellyfin_version: ${{ github.event.inputs.jellyfin_version }}\n      server_url: ${{ format('https://repo.jellyfin.org/files/server/windows/latest-unstable/amd64/jellyfin_{0}-amd64.zip', github.event.inputs.jellyfin_version) }}\n",
+            "byteSize": 503
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

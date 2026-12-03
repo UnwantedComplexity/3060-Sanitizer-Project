@@ -1,0 +1,109 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMzU2MDcyMDE=",
+    "nameWithOwner": "Noltari/pico-uart-bridge",
+    "url": "https://github.com/Noltari/pico-uart-bridge",
+    "stargazerCount": 609,
+    "pushedAt": "2026-11-08T08:20:55Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "4ac734f550b17938d2e8c4d1da2ac844eb7c81e9",
+        "tree": {
+          "oid": "5b2afc08f7ac10adeec42f1ad13fb36e9f3ffbb4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2e716cef521313c6f571fc380c7067bd84ab3ecf"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "af96791fc63ed27af167ba8856d2a0088506d0cc"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "7733770d91ad3cd1371e6e5e635c21cfa10cee34"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "6ce4e087844fe170ea8a8d90a73476699fea666d"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "93bf9c10439e160ddac3d714a5d4db9388a7aa7d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a2981987e226ca082916e6d37bd03855d0fc31cc"
+        },
+        {
+          "name": "board.h",
+          "type": "blob",
+          "oid": "f711aecc158a2ad0d9bc43acd5a64aac88b14447"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "29033ef26cb8a922dc85fc7f2ca704087731a571"
+        },
+        {
+          "name": "pico-sdk",
+          "type": "commit",
+          "oid": "a1438dff1d38bd9c65dbd693f0e5db4b9ae91779"
+        },
+        {
+          "name": "tusb_config.h",
+          "type": "blob",
+          "oid": "80eeb5257f339d5e42abb0c0806fc983257aea92"
+        },
+        {
+          "name": "uart-bridge.c",
+          "type": "blob",
+          "oid": "c0d45a5bb7ad69dc6927e6cd862c262860a87e28"
+        },
+        {
+          "name": "usb-descriptors.c",
+          "type": "blob",
+          "oid": "738f9d027b0c18acef1138dcb3019c8935a8557c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "ae23a7272de2993befa6f1f396a34457223e3872",
+          "object": {
+            "text": "name: pico-uart-bridge\n\non:\n  - push\n  - pull_request\n\njobs:\n  build:\n    name: Build ${{ matrix.name }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - board: pico\n            name: Raspberry Pi Pico\n          - board: pico_w\n            name: Raspberry Pi Pico W\n          - board: pico2\n            name: Raspberry Pi Pico 2\n          - board: pico2_w\n            name: Raspberry Pi Pico 2 W\n          - board: waveshare_rp2040_zero\n            name: Waveshare RP2040-Zero\n          - board: waveshare_rp2040_one\n            name: Waveshare RP2040-One\n          - board: waveshare_rp2350_zero\n            name: Waveshare RP2350-Zero\n          - board: pimoroni_tiny2040_2mb\n            name: Pimoroni Tiny 2040 (2 MB)\n          - board: pimoroni_tiny2040\n            name: Pimoroni Tiny 2040 (8 MB)\n    steps:\n      - name: 'Check out code'\n        uses: actions/checkout@v4\n\n      - name: 'Install dependencies'\n        run: |\n          sudo apt update\n          sudo apt install cmake gcc-arm-none-eabi libnewlib-arm-none-eabi\n\n      - name: 'Update Submodules'\n        run: |\n          git submodule sync --recursive\n          git submodule update --init --recursive\n\n      - name: 'Configure'\n        run: |\n          mkdir -p build\n          cmake -B build -DPICO_BOARD=${{ matrix.board }}\n\n      - name: 'Build'\n        run: |\n          make -C build\n\n      - name: 'Upload binary'\n        uses: actions/upload-artifact@v4\n        with:\n          name: uart-bridge-${{ matrix.board }}.uf2\n          path: build/uart_bridge.uf2\n          retention-days: 5\n",
+            "byteSize": 1623
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# SPDX-License-Identifier: MIT\n\ncmake_minimum_required(VERSION 3.13)\n\ninclude(pico-sdk/pico_sdk_init.cmake)\n\nproject(pico_uart_bridge)\n\nif (NOT PICO_BOARD)\n\tset(PICO_BOARD pico CACHE STRING \"Target board\")\nendif()\n\npico_sdk_init()\n\nadd_executable(uart_bridge uart-bridge.c usb-descriptors.c)\n\ntarget_include_directories(uart_bridge PUBLIC\n\t./\n\tpico-sdk/lib/tinyusb/src)\n\nforeach(pin UART0_TX UART0_RX UART1_TX UART1_RX)\n\tset(BRIDGE_${pin}_PIN \"\" CACHE STRING \"Override bridge ${pin} GPIO\")\n\tif (NOT \"${BRIDGE_${pin}_PIN}\" STREQUAL \"\")\n\t\ttarget_compile_definitions(uart_bridge PRIVATE\n\t\t\tBRIDGE_${pin}_PIN=${BRIDGE_${pin}_PIN})\n\tendif()\nendforeach()\n\ntarget_link_libraries(uart_bridge\n\thardware_flash\n\tpico_multicore\n\tpico_status_led\n\tpico_stdlib\n\ttinyusb_device)\n\npico_add_extra_outputs(uart_bridge)\n",
+      "byteSize": 800
+    }
+  }
+}

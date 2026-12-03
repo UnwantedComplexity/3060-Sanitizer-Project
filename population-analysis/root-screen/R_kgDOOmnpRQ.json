@@ -1,0 +1,155 @@
+{
+  "repository": {
+    "id": "R_kgDOOmnpRQ",
+    "nameWithOwner": "HomuHomu833/android-sdk-custom",
+    "url": "https://github.com/HomuHomu833/android-sdk-custom",
+    "stargazerCount": 124,
+    "pushedAt": "2026-10-29T10:40:23Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "fe81361e0228027d0d0a48393303a484ef452572",
+        "tree": {
+          "oid": "63191e4400360a628bfcdcee3c6d92c79542367c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "9b7cf07298dbe185aef1e326e82dfab5c3a9a8b2"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bb4c178a5c84270e981597414bfa786dbbbafc8f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "02f2e3110e35bad0bc638f88f1633b8b72a773b4"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "462876a45a85d0e959c192f2cbe4c96dc9f866b5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5a8df4c1d3985dcb330f3016b88a652541714dd9"
+        },
+        {
+          "name": "builder",
+          "type": "tree",
+          "oid": "29f2ca8e13538858f880532b4a7fa4dc2964eb93"
+        },
+        {
+          "name": "docker",
+          "type": "tree",
+          "oid": "cbf4c1c01986685504cac86ebe62c859efae78a4"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "00e973be20d60cd44f63106d653d80843b1319ce"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "30f80dac4561a04b1039cbb1c72964d5589737cc"
+        },
+        {
+          "name": "repos.json",
+          "type": "blob",
+          "oid": "30ab9e4238c0c5f500a78fef628a073c843449c9"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "78b56b418e3a195a65b0a6d544b393b9a679380a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "docker-image.yml",
+          "type": "blob",
+          "oid": "1875668c43b9af1996a1042fbdf76e34c4f9e0d0",
+          "object": {
+            "text": "name: Build builder image\non:\n  workflow_dispatch:\n  push:\n    paths:\n      - docker/Dockerfile\n      - .github/workflows/docker-image.yml\n\npermissions:\n  contents: read\n  packages: write\n\njobs:\n  image:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v5\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v4.1.0\n\n      - name: Lowercase repository owner\n        run: echo \"OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')\" >> $GITHUB_ENV\n\n      - name: Log in to GHCR\n        uses: docker/login-action@v4.2.0\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Build and push\n        uses: docker/build-push-action@v6\n        with:\n          context: ./docker\n          push: true\n          build-args: |\n            REPO_OWNER=${{ env.OWNER }}\n          tags: ghcr.io/${{ env.OWNER }}/sdk-builder:latest\n          cache-from: type=gha\n          cache-to: type=gha,mode=max\n",
+            "byteSize": 1041
+          }
+        },
+        {
+          "name": "make-sdk.yml",
+          "type": "blob",
+          "oid": "7d05a1f8329f87343db348948bf2f38049720b93",
+          "object": {
+            "text": "name: Make SDK (reusable)\non:\n  workflow_call:\n    inputs:\n      platform:\n        description: \"linux | bionic | macos | windows | bsd\"\n        required: true\n        type: string\n      targets:\n        description: \"JSON array of target triples\"\n        required: true\n        type: string\n      only:\n        description: \"JSON array replacing targets, when set\"\n        required: false\n        type: string\n        default: \"\"\n      tag:\n        description: \"AOSP source tag (android-* or platform-tools-*)\"\n        required: true\n        type: string\n      ndk_version:\n        description: \"Official NDK version for the bionic clang (bionic only)\"\n        required: false\n        type: string\n        default: \"\"\n      ndk_revision:\n        description: \"Official NDK revision letter (bionic only)\"\n        required: false\n        type: string\n        default: \"\"\n\npermissions:\n  contents: write\n  packages: read\n\njobs:\n  make:\n    strategy:\n      fail-fast: false\n      matrix:\n        target: ${{ fromJSON(inputs.only != '' && inputs.only || inputs.targets) }}\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Maximize build space\n        uses: easimon/maximize-build-space@v10\n        with:\n          root-reserve-mb: 5120\n          swap-size-mb: 5120\n          remove-dotnet: true\n          remove-android: true\n          remove-haskell: true\n          remove-codeql: true\n          remove-docker-images: true\n          build-mount-path: /mnt\n\n      - name: Move Docker to /mnt\n        run: |\n          sudo systemctl stop docker.socket docker.service\n          sudo mkdir -p /mnt/docker\n          sudo rsync -aqP /var/lib/docker/ /mnt/docker/\n          sudo rm -rf /var/lib/docker\n          sudo ln -s /mnt/docker /var/lib/docker\n          sudo systemctl start docker\n\n      - name: Prepare /mnt/build\n        run: |\n          sudo mkdir -p /mnt/build\n          sudo chown $(id -u):$(id -g) /mnt/build\n          rmdir \"$GITHUB_WORKSPACE\"\n          ln -s /mnt/build \"$GITHUB_WORKSPACE\"\n\n      - uses: actions/checkout@v5\n\n      - name: Log in to GHCR\n        uses: docker/login-action@v4.2.0\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Make SDK\n        run: |\n          IMAGE=\"ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/sdk-builder:latest\"\n          docker run --rm \\\n            -v \"/mnt/build:/work\" -w /work --user \"$(id -u):$(id -g)\" \\\n            -e HOME=/work \\\n            -e PLATFORM='${{ inputs.platform }}' \\\n            -e TARGET='${{ matrix.target }}' \\\n            -e TAG='${{ inputs.tag }}' \\\n            -e NDK_VERSION='${{ inputs.ndk_version }}' \\\n            -e NDK_REVISION='${{ inputs.ndk_revision }}' \\\n            -e ROOTDIR=/work \\\n            \"$IMAGE\" \\\n            bash -c 'scripts/fetch-source.sh && scripts/build.sh && scripts/make-sdk.sh'\n\n      - name: Release name\n        id: release\n        run: |\n          name=\"$(sed -n 's/^Pkg\\.Revision=//p' src/development/sdk/plat_tools_source.prop_template 2>/dev/null)\"\n          echo \"name=${name:-${{ inputs.tag }}}\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Release\n        uses: ncipollo/release-action@v1.21.0\n        with:\n          tag: \"${{ steps.release.outputs.name }}\"\n          artifacts: ${{ github.workspace }}/android-sdk-${{ matrix.target }}.${{ inputs.platform == 'windows' && '7z' || 'tar.xz' }}\n          allowUpdates: true\n          replacesArtifacts: true\n          body: ''\n",
+            "byteSize": 3511
+          }
+        },
+        {
+          "name": "make_sdk_bionic.yml",
+          "type": "blob",
+          "oid": "213d478d6912e443321fe7dc11f03dfc2327ff64",
+          "object": {
+            "text": "name: Make SDK (Bionic)\nrun-name: Make SDK ${{ inputs.tag }}\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"AOSP source tag (android-* or platform-tools-*)\"\n        required: true\n        default: \"android-17.0.0_r1\"\n      ndk_version:\n        description: \"Official NDK version for the bionic clang\"\n        required: true\n        default: \"30\"\n      ndk_revision:\n        description: \"Official NDK revision letter (optional)\"\n        required: false\n        default: \"\"\n      only:\n        description: \"Only these targets (JSON array), default all\"\n        required: false\n        type: string\n\npermissions:\n  contents: write\n  packages: read\n\njobs:\n  make:\n    uses: ./.github/workflows/make-sdk.yml\n    secrets: inherit\n    with:\n      platform: bionic\n      tag: ${{ inputs.tag }}\n      ndk_version: ${{ inputs.ndk_version }}\n      ndk_revision: ${{ inputs.ndk_revision }}\n      only: ${{ inputs.only }}\n      # riscv64-linux-android\n      targets: '[\"aarch64-linux-android\", \"armv7a-linux-androideabi\", \"i686-linux-android\", \"x86_64-linux-android\"]'\n",
+            "byteSize": 1081
+          }
+        },
+        {
+          "name": "make_sdk_bsd.yml",
+          "type": "blob",
+          "oid": "26d7d7b95fccd008568a3885074a69710a274c33",
+          "object": {
+            "text": "name: Make SDK (BSD)\nrun-name: Make SDK ${{ inputs.tag }}\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"AOSP source tag (android-* or platform-tools-*)\"\n        required: true\n        default: \"android-17.0.0_r1\"\n      only:\n        description: \"Only these targets (JSON array), default all\"\n        required: false\n        type: string\n\npermissions:\n  contents: write\n  packages: read\n\njobs:\n  make:\n    uses: ./.github/workflows/make-sdk.yml\n    secrets: inherit\n    with:\n      platform: bsd\n      tag: ${{ inputs.tag }}\n      only: ${{ inputs.only }}\n      # powerpc-netbsd-eabi, powerpc-freebsd-eabihf (removed from .libc)\n      # sparc-netbsd-none, sparc64-netbsd-none (to be supported)\n      targets: >-\n        [\"aarch64-freebsd-none\", \"aarch64-netbsd-none\", \"aarch64-openbsd-none\",\n         \"aarch64_be-netbsd-none\", \"arm-freebsd-eabihf\", \"arm-netbsd-eabi\",\n         \"arm-netbsd-eabihf\", \"armeb-netbsd-eabi\", \"armeb-netbsd-eabihf\",\n         \"mips-netbsd-eabi\", \"mips-netbsd-eabihf\", \"mipsel-netbsd-eabi\",\n         \"mipsel-netbsd-eabihf\", \"mips64el-openbsd-none\", \"mips64-openbsd-none\",\n         \"powerpc-netbsd-eabihf\", \"powerpc64-freebsd-none\", \"powerpc64-openbsd-none\",\n         \"powerpc64le-freebsd-none\", \"riscv64-freebsd-none\", \"sparc64-openbsd-none\",\n         \"x86-freebsd-none\", \"x86-netbsd-none\", \"x86_64-freebsd-none\",\n         \"x86_64-netbsd-none\", \"arm-openbsd-eabi\", \"powerpc-openbsd-eabihf\",\n         \"riscv64-openbsd-none\", \"x86-openbsd-none\", \"x86_64-openbsd-none\",\n         \"riscv32-netbsd-none\", \"riscv64-netbsd-none\"]\n",
+            "byteSize": 1570
+          }
+        },
+        {
+          "name": "make_sdk_linux.yml",
+          "type": "blob",
+          "oid": "f927326287616dd025a2f0292839066e18d75eb7",
+          "object": {
+            "text": "name: Make SDK (Linux)\nrun-name: Make SDK ${{ inputs.tag }}\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"AOSP source tag (android-* or platform-tools-*)\"\n        required: true\n        default: \"android-17.0.0_r1\"\n      only:\n        description: \"Only these targets (JSON array), default all\"\n        required: false\n        type: string\n\npermissions:\n  contents: write\n  packages: read\n\njobs:\n  make:\n    uses: ./.github/workflows/make-sdk.yml\n    secrets: inherit\n    with:\n      platform: linux\n      tag: ${{ inputs.tag }}\n      only: ${{ inputs.only }}\n      # loongarch32-linux-gnu, loongarch32-linux-gnusf, sparc-linux-gnu\n      targets: >-\n        [\"aarch64-linux-musl\", \"aarch64-linux-gnu\", \"aarch64_be-linux-gnu\",\n         \"aarch64_be-linux-musl\", \"arm-linux-gnueabi\", \"arm-linux-gnueabihf\",\n         \"arm-linux-musleabi\", \"arm-linux-musleabihf\", \"armeb-linux-gnueabi\",\n         \"armeb-linux-gnueabihf\", \"armeb-linux-musleabi\", \"armeb-linux-musleabihf\",\n         \"hexagon-linux-musl\", \"loongarch64-linux-gnu\", \"loongarch64-linux-musl\",\n         \"loongarch64-linux-muslf32\", \"loongarch64-linux-gnusf\",\n         \"loongarch64-linux-muslsf\", \"mips-linux-gnueabi\",\n         \"mips-linux-gnueabihf\", \"mips-linux-musleabi\", \"mips-linux-musleabihf\",\n         \"mips64-linux-gnuabin32\", \"mips64-linux-gnuabi64\",\n         \"mips64-linux-muslabin32\", \"mips64-linux-muslabi64\",\n         \"mips64el-linux-gnuabin32\", \"mips64el-linux-gnuabi64\",\n         \"mips64el-linux-muslabin32\", \"mips64el-linux-muslabi64\",\n         \"mipsel-linux-gnueabi\", \"mipsel-linux-gnueabihf\",\n         \"mipsel-linux-musleabi\", \"mipsel-linux-musleabihf\",\n         \"powerpc-linux-musleabi\", \"powerpc-linux-musleabihf\",\n         \"powerpc64-linux-musl\", \"powerpc64le-linux-musl\", \"powerpc64le-linux-gnu\",\n         \"riscv32-linux-gnu\", \"riscv32-linux-musl\",\n         \"riscv64-linux-musl\", \"riscv64-linux-gnu\", \"s390x-linux-gnu\",\n         \"s390x-linux-musl\", \"sparc64-linux-gnu\", \"thumb-linux-musleabi\",\n         \"thumb-linux-musleabihf\", \"thumbeb-linux-musleabi\", \"thumbeb-linux-musleabihf\",\n         \"x86-linux-gnu\", \"x86-linux-musl\", \"x86_64-linux-musl\",\n         \"x86_64-linux-muslx32\", \"x86_64-linux-gnu\", \"x86_64-linux-gnux32\"]\n",
+            "byteSize": 2223
+          }
+        },
+        {
+          "name": "make_sdk_macos.yml",
+          "type": "blob",
+          "oid": "b961ed0590c05381256de317758146046bd3b26e",
+          "object": {
+            "text": "name: Make SDK (macOS)\nrun-name: Make SDK ${{ inputs.tag }}\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"AOSP source tag (android-* or platform-tools-*)\"\n        required: true\n        default: \"android-17.0.0_r1\"\n      only:\n        description: \"Only these targets (JSON array), default all\"\n        required: false\n        type: string\n\npermissions:\n  contents: write\n  packages: read\n\njobs:\n  make:\n    uses: ./.github/workflows/make-sdk.yml\n    secrets: inherit\n    with:\n      platform: macos\n      tag: ${{ inputs.tag }}\n      only: ${{ inputs.only }}\n      targets: >-\n        [\"x86_64-apple-darwin\", \"x86_64h-apple-darwin\",\n         \"arm64-apple-darwin\", \"arm64e-apple-darwin\"]\n",
+            "byteSize": 712
+          }
+        },
+        {
+          "name": "make_sdk_windows.yml",
+          "type": "blob",
+          "oid": "248fe5b67df5645a0acf6496a0dfb160faec76cc",
+          "object": {
+            "text": "name: Make SDK (Windows)\nrun-name: Make SDK ${{ inputs.tag }}\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"AOSP source tag (android-* or platform-tools-*)\"\n        required: true\n        default: \"android-17.0.0_r1\"\n      only:\n        description: \"Only these targets (JSON array), default all\"\n        required: false\n        type: string\n\npermissions:\n  contents: write\n  packages: read\n\njobs:\n  make:\n    uses: ./.github/workflows/make-sdk.yml\n    secrets: inherit\n    with:\n      platform: windows\n      tag: ${{ inputs.tag }}\n      only: ${{ inputs.only }}\n      targets: >-\n        [\"x86_64-w64-mingw32\", \"aarch64-w64-mingw32\", \"i686-w64-mingw32\",\n         \"armv7-w64-mingw32\", \"arm64ec-w64-mingw32\"]\n",
+            "byteSize": 733
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "repository": {
+    "id": "R_kgDOOKQ-UA",
+    "nameWithOwner": "davidgfnet/superfw",
+    "url": "https://github.com/davidgfnet/superfw",
+    "stargazerCount": 319,
+    "pushedAt": "2026-11-08T22:44:29Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "dabbf4909f85e556f7a12972cc8a7b94fc54ac51",
+        "tree": {
+          "oid": "a314f02f21459887f0aea9f1d5e0a691551a7541"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4a8d6af5aea7d4cf7b70f267d0a177e2efa7f47b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "17c7f831249c47bf48e60e70083edf18d00dc15c"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "aca6ca13554e4db214b6c97cb5cb40456225eb10"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "cda4110c1fc16663fe3ab4fad6ad4b4d29bbd2ea"
+        },
+        {
+          "name": "emu",
+          "type": "tree",
+          "oid": "32289491358bd9eead8ce74a8aba259ae968ffb6"
+        },
+        {
+          "name": "fatfs",
+          "type": "tree",
+          "oid": "629c1fd5e931da94063bd315c5080bcadd0db5fa"
+        },
+        {
+          "name": "ldscripts",
+          "type": "tree",
+          "oid": "6c50aca7cd12b9ef61a2b64472735a8e03a95627"
+        },
+        {
+          "name": "res",
+          "type": "tree",
+          "oid": "6daa09cc2ac1c468843c80acecffb1ec994f7998"
+        },
+        {
+          "name": "rom_boot.S",
+          "type": "blob",
+          "oid": "1a3cc64167ab55c7ec946b7cbe14d5add48e5ddc"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "aa911653ed69e3b0cd1a80d87c86be500a1b06c0"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "e4cd4185c4f434f7d5c2e28eb30069f5d347fc41"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "898a69fcb22e83fc07cdc1afcae3ee64ba972583"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-release.yml",
+          "type": "blob",
+          "oid": "a35c915437e11998e3493040dbd7524d2e1d2b00",
+          "object": {
+            "text": "name: SuperFW release\nrun-name: Build a full SuperFW release\n\non:\n  push:\n    branches:\n      - 'master'\n    tags:\n      - '*'\n\njobs:\n  build-firmware:\n    runs-on: ubuntu-26.04\n    strategy:\n      matrix:\n        board: [sd, lite, chis]\n\n    steps:\n      - name: Install dependencies\n        run: sudo apt-get install gcc-arm-none-eabi\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          submodules: 'true'\n      - name: Get short SHA\n        id: slug\n        run: echo \"sha8=$(echo ${GITHUB_SHA} | cut -c1-8)\" >> $GITHUB_OUTPUT\n      - name: Arrange files\n        run: |\n          cp res/patches.db patches.db\n      - name: Build firmware\n        run: |\n          make BOARD=${{ matrix.board }} clean\n          make BOARD=${{ matrix.board }} COMPRESSION_RATIO=10\n          mv superfw.gba superfw-${{ matrix.board }}.fw\n          cp superfw.dldi.payload superfw-${{ matrix.board }}.dldi\n      - name: Upload firmware release\n        uses: actions/upload-artifact@v4\n        with:\n          name: superfw-release-${{ matrix.board }}-${{ steps.slug.outputs.sha8 }}\n          path: |\n            superfw-${{ matrix.board }}.fw\n      - name: Upload debug artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: superfw-debug-${{ matrix.board }}-${{ steps.slug.outputs.sha8 }}\n          path: |\n            superfw-${{ matrix.board }}.fw\n            directsave.elf\n            firmware.elf\n            firmware.ewram.elf\n            ingamemenu.elf\n            superfw.dldi.elf\n      - name: Upload extra artifacts\n        if: ${{ success() }}\n        uses: actions/upload-artifact@v4\n        with:\n          name: superfw-dev-${{ matrix.board }}-${{ steps.slug.outputs.sha8 }}\n          path: |\n            superfw-${{ matrix.board }}.fw\n            superfw-${{ matrix.board }}.dldi\n            patches.db\n\n  release:\n    needs: build-firmware\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-26.04\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          submodules: 'true'\n      - uses: actions/download-artifact@v4\n        with:\n          pattern: 'superfw-release-*'\n          path: artifacts\n      - name: Create release and upload firmware\n        run: |\n          gh release create \"${GITHUB_REF#refs/tags/}\" \\\n            --title \"Release ${GITHUB_REF#refs/tags/}\" \\\n            --notes-from-tag \\\n            artifacts/**/*.fw\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n",
+            "byteSize": 2526
+          }
+        },
+        {
+          "name": "run-tests.yml",
+          "type": "blob",
+          "oid": "dbc05cca2649b5e5d89ebac1c76fbf995b0a66ee",
+          "object": {
+            "text": "name: SuperFW test\nrun-name: Build and run SuperFW tests\n\non: [push]\n\njobs:\n  run-tests:\n    runs-on: ubuntu-26.04\n    steps:\n      - name: Install dependencies\n        run: sudo apt-get install gcc lcov\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          submodules: 'true'\n      - name: Get short SHA\n        id: slug\n        run: echo \"sha8=$(echo ${GITHUB_SHA} | cut -c1-8)\" >> $GITHUB_OUTPUT\n      - name: Build and run tests\n        run: cd tests && make\n      - name: Upload coverage report\n        if: ${{ success() }}\n        uses: actions/upload-artifact@v4\n        with:\n          name: test-coverage-${{ steps.slug.outputs.sha8 }}\n          path: tests/coverage/*\n",
+            "byteSize": 716
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

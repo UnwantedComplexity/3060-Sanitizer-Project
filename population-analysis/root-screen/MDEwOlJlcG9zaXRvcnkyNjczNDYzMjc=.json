@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNjczNDYzMjc=",
+    "nameWithOwner": "frida/frida-rust",
+    "url": "https://github.com/frida/frida-rust",
+    "stargazerCount": 292,
+    "pushedAt": "2026-07-30T10:06:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "7f9c5eaa17c017fbf721d353b7529d5c16e10eab",
+        "tree": {
+          "oid": "78751e35af9594b1477d7feb741ab73bfb5483cc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "66356f5692adb8e53c13f76a1ba0a64d3dff2fdb"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c3b71e729f956c08539f05fba528fb23a31e370d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c640ca5379ab68c6904db791c07e8d0c75f4e406"
+        },
+        {
+          "name": ".taplo.toml",
+          "type": "blob",
+          "oid": "d8a04c55a6d645a6f11eacd6949e2e0341426106"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "b01d49c670e55dbff638eb294ac1a52416fb32e8"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "e130b4e6723bd2e7d48a1545bf1a91c3f1294c1b"
+        },
+        {
+          "name": "FRIDA_VERSION",
+          "type": "blob",
+          "oid": "654e1a767fd9bc868240cd5eccda9f682ef6eb58"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "81a26af751dca63a6348f29e9b4d70f94577de04"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "cd35f804871d42af193883720473ad066179c8bf"
+        },
+        {
+          "name": "frida-build",
+          "type": "tree",
+          "oid": "e7c25f505d074b62e8ee7e5a10b2c975e014bc29"
+        },
+        {
+          "name": "frida-gum-sys",
+          "type": "tree",
+          "oid": "0d5e277822d1ed10cceb56c1fc2e9e97dc52cfc2"
+        },
+        {
+          "name": "frida-gum",
+          "type": "tree",
+          "oid": "cc53ecef9756377b5724f62a515bfe09670c70b3"
+        },
+        {
+          "name": "frida-sys",
+          "type": "tree",
+          "oid": "372971dce9ec4b38af590176b45aabd0efd87635"
+        },
+        {
+          "name": "frida",
+          "type": "tree",
+          "oid": "19ed5d7cac79252e8ffad0d6f4b8b4ad5002fb53"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "efd94915bb95d16c42d199b469e82cf7df9785c2",
+          "object": {
+            "text": "on: [push, pull_request]\n\nname: CI\n\njobs:\n  check:\n    name: Check\n    strategy:\n      matrix:\n        arch: [x86, x86_64]\n        include:\n          - arch: x86\n            target: i686-unknown-linux-gnu\n          - arch: x86_64\n            target: x86_64-unknown-linux-gnu\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Install Rust\n        uses: actions-rs/toolchain@v1\n        with:\n          profile: minimal\n          toolchain: stable\n          override: true\n          target: ${{ matrix.target }}\n          components: rustfmt, clippy\n      - name: Download FRIDA\n        run: |\n          export FRIDA_VERSION=$(cat FRIDA_VERSION)\n          cd frida-gum-sys && wget https://github.com/frida/frida/releases/download/$FRIDA_VERSION/frida-gum-devkit-$FRIDA_VERSION-linux-${{ matrix.arch }}.tar.xz -O frida-gum.tar.xz && tar xJvf frida-gum.tar.xz\n          cd ..\n          cd frida-sys && wget https://github.com/frida/frida/releases/download/$FRIDA_VERSION/frida-core-devkit-$FRIDA_VERSION-linux-${{ matrix.arch }}.tar.xz -O frida-core.tar.xz && tar xJvf frida-core.tar.xz\n      - name: Install OpenSSL\n        if: ${{ matrix.arch == 'x86' }}\n        run: |\n          sudo apt-get update && sudo apt-get install gcc-multilib --fix-missing\n          git clone --branch OpenSSL_1_1_1-stable https://github.com/openssl/openssl.git /tmp/openssl/\n          cd /tmp/openssl/\n          ./Configure linux-generic32 --prefix=/tmp/openssl/install/\n          make -j CFLAGS=\"-m32\" LDFLAGS=\"-m32\"\n          make install_sw\n          echo \"OPENSSL_DIR=/tmp/openssl/install/\" >> $GITHUB_ENV\n      - uses: taiki-e/install-action@v2\n        with:\n          tool: taplo-cli\n      - name: Format Toml\n        run: taplo fmt --check\n      - name: Check\n        uses: actions-rs/cargo@v1\n        with:\n          command: check\n          args: --target ${{ matrix.target }}\n      - name: Test\n        uses: actions-rs/cargo@v1\n        with:\n          command: test\n          args: --target ${{ matrix.target }}\n      - name: Format\n        uses: actions-rs/cargo@v1\n        with:\n          command: fmt\n          args: --all -- --check\n      - name: Clippy\n        uses: actions-rs/cargo@v1\n        with:\n          command: clippy\n          args: --target ${{ matrix.target }} -- -D warnings\n  test-gum:\n    name: Test Gum\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macOS-latest, windows-latest]\n        arch: [x86, x86_64]\n        include:\n          - arch: aarch64\n            os: macOS-latest\n            target: aarch64-apple-darwin\n          - arch: x86\n            os: ubuntu-latest\n            target: i686-unknown-linux-gnu\n          - arch: x86_64\n            os: ubuntu-latest\n            target: x86_64-unknown-linux-gnu\n          - arch: x86_64\n            os: macOS-latest\n            target: x86_64-apple-darwin\n          - arch: x86\n            os: windows-latest\n            target: i686-pc-windows-msvc\n          - arch: x86_64\n            os: windows-latest\n            target: x86_64-pc-windows-msvc\n        exclude:\n          - os: macOS-latest\n            arch: x86\n    runs-on: ${{ matrix.os }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Install Rust\n        uses: actions-rs/toolchain@v1\n        with:\n          profile: minimal\n          toolchain: stable\n          target: ${{ matrix.target }}\n      - name: Install gcc-multilib\n        if: ${{ matrix.target == 'i686-unknown-linux-gnu' && matrix.os == 'ubuntu-latest' }}\n        run: sudo apt-get update && sudo apt-get install gcc-multilib g++-multilib --fix-missing\n      - name: Test Gum\n        run: cd frida-gum && cargo test --target ${{ matrix.target }} --features=auto-download\n      - name: Test Gum with all features\n        run: cd frida-gum && cargo test --target ${{ matrix.target }} --all-features\n  test-frida:\n    name: Test Frida\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macOS-latest, windows-latest]\n        arch: [x86, x86_64]\n        include:\n          - arch: x86\n            os: ubuntu-latest\n            target: i686-unknown-linux-gnu\n          - arch: x86_64\n            os: ubuntu-latest\n            target: x86_64-unknown-linux-gnu\n          - arch: x86_64\n            os: macOS-latest\n            target: x86_64-apple-darwin\n          - arch: x86\n            os: windows-latest\n            target: i686-pc-windows-msvc\n          - arch: x86_64\n            os: windows-latest\n            target: x86_64-pc-windows-msvc\n        exclude:\n          - os: macOS-latest\n            arch: x86\n    runs-on: ${{ matrix.os }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Install Rust\n        uses: actions-rs/toolchain@v1\n        with:\n          profile: minimal\n          toolchain: stable\n          target: ${{ matrix.target }}\n      - name: Install gcc-multilib\n        if: ${{ matrix.target == 'i686-unknown-linux-gnu' && matrix.os == 'ubuntu-latest' }}\n        run: sudo apt-get update && sudo apt-get install gcc-multilib g++-multilib --fix-missing\n      - name: Test Frida\n        run: cd frida && cargo test --target ${{ matrix.target }} --features=auto-download\n      - name: Test Frida with all features\n        run: cd frida && cargo test --target ${{ matrix.target }} --all-features\n  docs:\n    name: Build Documentation\n    runs-on: ubuntu-latest\n    env:\n      DOCS_RS: 1\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions-rs/toolchain@v1\n        with:\n          profile: minimal\n          toolchain: nightly\n          override: true\n      - name: Build Gum documentation\n        run: |\n          cd frida-gum\n          cargo rustdoc --features \"event-sink invocation-listener\"\n  check-nostd:\n    name: Check no_std\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v2\n      - name: Install Rust\n        uses: actions-rs/toolchain@v1\n        with:\n          profile: minimal\n          toolchain: nightly\n          override: true\n          target: x86_64-unknown-linux-gnu\n      - name: Download FRIDA\n        run: |\n          export FRIDA_VERSION=$(cat FRIDA_VERSION)\n          cd frida-gum-sys && wget https://github.com/frida/frida/releases/download/$FRIDA_VERSION/frida-gum-devkit-$FRIDA_VERSION-linux-x86_64.tar.xz -O frida-gum.tar.xz && tar xJvf frida-gum.tar.xz\n          cd ..\n          cd frida-sys && wget https://github.com/frida/frida/releases/download/$FRIDA_VERSION/frida-core-devkit-$FRIDA_VERSION-linux-x86_64.tar.xz -O frida-core.tar.xz && tar xJvf frida-core.tar.xz\n      - name: Nostd\n        uses: actions-rs/cargo@v1\n        with:\n          command: run\n          args: --target x86_64-unknown-linux-gnu -p linux-no-std\n\n  build-ios:\n    runs-on: macOS-latest\n    steps:\n    - uses: actions-rs/toolchain@v1\n      with:\n        profile: minimal\n        toolchain: stable\n    - name: install ios\n      run: rustup target add aarch64-apple-ios\n    - name: install cargo ndk\n      run: cargo install cargo-ndk\n    - uses: actions/checkout@v3\n    - uses: Swatinem/rust-cache@v2\n    - name: Build iOS\n      run: cargo build --target aarch64-apple-ios --features=event-sink,invocation-listener,stalker-observer,stalker-params,auto-download\n\n",
+            "byteSize": 7270
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "3aa1b6a74a066bdb19ef76db022195bde6776afa",
+          "object": {
+            "text": "name: Release\non:\n  workflow_dispatch:\n  push:\n    tags:\n      - v[0-9]+.[0-9]+.[0-9]+\n\njobs:\n  crates_io:\n    name: Publish crates to Crates.io\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Setup Rust\n        uses: actions-rs/toolchain@v1\n        with:\n          profile: minimal\n          toolchain: stable\n          override: true\n\n      - name: Publish crates to Crates.io\n        uses: katyo/publish-crates@v2\n        with:\n          registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}\n          args: --features=auto-download\n",
+            "byteSize": 572
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

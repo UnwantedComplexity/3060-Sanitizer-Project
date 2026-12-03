@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "R_kgDOHF9S-Q",
+    "nameWithOwner": "xioTechnologies/Fusion",
+    "url": "https://github.com/xioTechnologies/Fusion",
+    "stargazerCount": 1770,
+    "pushedAt": "2026-11-07T13:38:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a8d7224f36a0ec82345ef49a3db50e65f8d3bab8",
+        "tree": {
+          "oid": "c8194238b819cd2af2af564d78e304f2713dcc86"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "791579a2fe401ba1df96d2f74137277c952e73bd"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6d765374689460a8554714488d6bae91c405d271"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "9acb5ed1c2e779971ea23c9dca583bdfe29bd09a"
+        },
+        {
+          "name": "Examples",
+          "type": "tree",
+          "oid": "d55138af966652f1421a2b13d1056bdf29b55e2d"
+        },
+        {
+          "name": "Fusion",
+          "type": "tree",
+          "oid": "a81c3e283e59732bcba02b2f2a1eabe06938b19d"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "e9b84dece5fc3de3f652a8a51756ec84191813bf"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "fd3004783e24e5ef7803fb0ebb648fc7ba7b397e"
+        },
+        {
+          "name": "Python",
+          "type": "tree",
+          "oid": "9be6ed4624c67738ec66494abd3172c7d7b18f6e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "27584bf7636d58dc4589cc76f965ce990657fbd4"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "1196764a0470212bf6a395390bebcd9be35b9b44"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "90d9007c6ff3a1f3af7b41b8560ead61a4e20d3e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "31e181399e3a03099b1bd49b8064eddc477458b3",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [ main ]\n    tags: [ \"*\" ]\n  pull_request:\n    branches: [ main ]\n\njobs:\n  build_cmake:\n    runs-on: ${{ matrix.os }}\n\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ macos-latest, ubuntu-latest, windows-latest ]\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Build CMake targets\n        run: |\n          mkdir cmake-build-release\n          cd cmake-build-release\n          cmake .. -DCMAKE_BUILD_TYPE=Release\n          cmake --build .\n\n  build_wheels:\n    runs-on: ${{ matrix.target[0] }}\n\n    strategy:\n      fail-fast: false\n      matrix:\n        target: # [ os, cibuildwheel-platform ]\n          - [ macos-latest, macosx_x86_64 ]\n          - [ macos-latest, macosx_arm64 ]\n          - [ ubuntu-latest, manylinux_aarch64 ]\n          - [ ubuntu-latest, manylinux_x86_64 ]\n          - [ windows-latest, win_amd64 ]\n\n        python-version: [ \"cp39-\", \"cp310-\", \"cp311-\", \"cp312-\", \"cp313-\", \"cp314-\" ]\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Install Python dependencies\n        run: |\n          python -m pip install --upgrade pip\n\n      - if: matrix.target[0] == 'ubuntu-latest'\n        name: Set up QEMU\n        uses: docker/setup-qemu-action@v4\n        with:\n          platforms: all\n\n      - name: Build wheel\n        uses: pypa/cibuildwheel@v3.4.1\n        env:\n          CIBW_ARCHS: all\n          CIBW_BUILD: ${{ matrix.python-version }}${{ matrix.target[1] }}\n          CIBW_BEFORE_TEST: pip install matplotlib scipy\n          CIBW_TEST_COMMAND: >-\n            cd {project}/Examples/Python &&\n            python advanced_example.py dont_block &&\n            python compass_vs_ahrs.py dont_block &&\n            python simple_example.py dont_block &&\n            python test_convert.py &&\n            python test_model.py &&\n            python test_remap.py\n          CIBW_TEST_COMMAND_WINDOWS: >-\n            cd /D {project}/Examples/Python &&\n            python advanced_example.py dont_block &&\n            python compass_vs_ahrs.py dont_block &&\n            python simple_example.py dont_block &&\n            python test_convert.py &&\n            python test_model.py &&\n            python test_remap.py\n          CIBW_TEST_SKIP: \"*-macosx_arm64\" # fix CI warning\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: wheel-${{ matrix.python-version }}${{ matrix.target[1] }}\n          path: wheelhouse/*\n\n  build_sdist:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: actions/setup-python@v6\n        with:\n          python-version: \"3.10\"\n\n      - name: Install Python dependencies\n        run: |\n          python -m pip install --upgrade pip\n          python -m pip install numpy\n\n      - name: Build sdist\n        run: python setup.py sdist\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: sdist\n          path: dist/*\n\n  publish:\n    runs-on: ubuntu-latest\n    needs: [ build_wheels, build_sdist ]\n    if: startsWith(github.ref, 'refs/tags/v')\n\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          path: artifacts\n          merge-multiple: true\n\n      - name: Install dependencies\n        run: |\n          python -m pip install --upgrade pip\n          python -m pip install twine\n          python -m pip install -U packaging\n        # https://github.com/pypa/twine/issues/1216#issuecomment-2606531615\n\n      - name: Publish package\n        env:\n          TWINE_USERNAME: __token__\n          TWINE_PASSWORD: ${{ secrets.PYTHON_TOKEN }}\n        run: python -m twine upload --verbose --repository pypi artifacts/* --skip-existing\n",
+            "byteSize": 3634
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.15)\nproject(Fusion)\n\nadd_subdirectory(\"Fusion\")\nadd_subdirectory(\"Examples/C/Advanced\")\nadd_subdirectory(\"Examples/C/Simple\")\nif(CMAKE_BUILD_TYPE STREQUAL \"Debug\")\n    add_subdirectory(\"Python/imufusion\") # do not include when run by CI\nendif()\n",
+      "byteSize": 278
+    }
+  }
+}

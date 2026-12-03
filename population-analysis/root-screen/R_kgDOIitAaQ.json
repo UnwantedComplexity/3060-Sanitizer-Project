@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "R_kgDOIitAaQ",
+    "nameWithOwner": "Gissio/radpro",
+    "url": "https://github.com/Gissio/radpro",
+    "stargazerCount": 586,
+    "pushedAt": "2026-07-28T01:03:21Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "c7454800ab5e4008a6258369e164b25c5fa3045c",
+        "tree": {
+          "oid": "b77bf3bf2ff049d856c6c574715671396fa5f3c8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "29d5996b46a80a59849a1cdf1d4c34399a19c160"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b27d7334f45d554971982c5f35691f5e0ff0f217"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "f69fce1a0a6e68c1ec3269d9f0e4b82959f44f6e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "c2609e72edd15c2c1f635d1403407d5de852c676"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "484a52825143d878bfe5a9088b70b18338780082"
+        },
+        {
+          "name": "RELEASES.md",
+          "type": "blob",
+          "oid": "4d3d651d857f1ab93e76889a2496cd01f7887c84"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "ae03388f77d804f718f04213acbc2d8f8fd8471b"
+        },
+        {
+          "name": "fonts",
+          "type": "tree",
+          "oid": "d956b47c47689fae45f4deec16d7c9334478eead"
+        },
+        {
+          "name": "platform.io",
+          "type": "tree",
+          "oid": "c2377468e94ed67ee15092cd55b531bf26a7c8f4"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "6b7d75de239c8f4d7405ed1f285d1e5a68521301"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "e59bdf02b3639e3e95763ff917d27c677167e246"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-all.yml",
+          "type": "blob",
+          "oid": "29299819f04cfbb573b5cc450150232620e55655",
+          "object": {
+            "text": "name: Build all\n\non:\n  push:\n    branches:\n      - main\n    tags:\n      - \"**\"\n  pull_request:\n    branches: [main]\n\njobs:\n  build-all:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Setup base\n        id: base\n        uses: ./.github/actions/setup\n\n      - uses: actions/cache@v3\n        with:\n          path: ~/.platformio/.cache\n          key: ${{ runner.os }}-pio\n\n      - name: Build project\n        run: |\n          cd platform.io\n          pio run\n\n      - name: Sign firmware\n        run: |\n          mkdir firmware\n          cd firmware\n          python ../tools/sign.py\n\n      - name: Save artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: radpro-firmware-snapshot\n          overwrite: true\n          path: firmware/*\n",
+            "byteSize": 798
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\n\nproject(radpro)\n\nset(CMAKE_C_STANDARD 23)\n\nset(LANGUAGE \"en\")\n\nFILE(GLOB_RECURSE sources platform.io/src/*.c)\nFILE(GLOB sdl_sources platform.io/src/sdl/*.c)\nFILE(GLOB mcurenderer_sources platform.io/lib/mcu-renderer/*.c)\nFILE(GLOB mcumax_sources platform.io/lib/mcu-max/*.c)\n\ninclude_directories(platform.io/lib/mcu-renderer platform.io/lib/mcu-max ${SERCOMM_INCLUDE_DIR})\n\nadd_definitions(-DLANGUAGE=\"${LANGUAGE}\")\nadd_definitions(-DSTRINGS=\"strings/${LANGUAGE}.h\")\nadd_definitions(-DSIMULATOR)\n\nadd_definitions(-DSIMULATOR)\nadd_definitions(-DFLASH_BASE_=0x0)\nadd_definitions(-DFLASH_SIZE_=0x10000)\nadd_definitions(-DFLASH_PAGE_SIZE=0x400)\nadd_definitions(-DFLASH_WORD_SIZE=0x2)\nadd_definitions(-DFIRMWARE_BASE=0)\nadd_definitions(-DFIRMWARE_SIZE=0)\n# add_definitions(-DBOOTLOADER)\n\nadd_definitions(-DSTART_POWERED)\n# add_definitions(-DUSB_AUTOPOWER_ON)\n# add_definitions(-DBATTERY_REMOVABLE)\n# add_definitions(-DDATA_MODE)\n\nadd_definitions(-DTUBE_HV_PWM)\nadd_definitions(-DSIMULATE_PULSES)\n\n# add_definitions(-DEMFMETER)\n\nadd_definitions(-DKEYBOARD_5_KEYS)\nadd_definitions(-DKEYBOARD_KEY_POWER_OK)\n\nadd_definitions(-DMCURENDERER_SDL)\n# add_definitions(-DST7789_DEBUG)\n\nadd_definitions(-DBUZZER)\n# add_definitions(-DBUZZER_VOLUME)\n# add_definitions(-DVOICE)\n# add_definitions(-DPULSESOUND_ENABLE)\n\nadd_definitions(-DVIBRATOR)\n\nadd_definitions(-DPULSE_LED)\n# add_definitions(-DALERT_LED)\n# add_definitions(-DPULSE_LED_EN)\n# add_definitions(-DALERT_LED_EN)\n\nif (NOT EMSCRIPTEN)\nadd_definitions(-DSIMULATOR_COMM)\nendif()\nadd_definitions(-DGAME)\n\nif (NOT EMSCRIPTEN)\n    add_definitions(-D_CRT_SECURE_NO_WARNINGS)\nendif()\n\nif (NOT EMSCRIPTEN)\n    add_link_options(/NODEFAULTLIB:libcmt /NODEFAULTLIB:libcmtd)\nelse()\n    add_compile_options(-O3 -sUSE_SDL=2)\n    link_libraries(SDL2)\nendif()\n\nif (NOT EMSCRIPTEN)\n    find_package(SDL2 CONFIG REQUIRED)\n    find_path(SERCOMM_INCLUDE_DIR sercomm/sercomm.h)\n    find_library(SERCOMM_LIB sercomm.lib)\n\n    link_libraries($<TARGET_NAME_IF_EXISTS:SDL2::SDL2main>\n        $<IF:$<TARGET_EXISTS:SDL2::SDL2>,SDL2::SDL2,SDL2::SDL2-static>\n        ${SERCOMM_LIB}\n    )\nendif()\n\nadd_executable(radpro-monochrome ${sources} ${display_sources} ${sdl_sources} ${mcurenderer_sources} ${mcumax_sources})\ntarget_compile_definitions(radpro-monochrome PUBLIC\n    DISPLAY_128X64\n    DISPLAY_MONOCHROME\n    FONT_SYMBOLS=\"fonts/font_symbols_monochrome.h\"\n    FONT_LARGE=\"fonts/font_large_monochrome.h\"\n    FONT_SMALL=\"fonts/font_small_${LANGUAGE}_monochrome.h\"\n    FONT_MEDIUM=\"fonts/font_medium_${LANGUAGE}_monochrome.h\"\n)\n\nadd_executable(radpro-color-landscape ${sources} ${display_sources} ${sdl_sources} ${mcurenderer_sources} ${mcumax_sources})\ntarget_compile_definitions(radpro-color-landscape PUBLIC\n    DISPLAY_320X240\n    DISPLAY_COLOR\n    FONT_SYMBOLS=\"fonts/font_symbols_color.h\"\n    FONT_LARGE=\"fonts/font_large_color_115.h\"\n    FONT_SMALL=\"fonts/font_small_${LANGUAGE}_color_21.h\"\n    FONT_MEDIUM=\"fonts/font_medium_${LANGUAGE}_color_32.h\"\n)\n\nadd_executable(radpro-color-portrait ${sources} ${display_sources} ${sdl_sources} ${mcurenderer_sources} ${mcumax_sources})\ntarget_compile_definitions(radpro-color-portrait PUBLIC\n    DISPLAY_240X320\n    DISPLAY_COLOR\n    FONT_SYMBOLS=\"fonts/font_symbols_color.h\"\n    FONT_LARGE=\"fonts/font_large_color_84.h\"\n    FONT_SMALL=\"fonts/font_small_${LANGUAGE}_color_21.h\"\n    FONT_MEDIUM=\"fonts/font_medium_${LANGUAGE}_color_32.h\"\n)\n\nadd_executable(radpro-color-portrait-125ppi ${sources} ${display_sources} ${sdl_sources} ${mcurenderer_sources} ${mcumax_sources})\ntarget_compile_definitions(radpro-color-portrait-125ppi PUBLIC\n    DISPLAY_240X320\n    DISPLAY_125PPI\n    DISPLAY_COLOR\n    FONT_SYMBOLS=\"fonts/font_symbols_color.h\"\n    FONT_LARGE=\"fonts/font_large_color_84.h\"\n    FONT_SMALL=\"fonts/font_small_${LANGUAGE}_color_16.h\"\n    FONT_MEDIUM=\"fonts/font_medium_${LANGUAGE}_color_24.h\"\n)\n",
+      "byteSize": 3901
+    }
+  }
+}

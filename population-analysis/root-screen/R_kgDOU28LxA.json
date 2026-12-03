@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDOU28LxA",
+    "nameWithOwner": "SHORiN-KiWATA/linuxqq-wayland-fix",
+    "url": "https://github.com/SHORiN-KiWATA/linuxqq-wayland-fix",
+    "stargazerCount": 132,
+    "pushedAt": "2026-11-02T07:08:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e45408c477d2307461ff8e900cf78084590fd83d",
+        "tree": {
+          "oid": "5f41facaf15cb3ced3d0b8c224ce04f57b568695"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f9d3bbf2a8b62cc0b0ef9a09b46178ee5be4668d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b40054a15bf89a76936871626453e23db6a54670"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "32849fa21e54a93ff0221e70797879fdadf99bb0"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "e84c2a2960898beda037a24e66ea74aa0bb2f50c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "532f1be1b4051e90dacd629828b165481bc7087e"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b8196d44f1c6073ed5c2ba7e87bb3bb8fac5176a"
+        },
+        {
+          "name": "flake.lock",
+          "type": "blob",
+          "oid": "12b201d94cbfa95d92f001255c2f6d2d95f16c89"
+        },
+        {
+          "name": "flake.nix",
+          "type": "blob",
+          "oid": "7b3365992fb1b3ceaa97fa4c9662fbd8647073e1"
+        },
+        {
+          "name": "linuxqq-wayland-fix.desktop",
+          "type": "blob",
+          "oid": "b4c0c8a3f4a485097f16d9b6215d7961c0fe301c"
+        },
+        {
+          "name": "linuxqq-wayland-fix.in",
+          "type": "blob",
+          "oid": "bd9a47ef7149a07cc01ef0ad09b1fca282308369"
+        },
+        {
+          "name": "linuxqq-wayland-native-screenshare-fix",
+          "type": "blob",
+          "oid": "bb114fc460bd2adcd43cd41f12680816c8c8fa65"
+        },
+        {
+          "name": "nix",
+          "type": "tree",
+          "oid": "935173431359f5829ee38a24a67aef19c9dfffab"
+        },
+        {
+          "name": "packaging",
+          "type": "tree",
+          "oid": "ffa9b820d76084076599ba2d68165fbd279ff602"
+        },
+        {
+          "name": "pics",
+          "type": "tree",
+          "oid": "d1a94aa7c4d66445db27ce81f4c3cf892f998924"
+        },
+        {
+          "name": "protocol",
+          "type": "tree",
+          "oid": "59fb22eacb6879436485f2f063be7b3796288267"
+        },
+        {
+          "name": "qq-screenshot-helper.desktop.in",
+          "type": "blob",
+          "oid": "a3ab6ef4397a7d9746b94f5a86e3120e38bc92b6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "b99b5c96ff24b978f377a410ba03f1708b9fd133"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "f9b425d02a03cae61bcf89e666e778b9a93c71a2"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "4133ce64df74bfa8ff8aac634153e45aa5b7dab6",
+          "object": {
+            "text": "name: release\n\non:\n  push:\n    tags: ['v*']\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    name: build (${{ matrix.label }})\n    runs-on: ubuntu-latest\n    container: ${{ matrix.image }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { label: debian12,    image: 'debian:12',        kind: deb }\n          - { label: ubuntu24.04, image: 'ubuntu:24.04',     kind: deb }\n          - { label: fedora43,    image: 'fedora:43',        kind: rpm }\n          - { label: archlinux,   image: 'archlinux:latest', kind: arch }\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install build dependencies\n        run: sh packaging/ci-deps.sh ${{ matrix.kind }}\n\n      - name: Determine version\n        shell: bash\n        run: |\n          if [[ \"$GITHUB_REF\" == refs/tags/v* ]]; then\n            echo \"VERSION=${GITHUB_REF_NAME#v}\" >> \"$GITHUB_ENV\"\n          else\n            echo \"VERSION=0.0.0+git${GITHUB_SHA::7}\" >> \"$GITHUB_ENV\"\n          fi\n\n      - name: Build package\n        shell: bash\n        run: bash packaging/build.sh ${{ matrix.kind }} ${{ matrix.label }} \"$VERSION\"\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: pkg-${{ matrix.label }}\n          path: dist/*\n\n  release:\n    needs: build\n    if: startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          path: dist\n          merge-multiple: true\n      - uses: softprops/action-gh-release@v3\n        with:\n          files: dist/*\n          generate_release_notes: true\n",
+            "byteSize": 1602
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

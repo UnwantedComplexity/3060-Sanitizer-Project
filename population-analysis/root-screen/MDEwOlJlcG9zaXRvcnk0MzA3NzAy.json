@@ -1,0 +1,92 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MzA3NzAy",
+    "nameWithOwner": "krb5/krb5",
+    "url": "https://github.com/krb5/krb5",
+    "stargazerCount": 609,
+    "pushedAt": "2026-11-10T18:33:53Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "bdf3a4dc3c0b76492a5483e40b2112c801495795",
+        "tree": {
+          "oid": "5ef96f6be56413433b3c9eab36a3dc15c38d0891"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7081996c7265e63325b3cc60e1a91bc18d75730a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a45ec470ddfe632ff6f6f4530bafe11976420d79"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "6eda5a2f00c18e0006dee7ddcfa11ee67794f81b"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "6c20b7bfb8b40257156e20da8c273eed87c712c2"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "f85a426fb57c3214190e14d6fb9dc016ae5aff39"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "7503ec6b8da8fdaa292e2dcdf2fe26c5b82f7b37"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "97f1082c59a89dea7b564864ad74f256ff5db688",
+          "object": {
+            "text": "name: Build\n\non:\n    push: {paths: [src/**, .github/workflows/build.yml]}\n    pull_request: {paths: [src/**, .github/workflows/build.yml]}\n\njobs:\n\n    unix:\n        runs-on: ${{ matrix.os }}\n        strategy:\n            fail-fast: false\n            matrix:\n                name: [linux-clang, linux-clang-openssl, linux-gcc]\n                include:\n                    - name: linux-clang\n                      os: ubuntu-latest\n                      compiler: clang\n                      flags: -Werror\n                      configureopts: --enable-asan\n                    - name: linux-clang-openssl\n                      os: ubuntu-latest\n                      compiler: clang\n                      flags: -Werror -DOPENSSL_NO_DEPRECATED\n                      configureopts: --with-crypto-impl=openssl\n                    - name: linux-gcc\n                      os: ubuntu-latest\n                      compiler: gcc\n                      flags: -D_FORTIFY_SOURCE=3\n        steps:\n            - name: Checkout repository\n              uses: actions/checkout@v1\n            - name: Linux setup\n              if: startsWith(matrix.os, 'ubuntu')\n              run: |\n                sudo apt-get update -qq\n                sudo apt-get install -y bison gettext keyutils ldap-utils libcmocka-dev libldap2-dev libkeyutils-dev libsasl2-dev libssl-dev python3-kdcproxy python3-pip slapd tcsh yasm softhsm2 opensc\n                pip3 install pyrad\n            - name: Build\n              env:\n                CC: ${{ matrix.compiler }}\n                FLAGS: ${{ matrix.flags }}\n                CONFIGURE_OPTS:  ${{ matrix.configureopts }}\n              run: |\n                # For the ksu tests, allow homedir access from other users.\n                umask 022\n                chmod a+rx $HOME\n                chmod -R a+rX src\n                cd src\n                autoreconf\n                ./configure --enable-maintainer-mode --with-ldap $CONFIGURE_OPTS --prefix=$HOME/inst\n                make CPPFLAGS=\"$FLAGS\"\n                make check\n                make install\n                (cd clients/ksu && make check-ksu)\n            - name: Display skipped tests\n              run: cat src/skiptests\n            - name: Check for files unexpectedly not removed by make distclean\n              run: |\n                cd src\n                make distclean\n                rm -rf autom4te.cache configure include/autoconf.h.in\n                if [ -n \"$(git ls-files -o)\" ]; then\n                  echo \"Files not removed by make distclean:\"\n                  git ls-files -o\n                  exit 1\n                fi\n\n    windows:\n        runs-on: windows-2025\n        env:\n            KRB_INSTALL_DIR: C:\\kfw\n            OPENSSL_DIR: C:\\Program Files\\OpenSSL\n            OPENSSL_VERSION: 3\n        steps:\n            - name: Checkout repository\n              uses: actions/checkout@v1\n            - name: Setup\n              run: |\n                mkdir \"$env:KRB_INSTALL_DIR\"\n                copy \"$env:OPENSSL_DIR\\lib\\VC\\x64\\MD\\libcrypto.lib\" \"$env:OPENSSL_DIR\\lib\"\n            - uses: ilammy/msvc-dev-cmd@v1\n              with:\n                arch: x64\n            - name: Build\n              working-directory: src\n              run: |\n                $env:Path += ';' + $env:WindowsSdkVerBinPath + '\\\\x86'\n                nmake -f Makefile.in prep-windows\n                nmake\n            - name: Populate install dir\n              working-directory: src\n              run: |\n                nmake install\n            - name: Build installer\n              working-directory: src\\windows\\installer\\wix\n              run: |\n                $env:Path += ';' + $env:wix + 'bin'\n                nmake\n",
+            "byteSize": 3708
+          }
+        },
+        {
+          "name": "cifuzz.yml",
+          "type": "blob",
+          "oid": "ba101f3f547a4c98446362c181949445b0e43697",
+          "object": {
+            "text": "name: CIFuzz\n\non:\n    pull_request: {paths: [src/**, .github/workflows/cifuzz.yml]}\n\npermissions: {}\njobs:\n    Fuzzing:\n        runs-on: ubuntu-latest\n        permissions:\n            security-events: write\n        steps:\n        - name: Build Fuzzers\n          id: build\n          uses: google/oss-fuzz/infra/cifuzz/actions/build_fuzzers@master\n          with:\n            oss-fuzz-project-name: 'krb5'\n            language: c\n        - name: Run Fuzzers\n          uses: google/oss-fuzz/infra/cifuzz/actions/run_fuzzers@master\n          with:\n            oss-fuzz-project-name: 'krb5'\n            language: c\n            fuzz-seconds: 300\n            output-sarif: true\n        - name: Upload Crash\n          uses: actions/upload-artifact@v4\n          if: failure() && steps.build.outcome == 'success'\n          with:\n            name: artifacts\n            path: ./out/artifacts\n        - name: Upload Sarif\n          if: always() && steps.build.outcome == 'success'\n          uses: github/codeql-action/upload-sarif@v3\n          with:\n            # Path to SARIF file relative to the root of the repository\n            sarif_file: cifuzz-sarif/results.sarif\n            checkout_path: cifuzz-sarif\n",
+            "byteSize": 1201
+          }
+        },
+        {
+          "name": "doc.yml",
+          "type": "blob",
+          "oid": "5b291c5b7bb125478502a3bc60c88cfa5289913b",
+          "object": {
+            "text": "name: Doc\n\non:\n    push: {paths: [doc/**, src/doc/*, src/include/krb5/krb5.hin, .github/workflows/doc.yml]}\n    pull_request: {paths: [doc/**, src/doc/*, src/include/krb5/krb5.hin, .github/workflows/doc.yml]}\n\njobs:\n    doc-older-sphinx:\n        runs-on: ubuntu-22.04\n        steps:\n            - name: Checkout repository\n              uses: actions/checkout@v1\n            - name: Linux setup\n              run: |\n                sudo apt-get update -qq\n                sudo apt-get install -y doxygen python3-lxml python3-pip python3-sphinx\n                pip3 install Cheetah3\n            - name: Build documentation\n              run: |\n                cd src/doc\n                make -f Makefile.in SPHINX_ARGS=-W htmlsrc\n    doc-newest-sphinx:\n        runs-on: ubuntu-latest\n        steps:\n            - name: Checkout repository\n              uses: actions/checkout@v1\n            - name: Linux setup\n              run: |\n                sudo apt-get update -qq\n                sudo apt-get install -y doxygen python3-lxml python3-pip\n                pip3 install Cheetah3 sphinx\n            - name: Build documentation\n              run: |\n                cd src/doc\n                make -f Makefile.in SPHINX_ARGS=-W htmlsrc\n            - name: Upload HTML\n              uses: actions/upload-artifact@v4\n              with:\n                  name: html\n                  path: doc/html\n                  retention-days: 7\n",
+            "byteSize": 1433
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

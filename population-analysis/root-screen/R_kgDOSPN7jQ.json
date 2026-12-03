@@ -1,0 +1,134 @@
+{
+  "repository": {
+    "id": "R_kgDOSPN7jQ",
+    "nameWithOwner": "triglav-os/gem",
+    "url": "https://github.com/triglav-os/gem",
+    "stargazerCount": 141,
+    "pushedAt": "2026-11-11T11:29:27Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "7c1862a05eb9323e70bd51f1b6d7b2f1c44af194",
+        "tree": {
+          "oid": "1fc0055f3186e13f0bb40666534dfbd33ab99956"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "52baf8d65e0f15191babb88c4d6d8eb0c49e3952"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "be3eeee7df3621d5dca49bc898539473ccee5dc2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0568409554b58d269c1e197de5207b4a752c0ee7"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "6b5918819120220574787315b11313f34a12114e"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "1354148c71ed4e93c9a18ea41f76641382cb40aa"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "e09f7567e32bbb902ce6349c2c14e9eb0a7510fd"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e1a94d3095e856409064c24e6bf28c512f6f31ca"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "9efa6fbc962836e243e20f7f23db062e2c077d28"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "89df942aca2bc7f878dfe47191718f602ae5a540"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e897d83e110a40a7ccbdac5d6a6dc517332c7ad7"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "d098842a8ef166b5f8606e9ca2bf9a856fb93c0b"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "907e3bd0d2b1daa1db58ec53619531b67a1ccd18"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "e29876817c0c192172e1348f98cec8a119aa1d9f"
+        },
+        {
+          "name": "samples",
+          "type": "tree",
+          "oid": "4167ce90a103e2d724092e7ea7691ef02d76977a"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "9140c77a04eaa1b9c462660480c0c50673a2752c"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "2759c04aee8cc6ddf16f905c0574d0df14258f91"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "deb91d9c0132ca326657d044976863d82f68aece"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "61bba6135ab2602ca3a84ac545b061372112d828",
+          "object": {
+            "text": "# Build and publish GEM runtime packages for version tags such as v1.2.3.\n# SPDX-License-Identifier: GPL-2.0-or-later\nname: Release\n\non:\n  push:\n    tags:\n      - 'v[0-9]+.[0-9]+.[0-9]+'\n  workflow_dispatch:\n    inputs:\n      version:\n        description: >-\n          Release version X.Y.Z (creates tag vX.Y.Z on the selected commit).\n          Leave empty to build workflow artifacts without publishing a release.\n        required: false\n        default: ''\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: release-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  package:\n    name: Package (${{ matrix.variant }})\n    runs-on: ubuntu-24.04\n    timeout-minutes: 180\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # Rasta viewer backend: includes rasta and librasta.\n          - variant: hosted\n            platform: rasta\n          # Linux framebuffer/evdev backend: no Rasta.\n          - variant: native\n            platform: linux\n    env:\n      BUILD_DIR: ${{ github.workspace }}/build/release-${{ matrix.platform }}\n      OUTPUT_ROOT: ${{ github.workspace }}/build/release-${{ matrix.platform }}/out\n    steps:\n      - name: Check out source\n        uses: actions/checkout@v4\n\n      - name: Determine version\n        env:\n          INPUT_VERSION: ${{ inputs.version }}\n        run: |\n          if [ \"$GITHUB_EVENT_NAME\" = push ]; then\n              version=\"${GITHUB_REF_NAME#v}\"\n          elif [ -n \"$INPUT_VERSION\" ]; then\n              version=\"${INPUT_VERSION#v}\"\n          else\n              version=\"dev-${GITHUB_SHA::8}\"\n          fi\n          if [ \"$GITHUB_EVENT_NAME\" = push ] || [ -n \"$INPUT_VERSION\" ]; then\n              [[ \"$version\" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]] ||\n                  { echo \"Version must be X.Y.Z, got '$version'\" >&2; exit 1; }\n          fi\n          echo \"VERSION=$version\" >> \"$GITHUB_ENV\"\n\n      - name: Free runner disk space\n        run: |\n          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \\\n              /opt/hostedtoolcache/CodeQL\n          df -h \"$GITHUB_WORKSPACE\"\n\n      - name: Configure\n        run: |\n          tools/scripts/container.sh exec cmake -S . -B \"$BUILD_DIR\" \\\n              -DCMAKE_BUILD_TYPE=Release \\\n              -DGEM_PLATFORM=${{ matrix.platform }} \\\n              -DBUILD_TESTING=OFF \\\n              -DGEM_OUTPUT_ROOT=\"$OUTPUT_ROOT\"\n\n      - name: Build and stage runtime package\n        run: |\n          tools/scripts/container.sh exec cmake --build \"$BUILD_DIR\" \\\n              --target gemix_package --parallel \"$(nproc)\"\n\n      - name: Verify package contents\n        run: |\n          root=\"$OUTPUT_ROOT/gemix\"\n          for program in gemd desktop terminal calc ted clock stout gemread gemscape; do\n              test -x \"$root/bin/$program\" || { echo \"Missing bin/$program\" >&2; exit 1; }\n          done\n          for library in libgem.so libaes.so libvdi.so; do\n              test -f \"$root/lib/$library\" || { echo \"Missing lib/$library\" >&2; exit 1; }\n          done\n          if [ \"${{ matrix.platform }}\" = rasta ]; then\n              test -x \"$root/bin/rasta\" || { echo 'Missing bin/rasta' >&2; exit 1; }\n          else\n              test ! -e \"$root/bin/rasta\" || { echo 'Native package contains rasta' >&2; exit 1; }\n          fi\n\n      - name: Create archive\n        id: archive\n        run: |\n          name=\"gem-${VERSION}-linux-x86_64-${{ matrix.variant }}\"\n          mkdir -p dist\n          tar -C \"$OUTPUT_ROOT\" --owner=0 --group=0 --numeric-owner \\\n              --transform \"s,^gemix,${name},S\" -czf \"dist/${name}.tar.gz\" gemix\n          echo \"name=${name}\" >> \"$GITHUB_OUTPUT\"\n          ls -lh dist\n\n      - name: Upload archive\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ steps.archive.outputs.name }}\n          path: dist/${{ steps.archive.outputs.name }}.tar.gz\n          compression-level: 0\n          if-no-files-found: error\n\n  release:\n    name: Publish release\n    needs: package\n    if: github.event_name == 'push' || inputs.version != ''\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n      - name: Download archives\n        uses: actions/download-artifact@v4\n        with:\n          path: dist\n          merge-multiple: true\n\n      - name: Write checksums\n        working-directory: dist\n        run: sha256sum *.tar.gz > SHA256SUMS && cat SHA256SUMS\n\n      - name: Create GitHub release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          INPUT_VERSION: ${{ inputs.version }}\n        run: |\n          if [ \"$GITHUB_EVENT_NAME\" = push ]; then\n              tag=\"$GITHUB_REF_NAME\"\n              target=(--verify-tag)\n          else\n              # Manual run: gh creates the tag on the commit that was built.\n              tag=\"v${INPUT_VERSION#v}\"\n              target=(--target \"$GITHUB_SHA\")\n          fi\n          gh release create \"$tag\" dist/*.tar.gz dist/SHA256SUMS \\\n              --repo \"$GITHUB_REPOSITORY\" \\\n              --title \"GEM for Linux ${tag}\" \\\n              --generate-notes \\\n              \"${target[@]}\"\n",
+            "byteSize": 5067
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\n\nif(NOT \"$ENV{GEM_IN_CONTAINER}\" STREQUAL \"1\")\n    message(FATAL_ERROR \"Use make or tools/scripts/container.sh exec cmake; builds require Docker\")\nendif()\n\nproject(gem C)\n\ninclude(CTest)\ninclude(GNUInstallDirs)\nfind_package(Threads REQUIRED)\n\nset(GEM_PLATFORM \"rasta\" CACHE STRING\n    \"Display/input backend used by VDI (rasta or linux)\")\nset_property(CACHE GEM_PLATFORM PROPERTY STRINGS rasta linux)\nif(NOT GEM_PLATFORM STREQUAL \"rasta\" AND\n   NOT GEM_PLATFORM STREQUAL \"linux\")\n    message(FATAL_ERROR\n        \"GEM_PLATFORM must be either 'rasta' or 'linux'\")\nendif()\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\nset(CMAKE_C_EXTENSIONS OFF)\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\nif(POLICY CMP0135)\n    cmake_policy(SET CMP0135 NEW)\nendif()\n\nset(GEM_OUTPUT_ROOT ${PROJECT_SOURCE_DIR}/bin CACHE PATH\n    \"Runtime output root (use a separate tree for backend diagnostics)\")\nset(GEM_CORE_DIR ${GEM_OUTPUT_ROOT}/core)\nset(GEM_LIBRARY_DIR ${GEM_OUTPUT_ROOT}/lib)\nset(GEM_APPS_DIR ${GEM_OUTPUT_ROOT}/apps)\nset(GEM_SAMPLES_DIR ${GEM_OUTPUT_ROOT}/samples)\nset(GEM_DEMOS_DIR ${GEM_OUTPUT_ROOT}/demos)\nset(GEM_RESOURCES_DIR ${GEM_OUTPUT_ROOT}/resources)\nset(GEM_TOOLS_DIR ${GEM_OUTPUT_ROOT}/tools)\n\nfile(MAKE_DIRECTORY\n    ${GEM_CORE_DIR}\n    ${GEM_LIBRARY_DIR}\n    ${GEM_APPS_DIR}\n    ${GEM_SAMPLES_DIR}\n    ${GEM_DEMOS_DIR}\n    ${GEM_RESOURCES_DIR}\n    ${GEM_TOOLS_DIR}\n)\n\nif(NOT CMAKE_BUILD_TYPE)\n    set(CMAKE_BUILD_TYPE Debug CACHE STRING \"Build type\" FORCE)\nendif()\n\nset(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})\nset(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${GEM_LIBRARY_DIR})\nset(CMAKE_BUILD_WITH_INSTALL_RPATH FALSE)\nset(CMAKE_BUILD_RPATH \"${GEM_LIBRARY_DIR}\")\nset(CMAKE_INSTALL_RPATH \"$ORIGIN/../${CMAKE_INSTALL_LIBDIR}\")\n\nfile(GLOB gem_runtime_font_files CONFIGURE_DEPENDS\n    ${PROJECT_SOURCE_DIR}/src/resources/fonts/*.fnt)\n\nset(gem_font_outputs)\nforeach(font IN LISTS gem_runtime_font_files)\n    get_filename_component(name \"${font}\" NAME)\n    set(output \"${GEM_RESOURCES_DIR}/fonts/${name}\")\n    add_custom_command(OUTPUT \"${output}\"\n        COMMAND ${CMAKE_COMMAND} -E make_directory \"${GEM_RESOURCES_DIR}/fonts\"\n        COMMAND ${CMAKE_COMMAND} -E copy_if_different \"${font}\" \"${output}\"\n        DEPENDS \"${font}\" VERBATIM)\n    list(APPEND gem_font_outputs \"${output}\")\nendforeach()\nadd_custom_target(gem_runtime_fonts ALL DEPENDS ${gem_font_outputs})\n\nif(GEM_PLATFORM STREQUAL \"rasta\" OR BUILD_TESTING)\n    include(tools/scripts/rasta.cmake)\nendif()\n\nadd_subdirectory(lib/platform/rasta)\nadd_subdirectory(lib/platform/linux)\nadd_subdirectory(lib/gemconf)\nadd_subdirectory(lib/gemctl)\nadd_subdirectory(lib/musashi)\nadd_subdirectory(lib/fat12)\nadd_subdirectory(lib/msa)\nadd_subdirectory(lib/prg)\nadd_subdirectory(lib/stout)\nadd_subdirectory(tools/resgen)\nadd_subdirectory(src/vdi)\nadd_subdirectory(src/aes)\nadd_subdirectory(src/gem)\nadd_subdirectory(src/gemd)\nif(EXISTS ${PROJECT_SOURCE_DIR}/src/rcs/CMakeLists.txt)\n    add_subdirectory(src/rcs)\nendif()\nadd_subdirectory(samples)\nadd_subdirectory(src/apps)\nif(BUILD_TESTING)\n    add_subdirectory(tests)\nendif()\n\ninclude(tools/scripts/install.cmake)\n\nset(gem_sdk_libraries gem aes vdi gemconf gemctl fat12 msa platform_linux)\nif(GEM_PLATFORM STREQUAL \"rasta\")\n    list(APPEND gem_sdk_libraries rasta)\nendif()\nset(gem_sdk_library_files)\nforeach(library IN LISTS gem_sdk_libraries)\n    list(APPEND gem_sdk_library_files \"$<TARGET_FILE:${library}>\")\nendforeach()\nfile(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/sdk-export.cmake CONTENT\n\"if(NOT DEFINED SDK_ROOT)\n  set(SDK_ROOT \\\"${GEM_OUTPUT_ROOT}/sdk\\\")\nendif()\nset(GEM_PLATFORM ${GEM_PLATFORM})\nset(SOURCE_ROOT \\\"${PROJECT_SOURCE_DIR}\\\")\nset(RESOURCE_ROOT \\\"${GEM_RESOURCES_DIR}\\\")\nset(RESGEN \\\"$<TARGET_FILE:resgen>\\\")\nset(GEM_LIBRARIES \\\"${gem_sdk_library_files}\\\")\ninclude(\\\"${PROJECT_SOURCE_DIR}/tools/scripts/gem_sdk.cmake\\\")\n\")\nadd_custom_target(gem_sdk\n    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/sdk-export.cmake\n    DEPENDS ${gem_sdk_libraries} gem_runtime_fonts gem_runtime_cursors\n        gem_runtime_alert_icons resgen\n    COMMENT \"Exporting the public GEM SDK\"\n    VERBATIM)\n",
+      "byteSize": 4146
+    }
+  }
+}

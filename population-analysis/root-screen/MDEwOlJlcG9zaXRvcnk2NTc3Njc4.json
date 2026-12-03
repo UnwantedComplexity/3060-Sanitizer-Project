@@ -1,0 +1,132 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2NTc3Njc4",
+    "nameWithOwner": "koreader/libk2pdfopt",
+    "url": "https://github.com/koreader/libk2pdfopt",
+    "stargazerCount": 130,
+    "pushedAt": "2026-10-04T18:14:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "64aa9ccfcd55921c596458cb8a7197339d5f32c3",
+        "tree": {
+          "oid": "edb5f5bde73e54ce219cec6c3f92d2b9eb2a765e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e79065e775ceea4b4db833464b4ed2e112cb5bef"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "7d176feb192ce3c77a422d1a44b28be040dfe6bc"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "365b835b0df61fbabd360abdfff9ed50f9a88069"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "config.h.in",
+          "type": "blob",
+          "oid": "896c65134aa2d59f98b0e0ce7a1ad870c8ef322f"
+        },
+        {
+          "name": "gpl.txt",
+          "type": "blob",
+          "oid": "818433ecc0e094a4db1023c68b33f24344643ad8"
+        },
+        {
+          "name": "include_mod",
+          "type": "tree",
+          "oid": "a3709d3f680b0990005a90800f3a24a9c030fd89"
+        },
+        {
+          "name": "k2pdfopt.c",
+          "type": "blob",
+          "oid": "f0c2f1fbcedde6d2145901fbffa2da984adfd71b"
+        },
+        {
+          "name": "k2pdfopt.ico",
+          "type": "blob",
+          "oid": "26e5de0bf9344c9587c9963e306f9cd05866fe1e"
+        },
+        {
+          "name": "k2pdfoptlib",
+          "type": "tree",
+          "oid": "632c555090d10f9f0e20d4e913ad02530fbbfc15"
+        },
+        {
+          "name": "leptonica_mod",
+          "type": "tree",
+          "oid": "78dd0acc3478013eae0cead06077418698600cd1"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "316929ede7b5fba75929a98845c5642e87720e0f"
+        },
+        {
+          "name": "mupdf_mod",
+          "type": "tree",
+          "oid": "2d4822f4b2904a637dae26ac338f3df380ed2261"
+        },
+        {
+          "name": "readme_k2src.txt",
+          "type": "blob",
+          "oid": "132f7ab5031373ba8ca4cb3e90bf237f4272a126"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "72c484f4772b80410979a22d20ef8ef68257fc6c"
+        },
+        {
+          "name": "tesseract_mod",
+          "type": "tree",
+          "oid": "936bd63b41a8dd8af1d978221134d1a4dd66efed"
+        },
+        {
+          "name": "willuslib",
+          "type": "tree",
+          "oid": "757db5f5fec6188d48dd215dda9bda2ff4316528"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "e8519a22ce4366547a183b783b0ac4f8ecb727a4",
+          "object": {
+            "text": "name: CI\n\npermissions:\n  contents: read\n\non: [push, pull_request]\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n\n  linux:\n\n    strategy:\n      fail-fast: false\n      matrix:\n        flavor: [Debug, Release]\n\n    name: Build & Lint (${{ matrix.flavor }})\n    runs-on: ubuntu-26.04\n\n    env:\n      CLICOLOR_FORCE: \"1\"\n\n    steps:\n\n    - name: Checkout\n      uses: actions/checkout@v7.0.1\n      with:\n          clean: false\n          show-progress: false\n\n    - name: Install prerequisites\n      run: |\n        set -ex\n        # Install buildcache.\n        mkdir -p ~/.local\n        wget https://gitlab.com/bits-n-bites/buildcache/-/releases/v0.33.0/downloads/buildcache-linux-amd64.tar.gz\n        tar xvf buildcache-linux-amd64.tar.gz -C ~/.local --strip-components=1\n        buildcache -V\n        # Install linters and build dependencies.\n        packages=(\n          clang-tidy\n          cppcheck\n          libleptonica-dev\n          libtesseract-dev\n        )\n        sudo apt-get update && sudo apt-get install --no-install-recommends \"${packages[@]}\"\n        # Get a more recent version of cppcheck (for `--exitcode-suppress=\u2026` support).\n        wget http://archive.ubuntu.com/ubuntu/pool/universe/c/cppcheck/cppcheck_2.21.0-1_amd64.deb\n        sudo dpkg -i *.deb\n\n    - name: Cache buildcache directory\n      uses: actions/cache@v6.1.0\n      with:\n        path: bcache\n        key: ${{ runner.os }}-bcache-${{ matrix.flavor }}-${{ github.sha }}\n        restore-keys: ${{ runner.os }}-bcache-${{ matrix.flavor }}-\n\n    - name: Setup problem matchers\n      run: |\n        set -x\n        echo '::add-matcher::.github/problem-matchers.json'\n\n    - name: Configure\n      run: |\n        cmake -B build -S lib -G Ninja \\\n          -DCMAKE_BUILD_TYPE=${{ matrix.flavor }} \\\n          -DCMAKE_COLOR_DIAGNOSTICS=ON 2>&1\n        printf '%s\\n' NINJA_STATUS=\"$(printf '\\e[32;1m%%p\u23b9\\e[0m ')\" >>\"${GITHUB_ENV}\"\n        printf '%s\\n' BUILDCACHE_DIR=\"$PWD/bcache\" >>\"${GITHUB_ENV}\"\n\n    - name: Build\n      run: ninja -C build -k0 2>&1\n\n    - name: Lint\n      run: ninja -C build lint -k0 2>&1\n",
+            "byteSize": 2137
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "project(k2pdfopt C)\ncmake_minimum_required(VERSION 2.6)\n\n#\n# Last modified by Q.P. Hou 8 June 2019\n#\n# ---- Test for packages\n\ninclude(FindPkgConfig)\n\nset(K2PDFOPT_LIB \"-lm\")\n\n# cmake -DCMAKE_BUILD_TYPE=Debug <path>\n\n# TODO: configure flavour with opions\n## \n## option (USE_MUPDF\n## \t\"Use muPDF libraries\" OFF)\n## option (USE_GHOSTSCRIPT\n## \t\"Use Ghostscript executable\" ON)\n## option (USE_DJVU\n## \t\"\" OFF)\n## eoption (USE_GOCR\n## \t\"\" OFF)\n## option (USE_LEPTONICA\n## \t\"\" OFF)\n## option (USE_TESSERACT\n## \t\"\" OFF)\n## option (USE_JASPER\n## \t\"\" OFF)\n## option (USE_GSL\n## \t\"\" OFF)\n\n# HAVE_K2GUI\n\ninclude(FindZLIB)\nif(ZLIB_FOUND)\n  set(HAVE_Z_LIB 1)\n# include_directories(${ZLIB_INCLUDE_DIRS})\n  set(K2PDFOPT_LIB ${K2PDFOPT_LIB} ${ZLIB_LIBRARY})\nendif(ZLIB_FOUND)\n\ninclude(FindPNG)\nif(PNG_FOUND)\n  set(HAVE_PNG_LIB 1)\n  set(K2PDFOPT_LIB ${K2PDFOPT_LIB} ${PNG_LIBRARY_RELEASE})\nelse(PNG_FOUND)\n  message( FATAL_ERROR \"Missing required dependency libpng.\" )\nendif(PNG_FOUND)\n\ninclude(FindJPEG)\nif(JPEG_FOUND)\n  set(HAVE_JPEG_LIB 1)\n  set(K2PDFOPT_LIB ${K2PDFOPT_LIB} ${JPEG_LIBRARY})\nendif(JPEG_FOUND)\n\ninclude(FindJasper)\nif(JASPER_FOUND)\n  set(HAVE_JASPER_LIB 1)\nendif(JASPER_FOUND)\n\n# paths from willuslib/wgs.c\nfind_program(GHOSTSCRIPT_EXECUTABLE gs\n#  PATHS /usr/bin /usr/share/gs /usr/local/gs /opt/gs \n#    /usr/share/gs* /usr/local/gs* /opt/gs*\n)\nif(GHOSTSCRIPT_EXECUTABLE)\n  set(HAVE_GHOSTSCRIPT 1)\n  message(STATUS \"Found ghostscript executable\")\nelse()\n  message(STATUS \"Could NOT find ghostscript executable\")\nendif(GHOSTSCRIPT_EXECUTABLE)\n\n# willus.h\n# HAVE_GSL_LIB\n\n\n# libfreetype6 (>= 2.3.9), libjbig2dec0, libjpeg8 (>= 8c), libx11-6, libxext6, zlib1g (>= 1:1.2.0)\n# MUPDF_STATIC_LDFLAGS misses mupdf-js-none, and doubles libs ...\n\npkg_check_modules(MUPDF mupdf)\nif(MUPDF_FOUND)\n  set(HAVE_MUPDF_LIB 1) \n  # (includes jbig2dec, openjpeg, freetype)\n  include_directories(SYSTEM ${MUPDF_INCLUDEDIR})\n  message(STATUS \"mupdf libraries: ${MUPDF_LDFLAGS}\")\n  set(K2PDFOPT_LIB ${K2PDFOPT_LIB} ${MUPDF_LDFLAGS} \n    -lmupdf-js-none -lopenjpeg -ljbig2dec -ljpeg -lfreetype -llcms -lgumbo\n  )\nendif(MUPDF_FOUND)\n\npkg_check_modules(DJVU ddjvuapi)\nif(DJVU_FOUND)\n  set(HAVE_DJVU_LIB 1)\n  include_directories(SYSTEM ${DJVU_INCLUDEDIR})\n  set(K2PDFOPT_LIB ${K2PDFOPT_LIB} ${DJVU_LDFLAGS})\nendif(DJVU_FOUND)\n\n# HAVE_GOCR_LIB\n\npkg_check_modules(LEPT lept)\nif(LEPT_FOUND)\n  set(HAVE_LEPTONICA_LIB 1)\n  set(K2PDFOPT_LIB ${K2PDFOPT_LIB} ${LEPT_LDFLAGS})\n  include_directories(SYSTEM ${LEPT_INCLUDEDIR})\nendif(LEPT_FOUND)\n\npkg_check_modules(TESSERACT tesseract)\nif(TESSERACT_FOUND)\n  set(HAVE_TESSERACT_LIB 1)\n  set(K2PDFOPT_LIB ${K2PDFOPT_LIB} ${TESSERACT_LDFLAGS})\n  include_directories(SYSTEM ${TESSERACT_INCLUDEDIR})\nendif(TESSERACT_FOUND)\n\n# ---- Describe project\n\nSET(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -DUSE_CMAKE -Wall\")\n\ninclude_directories(. \"${PROJECT_BINARY_DIR}\" willuslib k2pdfoptlib)\n\nconfigure_file (\n  \"${PROJECT_SOURCE_DIR}/config.h.in\"\n  \"${PROJECT_BINARY_DIR}/config.h\"\n)\n\nadd_subdirectory(willuslib)\nadd_subdirectory(k2pdfoptlib)\n\n# ms\nadd_executable(k2pdfopt k2pdfopt.c)\ntarget_link_libraries (k2pdfopt k2pdfoptlib willuslib ${K2PDFOPT_LIB} pthread)\n\n\nmessage(\"\")\nmessage(\"-- Summary --\")\nmessage(\"\")\nmessage(\"General:\")\nmessage(\"\tC-flags:\t'${CMAKE_C_FLAGS}' (-DCMAKE_C_FLAGS=\\\"...\\\")\")\nmessage(\"\tBuild type:\t${CMAKE_BUILD_TYPE} (-DCMAKE_BUILD_TYPE=\\\"...\\\")\")\nmessage(\"\")\nmessage(\"Install:\")\nmessage(\"\tPrefix:\t\t'${CMAKE_INSTALL_PREFIX}' (-DCMAKE_INSTALL_PREFIX=...)\")\nmessage(\"\tDoc path:\t'${DOC_PATH}' (-DDOC_PATH=...)\")\nmessage(\"\")\n",
+      "byteSize": 3543
+    }
+  }
+}

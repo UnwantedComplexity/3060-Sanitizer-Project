@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "R_kgDOIVJo6w",
+    "nameWithOwner": "xMasterX/all-the-plugins",
+    "url": "https://github.com/xMasterX/all-the-plugins",
+    "stargazerCount": 1585,
+    "pushedAt": "2026-11-12T01:23:53Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "dev",
+      "target": {
+        "oid": "3b3a6dbd0fc0a5dd4c10815cfa1302086a52c116",
+        "tree": {
+          "oid": "8fb80c781d62a9418ad2709c830df1d7c22254b3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".drone.yml",
+          "type": "blob",
+          "oid": "258aa0d5ebb3884030de45db966c77e44eba7340"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "fbf658b1a66a29117f89fc6617a9a361d74e1af9"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "431473c85846f5c0a579e2e750ca0e3f3cfb1902"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "9bea4330f055c418ce73df7a354fd5c29ead0631"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "c2268ce79757ef40234a95408ca13fa01ad0caf0"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "52be77d985a0bdb47de99efaf86b32295a131207"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "ReadMe.md",
+          "type": "blob",
+          "oid": "e660070c785cdeed8f914ca55a000320227edac6"
+        },
+        {
+          "name": "apps_source_code",
+          "type": "tree",
+          "oid": "3d82bc7368da9a19b2547c35b66efd3715a4744f"
+        },
+        {
+          "name": "base_pack",
+          "type": "tree",
+          "oid": "82eababdf98b826c87834ee764de5d6af6502240"
+        },
+        {
+          "name": "categories",
+          "type": "tree",
+          "oid": "cef43b09c1c3ab4fbc812d5a6ddb7b80c888d634"
+        },
+        {
+          "name": "categorize_apps.sh",
+          "type": "blob",
+          "oid": "6405ba8e72f51c250ff84f4ff156769ef1282c9c"
+        },
+        {
+          "name": "make_apps_index.py",
+          "type": "blob",
+          "oid": "517ac4670156a569e2df9fffdd116ad04630b4ed"
+        },
+        {
+          "name": "non_catalog_apps",
+          "type": "tree",
+          "oid": "b6d35ecfe8e950c4f23971357e7a11e42c772a2b"
+        },
+        {
+          "name": "parse_api_ver.sh",
+          "type": "blob",
+          "oid": "b3ae9484faf90eecca6754597b71e0b5dca7e6b9"
+        },
+        {
+          "name": "strip_name_tags.sh",
+          "type": "blob",
+          "oid": "ee48b05b46d804bf04708831a4e97158c0d4627d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "labeler.yml",
+          "type": "blob",
+          "oid": "67e87e7356ed938c6250490243d7cb52e9da7b66",
+          "object": {
+            "text": "name: \"PR Labeler\"\n\n# Auto-labels PRs two ways:\n#   pack/*      \u2014 which pack the changed app lives in (path-based, see .github/labeler.yml)\n#   category/*  \u2014 the app's fap_category, read from the changed application.fam\n#\n# pull_request_target is used so PRs from forks can be labeled (a fork's default\n# token is read-only). This workflow never checks out or executes PR code \u2014 the\n# category step only fetches application.fam via the API and regexes one field.\non:\n  pull_request_target:\n    types: [opened, synchronize, reopened]\n\npermissions:\n  contents: read\n  pull-requests: write\n\njobs:\n  pack:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/labeler@v5\n        with:\n          # Only add labels; never strip labels applied by hand.\n          sync-labels: false\n\n  category:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Label by fap_category\n        env:\n          GH_TOKEN: ${{ github.token }}\n          REPO: ${{ github.repository }}\n          PR: ${{ github.event.pull_request.number }}\n          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n        run: |\n          set -euo pipefail\n\n          # Collect the app folders (pack/appname) this PR touches.\n          declare -A apps=()\n          while IFS= read -r f; do\n            case \"$f\" in\n              base_pack/*/*|apps_source_code/*/*|non_catalog_apps/*/*)\n                apps[\"$(printf '%s' \"$f\" | cut -d/ -f1-2)\"]=1 ;;\n            esac\n          done < <(gh pr diff \"$PR\" --repo \"$REPO\" --name-only)\n\n          if [ ${#apps[@]} -eq 0 ]; then\n            echo \"No app folders changed; nothing to categorize.\"\n            exit 0\n          fi\n\n          # Resolve each app's fap_category -> category/<slug>.\n          declare -A labels=()\n          for app in \"${!apps[@]}\"; do\n            fam=$(gh api \"repos/$REPO/contents/$app/application.fam?ref=$HEAD_SHA\" \\\n                    --jq '.content' 2>/dev/null | base64 -d 2>/dev/null || true)\n            cat=$(printf '%s' \"$fam\" | sed -nE 's/.*fap_category=\"?([^\",]+)\"?.*/\\1/p' | head -1)\n            if [ -z \"$cat\" ]; then\n              echo \"::warning::no fap_category found for $app\"\n              continue\n            fi\n            slug=$(printf '%s' \"$cat\" | tr '[:upper:]' '[:lower:]' | tr ' ' '-')\n            labels[\"category/$slug\"]=1\n            echo \"$app -> category/$slug\"\n          done\n\n          if [ ${#labels[@]} -eq 0 ]; then\n            echo \"No categories resolved.\"\n            exit 0\n          fi\n\n          args=()\n          for l in \"${!labels[@]}\"; do args+=(-f \"labels[]=$l\"); done\n          gh api \"repos/$REPO/issues/$PR/labels\" -X POST \"${args[@]}\"\n",
+            "byteSize": 2631
+          }
+        },
+        {
+          "name": "lock-threads.yml",
+          "type": "blob",
+          "oid": "41b951d17783b228b88cd725446043cea14635d8",
+          "object": {
+            "text": "# Lock closed issues and PRs after a period of inactivity, so stale threads\n# don't accumulate \"me too\" / necro comments that never reach a maintainer.\n# Locking is not closing: it only stops new comments, and anyone can still open\n# a fresh issue from the templates. The bot never auto-closes anything.\n#\n# Runs once a day (dessant recommends daily to keep resource use low) and can be\n# kicked off by hand via workflow_dispatch. Each thread type only gets processed\n# when its *-inactive-days is set, so issues and PRs are opted in explicitly below.\n\nname: Lock threads\n\non:\n  schedule:\n    - cron: \"0 3 * * *\" # daily, 03:00 UTC (off-peak)\n  workflow_dispatch:\n\n# Locking edits issue/PR state; no code is checked out or executed. Everything\n# unlisted is denied.\npermissions:\n  issues: write\n  pull-requests: write\n\n# One sweep at a time; a manual run and the nightly cron shouldn't overlap.\nconcurrency:\n  group: lock-threads\n  cancel-in-progress: false\n\njobs:\n  lock:\n    name: Lock inactive closed threads\n    runs-on: ubuntu-latest\n    steps:\n      - uses: dessant/lock-threads@v6\n        with:\n          issue-inactive-days: \"14\"\n          pr-inactive-days: \"14\"\n          # This tracker is per-app, so point people at naming the app rather\n          # than at the firmware version (see .github/ISSUE_TEMPLATE).\n          issue-comment: >\n            This issue has been automatically locked since there has been no\n            activity for a while after it was closed. If you're hitting the same\n            problem, please open a new issue naming the app it affects and how\n            to reproduce it.\n          pr-comment: >\n            This pull request has been automatically locked since there has been\n            no activity for a while after it was closed. If you'd like to pick\n            this up, please open a new pull request for the app.\n          # Default reason \"resolved\" fits closed-then-idle threads.\n          issue-lock-reason: resolved\n          pr-lock-reason: resolved\n",
+            "byteSize": 2004
+          }
+        },
+        {
+          "name": "pr-build.yml",
+          "type": "blob",
+          "oid": "c65bb40158684f8f29c8865f01c77bba867dd5d7",
+          "object": {
+            "text": "# Build every app a PR touches, so a change that doesn't compile is caught before\n# it's merged. The pack carries 300+ apps and building all of them on every PR is\n# not viable, so this walks the PR diff down to `pack/appname` directories and\n# builds only what actually changed.\n#\n# Apps are built with standalone `ufbt` against the Unleashed SDK - the same index\n# and channel a maintainer uses locally - NOT inside the firmware tree. Some apps\n# need firmware-internal headers (assets_icons.h, lib/subghz/protocol_items.h and\n# friends) that only exist when compiled downstream in the firmware, and can never\n# build this way. Those are listed in .github/no-standalone-build.txt and skipped.\n#\n# ---------------------------------------------------------------------------\n# PHASE 1 - REPORT ONLY. The build step below is `continue-on-error: true`, so a\n# failing app is listed in the run's summary table but does not fail the check or\n# block a merge. Let it run for a while, see which apps genuinely can't build\n# standalone, add them to .github/no-standalone-build.txt, and then delete that\n# one line to turn this into a real gate. Search for PHASE 1 below.\n# ---------------------------------------------------------------------------\n#\n# `pull_request`, never `pull_request_target`: this compiles code straight from the\n# PR, so it has to run with the fork's read-only token and no access to secrets.\n\nname: Build changed apps\n\non:\n  pull_request:\n    paths:\n      - \"base_pack/**\"\n      - \"apps_source_code/**\"\n      - \"non_catalog_apps/**\"\n  workflow_dispatch:\n    inputs:\n      apps:\n        description: \"Space-separated app dirs, e.g. `base_pack/tetris_game apps_source_code/4inrow_game`\"\n        required: true\n        type: string\n\n# No checkout credentials, no writes: this job only reads the tree and compiles.\npermissions:\n  contents: read\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true\n\nenv:\n  UFBT_INDEX_URL: https://up.unleashedflip.com/directory.json\n  UFBT_CHANNEL: dev\n  UFBT_HW_TARGET: f7\n\njobs:\n  detect:\n    name: Detect changed apps\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    outputs:\n      apps: ${{ steps.detect.outputs.apps }}\n      count: ${{ steps.detect.outputs.count }}\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          # On a PR, checkout lands on the merge commit: HEAD^1 is the base branch\n          # tip and HEAD is base+PR, so diffing the two yields exactly the changes\n          # this PR introduces. Depth 2 is all that needs fetching for that.\n          fetch-depth: 2\n          persist-credentials: false\n\n      - name: Collect app dirs\n        id: detect\n        env:\n          EVENT: ${{ github.event_name }}\n          # Read through env, never interpolated into the script body - a branch or\n          # input value must not be able to break out into the shell.\n          DISPATCH_APPS: ${{ inputs.apps }}\n        run: |\n          set -euo pipefail\n\n          if [ \"$EVENT\" = \"workflow_dispatch\" ]; then\n            # Deliberately unquoted: the input is a space-separated list to split.\n            printf '%s\\n' $DISPATCH_APPS | sort -u > candidates.txt\n          else\n            git diff --name-only HEAD^1 HEAD \\\n              | { grep -E '^(base_pack|apps_source_code|non_catalog_apps)/[^/]+/' || true; } \\\n              | cut -d/ -f1-2 | sort -u > candidates.txt\n          fi\n\n          # Drop anything that isn't a buildable app: deleted directories, files\n          # moved out of an app, and the apps known not to build standalone.\n          skiplist=\"$(grep -vE '^[[:space:]]*(#|$)' .github/no-standalone-build.txt 2>/dev/null || true)\"\n          : > selected.txt\n          : > skipped.txt\n          while read -r dir; do\n            [ -n \"$dir\" ] || continue\n            if [ ! -f \"$dir/application.fam\" ]; then\n              echo \"$dir - no application.fam (deleted, or not an app directory)\" >> skipped.txt\n            elif printf '%s\\n' \"$skiplist\" | grep -qxF \"$dir\"; then\n              echo \"$dir - listed in .github/no-standalone-build.txt\" >> skipped.txt\n            else\n              echo \"$dir\" >> selected.txt\n            fi\n          done < candidates.txt\n\n          count=\"$(wc -l < selected.txt | tr -d '[:space:]')\"\n          echo \"count=$count\" >> \"$GITHUB_OUTPUT\"\n          echo \"apps=$(jq -R -s -c 'split(\"\\n\") | map(select(length > 0))' < selected.txt)\" >> \"$GITHUB_OUTPUT\"\n\n          {\n            echo \"## Apps to build\"\n            echo \"\"\n            if [ \"$count\" = \"0\" ]; then\n              echo \"Nothing to build - no changed app directory needs compiling.\"\n            else\n              sed 's/^/- `/; s/$/`/' selected.txt\n            fi\n            if [ -s skipped.txt ]; then\n              echo \"\"\n              echo \"### Skipped\"\n              echo \"\"\n              sed 's/^/- /' skipped.txt\n            fi\n          } >> \"$GITHUB_STEP_SUMMARY\"\n\n  build:\n    name: ${{ matrix.app }}\n    needs: detect\n    if: needs.detect.outputs.count != '0'\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    strategy:\n      fail-fast: false # one broken app must not hide the results for the others\n      max-parallel: 6\n      matrix:\n        app: ${{ fromJSON(needs.detect.outputs.apps) }}\n    steps:\n      # First, so the result-recording steps below always have a slug to name\n      # their artifact with - even if the SDK fetch blows up before the build.\n      - name: Slug for artifact names\n        id: slug\n        env:\n          APP_DIR: ${{ matrix.app }}\n        run: echo \"value=${APP_DIR//\\//__}\" >> \"$GITHUB_OUTPUT\"\n\n      - uses: actions/checkout@v6\n        with:\n          persist-credentials: false\n\n      - uses: actions/setup-python@v7\n        with:\n          python-version: \"3.12\"\n\n      # Mostly here for the ARM toolchain, which is large and changes rarely. The\n      # SDK itself moves with the `dev` channel, so `ufbt update` below still\n      # re-fetches it; a static key means a hit skips the save and avoids all the\n      # matrix jobs racing to write the same cache. Bump -v1 to invalidate.\n      - name: Cache ufbt SDK and toolchain\n        uses: actions/cache@v6\n        with:\n          path: ~/.ufbt\n          key: ufbt-${{ env.UFBT_HW_TARGET }}-${{ env.UFBT_CHANNEL }}-v1\n\n      - name: Install ufbt\n        run: pip install --disable-pip-version-check ufbt\n\n      - name: Fetch Unleashed SDK\n        run: |\n          ufbt update \\\n            --index-url \"$UFBT_INDEX_URL\" \\\n            --channel \"$UFBT_CHANNEL\" \\\n            --hw-target \"$UFBT_HW_TARGET\"\n\n      # PHASE 1 - REPORT ONLY: delete `continue-on-error` to make a failed build\n      # fail the check. See the header comment before flipping it.\n      - name: Build\n        id: build\n        continue-on-error: true\n        env:\n          APP_DIR: ${{ matrix.app }}\n        run: |\n          set -euo pipefail\n          cd \"$APP_DIR\"\n          ufbt\n\n      - name: Record result\n        if: always()\n        env:\n          APP_DIR: ${{ matrix.app }}\n          OUTCOME: ${{ steps.build.outcome }}\n        run: |\n          set -euo pipefail\n          mkdir -p results\n          printf '%s\\t%s\\n' \"$APP_DIR\" \"$OUTCOME\" \\\n            > \"results/${{ steps.slug.outputs.value }}.tsv\"\n\n      - name: Upload result\n        if: always()\n        uses: actions/upload-artifact@v7\n        with:\n          name: build-result-${{ steps.slug.outputs.value }}\n          path: results/*.tsv\n          retention-days: 1\n          if-no-files-found: error\n\n      - name: Upload built fap\n        if: steps.build.outcome == 'success'\n        uses: actions/upload-artifact@v7\n        with:\n          name: fap-${{ steps.slug.outputs.value }}\n          path: ${{ matrix.app }}/dist/*.fap\n          retention-days: 14\n          if-no-files-found: warn # a fap can legitimately land elsewhere\n\n  summary:\n    name: Build summary\n    needs: [detect, build]\n    if: always() && needs.detect.outputs.count != '0'\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - name: Download results\n        uses: actions/download-artifact@v7\n        with:\n          pattern: build-result-*\n          merge-multiple: true\n          path: results\n\n      - name: Render summary\n        run: |\n          set -euo pipefail\n          {\n            echo \"## Build results\"\n            echo \"\"\n            echo \"| App | Result |\"\n            echo \"| --- | --- |\"\n            cat results/*.tsv 2>/dev/null | sort | while IFS=\"$(printf '\\t')\" read -r app outcome; do\n              [ -n \"$app\" ] || continue\n              if [ \"$outcome\" = \"success\" ]; then\n                echo \"| \\`$app\\` | \u2705 built |\"\n              else\n                echo \"| \\`$app\\` | \u274c failed |\"\n              fi\n            done\n            echo \"\"\n            echo \"> Phase 1: report-only. A failure above does not block this PR yet.\"\n            echo \"> If an app can never build standalone, add it to \\`.github/no-standalone-build.txt\\`.\"\n          } >> \"$GITHUB_STEP_SUMMARY\"\n",
+            "byteSize": 9008
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

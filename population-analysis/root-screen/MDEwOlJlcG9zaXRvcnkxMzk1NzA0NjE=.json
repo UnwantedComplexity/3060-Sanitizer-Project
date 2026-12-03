@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMzk1NzA0NjE=",
+    "nameWithOwner": "fzwoch/obs-gstreamer",
+    "url": "https://github.com/fzwoch/obs-gstreamer",
+    "stargazerCount": 407,
+    "pushedAt": "2026-11-07T12:24:10Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "9ccb9f50b26ec5e730e5a3513a748f4bc53336ab",
+        "tree": {
+          "oid": "8cb938a3a6a06c1eb017f4f5f986ccbce09c071f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "619165171daeb7939123ae2367692e87fa9b6040"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fdc27fdc3793e7df95560fa9692dec011c365047"
+        },
+        {
+          "name": "gstreamer-encoder.c",
+          "type": "blob",
+          "oid": "83daddddaecd154623d70b10a0cf9de3ff78d33d"
+        },
+        {
+          "name": "gstreamer-filter.c",
+          "type": "blob",
+          "oid": "3d85ec74cda7d99b0bae348a5df31455c1f4c5db"
+        },
+        {
+          "name": "gstreamer-output.c",
+          "type": "blob",
+          "oid": "156255109427ea72dd727533fea1ba1df46a1423"
+        },
+        {
+          "name": "gstreamer-source.c",
+          "type": "blob",
+          "oid": "e6bc1aef1e78e64467d3384f959698a0d5a85055"
+        },
+        {
+          "name": "gstreamer.c",
+          "type": "blob",
+          "oid": "ec56bcb56ccc9d81cebfe0f52a18fde6eb00b520"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "e871450ea6c25bc63c4c1835bd13444704471df5"
+        },
+        {
+          "name": "meson.options",
+          "type": "blob",
+          "oid": "a3babe07fa22692ed09d1d645afe9006d2cf12df"
+        },
+        {
+          "name": "subprojects",
+          "type": "tree",
+          "oid": "d648ffb892368f6ac9315ac21ca2e40d61e3e41f"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "0c77c22247d80dcca998444f5b5e091b9f0985a0"
+        },
+        {
+          "name": "version.c.in",
+          "type": "blob",
+          "oid": "2833034abbec35e1899baf076d9aafcce9e7b85f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "d83a9d82fd71339f82db921a2304e9fc7e657280",
+          "object": {
+            "text": "on: push\nenv:\n  MACOSX_DEPLOYMENT_TARGET: 13.0\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container:\n      image: fzwoch/klumpatsch\n    strategy:\n      matrix:\n        include:\n          - { os: mingw, arch: x86_64, ldflags: \"\", require-libobs: \"true\" }\n          - { os: mingw, arch: arm64, ldflags: \"\", require-libobs: \"true\" }\n          - { os: macos, arch: x86_64, ldflags: \"-Wl,-undefined,dynamic_lookup,-rpath,/usr/local/lib\", require-libobs: \"false\" }\n          - { os: macos, arch: arm64, ldflags: \"-Wl,-undefined,dynamic_lookup,-rpath,/opt/homebrew/lib\", require-libobs: \"false\" }\n          - { os: linux, arch: x86_64, ldflags: \"-Wl,--unresolved-symbols=ignore-all\", require-libobs: \"false\" }\n          - { os: linux, arch: arm64, ldflags: \"-Wl,--unresolved-symbols=ignore-all\", require-libobs: \"false\" }\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Setup flex/bison\n        run: |\n            apt update\n            apt install -y flex bison\n\n      - name: Unpack OBS headers\n        run: |\n          mkdir /tmp/simde\n          wget -q -O- https://github.com/simd-everywhere/simde/releases/download/v0.8.2/simde-amalgamated-0.8.2.tar.xz | tar xJ --strip-components 1 -C /tmp/simde\n          mkdir /tmp/unpack-obs-headers\n          wget -q -O- https://github.com/obsproject/obs-studio/archive/refs/tags/31.1.0.tar.gz | tar xz --strip-components 1 -C /tmp/unpack-obs-headers\n          mv /tmp/unpack-obs-headers/libobs /tmp/obs\n          touch /tmp/obs/obsconfig.h\n\n      - name: Unpack OBS libraries\n        if: ${{ matrix.os == 'mingw' }}\n        run: |\n          if [ \"${{ matrix.arch }}\" = \"x86_64\" ]; then\n            wget -q -O /tmp/obs.zip https://github.com/obsproject/obs-studio/releases/download/31.1.0/OBS-Studio-31.1.0-Windows-x64.zip\n          else\n            wget -q -O /tmp/obs.zip https://github.com/obsproject/obs-studio/releases/download/31.1.0/OBS-Studio-31.1.0-Windows-arm64.zip\n          fi\n          unzip -o /tmp/obs.zip \"bin/64bit/obs.dll\" -d /tmp/unpack-obs\n          mv /tmp/unpack-obs/bin/64bit/*.dll /tmp/obs\n\n      - name: Build\n        env:\n          C_INCLUDE_PATH: /tmp\n        run: |\n          meson setup --buildtype=release -Dprefix=$PWD -Dbindir=. -Dlink-args=${{ matrix.ldflags }} -Dsystem-gstreamer=false -Drequire-libobs=${{ matrix.require-libobs }} -Dc_link_args=\"-L/tmp/obs\" -Dstrip=true -Db_lto=true --cross-file=/meson/${{ matrix.os }}-${{ matrix.arch }}.txt build\n          meson compile -C build\n          meson install --skip-subprojects -C build\n\n      - name: Package Linux\n        if: ${{ matrix.os == 'linux' }}\n        run: |\n          mkdir -p obs-gstreamer\n          mv obs-gstreamer.so obs-gstreamer\n\n      - name: Package Windows\n        if: ${{ matrix.os == 'mingw' }}\n        run: |\n          mkdir -p obs-gstreamer\n          mv obs-gstreamer.dll obs-gstreamer\n\n      - name: Package macOS\n        if: ${{ matrix.os == 'macos' }}\n        run: |\n          mkdir -p obs-gstreamer.plugin/Contents/MacOS\n          mv obs-gstreamer.dylib obs-gstreamer.plugin/Contents/MacOS/obs-gstreamer\n\n          cat > obs-gstreamer.plugin/Contents/Info.plist <<'EOF'\n          <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n          <!DOCTYPE plist PUBLIC \"-//Apple Computer//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n          <plist version=\"1.0\">\n          <dict>\n            <key>CFBundleExecutable</key>\n            <string>obs-gstreamer</string>\n          </dict>\n          </plist>\n          EOF\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: obs-gstreamer-${{ matrix.os }}-${{ matrix.arch }}\n          path: |\n            obs-gstreamer\n            obs-gstreamer.plugin\n",
+            "byteSize": 3743
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

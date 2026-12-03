@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDONwKOyQ",
+    "nameWithOwner": "eurecom-s3/lemon",
+    "url": "https://github.com/eurecom-s3/lemon",
+    "stargazerCount": 125,
+    "pushedAt": "2026-10-20T08:51:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "c5924fdcd46fcfb1874bd897b9b08611953cd12a",
+        "tree": {
+          "oid": "8cca9ce601675bbe1aaa9771157fbd8a095a16a2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6e598428347a1b6f2d1367b7291d32829fa36e29"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0586962a857f474f048953db145a238450f90d56"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "290190f3d644a2603b96dfb8f494aa822126c4a6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a32596dff07574fcd2284a9f7bdbe30e41a9a866"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "b70d8d24ddc6a59a00deb16f457c174143af1e0e"
+        },
+        {
+          "name": "capabilities.c",
+          "type": "blob",
+          "oid": "411ea5542db1834b3b2143b7b12a9579f96ef935"
+        },
+        {
+          "name": "disk.c",
+          "type": "blob",
+          "oid": "be4727ecf01969624474849a043b9939b8dba7a2"
+        },
+        {
+          "name": "dump.c",
+          "type": "blob",
+          "oid": "b5b8680f355d7fd3a548b29e5877b71cb40f35ed"
+        },
+        {
+          "name": "ebpf",
+          "type": "tree",
+          "oid": "734f018f04f1841d767d36002ac955d715510269"
+        },
+        {
+          "name": "iomem.c",
+          "type": "blob",
+          "oid": "99ea7123126ecc2e9826095f5839d5f650826c4f"
+        },
+        {
+          "name": "lemon.c",
+          "type": "blob",
+          "oid": "d51811b4c0b6c852add004002b38b1ebb97e7a5d"
+        },
+        {
+          "name": "lemon.h",
+          "type": "blob",
+          "oid": "c2d030f0c3df1b898b5dd930b0dae2055b00fc32"
+        },
+        {
+          "name": "mem.c",
+          "type": "blob",
+          "oid": "43cb68bbafd5f3b08cac12e971f8a53c81e6417a"
+        },
+        {
+          "name": "net.c",
+          "type": "blob",
+          "oid": "19bb6ab0154c8177b7c879737198989a64ac4fa5"
+        },
+        {
+          "name": "nocore_universal.h",
+          "type": "blob",
+          "oid": "efb41daf3aeda1d82fedf8e0356849f899b4c3d1"
+        },
+        {
+          "name": "socs",
+          "type": "tree",
+          "oid": "6a19718cb3aab3594f306d40632ed2fff03e1386"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "00e51470139755502d32bb107df29368de929b69"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "25042a476372e30cf6514a3517fd9871280418d8",
+          "object": {
+            "text": "name: Build and run\n\non:\n  [push, pull_request]\n\njobs:\n  build:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-22.04, ubuntu-22.04-arm, ubuntu-24.04, ubuntu-24.04-arm, ubuntu-26.04, ubuntu-26.04-arm]\n\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v7\n    \n    - name: Install dependencies from apt\n      run: |\n        sudo apt update\n        sudo apt install -y make llvm libbpf-dev libcap-dev linux-tools-generic\n        # Newer Ubuntu releases ship bpftool as a separate package, older ones don't have it\n        sudo apt install -y bpftool || true\n    \n    # FIXME: With newer Ubuntu runners this should become useless hopefully\n    - name: Find bpftool\n      id: find-bpftool\n      run: |\n        # Prefer bpftool from PATH (separate package on newer Ubuntu), else look under linux-tools\n        if bpftool version > /dev/null 2>&1; then\n          echo \"bpftool=$(command -v bpftool)\" >> $GITHUB_OUTPUT\n        else\n          echo \"bpftool=$(find -L /usr/lib/linux-tools/ -maxdepth 2 -mindepth 2 -name bpftool | head -n1)\" >> $GITHUB_OUTPUT\n        fi\n\n    - name: Compile with Make\n      env:\n        BPFTOOL: ${{ steps.find-bpftool.outputs.bpftool }}\n      run: |\n        make MODE=core STATIC=1\n    \n    - name: Upload x64 CORE binary\n      uses: actions/upload-artifact@v7\n      if: matrix.os == 'ubuntu-24.04'\n      with:\n          name: lemon.core.x86_64\n          path: \"lemon.core.x86_64\"\n      continue-on-error: true\n\n    - name: Upload ARM64 CORE binary\n      uses: actions/upload-artifact@v7\n      if: matrix.os == 'ubuntu-24.04-arm'\n      with:\n          name: lemon.core.aarch64\n          path: \"lemon.core.aarch64\"\n      continue-on-error: true\n\n    - name: Compile with Make\n      env:\n        BPFTOOL: ${{ steps.find-bpftool.outputs.bpftool }}\n      run: |\n        make MODE=nocoreuni STATIC=1\n    - name: Upload x64 NO-CORE universal binary\n      uses: actions/upload-artifact@v7\n      if: matrix.os == 'ubuntu-24.04'\n      with:\n          name: lemon.nocoreuni.x86_64\n          path: \"lemon.nocoreuni.x86_64\"\n      continue-on-error: true\n\n    - name: Upload ARM64 NO-CORE universal binary\n      uses: actions/upload-artifact@v7\n      if: matrix.os == 'ubuntu-24.04-arm'\n      with:\n          name: lemon.nocoreuni.aarch64\n          path: \"lemon.nocoreuni.aarch64\"\n      continue-on-error: true\n\n  run:\n    needs: build\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-22.04, ubuntu-22.04-arm, ubuntu-24.04, ubuntu-24.04-arm, ubuntu-26.04, ubuntu-26.04-arm]\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n      - name: Run dump to disk\n        run: |\n          sudo chmod +x ./lemon.core.$(uname -m)/lemon.core.$(uname -m)\n          sudo ./lemon.core.$(uname -m)/lemon.core.$(uname -m) -d /dev/null\n      - name: Run dump to disk\n        run: |\n          sudo chmod +x ./lemon.nocoreuni.$(uname -m)/lemon.nocoreuni.$(uname -m)\n          sudo ./lemon.nocoreuni.$(uname -m)/lemon.nocoreuni.$(uname -m) -d /dev/null\n",
+            "byteSize": 3062
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

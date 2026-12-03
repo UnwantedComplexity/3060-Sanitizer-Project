@@ -1,0 +1,121 @@
+{
+  "repository": {
+    "id": "R_kgDOU7Owsw",
+    "nameWithOwner": "GiZcesi/OpenTricky",
+    "url": "https://github.com/GiZcesi/OpenTricky",
+    "stargazerCount": 149,
+    "pushedAt": "2026-11-02T17:35:43Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "4bc6d4c0ae43c0d30a56ff64d9e0580a3693d5f1",
+        "tree": {
+          "oid": "a29c08a27a9374af509678d54e7e8688bd142c67"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "ef2e0758b2202e75addfee6a84846c85d8c0fc18"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ef5d2874dc36bf5b70f7fd748dfb73ae6b15c002"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b7780583a38aeb7265e729b12357dfc0350aac7c"
+        },
+        {
+          "name": ".recomp.json",
+          "type": "blob",
+          "oid": "88456c20b32fcccdad1cf694e8811436f496e484"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "ac4359c204a2608442d2fff6f7f8e42df11b8d10"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "cbe646ba93b93184e6ebba4aef7360e968e200ff"
+        },
+        {
+          "name": "CONTRIBUTORS.md",
+          "type": "blob",
+          "oid": "9e20a2841fb302bc4b8f0dc27563dca4ab08df98"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5dc6e9d82423fed157b764e39f558afd7b168211"
+        },
+        {
+          "name": "build.bat",
+          "type": "blob",
+          "oid": "8359e7d56332a806c606562017079473c8c1ec9d"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "a76cc04f27fecd4fd3af8a62e625f4dd1937ecb0"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "565a0692e61abef0a623261cb15a9c09616ec761"
+        },
+        {
+          "name": "port",
+          "type": "tree",
+          "oid": "54bae5acdd264eb3651b82e9375d6b2c0f2e28dc"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "61db9e677fb715ad49ffc0669c73c1347e1cd173"
+        },
+        {
+          "name": "xboxrecomp",
+          "type": "tree",
+          "oid": "69469fdce34991830bb8cc961993b1f71975449d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "discord-release.yml",
+          "type": "blob",
+          "oid": "4c8b54b7523d4099ce0f8ce13df0faa7f7860005",
+          "object": {
+            "text": "# Posts every published release (pre-releases included) to the #releases channel of\n# the OpenTricky Discord, in the same three lines as before:\n#\n#   \ud83d\udce6 **OpenTricky 0.1.2 (unstable)**\n#   <link to the release>\n#   Release notes and download on GitHub. Bring your own SSX Tricky Xbox disc (USA). <extra>\n#\n# <extra> is optional, from a hidden line in the release notes:  <!-- discord: ... -->\n# The webhook URL is the repository secret DISCORD_RELEASES_WEBHOOK (never in the\n# repository). Without it, the job does nothing.\n\nname: Discord release post\n\non:\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\njobs:\n  post:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Post to #releases\n        env:\n          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}\n        run: |\n          if [ -z \"$WEBHOOK\" ]; then\n            echo \"DISCORD_RELEASES_WEBHOOK is not set: nothing posted.\"\n            exit 0\n          fi\n          python3 - <<'PY'\n          import json, os, re, urllib.request\n\n          event = json.load(open(os.environ[\"GITHUB_EVENT_PATH\"], encoding=\"utf-8\"))\n          rel = event[\"release\"]\n          tag = rel.get(\"tag_name\") or \"\"\n          name = rel.get(\"name\") or tag\n          body = rel.get(\"body\") or \"\"\n          unstable = rel.get(\"prerelease\") or tag.endswith(\"-unstable\")\n          version = re.sub(r\"^v\", \"\", tag)\n          version = re.sub(r\"-unstable$\", \"\", version)\n\n          head = f\"\ud83d\udce6 **OpenTricky {version}{' (unstable)' if unstable else ''}**\"\n          extra = re.search(r\"<!--\\s*discord:\\s*(.*?)\\s*-->\", body, re.S)\n          last = \"Release notes and download on GitHub. Bring your own SSX Tricky Xbox disc (USA).\"\n          if extra and extra.group(1).strip():\n              last += \" \" + \" \".join(extra.group(1).split())\n          content = f\"{head}\\n<{rel['html_url']}>\\n{last}\"\n\n          data = json.dumps({\"content\": content, \"allowed_mentions\": {\"parse\": []}}).encode(\"utf-8\")\n          req = urllib.request.Request(os.environ[\"WEBHOOK\"], data=data, method=\"POST\",\n                                       headers={\"Content-Type\": \"application/json\",\n                                                \"User-Agent\": \"OpenTricky-release-post\"})\n          with urllib.request.urlopen(req) as r:\n              print(\"Discord answered\", r.status)\n          print(content)\n          PY\n",
+            "byteSize": 2349
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

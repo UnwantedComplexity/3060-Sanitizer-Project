@@ -1,0 +1,134 @@
+{
+  "repository": {
+    "id": "R_kgDOTbyNqA",
+    "nameWithOwner": "PascalPixel/alchemy",
+    "url": "https://github.com/PascalPixel/alchemy",
+    "stargazerCount": 147,
+    "pushedAt": "2026-11-12T03:39:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "aae1a31f666b9c00f777fc39fa590b778dab19b4",
+        "tree": {
+          "oid": "ddae186900c178193707266d669d88a9dba6fcab"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "23618c37d871d46f657452197146d05c5e02b709"
+        },
+        {
+          "name": ".clang-format-ignore",
+          "type": "blob",
+          "oid": "df76c4c4a05ab0eef44f1495e66612c8ee781f27"
+        },
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "8a84887161f56d4718b138d32350d9f8181c7106"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "696c9217dd1f2e2c042dac0d0b6dba06b501c640"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "611328e37c23d2a21b9d3fecac4253a3fa718060"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "6b10d747fa30a371b8ac7a02c8a61f4d850a4c10"
+        },
+        {
+          "name": ".hooks",
+          "type": "tree",
+          "oid": "45b486052e8086b6e7694ce2becc4048c0a57912"
+        },
+        {
+          "name": ".recomp-2.json",
+          "type": "blob",
+          "oid": "9a91ab800b19b75881752842ff6e3d6ad9da821e"
+        },
+        {
+          "name": ".recomp.json",
+          "type": "blob",
+          "oid": "cc586f745c9514b1b43c57ce8900bedd5c28961d"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "a0e25976b5288a46a7c9515e38a858412d092813"
+        },
+        {
+          "name": "INSTALL.md",
+          "type": "blob",
+          "oid": "08ac4f33f57fb45284159d85a4b1f0f9730a9a58"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "fc6321d2b3eea4431c1157c4d0922d68c497679e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9284568a24770d3daaad36ba5a5f22298f60be2f"
+        },
+        {
+          "name": "alchemy-gcc",
+          "type": "commit",
+          "oid": "8cb79e8fbdd9ba0d96de4ffb8100f8a729d43b8c"
+        },
+        {
+          "name": "compile_flags.txt",
+          "type": "blob",
+          "oid": "0c9fa06e23011b99bcf873bae9fb22f60e7dfa69"
+        },
+        {
+          "name": "games",
+          "type": "tree",
+          "oid": "fd655be91966299ad01cebc3f27274de5f5d773c"
+        },
+        {
+          "name": "rom.sha1",
+          "type": "blob",
+          "oid": "c8503153642c5a68a13e2bdf429e2926f398156c"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "a0b909799416abc00a6fc8d1350018902ec133c6"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "da3a1a038f615936ddf184490849cf7c4eac9d4d",
+          "object": {
+            "text": "name: CI\n\n# The public proof: all twelve editions, \u2600\ufe0f's six and \u2693\ufe0f's six, rebuild from a\n# clean clone with no ROM, match rom.sha1 and are measured from the maps just\n# linked. The tool tests, format check and current-GCC build run locally in\n# `make land`, whose receipt is what publication accepts; CI confirms a push\n# without one from its \u2600\ufe0f measurement (.github/publication.md).\n\non:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    name: \u2600\ufe0f and \u2693\ufe0f from a clean clone, with no ROM\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60\n    env:\n      # ccache hands back a compile only when its preprocessed source, compiler\n      # and options are identical; every ROM is still linked and checked.\n      CCACHE_DIR: ${{ github.workspace }}/.ccache\n      CCACHE_BASEDIR: ${{ github.workspace }}\n      CCACHE_COMPILERCHECK: content\n      CCACHE_MAXSIZE: 1G\n      RUSTUP_TOOLCHAIN: 1.98.1\n    steps:\n      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1\n        with:\n          persist-credentials: false\n\n      - name: Fetch only the pinned compilers' source\n        run: git submodule update --init --recursive --depth 1 alchemy-gcc\n\n      - name: Confirm the checkout holds no ROM\n        run: |\n          test ! -e roms\n          if find . -name '*.gba' -print | grep .; then exit 1; fi\n\n      - name: Install the build tools\n        run: |\n          sudo apt-get -o Acquire::Retries=5 update -q\n          sudo apt-get -o Acquire::Retries=5 install -yq --no-install-recommends binutils-arm-none-eabi libpng-dev ccache\n\n      - name: Read the compiler pin\n        id: pin\n        run: echo \"compiler=$(git rev-parse HEAD:alchemy-gcc)\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Restore the compilers built from that pin\n        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3\n        with:\n          path: |\n            tools/out/compilers\n            tools/out/compiler-runtime\n          key: compilers-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.compiler }}-${{ hashFiles('Makefile') }}\n\n      - name: Restore earlier compiles\n        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3\n        with:\n          path: .ccache\n          key: ccache-${{ steps.pin.outputs.compiler }}-${{ github.sha }}\n          restore-keys: ccache-${{ steps.pin.outputs.compiler }}-\n\n      - name: Build the compilers if the cache missed (make bootstrap)\n        run: make bootstrap CARGO=false\n\n      - name: Build the six \u2600\ufe0f editions and check each against rom.sha1\n        run: |\n          make -j\"$(nproc)\" compare-tbs CARGO=false \\\n            XGCC=\"ccache $PWD/tools/out/compilers/xgcc -B$PWD/tools/out/compilers/\"\n          ccache --show-stats\n\n      - name: Build the six \u2693\ufe0f editions and check each against rom.sha1\n        run: |\n          make -j\"$(nproc)\" compare-tla CARGO=false \\\n            XGCC=\"ccache $PWD/tools/out/compilers/xgcc -B$PWD/tools/out/compilers/\"\n          ccache --show-stats\n\n      - name: Fetch the development tools\n        id: devtools\n        run: |\n          git clone --depth 1 https://github.com/PascalPixel/alchemy-devtools\n          echo \"pin=$(git -C alchemy-devtools rev-parse HEAD)\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Restore the development tools built from that commit\n        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3\n        with:\n          path: |\n            ~/.cargo/registry\n            alchemy-devtools/target\n          key: devtools-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ steps.devtools.outputs.pin }}\n\n      - name: Build the development tools if the cache missed\n        run: |\n          rustup toolchain install \"$RUSTUP_TOOLCHAIN\" --profile minimal\n          make devtools\n\n      - name: Measure the six \u2600\ufe0f editions just built (calcrom over their maps)\n        run: alchemy-devtools/target/release/alchemy-devtools progress --game tbs \"$RUNNER_TEMP/tbs.tsv\"\n\n      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4\n        with:\n          name: tbs-measurement\n          path: ${{ runner.temp }}/tbs.tsv\n          if-no-files-found: error\n          retention-days: 7\n\n      # Measured and kept beside the build for anyone to read; publication\n      # still takes \u2693\ufe0f's figures from a receipt (.github/publication.md).\n      - name: Measure the six \u2693\ufe0f editions just built (calcrom over their maps)\n        run: alchemy-devtools/target/release/alchemy-devtools progress --game tla \"$RUNNER_TEMP/tla.tsv\"\n\n      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4\n        with:\n          name: tla-measurement\n          path: ${{ runner.temp }}/tla.tsv\n          if-no-files-found: error\n          retention-days: 7\n\n  publish:\n    name: Accept the measurement and publish the site\n    needs: build\n    if: github.repository == 'PascalPixel/alchemy' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'\n    runs-on: ubuntu-24.04\n    timeout-minutes: 15\n    permissions:\n      contents: write\n    env:\n      RUSTUP_TOOLCHAIN: 1.98.1\n      GH_TOKEN: ${{ github.token }}\n      GH_REPO: ${{ github.repository }}\n    steps:\n      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1\n        with:\n          # The history is read, never the old blobs.\n          fetch-depth: 0\n          filter: blob:none\n          persist-credentials: false\n\n      - name: Fetch the development tools\n        id: devtools\n        run: |\n          git clone --depth 1 https://github.com/PascalPixel/alchemy-devtools\n          echo \"pin=$(git -C alchemy-devtools rev-parse HEAD)\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Restore the development tools built from that commit\n        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3\n        with:\n          path: |\n            ~/.cargo/registry\n            alchemy-devtools/target\n          key: devtools-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ steps.devtools.outputs.pin }}\n\n      - name: Build the development tools if the cache missed\n        run: |\n          rustup toolchain install \"$RUSTUP_TOOLCHAIN\" --profile minimal\n          make devtools\n\n      # No archived file ever changes, so each run starts from the copy the\n      # last one fetched.\n      - name: Restore the report archive the last run fetched\n        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3\n        with:\n          path: ${{ runner.temp }}/measured\n          key: report-archive-${{ github.run_id }}-${{ github.run_attempt }}\n          restore-keys: report-archive-\n\n      - name: Bring the report archive up to date\n        run: alchemy-devtools/target/release/alchemy-devtools progress --fetch \"$RUNNER_TEMP/measured\"\n\n      - name: Receive the build's \u2600\ufe0f measurement\n        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0\n        with:\n          name: tbs-measurement\n          path: ${{ runner.temp }}/ci\n\n      # With a receipt: its \u2600\ufe0f row must equal the build's. Without one: the\n      # build's \u2600\ufe0f figures, and \u2693\ufe0f's from the nearest receipt, carried only\n      # where everything \u2693\ufe0f's measurement reads is unchanged.\n      - name: Verify this revision and reconstruct its progress history\n        run: alchemy-devtools/target/release/alchemy-devtools progress --publish \"$RUNNER_TEMP/measured\" \"$GITHUB_SHA\" \"$RUNNER_TEMP/publication\" \"$RUNNER_TEMP/ci/tbs.tsv\"\n\n      # bash, which Actions runs with -eo pipefail, so a file tar cannot find\n      # fails the step instead of archiving what is left.\n      - name: Archive the public figures and admit the successful measurement\n        shell: bash\n        run: |\n          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner \\\n            -C \"$RUNNER_TEMP/publication\" -cf - PROGRESS_CHART.png history.tsv source.tsv \\\n            | gzip -n > \"$RUNNER_TEMP/publication/${GITHUB_SHA}.site.tar.gz\"\n          for name in \"${GITHUB_SHA}.site.tar.gz\" \"${GITHUB_SHA}.accepted.tsv\"; do\n            alchemy-devtools/target/release/alchemy-devtools progress --archive \"$RUNNER_TEMP/publication/$name\"\n          done\n\n      # decomp.dev reads all twelve editions, which only a receipt holds:\n      # a commit without one hands it no report.\n      - name: Hand decomp.dev all twelve editions\n        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4\n        with:\n          name: combined_report\n          path: ${{ runner.temp }}/publication/report.pb\n          if-no-files-found: ignore\n          retention-days: 90\n\n      - name: Start the site build on Vercel, unless a newer commit is on main\n        env:\n          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}\n        run: |\n          latest=$(gh api repos/PascalPixel/alchemy/commits/main --jq .sha)\n          if test \"$latest\" != \"$GITHUB_SHA\"; then echo \"Skipping a superseded revision.\"; exit 0; fi\n          test -n \"$HOOK\" || { echo 'Set VERCEL_DEPLOY_HOOK: the deploy hook of the alchemy Vercel project.' >&2; exit 1; }\n          curl --fail --silent --show-error --request POST \"$HOOK\"\n",
+            "byteSize": 9271
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

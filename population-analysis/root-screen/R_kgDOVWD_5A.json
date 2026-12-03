@@ -1,0 +1,147 @@
+{
+  "repository": {
+    "id": "R_kgDOVWD_5A",
+    "nameWithOwner": "shirai91/nx2android",
+    "url": "https://github.com/shirai91/nx2android",
+    "stargazerCount": 1458,
+    "pushedAt": "2026-11-11T14:56:14Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d4bccf0dfb032b1b1ee89656af83ba94af0e6b8a",
+        "tree": {
+          "oid": "a6731c1b820c4276826e1d88143ff88602013585"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".claude",
+          "type": "tree",
+          "oid": "e1d962e9a4455cd388364036e80c664c1dd3f397"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "4cf086f0fa125fdbab699954bd549312a11d336d"
+        },
+        {
+          "name": ".githooks",
+          "type": "tree",
+          "oid": "643ece978ce1a6112451672b137729aa3453a32f"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "18b329811bdf0b7a789dddc4ee2ae5b297210c00"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "dc35288ced616502a08d57c4483f7b33e04a4fee"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "ae7bd2f74766ae42e4351a11493e3931cfbdd3b9"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ec64adc6b750ffe8d7d9bbaa1ee77f8491c65f2e"
+        },
+        {
+          "name": "RESEARCH.md",
+          "type": "blob",
+          "oid": "5e71a4ed98615a9f5a84191100e0b01ae35d311d"
+        },
+        {
+          "name": "devtools",
+          "type": "tree",
+          "oid": "12cbcbfcf1e4bf741d6dd901098700a37b6fd970"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "2ce319e1443ae1f73ec7e6f9f48be13ff4fc240c"
+        },
+        {
+          "name": "gui",
+          "type": "tree",
+          "oid": "c6964496a352dae7d4b53341a29aba136f42280a"
+        },
+        {
+          "name": "nxnative",
+          "type": "tree",
+          "oid": "e706afbe885c9b116483866a15ce2bcb3ddeae9e"
+        },
+        {
+          "name": "packaging",
+          "type": "tree",
+          "oid": "6114accbc64aa47038e5fec31dfff4cd9ac8e1c1"
+        },
+        {
+          "name": "porter",
+          "type": "tree",
+          "oid": "f6a4635eb6f081a78995a2660ba6234a1bd0ae4e"
+        },
+        {
+          "name": "probes",
+          "type": "tree",
+          "oid": "33d994e5b741cf85304e582c647b36c428189cb0"
+        },
+        {
+          "name": "requirements.txt",
+          "type": "blob",
+          "oid": "28bb377573516b8a57ea640a97a2a3cf3577cddc"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "922fcd8af5ef2c45883e6d66fae957022b2be95b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release-linux.yml",
+          "type": "blob",
+          "oid": "60524e01846451d92dde4579429f2d24076e544f",
+          "object": {
+            "text": "# Builds the Linux bundles (packaging/build_bundle.py), x64 and arm64, and attaches them to each published release, beside the macOS\n# and Windows zips (release-windows.yml, release-macos.yml). x64 on ubuntu-latest; arm has no such alias, so it is pinned to an\n# Ubuntu 24.04 arm image (bump it when x64 latest moves). The bundle carries the system libraries of the runner that made it (glibc\n# among them), so a 24.04 build runs on Ubuntu 24.04+, Debian 13+, Mint 22 and the rolling distributions.\nname: Linux release\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:   # a test build of the branch, kept as the run's artifact\n\npermissions:\n  contents: write\n\njobs:\n  bundle:\n    strategy:\n      matrix:\n        include:\n          - { runner: ubuntu-latest, cpu: x64 }\n          - { runner: ubuntu-24.04-arm, cpu: arm64 }   # GitHub's arm partner image: the same toolset the tests need (cc, jdk), free in public repos\n    runs-on: ${{ matrix.runner }}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0   # the tags: git describe names the bundle\n      - uses: actions/setup-python@v7\n        with:\n          python-version: '3.14'   # the Python the Windows zips ship with too\n      - run: python -m pip install -r requirements.txt pyinstaller\n      - run: python -m unittest discover tests\n      - run: python packaging/build_bundle.py\n      - if: github.event_name == 'release'\n        run: gh release upload \"${{ github.event.release.tag_name }}\" dist/nx2android-*-linux-*.zip --clobber\n        env:\n          GH_TOKEN: ${{ github.token }}\n      - if: github.event_name == 'workflow_dispatch'\n        uses: actions/upload-artifact@v7\n        with:\n          name: nx2android-linux-${{ matrix.cpu }}\n          path: dist/nx2android-*-linux-*.zip\n",
+            "byteSize": 1793
+          }
+        },
+        {
+          "name": "release-macos.yml",
+          "type": "blob",
+          "oid": "1ade7ad0655c30dbd81e565ed398cb32145f5035",
+          "object": {
+            "text": "# Builds the macOS bundle (packaging/build_bundle.py) and attaches it to each published release, beside the Windows zip (release-windows.yml).\nname: macOS release\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:   # a test build of the branch, kept as the run's artifact\n\npermissions:\n  contents: write\n\njobs:\n  bundle:\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0   # the tags: git describe names the bundle\n      - uses: actions/setup-python@v7\n        with:\n          python-version: '3.13'\n      - run: python -m pip install -r requirements.txt pyinstaller\n      - run: python -m unittest discover tests\n      - run: python packaging/build_bundle.py\n      - if: github.event_name == 'release'\n        run: gh release upload \"${{ github.event.release.tag_name }}\" dist/nx2android-*-macos-*.zip --clobber\n        env:\n          GH_TOKEN: ${{ github.token }}\n      - if: github.event_name == 'workflow_dispatch'\n        uses: actions/upload-artifact@v7\n        with:\n          name: nx2android-macos\n          path: dist/nx2android-*-macos-*.zip\n",
+            "byteSize": 1123
+          }
+        },
+        {
+          "name": "release-windows.yml",
+          "type": "blob",
+          "oid": "43b3d5b22a7260df97130310d2265feb76669c54",
+          "object": {
+            "text": "# Builds the Windows bundle (packaging/build_bundle.py) and attaches it to each published release, beside the macOS zip (release-macos.yml).\nname: Windows release\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:   # a test build of the branch, kept as the run's artifact\n\npermissions:\n  contents: write\n\njobs:\n  bundle:\n    runs-on: windows-latest\n    defaults:\n      run:\n        shell: bash   # PowerShell does not expand the zip's glob for gh\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0   # the tags: git describe names the bundle\n      - uses: actions/setup-python@v7\n        with:\n          python-version: '3.14'   # the Python the hand-built Windows zips shipped with\n      - run: python -m pip install -r requirements.txt pyinstaller\n      # after pip, which installs the prebuilt launcher: build_bundle.py refuses it (antivirus engines flag it); waf finds the runner's Visual Studio\n      - run: python packaging/build_bootloader.py\n      - run: python -m unittest discover tests\n      - run: python packaging/build_bundle.py\n      - if: github.event_name == 'release'\n        run: gh release upload \"${{ github.event.release.tag_name }}\" dist/nx2android-*-windows-*.zip --clobber\n        env:\n          GH_TOKEN: ${{ github.token }}\n      - if: github.event_name == 'workflow_dispatch'\n        uses: actions/upload-artifact@v7\n        with:\n          name: nx2android-windows\n          path: dist/nx2android-*-windows-*.zip\n",
+            "byteSize": 1485
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

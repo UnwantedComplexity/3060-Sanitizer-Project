@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMjUxMTA4ODM=",
+    "nameWithOwner": "LiamBindle/MQTT-C",
+    "url": "https://github.com/LiamBindle/MQTT-C",
+    "stargazerCount": 904,
+    "pushedAt": "2026-10-29T22:19:35Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "102e59c14dd0e01770b357a462bd462c83de62e2",
+        "tree": {
+          "oid": "cdd55eea973415e1b718982541bfff5f1cd73061"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b5efef21895f8c588bee8b152eb72566ab72a170"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a78db7236bb61b9c8f0428f9cda7b34ece2d535b"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "ffbe65590da4cf9c2f4f721c1c7187fea62b8909"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "6a6e0c50882f560e824b47b3a4f4a0078d9af815"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0bbb845571c70cf4b0acd545d232bf24b8ecef31"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c646a6491cac2d7d7b7e46003fda35377f4d3801"
+        },
+        {
+          "name": "build.zig",
+          "type": "blob",
+          "oid": "04cc5068a4217660f51c7545636574e3cd841ada"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "14259df5c99facf484c07c3acb0e3ee3c07a84a2"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "ecfdb2ec67b1c0a40e9f4bbb38b25f0427cfa066"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "b691709ebb62f7a2d6a07cd01b3fd453c2db67ab"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "23d836b01876e32af0beb97a45f8917035b9660b"
+        },
+        {
+          "name": "makefile",
+          "type": "blob",
+          "oid": "8a682764bdf1ef0b5b3656944518486c69f7d3d1"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "531db2991e614f2bab821184f69fb8c42fe70603"
+        },
+        {
+          "name": "tests.c",
+          "type": "blob",
+          "oid": "a72fd43937af9d1e0489d89cbe288914129fb509"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci-tests.yml",
+          "type": "blob",
+          "oid": "73e89f534e28aef993b5c28c1f947f9ef01a47b0",
+          "object": {
+            "text": "# This workflow will install Python dependencies, run tests and lint with a variety of Python versions\n# For more information see: https://help.github.com/actions/language-and-framework-guides/using-python-with-github-actions\n\nname: CI\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n\npermissions:\n  contents: read\n\njobs:\n  quick-test:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out repository code\n        uses: actions/checkout@v4\n      - name: Install cmocka and mosquitto\n        run: |\n          sudo apt-get update\n          sudo apt-get install libcmocka-dev mosquitto\n      - name: make\n        run: make\n      - name: Start a local MQTT broker\n        run: mosquitto -d -p 18830\n      - name: make check\n        run: make check TEST_BROKER=\"127.0.0.1 18830\"\n",
+            "byteSize": 813
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.5)\nproject(MQTT-C VERSION 1.1.7 LANGUAGES C)\n\n# MQTT-C build options\noption(MQTT_C_OpenSSL_SUPPORT \"Build MQTT-C with OpenSSL support?\" OFF)\noption(MQTT_C_MbedTLS_SUPPORT \"Build MQTT-C with mbed TLS support?\" OFF)\noption(MQTT_C_BearSSL_SUPPORT \"Build MQTT-C with Bear SSL support?\" OFF)\noption(MQTT_C_EXAMPLES \"Build MQTT-C examples?\" ON)\noption(MQTT_C_INSTALL_EXAMPLES \"Install MQTT-C examples?\" OFF)\noption(MQTT_C_TESTS \"Build MQTT-C tests?\" OFF)\n\nlist (APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)\nset(CMAKE_POSITION_INDEPENDENT_CODE ON)\n\n# MQTT-C library\nadd_library(mqttc STATIC\n    src/mqtt_pal.c\n    src/mqtt.c\n)\ntarget_include_directories(mqttc PUBLIC include)\ntarget_link_libraries(mqttc PUBLIC \n    $<$<C_COMPILER_ID:MSVC>:ws2_32>\n)\n\nif(MQTT_C_BearSSL_SUPPORT)\n    set(bearssl_root \"$ENV{BEARSSL_ROOT}\")\n\n    set(bearssl_include \"${bearssl_root}/include\")\n    find_file(bearinc NAMES bearssl.h PATHS \"${bearssl_include}\")\n\n    if (\"${bearinc}\" STREQUAL \"bearinc-NOTFOUND\")\n        MESSAGE(FATAL_ERROR \"BEARSSL_ROOT does not contain include/bearssl.h\")\n    endif()\n\n    set(bearssl_lib \"${bearssl_root}/lib\")\n    find_library(bearlib NAMES libbearssl.a bearssl.lib PATHS \"{bearssl_lib}\")\n\n    if(\"${bearlib}\" STREQUAL \"bearlib-NOTFOUND\")\n        MESSAGE(FATAL_ERROR \"BEARSSL_ROOT does not contain lib with bearssl library\")\n    endif()\n\n    get_filename_component(bearinc \"${bearinc}\" DIRECTORY)\n    get_filename_component(bearlib2 \"${bearlib}\" DIRECTORY)\n\n    target_include_directories(mqttc PUBLIC bearsslinc)\n    target_link_libraries(mqttc INTERFACE \"${bearlib}\")\n    target_compile_definitions(mqttc PUBLIC MQTT_USE_BEARSSL)\nendif()\n\n# Configure with OpenSSL support\nif(MQTT_C_OpenSSL_SUPPORT)\n    find_package(OpenSSL REQUIRED)\n    target_link_libraries(mqttc INTERFACE OpenSSL::SSL)\n    target_include_directories(mqttc PUBLIC ${OPENSSL_INCLUDE_DIR})\n    target_compile_definitions(mqttc PUBLIC MQTT_USE_BIO)\nendif()\n\n# Configure with mbed TLS support\nif(MQTT_C_MbedTLS_SUPPORT)\n    find_package(MbedTLS REQUIRED)\n    target_include_directories(mqttc PUBLIC ${MBEDTLS_INCLUDE_DIRS})\n    target_link_libraries(mqttc INTERFACE ${MBEDTLS_LIBRARY})\n    target_compile_definitions(mqttc PUBLIC MQTT_USE_MBEDTLS)\nendif()\n\n# Build examples\nif(MQTT_C_EXAMPLES)\n    find_package(Threads REQUIRED)\n\n    if(MQTT_C_OpenSSL_SUPPORT)\n        if(MSVC)\n            add_executable(bio_publisher examples/bio_publisher_win.c)\n            add_executable(openssl_publisher examples/openssl_publisher_win.c)\n        else()\n            add_executable(bio_publisher examples/bio_publisher.c)\n            add_executable(openssl_publisher examples/openssl_publisher.c)\n        endif()\n\t\tif(MQTT_C_INSTALL_EXAMPLES)\n\t\t\tinstall(TARGETS bio_publisher openssl_publisher)\n\t\tendif()\n        target_link_libraries(bio_publisher Threads::Threads mqttc)\n        target_link_libraries(openssl_publisher Threads::Threads mqttc)\n\n\telseif(MQTT_C_MbedTLS_SUPPORT)\n        add_executable(mbedtls_publisher examples/mbedtls_publisher.c)\n        target_link_libraries(mbedtls_publisher Threads::Threads mqttc ${MBEDX509_LIBRARY} ${MBEDCRYPTO_LIBRARY})\n\t\tif(MQTT_C_INSTALL_EXAMPLES)\n\t\t\tinstall(TARGETS mbedtls_publisher)\n\t\tendif()\n\n    elseif(MQTT_C_BearSSL_SUPPORT)\n        add_executable(bearssl_publisher examples/bearssl_publisher.c)\n        target_link_libraries(bearssl_publisher mqttc bearssl)\n\t\tif(MQTT_C_INSTALL_EXAMPLES)\n\t\t\tinstall(TARGETS bearssl_publisher)\n\t\tendif()\n    else()\n        add_executable(simple_publisher examples/simple_publisher.c)\n        target_link_libraries(simple_publisher Threads::Threads mqttc)\n\t\tif(MQTT_C_INSTALL_EXAMPLES)\n\t\t\tinstall(TARGETS simple_publisher)\n\t\tendif()\n    endif()\n\n\t# Always install subscriber targets\n    add_executable(simple_subscriber examples/simple_subscriber.c)\n    target_link_libraries(simple_subscriber Threads::Threads mqttc)\n    add_executable(reconnect_subscriber examples/reconnect_subscriber.c)\n    target_link_libraries(reconnect_subscriber Threads::Threads mqttc)\n\tif(MQTT_C_INSTALL_EXAMPLES)\n\t\tinstall(TARGETS simple_subscriber reconnect_subscriber)\n\tendif()\nendif()\n\n# Build tests\nif(MQTT_C_TESTS)\n    find_path(CMOCKA_INCLUDE_DIR cmocka.h)\n    find_library(CMOCKA_LIBRARY cmocka)\n    if((NOT CMOCKA_INCLUDE_DIR) OR (NOT CMOCKA_LIBRARY))\n        message(FATAL_ERROR \"Failed to find cmocka! Add cmocka's install prefix to CMAKE_PREFIX_PATH to resolve this error.\")\n    endif()\n\n    add_executable(tests tests.c)\n    target_link_libraries(tests ${CMOCKA_LIBRARY} mqttc)\n    target_include_directories(tests PRIVATE ${CMOCKA_INCLUDE_DIR})\nendif()\n\n# Handle multi-lib linux systems correctly and allow custom installation locations.\nif(UNIX)\n\tinclude(GNUInstallDirs)\n\tmark_as_advanced(CLEAR\n\t\tCMAKE_INSTALL_BINDIR\n\t\tCMAKE_INSTALL_LIBDIR\n\t\tCMAKE_INSTALL_INCLUDEDIR)\nelse()\n\tset(CMAKE_INSTALL_LIBDIR \"lib\")\n\tset(CMAKE_INSTALL_INCLUDEDIR \"include\")\nendif()\n\n# Install includes and library\ninstall(TARGETS mqttc \n    DESTINATION ${CMAKE_INSTALL_LIBDIR}\n)\ninstall(DIRECTORY include/\n    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})\n",
+      "byteSize": 5115
+    }
+  }
+}

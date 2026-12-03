@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "R_kgDOMAOs1g",
+    "nameWithOwner": "Hornetlabs/synchdb",
+    "url": "https://github.com/Hornetlabs/synchdb",
+    "stargazerCount": 114,
+    "pushedAt": "2026-10-23T09:29:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b7d16286e0631fd3b7616156bc61f1825bca51e6",
+        "tree": {
+          "oid": "c2b5bbe44a281b3d13299d6d6825bd29cc2afbfa"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b8ae4f8d9bf1584fb900c89239db47a312cf6c50"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "80a1ea0df174533a2c1c2e8bfd6328e71d350ef7"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "5d7aa6d301d6415761994d489f6fad5d99b1d81c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "ba1da73e054ff46ac44b79fe6ce450b29f016821"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0211d8b720646bb1cd12b4cc81bd37e9c4be12fc"
+        },
+        {
+          "name": "SETUP-CN.md",
+          "type": "blob",
+          "oid": "09e9289cf88266010f37424c2b249706e3a5c283"
+        },
+        {
+          "name": "ci",
+          "type": "tree",
+          "oid": "4666a8e4444b39131ec2878c2ddd2e4674d73a96"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "22079293b2c680e114ea042bc7a7ecf1034a076a"
+        },
+        {
+          "name": "ezdeploy.sh",
+          "type": "blob",
+          "oid": "e88ab5f1b122265b8040e78246a7511eeafa3c67"
+        },
+        {
+          "name": "postgres-connector-src-ddl-setup.sql",
+          "type": "blob",
+          "oid": "fe6fd84145f061c4a093cb577c9db29a5333e160"
+        },
+        {
+          "name": "postgres-connector-src-ddl-teardown.sql",
+          "type": "blob",
+          "oid": "91be6f4bd5ebf77bd023642d60a869301e2d8c58"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "9bbebbafa48afb97464ce022cdec52f3c98e867e"
+        },
+        {
+          "name": "synchdb--1.0.sql",
+          "type": "blob",
+          "oid": "82406e0bee4c24c66d9f813f670c527c11c91c5f"
+        },
+        {
+          "name": "synchdb.control",
+          "type": "blob",
+          "oid": "a1c1c3dbd5ae82952a03bd7191b06a3cb61f84b0"
+        },
+        {
+          "name": "testenv",
+          "type": "tree",
+          "oid": "58d29947e3c1952e747ae4b28a6c06454d672f2e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "docs-ci.yml",
+          "type": "blob",
+          "oid": "b472bae94a51f04742e5b0ea6737f65964d7021e",
+          "object": {
+            "text": "name: docs-ci\non:\n  push:\n    branches:\n      - synchdb-devel\n    tags:\n      - 'v*'\n    paths:\n      - 'doc/**'\n      - '.github/workflows/docs-ci.yml'\njobs:\n  deploy-doc:\n    if: github.repository == 'hornetlabs/synchdb'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.x'\n      - name: Install dependencies\n        working-directory: doc\n        run: |\n          pip install -r requirements.txt\n      - name: Configure Git\n        run: |\n          git config user.name github-actions[bot]\n          git config user.email 41898282+github-actions[bot]@users.noreply.github.com\n      - name: Add docs remote repo\n        run: |\n          git remote remove docsite 2>/dev/null || true\n          git remote add docsite https://x-access-token:${{ secrets.DOCS_PUSH_TOKEN }}@github.com/hornetlabs/synchdb-docs.git\n          git remote -v\n          git fetch docsite versioned-docs:versioned-docs || true\n\n      - name: Check DOCS_PUSH_TOKEN exists\n        run: |\n          if [ -z \"${{ secrets.DOCS_PUSH_TOKEN }}\" ]; then\n            echo \"DOCS_PUSH_TOKEN is missing or not available\"\n            exit 1\n          fi\n      - name: Deploy documentation\n        working-directory: doc\n        run: |\n          set -euo pipefail\n          if [[ \"${GITHUB_REF}\" == \"refs/heads/synchdb-devel\" ]]; then\n            mike deploy --push --remote docsite --branch versioned-docs devel\n            exit 0\n          fi\n\n          if [[ \"${GITHUB_REF}\" =~ ^refs/tags/v ]]; then\n            VERSION=\"${GITHUB_REF#refs/tags/v}\"\n            mike deploy --push --remote docsite --branch versioned-docs \"${VERSION}\"\n            mike set-default --push --remote docsite --branch versioned-docs \"${VERSION}\"\n            exit 0\n          fi\n\n          echo \"No matching ref for deployment: ${GITHUB_REF}\"\n          exit 0\n",
+            "byteSize": 2016
+          }
+        },
+        {
+          "name": "synchdb-ci.yml",
+          "type": "blob",
+          "oid": "12150eb1604560210f7a29b5bc0052da50eb75b8",
+          "object": {
+            "text": "name: SynchDB CI\non:\n  workflow_dispatch:\n  push:\n    branches: [ main, synchdb-devel]\n    paths-ignore:\n      - 'doc/**'\n      - '.github/workflows/docs-ci.yml'\n  pull_request:\n    branches: [ main, synchdb-devel]\n    paths-ignore:\n      - 'doc/**'\n      - '.github/workflows/docs-ci.yml'\njobs:\n  params:\n    runs-on: ubuntu-22.04\n    name: Initialize parameters\n    outputs:\n      pg16_version: '{ \"major\": \"16\", \"full\": \"REL_16_9\" }'\n      pg17_version: '{ \"major\": \"17\", \"full\": \"REL_17_6\" }'\n      pg18_version: '{ \"major\": \"18\", \"full\": \"REL_18_0\" }'\n    steps:\n      - name: set up parameters\n        run: echo 'noop'\n\n  # ----------------------------------------------------------- build (PostgreSQL)\n  build-postgresql:\n    needs: params\n    name: Build for PG${{ fromJson(matrix.pg_version).major }}\n    strategy:\n      matrix:\n        pg_version:\n          - ${{ needs.params.outputs.pg16_version }}\n          - ${{ needs.params.outputs.pg17_version }}\n          - ${{ needs.params.outputs.pg18_version }}\n    runs-on: ubuntu-22.04\n    steps:\n    - uses: actions/checkout@v2\n    - name: Set up JDK 22\n      uses: actions/setup-java@v2\n      with:\n        java-version: '22'\n        distribution: 'temurin'\n        architecture: x64\n        check-latest: true\n    - name: Set up Maven\n      uses: stCarolas/setup-maven@v4.5\n      with:\n        maven-version: 3.9.8\n    - name: Setup Oracle Instant Client v23.9\n      run: |\n        mkdir -p $GITHUB_WORKSPACE/oci && cd $GITHUB_WORKSPACE/oci\n        wget -q https://download.oracle.com/otn_software/linux/instantclient/2390000/instantclient-basic-linux.x64-23.9.0.25.07.zip\n        wget -q https://download.oracle.com/otn_software/linux/instantclient/2390000/instantclient-sdk-linux.x64-23.9.0.25.07.zip\n        unzip -q instantclient-basic-linux.x64-23.9.0.25.07.zip\n        unzip -q -o instantclient-sdk-linux.x64-23.9.0.25.07.zip\n        echo \"OCI_HOME=$GITHUB_WORKSPACE/oci/instantclient_23_9\" >> $GITHUB_ENV\n        echo \"OCI_LIB_DIR=$GITHUB_WORKSPACE/oci/instantclient_23_9\" >> $GITHUB_ENV\n        echo \"OCI_INC_DIR=$GITHUB_WORKSPACE/oci/instantclient_23_9/sdk/include\" >> $GITHUB_ENV\n        echo \"LD_LIBRARY_PATH=$GITHUB_WORKSPACE/oci/instantclient_23_9:${LD_LIBRARY_PATH}\" >> $GITHUB_ENV\n        echo \"$GITHUB_WORKSPACE/oci/instantclient_23_9\" >> $GITHUB_PATH\n        rm -f instantclient-basic-linux.x64-23.9.0.25.07.zip\n        rm -f instantclient-sdk-linux.x64-23.9.0.25.07.zip\n    - name: Install Protobuf\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y protobuf-compiler libprotobuf-dev libprotoc-dev uuid-dev\n    - name: Expose $PG_MAJOR to Github Env\n      run: |\n        echo \"PG_MAJOR=$(echo '${{ matrix.pg_version }}' | jq -r .major)\" >> $GITHUB_ENV\n        echo \"PG_BRANCH=$(echo '${{ matrix.pg_version }}' | jq -r .full)\" >> $GITHUB_ENV\n      shell: bash\n    - name: Build\n      run: \"./ci/build-synchdb.sh\"\n      shell: bash\n      env:\n        TARGET_FLAVOR: postgres\n    - uses: actions/upload-artifact@v4\n      with:\n        name: synchdb-install-${{ fromJson(matrix.pg_version).major }}\n        path: |-\n          ./synchdb-install-${{ fromJson(matrix.pg_version).major }}.tar.gz\n\n  # ----------------------------------------------------------- build (IvorySQL)\n  # IvorySQL is a PG fork; reuse build-synchdb.sh with TARGET_FLAVOR=ivorysql.\n  # 3.x=PG16-compat, 4.x=PG17-compat, 5.x=PG18-compat.\n  build-ivorysql:\n    needs: params\n    name: Build for IvorySQL ${{ matrix.ivy.major }}\n    strategy:\n      matrix:\n        ivy:\n          - { major: \"3\", tag: \"IvorySQL_3.4\" }\n          - { major: \"4\", tag: \"IvorySQL_4.6\" }\n          - { major: \"5\", tag: \"IvorySQL_5.4\" }\n    runs-on: ubuntu-22.04\n    env:\n      TARGET_FLAVOR: ivorysql\n      IVORYSQL_TAG: ${{ matrix.ivy.tag }}\n      IVORYSQL_MAJOR: ${{ matrix.ivy.major }}\n    steps:\n    - uses: actions/checkout@v2\n    - name: Set up JDK 22\n      uses: actions/setup-java@v2\n      with:\n        java-version: '22'\n        distribution: 'temurin'\n        architecture: x64\n        check-latest: true\n    - name: Set up Maven\n      uses: stCarolas/setup-maven@v4.5\n      with:\n        maven-version: 3.9.8\n    - name: Setup Oracle Instant Client v23.9\n      run: |\n        mkdir -p $GITHUB_WORKSPACE/oci && cd $GITHUB_WORKSPACE/oci\n        wget -q https://download.oracle.com/otn_software/linux/instantclient/2390000/instantclient-basic-linux.x64-23.9.0.25.07.zip\n        wget -q https://download.oracle.com/otn_software/linux/instantclient/2390000/instantclient-sdk-linux.x64-23.9.0.25.07.zip\n        unzip -q instantclient-basic-linux.x64-23.9.0.25.07.zip\n        unzip -q -o instantclient-sdk-linux.x64-23.9.0.25.07.zip\n        echo \"OCI_HOME=$GITHUB_WORKSPACE/oci/instantclient_23_9\" >> $GITHUB_ENV\n        echo \"OCI_LIB_DIR=$GITHUB_WORKSPACE/oci/instantclient_23_9\" >> $GITHUB_ENV\n        echo \"OCI_INC_DIR=$GITHUB_WORKSPACE/oci/instantclient_23_9/sdk/include\" >> $GITHUB_ENV\n        echo \"LD_LIBRARY_PATH=$GITHUB_WORKSPACE/oci/instantclient_23_9:${LD_LIBRARY_PATH}\" >> $GITHUB_ENV\n        echo \"$GITHUB_WORKSPACE/oci/instantclient_23_9\" >> $GITHUB_PATH\n        rm -f instantclient-basic-linux.x64-23.9.0.25.07.zip\n        rm -f instantclient-sdk-linux.x64-23.9.0.25.07.zip\n    - name: Install Protobuf\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y protobuf-compiler libprotobuf-dev libprotoc-dev uuid-dev\n    - name: Build\n      run: \"./ci/build-synchdb.sh\"\n      shell: bash\n    - uses: actions/upload-artifact@v4\n      with:\n        name: synchdb-install-ivorysql${{ matrix.ivy.major }}\n        path: ./synchdb-install-ivorysql${{ matrix.ivy.major }}.tar.gz\n\n  # ----------------------------------------------------------- test (PostgreSQL)\n  # source axis x PG-major axis. Target binaries come from --target-bin (the\n  # extracted artifact), and PG_CONFIG points make/pgxs at the same install,\n  # so no global PATH injection is needed.\n  test-synchdb:\n    name: ${{ matrix.source }}-pg${{ matrix.major }}\n    strategy:\n      fail-fast: false\n      matrix:\n        source: [mysql, oracle, sqlserver, olr, postgres]\n        major: [\"16\", \"17\", \"18\"]\n    runs-on: ubuntu-22.04\n    needs:\n    - params\n    - build-postgresql\n    steps:\n    - name: Free disk space (runner)\n      run: |\n        echo \"Before cleanup:\" && df -h\n        docker system prune -af || true\n        docker builder prune -af || true\n        docker volume prune -af || true\n        echo \"After cleanup:\" && df -h\n    - name: Move docker root to save space\n      run: |\n        sudo systemctl stop docker\n        sudo mkdir -p /mnt/docker\n        sudo mv /var/lib/docker/* /mnt/docker/ || true\n        sudo rm -rf /var/lib/docker\n        sudo ln -s /mnt/docker /var/lib/docker\n        sudo systemctl start docker\n    - uses: actions/checkout@v2\n    - uses: actions/download-artifact@v4\n      with:\n        name: synchdb-install-${{ matrix.major }}\n    - name: Set up JDK 22\n      uses: actions/setup-java@v2\n      with:\n        java-version: '22'\n        distribution: 'temurin'\n        architecture: x64\n        check-latest: true\n    - name: Set up Python\n      uses: actions/setup-python@v4\n      with:\n        python-version: \"3.10\"\n    - name: Install pytest\n      run: |\n        pip install pytest psycopg2\n        python --version\n        pytest --version\n    - name: Configure Linker\n      run: |\n        JAVA_PATH=$(which java)\n        JDK_HOME_PATH=$(readlink -f ${JAVA_PATH} | sed 's:/bin/java::')\n        JDK_LIB_PATH=${JDK_HOME_PATH}/lib\n        echo $JDK_LIB_PATH | sudo tee -a /etc/ld.so.conf.d/x86_64-linux-gnu.conf\n        echo $JDK_LIB_PATH/server | sudo tee -a /etc/ld.so.conf.d/x86_64-linux-gnu.conf\n        echo \"/mnt/usr/local/lib\" | sudo tee /etc/ld.so.conf.d/synchdb-mnt.conf\n        sudo ldconfig\n    - name: Install Base PG and SynchDB\n      run: |\n        sudo tar xzvf synchdb-install-${{ matrix.major }}.tar.gz -C /mnt\n        sudo apt-get install -y docker-compose\n        docker-compose --version\n    - name: Setup Oracle Instant Client v23.9\n      run: |\n        mkdir -p $GITHUB_WORKSPACE/oci && cd $GITHUB_WORKSPACE/oci\n        wget -q https://download.oracle.com/otn_software/linux/instantclient/2390000/instantclient-basic-linux.x64-23.9.0.25.07.zip\n        wget -q https://download.oracle.com/otn_software/linux/instantclient/2390000/instantclient-sdk-linux.x64-23.9.0.25.07.zip\n        unzip -q instantclient-basic-linux.x64-23.9.0.25.07.zip\n        unzip -q -o instantclient-sdk-linux.x64-23.9.0.25.07.zip\n        echo \"LD_LIBRARY_PATH=$GITHUB_WORKSPACE/oci/instantclient_23_9:${LD_LIBRARY_PATH}\" >> $GITHUB_ENV\n        echo \"$GITHUB_WORKSPACE/oci/instantclient_23_9\" >> $GITHUB_PATH\n        rm -f instantclient-basic-linux.x64-23.9.0.25.07.zip\n        rm -f instantclient-sdk-linux.x64-23.9.0.25.07.zip\n    - name: Install Protobuf\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y protobuf-compiler libprotobuf-dev libprotoc-dev\n    - name: synchdb test\n      run: |\n        TBIN=/mnt/usr/lib/postgresql/${{ matrix.major }}/bin\n        mkdir -p /var/run/postgresql\n        sudo chown -R $(whoami) /var/run/postgresql\n        make USE_PGXS=1 PG_CONFIG=$TBIN/pg_config dbcheck \\\n          SOURCE=${{ matrix.source }} TARGET=pg${{ matrix.major }} TARGET_BIN=$TBIN\n    - uses: actions/upload-artifact@v4\n      if: always()\n      with:\n        name: synchdb-test-outputs-${{ matrix.source }}-pg${{ matrix.major }}\n        path: |-\n          ./synchdb_testdir\n\n  # ----------------------------------------------------------- test (IvorySQL 4)\n  # Decoupled from the PG test job so a flaky IvorySQL build never blocks PG CI.\n  test-synchdb-ivorysql:\n    name: ${{ matrix.source }}-ivorysql${{ matrix.major }}\n    strategy:\n      fail-fast: false\n      matrix:\n        source: [mysql, oracle, sqlserver, olr, postgres]\n        major: [\"3\", \"4\", \"5\"]\n    runs-on: ubuntu-22.04\n    needs:\n    - params\n    - build-ivorysql\n    steps:\n    - name: Free disk space (runner)\n      run: |\n        echo \"Before cleanup:\" && df -h\n        docker system prune -af || true\n        docker builder prune -af || true\n        docker volume prune -af || true\n        echo \"After cleanup:\" && df -h\n    - name: Move docker root to save space\n      run: |\n        sudo systemctl stop docker\n        sudo mkdir -p /mnt/docker\n        sudo mv /var/lib/docker/* /mnt/docker/ || true\n        sudo rm -rf /var/lib/docker\n        sudo ln -s /mnt/docker /var/lib/docker\n        sudo systemctl start docker\n    - uses: actions/checkout@v2\n    - uses: actions/download-artifact@v4\n      with:\n        name: synchdb-install-ivorysql${{ matrix.major }}\n    - name: Set up JDK 22\n      uses: actions/setup-java@v2\n      with:\n        java-version: '22'\n        distribution: 'temurin'\n        architecture: x64\n        check-latest: true\n    - name: Set up Python\n      uses: actions/setup-python@v4\n      with:\n        python-version: \"3.10\"\n    - name: Install pytest\n      run: |\n        pip install pytest psycopg2\n        python --version\n        pytest --version\n    - name: Configure Linker\n      run: |\n        JAVA_PATH=$(which java)\n        JDK_HOME_PATH=$(readlink -f ${JAVA_PATH} | sed 's:/bin/java::')\n        JDK_LIB_PATH=${JDK_HOME_PATH}/lib\n        echo $JDK_LIB_PATH | sudo tee -a /etc/ld.so.conf.d/x86_64-linux-gnu.conf\n        echo $JDK_LIB_PATH/server | sudo tee -a /etc/ld.so.conf.d/x86_64-linux-gnu.conf\n        echo \"/mnt/usr/local/lib\" | sudo tee /etc/ld.so.conf.d/synchdb-mnt.conf\n        sudo ldconfig\n    - name: Install IvorySQL and SynchDB\n      run: |\n        sudo tar xzvf synchdb-install-ivorysql${{ matrix.major }}.tar.gz -C /mnt\n        sudo apt-get install -y docker-compose\n        docker-compose --version\n    - name: Setup Oracle Instant Client v23.9\n      run: |\n        mkdir -p $GITHUB_WORKSPACE/oci && cd $GITHUB_WORKSPACE/oci\n        wget -q https://download.oracle.com/otn_software/linux/instantclient/2390000/instantclient-basic-linux.x64-23.9.0.25.07.zip\n        wget -q https://download.oracle.com/otn_software/linux/instantclient/2390000/instantclient-sdk-linux.x64-23.9.0.25.07.zip\n        unzip -q instantclient-basic-linux.x64-23.9.0.25.07.zip\n        unzip -q -o instantclient-sdk-linux.x64-23.9.0.25.07.zip\n        echo \"LD_LIBRARY_PATH=$GITHUB_WORKSPACE/oci/instantclient_23_9:${LD_LIBRARY_PATH}\" >> $GITHUB_ENV\n        echo \"$GITHUB_WORKSPACE/oci/instantclient_23_9\" >> $GITHUB_PATH\n        rm -f instantclient-basic-linux.x64-23.9.0.25.07.zip\n        rm -f instantclient-sdk-linux.x64-23.9.0.25.07.zip\n    - name: Install Protobuf\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y protobuf-compiler libprotobuf-dev libprotoc-dev\n    - name: synchdb test\n      run: |\n        TBIN=/mnt/usr/lib/ivorysql/ivorysql-${{ matrix.major }}/bin\n        mkdir -p /var/run/postgresql\n        sudo chown -R $(whoami) /var/run/postgresql\n        make USE_PGXS=1 PG_CONFIG=$TBIN/pg_config dbcheck \\\n          SOURCE=${{ matrix.source }} TARGET=ivorysql${{ matrix.major }} TARGET_BIN=$TBIN\n    - uses: actions/upload-artifact@v4\n      if: always()\n      with:\n        name: synchdb-test-outputs-${{ matrix.source }}-ivorysql${{ matrix.major }}\n        path: |-\n          ./synchdb_testdir\n",
+            "byteSize": 13240
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "repository": {
+    "id": "R_kgDOVLisRA",
+    "nameWithOwner": "griches/EternalDarknessRecomp",
+    "url": "https://github.com/griches/EternalDarknessRecomp",
+    "stargazerCount": 201,
+    "pushedAt": "2026-11-06T21:34:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "75b8603f18ca86513e1db2fcb0afaa2e2e6d58ca",
+        "tree": {
+          "oid": "089c6fcc67ccf621418cfa9950bf38269c22a6cf"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "59a941560d656ef91d7e5ac4b469529c0ceb7822"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "bdab6584f64a631f659f492512eb9119e977f2ba"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "dfa461a182d36d2d0cc4bd205041a4993c7c8d48"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "824c8a6c9c6549084ce603073bfcdc46f2df75de"
+        },
+        {
+          "name": "THIRD_PARTY.md",
+          "type": "blob",
+          "oid": "bacd5363046649ecda9a8f2e2729ee77b5043038"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "edd91c808f33d222bca534fb69002496f8a15602"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b9abe99820c2b23d03dcbbc637193903fbc1075c"
+        },
+        {
+          "name": "licenses",
+          "type": "tree",
+          "oid": "a10c69966db7ee46ed7d3534f35a8846c8df56d0"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "c7944a028a5f44ab4e41e83afe33a586b882806f"
+        },
+        {
+          "name": "play.bat",
+          "type": "blob",
+          "oid": "14c57e0c33a8b69f499bbdfb5ebf4ecd0e701b65"
+        },
+        {
+          "name": "play.sh",
+          "type": "blob",
+          "oid": "464af7059b233713a01e926c3d8fa28bdc72381a"
+        },
+        {
+          "name": "res",
+          "type": "tree",
+          "oid": "343120a4e766641b4a03e881959ed257c6d6a24d"
+        },
+        {
+          "name": "runtime",
+          "type": "tree",
+          "oid": "c3dfcfc93e9fce008dfdea1edd606eb25b1472ff"
+        },
+        {
+          "name": "seeds",
+          "type": "tree",
+          "oid": "e109c9eee6cadd1381120fcc071f4d2edb240609"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "54a19b25c8578a1e0ed160c4c89cdc4b132dc407"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\nproject(EternalDarkness C)\n\n# Eternal Darkness: Sanity's Requiem, statically recompiled. The game code comes\n# from the user's own disc (tools/generate.py writes generated/); this tree\n# holds only the host and the tools.\n\nif(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n    set(CMAKE_BUILD_TYPE Release CACHE STRING \"Build type\" FORCE)\nendif()\n\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_C_STANDARD_REQUIRED ON)\n\noption(ED_ENABLE_AURORA \"Build with the Aurora graphics/input/audio backend\" ON)\nset(ED_GXRUNTIME_DIR \"${CMAKE_SOURCE_DIR}/.deps/GXRuntime\" CACHE PATH \"GXRuntime checkout\")\nset(ED_GENERATED_DIR \"${CMAKE_SOURCE_DIR}/generated\" CACHE PATH \"tools/generate.py output\")\n\nif(NOT EXISTS \"${ED_GENERATED_DIR}/game_data.h\")\n    message(FATAL_ERROR\n        \"Recompiled game code not found at ${ED_GENERATED_DIR}.\\n\"\n        \"Generate it from your disc image first:\\n\"\n        \"  python3 tools/generate.py /path/to/your/disc.iso\")\nendif()\nfile(STRINGS \"${ED_GENERATED_DIR}/game_id.txt\" ED_GAME_ID LIMIT_COUNT 1)\n\nset(GXRUNTIME_ENABLE_AURORA ${ED_ENABLE_AURORA} CACHE BOOL \"\" FORCE)\n# The launcher and in-game menu are RmlUi documents (res/ui).\nset(AURORA_ENABLE_RMLUI ${ED_ENABLE_AURORA} CACHE BOOL \"\" FORCE)\nset(GXRUNTIME_AURORA_DIR \"${ED_GXRUNTIME_DIR}/graphics/aurora\" CACHE PATH \"\" FORCE)\n\n# Linux x86-64: HDR (Steam Deck Game Mode) needs Dawn with patches/dawn/hdr.patch;\n# the prebuilt package Aurora fetches has none. That Dawn, built by\n# tools/deck/build-dawn-hdr.sh, is on this repo's releases: fetched here unless\n# another package is named (-DAURORA_DAWN_PACKAGE_URL) or Dawn is built from source.\nset(ED_LINUX_DAWN FALSE)\nif(ED_ENABLE_AURORA AND CMAKE_SYSTEM_NAME STREQUAL \"Linux\" AND CMAKE_SYSTEM_PROCESSOR MATCHES \"^(x86_64|AMD64|amd64)$\")\n    set(ED_LINUX_DAWN TRUE)\nendif()\noption(ED_ALLOW_DAWN_WITHOUT_HDR \"Linux: build with a Dawn that lacks patches/dawn/hdr.patch (no HDR)\" OFF)\nif(ED_LINUX_DAWN AND NOT AURORA_DAWN_PACKAGE_URL AND\n   (NOT AURORA_DAWN_PROVIDER OR AURORA_DAWN_PROVIDER MATCHES \"^(auto|package)$\"))\n    set(ED_DAWN_HDR_SHA256 d0926c99d472414973561c1bc3c0b0832b69981167a33b8c81689739ef1358ea)\n    set(ED_DAWN_HDR_FILE \"${CMAKE_BINARY_DIR}/dawn-linux-x86_64-hdr.tar.gz\")\n    set(ED_DAWN_HDR_HASH \"\")\n    if(EXISTS \"${ED_DAWN_HDR_FILE}\")\n        file(SHA256 \"${ED_DAWN_HDR_FILE}\" ED_DAWN_HDR_HASH)\n    endif()\n    if(NOT ED_DAWN_HDR_HASH STREQUAL ED_DAWN_HDR_SHA256)\n        message(STATUS \"Fetching Dawn with the HDR patch\")\n        file(DOWNLOAD\n            \"https://github.com/griches/EternalDarknessRecomp/releases/download/dawn-266c1cf8-hdr/dawn-linux-x86_64-hdr.tar.gz\"\n            \"${ED_DAWN_HDR_FILE}\" EXPECTED_HASH SHA256=${ED_DAWN_HDR_SHA256} TLS_VERIFY ON)\n    endif()\n    set(AURORA_DAWN_PACKAGE_URL \"file://${ED_DAWN_HDR_FILE}\")\nendif()\n\nadd_subdirectory(\"${ED_GXRUNTIME_DIR}\" \"${CMAKE_BINARY_DIR}/GXRuntime\")\n\n# A Linux build whose Dawn lacks the HDR patch would never offer HDR: stop here.\nif(ED_LINUX_DAWN AND TARGET dawn::webgpu_dawn AND NOT ED_ALLOW_DAWN_WITHOUT_HDR)\n    set(ED_DAWN_INCLUDES \"\")\n    foreach(target dawn::webgpu_dawn dawn::dawn_public_config)\n        if(TARGET ${target})\n            get_target_property(dirs ${target} INTERFACE_INCLUDE_DIRECTORIES)\n            if(dirs)\n                list(APPEND ED_DAWN_INCLUDES ${dirs})\n            endif()\n        endif()\n    endforeach()\n    set(ED_DAWN_HAS_HDR FALSE)\n    foreach(dir IN LISTS ED_DAWN_INCLUDES)\n        if(EXISTS \"${dir}/dawn/native/VulkanBackend.h\")\n            file(STRINGS \"${dir}/dawn/native/VulkanBackend.h\" hdr_define REGEX \"define DAWN_VULKAN_HDR10_SURFACES\")\n            if(hdr_define)\n                set(ED_DAWN_HAS_HDR TRUE)\n            endif()\n        endif()\n    endforeach()\n    if(NOT ED_DAWN_HAS_HDR)\n        message(FATAL_ERROR\n            \"This Dawn lacks patches/dawn/hdr.patch, so the game would never offer HDR.\\n\"\n            \"Leave AURORA_DAWN_PACKAGE_URL unset to fetch the patched one, build it with\\n\"\n            \"tools/deck/build-dawn-hdr.sh, or pass -DED_ALLOW_DAWN_WITHOUT_HDR=ON.\")\n    endif()\nendif()\n\nfile(GLOB ED_CHUNKS CONFIGURE_DEPENDS \"${ED_GENERATED_DIR}/chunks/*.c\")\nlist(LENGTH ED_CHUNKS ED_CHUNK_COUNT)\nmessage(STATUS \"Eternal Darkness ${ED_GAME_ID}: ${ED_CHUNK_COUNT} recompiled chunks\")\n\n# Host code that never sees the disc (one build serves every disc), and the\n# host code built with it (game_data.h, generated.h, ED_GAME_ID).\nset(ED_HOST_SOURCES\n    runtime/host/mmio.c\n    runtime/host/dtk.c\n    runtime/host/pad_sound.c\n    runtime/host/interrupt.c\n    runtime/host/settings.c\n    runtime/host/camera.c\n    runtime/host/compat.c\n)\nset(ED_DISC_SOURCES\n    runtime/host/audio.c\n    runtime/host/hle.c\n    runtime/host/sdk_map.c\n    runtime/host/quickstate.c\n    runtime/host/main.c\n    \"${ED_GENERATED_DIR}/generated.c\"\n    ${ED_CHUNKS}\n)\nif(ED_ENABLE_AURORA)\n    # Launcher and in-game menu (RmlUi documents in res/ui).\n    list(APPEND ED_HOST_SOURCES runtime/host/frontend.cpp runtime/host/controls.cpp runtime/host/insanity.cpp\n         runtime/host/buttons.cpp runtime/host/fonts.cpp runtime/host/lightmaps.cpp\n         runtime/host/texpack.cpp runtime/host/tome.cpp runtime/host/glyph_art.cpp\n         runtime/host/guestprof.c runtime/host/report.c)\nendif()\n\n# ED_SPLIT_HOST (the Mac .app): the host is a shared library, libedhost, and\n# the executable holds only what is built from the player's disc, which the\n# app compiles and links against libedhost on first launch (tools/mac).\noption(ED_SPLIT_HOST \"Build the host as libedhost and link the game against it\" OFF)\nif(ED_SPLIT_HOST)\n    add_library(edhost SHARED ${ED_HOST_SOURCES})\n    set(ED_HOST_TARGET edhost)\n    add_executable(EternalDarkness ${ED_DISC_SOURCES})\n    target_link_libraries(EternalDarkness PRIVATE edhost)\nelse()\n    add_executable(EternalDarkness ${ED_HOST_SOURCES} ${ED_DISC_SOURCES})\n    set(ED_HOST_TARGET EternalDarkness)\nendif()\nif(WIN32)\n    # File names in UTF-8 everywhere, so non-ASCII folder and user names work.\n    target_sources(EternalDarkness PRIVATE tools/win/utf8.manifest)\nendif()\n# The generated chunks are huge switch-heavy units: no warnings, and keep the\n# optimiser from spending minutes on each.\nset_source_files_properties(${ED_CHUNKS} \"${ED_GENERATED_DIR}/generated.c\"\n    PROPERTIES COMPILE_OPTIONS \"-w\")\n# Chunk code addresses the one guest CPU (main.c dolrecomp_cpu) by name rather\n# than through a pointer the register allocator spills (generated.h), and\n# CodeGenPrepare may fold the CPU-state field addresses into each access even\n# though every field has thousands of users in a chunk (its default stops at\n# 100 and leaves them hoisted and spilled).\nset_property(SOURCE ${ED_CHUNKS} APPEND PROPERTY COMPILE_DEFINITIONS\n    DOLRECOMP_STATIC_CPU=dolrecomp_cpu)\nif(CMAKE_C_COMPILER_ID MATCHES \"Clang\")\n    set_property(SOURCE ${ED_CHUNKS} APPEND PROPERTY COMPILE_OPTIONS\n        -mllvm -cgp-max-address-users-to-scan=100000)\nendif()\ntarget_include_directories(EternalDarkness PRIVATE\n    \"${CMAKE_SOURCE_DIR}/runtime\"\n    \"${ED_GENERATED_DIR}\")\ntarget_compile_definitions(EternalDarkness PRIVATE ED_GAME_ID=\"${ED_GAME_ID}\")\n# Split: the runtime lives in libedhost; the game takes only its headers (a\n# second copy of the runtime in the executable would have state of its own).\nif(ED_SPLIT_HOST)\n    set(ED_RT \"$<COMPILE_ONLY:GXRuntime::runtime>\")\n    set(ED_AURORA_RT \"$<COMPILE_ONLY:GXRuntime::aurora>\")\nelse()\n    set(ED_RT GXRuntime::runtime)\n    set(ED_AURORA_RT GXRuntime::aurora)\nendif()\ntarget_link_libraries(EternalDarkness PRIVATE ${ED_RT})\n\ninclude(CheckLibraryExists)\ncheck_library_exists(m sqrt \"\" ED_HAVE_LIBM)\nif(ED_HAVE_LIBM)\n    target_link_libraries(EternalDarkness PRIVATE m)\nendif()\n\n# The commit each build is from (ed_build_id.h), for problem reports.\nadd_custom_target(ed_build_id\n    COMMAND \"${CMAKE_COMMAND}\" -DSRC=${CMAKE_SOURCE_DIR}\n            -DOUT=${CMAKE_BINARY_DIR}/ed_build_id.h -P \"${CMAKE_SOURCE_DIR}/tools/build_id.cmake\"\n    BYPRODUCTS \"${CMAKE_BINARY_DIR}/ed_build_id.h\")\nadd_dependencies(${ED_HOST_TARGET} ed_build_id)\ntarget_include_directories(${ED_HOST_TARGET} PRIVATE \"${CMAKE_BINARY_DIR}\")\n\nif(ED_ENABLE_AURORA)\n    enable_language(CXX)\n    target_compile_definitions(EternalDarkness PRIVATE ED_AURORA=1 AURORA_ENABLE_RMLUI=1)\n    target_compile_features(EternalDarkness PRIVATE cxx_std_20)\n    target_link_libraries(EternalDarkness PRIVATE ${ED_AURORA_RT})\n    set_target_properties(EternalDarkness PROPERTIES LINKER_LANGUAGE CXX)\nendif()\n\nif(ED_SPLIT_HOST)\n    target_include_directories(edhost PRIVATE \"${CMAKE_SOURCE_DIR}/runtime\")\n    target_compile_definitions(edhost PRIVATE ED_AURORA=1 AURORA_ENABLE_RMLUI=1)\n    target_compile_features(edhost PRIVATE cxx_std_20)\n    set_target_properties(edhost PROPERTIES LINKER_LANGUAGE CXX)\n    # Everything the game's code calls must be in the library, not only what\n    # the host itself uses: the runtime archives go in whole. What the host\n    # calls in the game's half resolves when the game loads it.\n    target_link_libraries(edhost PRIVATE\n        \"$<LINK_LIBRARY:WHOLE_ARCHIVE,GXRuntime::runtime>\"\n        GXRuntime::aurora rmlui rmlui_backends PNG::PNG)\n    target_link_options(edhost PRIVATE\n        \"LINKER:-undefined,dynamic_lookup\" \"LINKER:-no_fixup_chains\")\n    if(ED_HAVE_LIBM)\n        target_link_libraries(edhost PRIVATE m)\n    endif()\nelseif(ED_ENABLE_AURORA)\n    target_link_libraries(EternalDarkness PRIVATE rmlui rmlui_backends PNG::PNG)\nendif()\n",
+      "byteSize": 9485
+    }
+  }
+}

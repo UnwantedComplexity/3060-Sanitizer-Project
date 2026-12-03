@@ -1,0 +1,99 @@
+{
+  "repository": {
+    "id": "R_kgDOIfdPvw",
+    "nameWithOwner": "inputlabs/alpakka_firmware",
+    "url": "https://github.com/inputlabs/alpakka_firmware",
+    "stargazerCount": 175,
+    "pushedAt": "2026-09-07T15:25:38Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "6bfa7755910abe1715ff5a5a8fd0f9176d798358",
+        "tree": {
+          "oid": "514d3255374f4a25d83d1ecc48a805e760a82663"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0cb09ed650e5b7b37bc3e0829d3d641705afe67e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "76772a129c3309b5f9191790395abe4cd4347711"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "7f2422c2f1413f332dc24ca0333ed94cf52a30df"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "e8edf6d8c33ceee180402536ef709ad8a02acaf3"
+        },
+        {
+          "name": "changelog.md",
+          "type": "blob",
+          "oid": "e8f92b3b11c74ad814e7cef3e9a1de415d1265ca"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "c9eef88d38ae85b88497473469ea615eb9e01801"
+        },
+        {
+          "name": "license.md",
+          "type": "blob",
+          "oid": "6c72bb844449673de153ee60f2c0f48bd2c05469"
+        },
+        {
+          "name": "readme.md",
+          "type": "blob",
+          "oid": "4747faac2c3d5350d0e67f3f59fbd7c79e4087fc"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "c23cb4a661df9469bd6afd448baf93457071fa1c"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0af00c623bafb8ba603f5699aefaa9ba2a1c9968"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "974222219618d5cd5556918cf7be5534a31881c9",
+          "object": {
+            "text": "name: Firmware Build\n\non:\n  push:\n    branches:\n      - main\n  # Manual trigger on UI.\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Import dependency vars\n        run: |\n          while read line; do\n            [[ \"$line\" == \"##\"* ]] && break\n            [[ \"$line\" != \"\" ]] && [[ \"$line\" != \"#\"* ]] && echo \"$line\"\n            [[ \"$line\" != \"\" ]] && [[ \"$line\" != \"#\"* ]] && echo \"$line\" >> $GITHUB_ENV\n          done < scripts/install.sh\n\n      - name: Dependencies from cache\n        id: cache-deps\n        uses: actions/cache@v4\n        with:\n          path: deps/\n          # Unique identifier by concatenation.\n          key: pico-sdk_${{ env.SDK_TAG }}_${{ env.ARM_FILENAME_LINUX_X86_64 }}_v4\n\n      - name: Dependencies from internet\n        if: steps.cache-deps.outputs.cache-hit != 'true'\n        run: make install\n\n      - name: Build\n        run: |\n          VERSION=$(echo ${GITHUB_REF} | sed 's|refs/tags/||; s|refs/heads/||; s|[.-]|_|g')\n          echo \"VERSION=$VERSION\" >> $GITHUB_ENV\n          echo \"VERSION=$VERSION\"\n\n          make clean\n          DEVICE=alpakka_v0 make\n          mv build/alpakka.uf2 alpakka_pico_${VERSION}.uf2\n\n          make clean\n          DEVICE=alpakka_v1 make\n          mv build/alpakka.uf2 alpakka_marmota_${VERSION}.uf2\n\n          make clean\n          DEVICE=dongle make\n          mv build/alpakka.uf2 dongle_marmota_${VERSION}.uf2\n\n          ls -l\n          shasum alpakka_pico_${VERSION}.uf2\n          shasum alpakka_marmota_${VERSION}.uf2\n          shasum dongle_marmota_${VERSION}.uf2\n\n          echo -e \"\\\n          =================================\n          This firmware build was automated\n          =================================\n\n          Branch / Tag:\n          ${GITHUB_REF}\n\n          Commit:\n          ${GITHUB_SHA}\n\n          Checksums:\n          \\$ shasum alpakka_pico_${VERSION}.uf2\n          $(cat alpakka_pico_${VERSION}.uf2 | shasum | head -c 40)\n          \\$ shasum alpakka_marmota_${VERSION}.uf2\n          $(cat alpakka_marmota_${VERSION}.uf2 | shasum | head -c 40)\n          \\$ shasum dongle_marmota_${VERSION}.uf2\n          $(cat dongle_marmota_${VERSION}.uf2 | shasum | head -c 40)\n\n          Job:\n          ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\n          \" > metadata.txt\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: alpakka_artifacts\n          path: |\n            alpakka_pico_${{env.VERSION}}.uf2\n            alpakka_marmota_${{env.VERSION}}.uf2\n            dongle_marmota_${{env.VERSION}}.uf2\n            metadata.txt\n",
+            "byteSize": 2695
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# SPDX-License-Identifier: GPL-2.0-only\n# Copyright (C) 2022, Input Labs Oy.\n\ncmake_minimum_required(VERSION 3.16)\n\nif (EXISTS ./deps/pico-sdk AND EXISTS ./deps/arm-toolchain)\n    # If the dependencies are local.\n    message(\"Using local dependencies\")\n    set(PICO_SDK_PATH ${CMAKE_CURRENT_SOURCE_DIR}/deps/pico-sdk)\n    set(PICO_SDK_EXTRAS ${CMAKE_CURRENT_SOURCE_DIR}/deps/pico-extras)\n    set(picotool_DIR ${CMAKE_CURRENT_SOURCE_DIR}/deps/picotool/build/bin/picotool)\n    set(PICO_TOOLCHAIN_PATH ${CMAKE_CURRENT_SOURCE_DIR}/deps/arm-toolchain)\n    include(${PICO_SDK_PATH}/pico_sdk_init.cmake)\n    include(${PICO_SDK_EXTRAS}/external/pico_extras_import.cmake)\nelse()\n    # If the dependencies are global.\n    message(\"Using global dependencies\")\n    include(scripts/pico_sdk_import.cmake)\nendif()\n\nset(PROJECT alpakka)\nset(PICO_BOARD pico)\n\nproject(${PROJECT} C CXX ASM)\npico_sdk_init()\n\nadd_executable(${PROJECT}\n    src/main.c\n)\n\nif(DEFINED DEVICE)\n    if(DEVICE MATCHES \"alpakka_v0\")\n        target_compile_definitions(${PROJECT} PUBLIC DEVICE_ALPAKKA_V0=1)\n        target_compile_definitions(${PROJECT} PUBLIC DEVICE_IS_ALPAKKA=1)\n    elseif(DEVICE MATCHES \"alpakka_v1\")\n        target_compile_definitions(${PROJECT} PUBLIC DEVICE_ALPAKKA_V1=1)\n        target_compile_definitions(${PROJECT} PUBLIC DEVICE_IS_ALPAKKA=1)\n        target_compile_definitions(${PROJECT} PUBLIC DEVICE_HAS_MARMOTA=1)\n    elseif(DEVICE MATCHES \"dongle\")\n        target_compile_definitions(${PROJECT} PUBLIC DEVICE_DONGLE=1)\n        target_compile_definitions(${PROJECT} PUBLIC DEVICE_HAS_MARMOTA=1)\n    elseif(DEVICE MATCHES \"llama\")\n        target_compile_definitions(${PROJECT} PUBLIC DEVICE_LLAMA=1)\n        target_compile_definitions(${PROJECT} PUBLIC DEVICE_HAS_MARMOTA=1)\n    else()\n        message(FATAL_ERROR \"Target device unknown\")\n    endif()\nelse()\n    message(FATAL_ERROR \"Target device not defined\")\nendif()\n\n# Enable all warnings and promote them to errors.\ntarget_compile_options(${PROJECT} PRIVATE -Wall -Werror)\n\ntarget_link_libraries(${PROJECT} PRIVATE\n    pico_stdlib\n    pico_time\n    pico_unique_id\n    pico_bootrom\n    pico_bootsel_via_double_reset\n    pico_rand\n    hardware_adc\n    hardware_flash\n    hardware_i2c\n    hardware_pwm\n    hardware_spi\n    hardware_sync\n    hardware_timer\n    hardware_sleep\n    tinyusb_device\n)\n\ntarget_include_directories(${PROJECT} PUBLIC\n    src\n    src/headers\n    deps\n)\n\ntarget_sources(${PROJECT} PUBLIC\n    src/bus.c\n    src/button.c\n    src/common.c\n    src/config.c\n    src/ctrl.c\n    src/dhat.c\n    src/esp.c\n    src/glyph.c\n    src/gyro.c\n    src/hid.c\n    src/imu.c\n    src/led.c\n    src/logging.c\n    src/loop.c\n    src/nvm.c\n    src/power.c\n    src/profile.c\n    src/profiles/console_legacy.c\n    src/profiles/console.c\n    src/profiles/custom.c\n    src/profiles/desktop.c\n    src/profiles/flight.c\n    src/profiles/fps_fusion.c\n    src/profiles/fps_wasd.c\n    src/profiles/home.c\n    src/profiles/racing.c\n    src/profiles/rts.c\n    src/rotary.c\n    src/self_test.c\n    src/thanks.c\n    src/thumbstick/dir4.c\n    src/thumbstick/dir8.c\n    src/thumbstick/glyphstick.c\n    src/thumbstick/rotation.c\n    src/thumbstick.c\n    src/touch.c\n    src/tusb_config.c\n    src/uart.c\n    src/vector.c\n    src/webusb.c\n    src/wireless.c\n    src/xinput.c\n)\n\nif(DEVICE MATCHES \"llama\")\n    set(PORT PI_PICO)\n    set(MD5_ENABLED 1)  # For after-flashing hash verification.\n    add_subdirectory(\"deps/esp-serial-flasher\" ${CMAKE_BINARY_DIR}/flasher)\n    target_link_libraries(${PROJECT} PRIVATE flasher)\n    target_sources(${PROJECT} PUBLIC deps/esp-serial-flasher/examples/common/example_common.c)\nendif()\n\npico_enable_stdio_uart(${PROJECT} 1)\npico_add_extra_outputs(${PROJECT})\n",
+      "byteSize": 3716
+    }
+  }
+}

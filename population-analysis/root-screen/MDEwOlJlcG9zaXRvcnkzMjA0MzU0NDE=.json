@@ -1,0 +1,101 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMjA0MzU0NDE=",
+    "nameWithOwner": "m5stack/Core2-for-AWS-IoT-Kit",
+    "url": "https://github.com/m5stack/Core2-for-AWS-IoT-Kit",
+    "stargazerCount": 127,
+    "pushedAt": "2026-10-29T01:59:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e1c3750e204e714ca62b93f6c20aabd7f7ce286d",
+        "tree": {
+          "oid": "f61fbc6ea82c62d6d19c7cd4932023354b91ea3a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4cdd890a6b59ee9e7f6da00294c7640866035669"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e7debbbb4353018d4d5b4f67b5463e65a431f772"
+        },
+        {
+          "name": "Alexa_for_IoT-Intro",
+          "type": "tree",
+          "oid": "855ac078c91b28665fe8517819eee8333b202aeb"
+        },
+        {
+          "name": "Blinky-Hello-World",
+          "type": "tree",
+          "oid": "e31c166d70becbb537c4b866846b2de8f73406eb"
+        },
+        {
+          "name": "Factory-Firmware",
+          "type": "tree",
+          "oid": "327546c08f2dcc9df7d8060adecbeae3339998a9"
+        },
+        {
+          "name": "Getting-Started",
+          "type": "tree",
+          "oid": "28e0b1aaba4a608a091417aba34d9a57107a04ec"
+        },
+        {
+          "name": "Hardware-Features-Demo",
+          "type": "tree",
+          "oid": "fb591bde664fcce7b21252c11f7e2164fb51e5a8"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d4a0689a736fdfe876831451281d0cd26d4a4add"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "8935f727c0daf0b622fa49edb3c06f0c69759cf7"
+        },
+        {
+          "name": "Smart-Spaces",
+          "type": "tree",
+          "oid": "a092bf9a56f5c756bd4053e5bca8879a2d0412e4"
+        },
+        {
+          "name": "Smart-Thermostat",
+          "type": "tree",
+          "oid": "ca5538b031bc6814bea3429a8afae4c661444303"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "wecom-digest-forward.yml",
+          "type": "blob",
+          "oid": "4278e50ddef93bb6c598b39b13d1c60e1f39395a",
+          "object": {
+            "text": "# Example: drop into a *public* m5stack repo as\n#   .github/workflows/wecom-digest-forward.yml\n# Forwards issue/PR/comment/assign events to the private ops repo via\n# repository_dispatch. Requires a secret on the *public* repo:\n#   WECOM_DIGEST_DISPATCH_PAT \u2014 PAT (or fine-grained token) with\n#   permission to create repository_dispatch on m5stack/wecom-github-digest.\n#\n# Never put webhook URLs or phones in this file.\nname: Forward events to WeCom digest\n\non:\n  issues:\n    types: [opened, assigned]\n  pull_request_target:\n    # pull_request_target so fork PRs still forward metadata; we only read github.event\n    types: [opened, assigned, review_requested]\n  issue_comment:\n    types: [created]\n  pull_request_review_comment:\n    types: [created]\n\npermissions:\n  contents: read\n\njobs:\n  forward:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Require dispatch PAT\n        id: check\n        env:\n          DISPATCH_PAT: ${{ secrets.WECOM_DIGEST_DISPATCH_PAT }}\n        run: |\n          if [ -z \"$DISPATCH_PAT\" ]; then\n            echo \"skip=true\" >> \"$GITHUB_OUTPUT\"\n            echo \"WECOM_DIGEST_DISPATCH_PAT not set; skipping forward\"\n          else\n            echo \"skip=false\" >> \"$GITHUB_OUTPUT\"\n          fi\n\n      - name: Build client_payload + dispatch\n        if: steps.check.outputs.skip != 'true'\n        uses: actions/github-script@v7\n        env:\n          OPS_OWNER: m5stack\n          OPS_REPO: wecom-github-digest\n        with:\n          github-token: ${{ secrets.WECOM_DIGEST_DISPATCH_PAT }}\n          script: |\n            const ev = context.payload;\n            const name = context.eventName;\n            const action = context.payload.action;\n            let event_type = null;\n            let number, title, body, html_url, kind, assignees, assignee, comment_body, comment_url, comment_id;\n\n            const asLogins = (arr) => (arr || []).map(a => a && a.login).filter(Boolean);\n            const sender = (ev.sender && ev.sender.login) || '';\n            const sender_type = (ev.sender && ev.sender.type) || 'User';\n            const repo = context.repo.owner + '/' + context.repo.repo;\n\n            if (name === 'issues' || name === 'pull_request_target' || name === 'pull_request') {\n              const item = ev.issue || ev.pull_request;\n              number = item.number;\n              title = item.title || '';\n              body = (item.body || '').slice(0, 2000);\n              html_url = item.html_url || '';\n              kind = (ev.pull_request || String(name).startsWith('pull_request')) ? 'pull_request' : 'issue';\n              assignees = asLogins(item.assignees);\n              if (action === 'opened') {\n                event_type = 'opened';\n              } else if (action === 'assigned') {\n                event_type = 'assigned';\n                assignee = (ev.assignee && ev.assignee.login) || '';\n              } else if (action === 'review_requested') {\n                event_type = 'review_requested';\n                // Prefer user login; fall back to team slug. Reuse meta.assignee for ops reuse.\n                if (ev.requested_reviewer && ev.requested_reviewer.login) {\n                  assignee = ev.requested_reviewer.login;\n                } else if (ev.requested_team && (ev.requested_team.slug || ev.requested_team.name)) {\n                  assignee = ev.requested_team.slug || ev.requested_team.name;\n                } else {\n                  assignee = '';\n                }\n              }\n            } else if (name === 'issue_comment' || name === 'pull_request_review_comment') {\n              event_type = 'comment';\n              const item = ev.issue || ev.pull_request;\n              const comment = ev.comment || {};\n              number = item ? item.number : 0;\n              title = item ? (item.title || '') : '';\n              html_url = comment.html_url || (item && item.html_url) || '';\n              kind = (item && item.pull_request) || name === 'pull_request_review_comment' ? 'pull_request' : 'issue';\n              assignees = asLogins(item && item.assignees);\n              comment_body = (comment.body || '').slice(0, 2000);\n              comment_url = comment.html_url || '';\n              comment_id = comment.id || '';\n              body = comment_body;\n            }\n\n            if (!event_type) {\n              core.info(`No forward mapping for ${name}.${action}`);\n              return;\n            }\n\n            // GitHub repository_dispatch client_payload allows \u226410 top-level keys.\n            // Pack optional fields into `meta` so we stay within the limit.\n            const client_payload = {\n              event_type,\n              repo,\n              number,\n              title: String(title || '').slice(0, 500),\n              body: String(body || '').slice(0, 2000),\n              html_url: html_url || '',\n              kind,\n              sender,\n              sender_type,\n              meta: JSON.stringify({\n                assignees: assignees || [],\n                assignee: assignee || '',\n                reviewer: event_type === 'review_requested' ? (assignee || '') : '',\n                comment_url: comment_url || '',\n                comment_id: comment_id || '',\n              }),\n            };\n            if (Object.keys(client_payload).length > 10) {\n              core.setFailed(`client_payload has ${Object.keys(client_payload).length} keys (max 10)`);\n              return;\n            }\n\n            await github.rest.repos.createDispatchEvent({\n              owner: process.env.OPS_OWNER,\n              repo: process.env.OPS_REPO,\n              event_type: 'wecom-digest',\n              client_payload,\n            });\n            core.info(`Dispatched wecom-digest ${event_type} for ${repo}#${number}`);\n",
+            "byteSize": 5751
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

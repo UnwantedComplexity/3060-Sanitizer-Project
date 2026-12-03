@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNzM3Mzg1NjE=",
+    "nameWithOwner": "sarah-walker-pcem/pcem",
+    "url": "https://github.com/sarah-walker-pcem/pcem",
+    "stargazerCount": 1951,
+    "pushedAt": "2026-11-12T03:19:10Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "dev",
+      "target": {
+        "oid": "ac6d25b4dd66921998ae06a16d6b23bf9d779ce3",
+        "tree": {
+          "oid": "122d439dd65500ee5c81a5b4ba6b236e196e2193"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "ff868029d7b9d8c4b0ee71906fcf8ec120356414"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1f150cab871e2bc02199be755b1b840ac78c30f7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "46ce18fd846c607edd5578ff26981f7df25cd57f"
+        },
+        {
+          "name": ".idea",
+          "type": "tree",
+          "oid": "a40c530183974107c7ff20e98d65281d85b9b6d8"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "c627402bf2f98c95957833a0ea625ca0383fb20c"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "b4f51dcb1f1ca9d623779ce5da4b455e18c5cc2b"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "92851102051bbf74b2794f4b8a9b7e04374932ee"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "ab5e6d9a22021fae7d9399a3fda4c768a6e845c5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ebf66da8071d9bff9f917db746946c6e9171ee82"
+        },
+        {
+          "name": "TESTED.md",
+          "type": "blob",
+          "oid": "b1a49a194cf9cbc66a421ba50e58ab7953cac731"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "b25ba054a39c302f18fdb16010f73a10073edf92"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "e85554cc379ffeae5384cbeef50a7ab69af883c1"
+        },
+        {
+          "name": "experimental",
+          "type": "tree",
+          "oid": "313af022e423be2d4638aacf29ef6ed5962a166a"
+        },
+        {
+          "name": "includes",
+          "type": "tree",
+          "oid": "d75911386b843f06cd5c280b58f2c666af38fd1f"
+        },
+        {
+          "name": "nvr",
+          "type": "tree",
+          "oid": "97696faa8879c55f04d8de67c4a0591ffb9fbce9"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "49f9908087f3d4b69abf5e2987c3872449965b23"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "workflow.yml",
+          "type": "blob",
+          "oid": "1abf4abc193392c19a4b84952d4b139fd460e1a5",
+          "object": {
+            "text": "on:\n  push:\n    branches: [master, dev]\n  pull_request:\n    branches: [master, dev]\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, windows-latest]\n        build_type: [Debug, Release, RelWithDebInfo]\n        include:\n          - os: ubuntu-latest\n            platform: Ubuntu\n            shell: bash\n          - os: windows-latest\n            platform: Windows\n            shell: msys2 {0}\n\n    runs-on: ${{ matrix.os }}\n    name: ${{ matrix.platform }} 64bit ${{ matrix.build_type }} (GCC wxWidgets Build)\n\n    defaults:\n      run:\n        shell: ${{ matrix.shell }}\n\n    env:\n      ARTIFACT_NAME: wxPCem-${{ matrix.build_type != 'Release' && format('{0}-', matrix.build_type) || '' }}vNext-${{ matrix.platform }}-GCC64-${{ github.run_number }}\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v4.1.1\n        with:\n          path: temp\n          fetch-depth: 0\n\n      - name: Setup MSYS2 (Windows)\n        if: runner.os == 'Windows'\n        uses: msys2/setup-msys2@v2\n        with:\n          msystem: UCRT64\n          release: false\n          update: false\n          pacboy: >-\n            ntldd-git:p\n            toolchain:p\n            SDL2:p\n            openal:p\n            wxwidgets3.2-msw:p\n            cmake:p\n            libslirp:p\n            libpcap:p\n            ninja:p\n          install: >-\n            base-devel\n            zip\n            unzip\n\n      - name: Setup dependencies (Linux)\n        if: runner.os == 'Linux'\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libsdl2-dev libopenal-dev libwxgtk3.2-dev libgtk-3-dev libpcap-dev libslirp-dev cmake llvm clang ninja-build\n\n      # Copy all the sources to the dist folder, before we start generating intermediate files.\n      - name: Prepare package\n        run: |\n          mkdir -p dist/src artifacts\n          cp -R ./temp/* dist/src\n          rm -Rf ./dist/src/.git\n\n      - name: Configure\n        run: |\n          EXTRA_ARGS=\"\"\n          if [ \"$RUNNER_OS\" = \"Windows\" ]; then\n            EXTRA_ARGS=\"-DMSYS=TRUE -DCMAKE_INSTALL_PREFIX=$(pwd)/dist\"\n          fi\n          cmake -S temp -B temp/build -G Ninja $EXTRA_ARGS \\\n            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \\\n            -DPCEM_VERSION_STRING=\"vNext build ${GITHUB_SHA::8}\"\n\n      - name: Build\n        run: ninja -C temp/build\n\n      - name: Package (Windows)\n        if: runner.os == 'Windows'\n        run: |\n          ninja -C temp/build install\n          ARCHIVE=$(pwd)/artifacts/$ARTIFACT_NAME-$GITHUB_SHA.zip\n          cd dist\n          ntldd -R \"bin/pcem.exe\" | sed -e 's/^[[:blank:]]*//g' | cut -d ' ' -f 3 | grep -E -i '(mingw|clang|ucrt)(32|64)' | sed -e 's|\\\\|/|g' | xargs -r cp --target-directory=\"bin\"\n          zip -r -9 \"$ARCHIVE\" *\n\n      - name: Package (Linux)\n        if: runner.os == 'Linux'\n        run: |\n          DESTDIR=$(pwd)/dist ninja -C temp/build install\n          ARCHIVE=$(pwd)/artifacts/$ARTIFACT_NAME-$GITHUB_SHA.tar.bz2\n          cd dist\n          tar -cjf \"$ARCHIVE\" *\n\n      - name: Upload GitHub Actions artifacts\n        uses: actions/upload-artifact@v4.3.1\n        with:\n          name: ${{ env.ARTIFACT_NAME }}\n          path: ./artifacts\n\n      - name: Upload to Wise Mirror Service\n        uses: Dylan700/sftp-upload-action@latest\n        with:\n          server: fileserver.wisegs.com\n          username: pcem\n          password: ${{secrets.nte_cdn_s3_secret_access_key}}\n          port: 22\n          uploads: |\n            ./artifacts => ./\n",
+            "byteSize": 3541
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\n\nproject(PCem)\n\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\nset(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_SOURCE_DIR}/cmake/modules)\n\ninclude(${CMAKE_SOURCE_DIR}/includes/includes.cmake)\ninclude(${CMAKE_SOURCE_DIR}/cmake/arch-detect.cmake)\n\ntarget_architecture(PCEM_CPU_TYPE)\n\nset(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE} -O2 -fomit-frame-pointer -fno-strict-aliasing -flto\")\nset(CMAKE_CXX_FLAGS_RELEASE \"${CMAKE_CXX_FLAGS_RELEASE} -O2 -fomit-frame-pointer -fno-strict-aliasing -flto\")\n\nset(CMAKE_C_FLAGS_RELWITHDEBINFO \"${CMAKE_C_FLAGS_RELEASE} -DDEBUG\")\nset(CMAKE_CXX_FLAGS_RELWITHDEBINFO \"${CMAKE_CXX_FLAGS_RELEASE} -DDEBUG\")\n\nif(${PCEM_CPU_TYPE} STREQUAL \"x86_64\")\n        set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -D_FILE_OFFSET_BITS=64\")\n        set(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -D_FILE_OFFSET_BITS=64\")\nendif()\n\nset(PCEM_VERSION_STRING \"vNext\" CACHE STRING \"PCem Version String\")\nset(PCEM_DISPLAY_ENGINE \"wxWidgets\" CACHE STRING \"PCem Display Engine\")\nset(PCEM_DEFINES ${PCEM_DEFINES} PCEM_VERSION_STRING=\"${PCEM_VERSION_STRING}\")\n\nmessage(\"PCem ${PCEM_VERSION_STRING} - Build Type: ${CMAKE_BUILD_TYPE}\")\nif(DEFINED CMAKE_TOOLCHAIN_FILE)\n        message(\"Cross Toolchain File: ${CMAKE_TOOLCHAIN_FILE}\")\nendif()\nmessage(\"***************************************************************\")\nmessage(\"OS Building For: ${CMAKE_SYSTEM_NAME}\")\nmessage(\"System Processor: ${PCEM_CPU_TYPE}\")\nmessage(\"PCem Display Engine: ${PCEM_DISPLAY_ENGINE}\")\nmessage(\"***************************************************************\")\n\nif(${PCEM_CPU_TYPE} STREQUAL \"x86_64\")\n    set(PCEM_MARCH \"x86-64-v2\" CACHE STRING \"march CPU architecture\")\n    message(\"MArch: ${PCEM_MARCH}\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -march=${PCEM_MARCH}\")\n    set(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -march=${PCEM_MARCH}\")\nendif()\n\noption(PLUGIN_ENGINE \"Build PCem with plugin support\" ON)\nmessage(\"Plugin Support: ${PLUGIN_ENGINE}\")\n\noption(USE_NETWORKING \"Build PCem with networking support\" ON)\nmessage(\"Networking Support: ${USE_NETWORKING}\")\n\nif(USE_NETWORKING)\n# Turning off to see if it does build with CLang, I think it passes warnings but still builds.\n#        set(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE} -std=gnu17\")\n#        message(\"       Switching C to gnu17 to allow slirp to build\")\n        option(USE_PCAP_NETWORKING \"Build PCem with PCAP support\" ON)\n        message(\"       PCAP Networking Support: ${USE_PCAP_NETWORKING}\")\nendif()\n\nif(${CMAKE_SYSTEM_NAME} STREQUAL \"Linux\")\n        option(USE_ALSA \"Build PCem with MIDI output using ALSA\" OFF)\n        message(\"ALSA MIDI Support: ${USE_ALSA}\")\n        option(FORCE_X11 \"Force X11 Mode on Wayland Systems\" ON)\n        message(\"Force X11 Mode on Wayland Systems: ${FORCE_X11}\")\nendif()\n\noption(USE_EXPERIMENTAL \"Build PCem with experimental code\" OFF)\nmessage(\"Experimental Modules: ${USE_EXPERIMENTAL}\")\n\nif(USE_EXPERIMENTAL)\n        option(USE_EXPERIMENTAL_PGC \"Build Professional Graphics Controller Support\" OFF)\n        message(\"       PGC Support: ${USE_EXPERIMENTAL_PGC}\")\n        option(USE_EXPERIMENTAL_PRINTER \"Build Printer Support\" OFF)\n        message(\"       Printer Support: ${USE_EXPERIMENTAL_PRINTER}\")\nendif()\n\nif(CMAKE_BUILD_TYPE STREQUAL \"Release\")\n    option(USE_PGO \"Build PCem using PGO Data\" OFF)\n    option(GENERATE_PGO \"Build PCem to generate PGO Data for PGO\" OFF)\n\n    message(\"Generate PGO Data: ${GENERATE_PGO}\")\n    message(\"Use PGO Data: ${USE_PGO}\")\nendif()\n\nif(GENERATE_PGO)\n    set(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE} -fprofile-generate\")\n    set(CMAKE_CXX_FLAGS_RELEASE \"${CMAKE_CXX_FLAGS_RELEASE} -fprofile-generate\")\nendif()\n\nif(USE_PGO)\n    if(GENERATE_PGO)\n        message(FATAL_ERROR \"USE_PGO cannot be used with GENERATE_PGO enabled\")\n    endif()\n\n    if(NOT EXISTS \"${CMAKE_CURRENT_BINARY_DIR}/default.profdata\")\n            message(FATAL_ERROR \"Missing default.profdata in output directory. Make sure you run llvm-profdata merge -output=default.profdata *.profraw\")\n    endif()\n\n    set(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE} -fprofile-use\")\n    set(CMAKE_CXX_FLAGS_RELEASE \"${CMAKE_CXX_FLAGS_RELEASE} -fprofile-use\")\nendif()\n\nif(CMAKE_BUILD_TYPE STREQUAL \"RelWithDebInfo\")\n\toption(PCEM_RELDEB_AS_RELEASE \"Build PCem RelWithDebInfo as Release Mode\" OFF)\n        message(\"Build PCem RelWithDebInfo as Release Mode: ${PCEM_RELDEB_AS_RELEASE}\")\nendif()\n\nif(CMAKE_BUILD_TYPE STREQUAL \"Debug\" OR (CMAKE_BUILD_TYPE STREQUAL \"RelWithDebInfo\" AND NOT PCEM_RELDEB_AS_RELEASE))\n        message(\"Extra Debug Messages:\")\n        option(PCEM_SLIRP_DEBUG \"Build PCem with SLIRP_DEBUG debug output\" OFF)\n        message(\"       SLIRP_DEBUG debug output: ${PCEM_SLIRP_DEBUG}\")\n        option(PCEM_RECOMPILER_DEBUG \"Build PCem with RECOMPILER_DEBUG debug output\" OFF)\n        message(\"       RECOMPILER_DEBUG debug output: ${PCEM_RECOMPILER_DEBUG}\")\n        option(PCEM_NE2000_DEBUG \"Build PCem with NE2000_DEBUG debug output\" OFF)\n        message(\"       NE2000_DEBUG debug output: ${PCEM_NE2000_DEBUG}\")\n        option(PCEM_EMU8K_DEBUG_REGISTERS \"Build PCem with EMU8K_DEBUG_REGISTERS debug output\" OFF)\n        message(\"       EMU8K_DEBUG_REGISTERS debug output: ${PCEM_EMU8K_DEBUG_REGISTERS}\")\n        option(PCEM_SB_DSP_RECORD_DEBUG \"Build PCem with SB_DSP_RECORD_DEBUG debug output\" OFF)\n        message(\"       SB_DSP_RECORD_DEBUG debug output: ${PCEM_SB_DSP_RECORD_DEBUG}\")\n        option(PCEM_MACH64_DEBUG \"Build PCem with MACH64_DEBUG debug output\" OFF)\n        message(\"       MACH64_DEBUG debug output: ${PCEM_MACH64_DEBUG}\")\n        option(PCEM_DEBUG_EXTRA \"Build PCem with DEBUG_EXTRA debug output\" OFF)\n        message(\"       DEBUG_EXTRA debug output: ${PCEM_DEBUG_EXTRA}\")\n        option(PCEM_PRINTER_DEBUG \"Build PCem with PRINTER_DEBUG debug output\" OFF)\n        message(\"       PRINTER_DEBUG debug output: ${PCEM_PRINTER_DEBUG}\")\nendif()\n\nmessage(\"***************************************************************\")\nif(${CMAKE_SYSTEM_NAME} STREQUAL \"Windows\")\n\tset(PCEM_SHARE_DIR \"bin\" CACHE STRING \"PCem Share Directory\")\n\tset(PCEM_PLUGIN_DIR \"bin/plugins\" CACHE STRING \"PCem Plugin Directory\")\n\tset(PCEM_BIN_DIR \"bin\" CACHE STRING \"PCem Binary Directory\")\n\tset(PCEM_LIB_DIR \"sdk/lib\" CACHE STRING \"PCem Library Directory\")\n\tset(PCEM_INCLUDE_DIR \"sdk/include\" CACHE STRING \"PCem Include File Directory\")\nelse()\n\tset(PCEM_SHARE_DIR \"share/pcem\" CACHE STRING \"PCem Share Directory\")\n\tset(PCEM_PLUGIN_DIR \"share/pcem/plugins\" CACHE STRING \"PCem Plugin Directory\")\n\tset(PCEM_BIN_DIR \"bin\" CACHE STRING \"PCem Binary Directory\")\n\tset(PCEM_LIB_DIR \"lib\" CACHE STRING \"PCem Library Directory\")\n\tset(PCEM_INCLUDE_DIR \"include\" CACHE STRING \"PCem Include File Directory\")\nendif()\nmessage(\"PCem Program Directories:\")\nmessage(\"       PCem Prefix Directory: ${CMAKE_INSTALL_PREFIX}\")\nmessage(\"       PCem Share Directory: ${PCEM_SHARE_DIR}\")\nmessage(\"       PCem Binary Directory: ${PCEM_BIN_DIR}\")\nmessage(\"       PCem Library Directory: ${PCEM_LIB_DIR}\")\nmessage(\"       PCem Plugin Directory: ${PCEM_PLUGIN_DIR}\")\nmessage(\"       PCem Include File Directory: ${PCEM_INCLUDE_DIR}\")\nmessage(\"***************************************************************\")\n\nset(PCEM_DEFINES ${PCEM_DEFINES} PLUGIN_DIR=\"${CMAKE_INSTALL_PREFIX}/${PCEM_PLUGIN_DIR}\")\n\ninclude(${CMAKE_SOURCE_DIR}/cmake/debugdefines.cmake)\n\nset(OpenGL_GL_PREFERENCE GLVND)\nfind_package(SDL2 REQUIRED)\ninclude_directories(${SDL2_INCLUDE_DIRS})\n\ninclude(${CMAKE_SOURCE_DIR}/cmake/apple.cmake)\n\nfind_package(OpenAL REQUIRED)\ninclude_directories(${OPENAL_INCLUDE_DIR})\n\nif(${PCEM_DISPLAY_ENGINE} STREQUAL \"wxWidgets\")\n        find_package(wxWidgets REQUIRED COMPONENTS core base xrc xml adv)\n        include(${wxWidgets_USE_FILE})\n        set(DISPLAY_ENGINE_LIBRARIES ${wxWidgets_LIBRARIES})\nendif()\n\n\nif(USE_ALSA)\n        find_package(ALSA REQUIRED)\n        include_directories(${ALSA_INCLUDE_DIRS})\nendif()\n\nif(USE_NETWORKING AND USE_PCAP_NETWORKING)\n        find_package(PCAP REQUIRED)\n        include_directories(${PCAP_INCLUDE_DIR})\nendif()\n\nfind_package(OpenGL REQUIRED)\n\nadd_subdirectory(src)\n\nif(USE_EXPERIMENTAL)\n        add_subdirectory(experimental)\nendif()\n\ninclude(${CMAKE_SOURCE_DIR}/cmake/install.cmake)\n",
+      "byteSize": 8227
+    }
+  }
+}

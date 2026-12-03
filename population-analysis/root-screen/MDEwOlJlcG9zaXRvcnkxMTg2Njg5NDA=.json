@@ -1,0 +1,110 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMTg2Njg5NDA=",
+    "nameWithOwner": "coleifer/pysqlite3",
+    "url": "https://github.com/coleifer/pysqlite3",
+    "stargazerCount": 245,
+    "pushedAt": "2026-11-05T14:33:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Zlib"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d042d3c8ac21c30adc75344fc38d4111f2b325a9",
+        "tree": {
+          "oid": "fcbb76c8d9d033561944d7462dcc86632fc28454"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e26d8d68edd811ce0e28f98f14ae409867002d46"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "17014989f9494d0e90cfab0dcb74f61e39325844"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "5b18d342c5fe91d7128b2c9eda9faa4733b6ab9e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0b5dcdf0382adf707d82d199637debf93a5b4c65"
+        },
+        {
+          "name": "TODO",
+          "type": "blob",
+          "oid": "ce3d4c60baec81e87577dd52531890730b797d8c"
+        },
+        {
+          "name": "build-scripts",
+          "type": "tree",
+          "oid": "b11de92c7b96804d15fab0c91c3a1da64918920d"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "bd25900101b8dbc6c9546d9788854880b18b336f"
+        },
+        {
+          "name": "pysqlite3",
+          "type": "tree",
+          "oid": "b4ea793226f5cdb555cdad377ca2f774fa655e22"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "1d6e7eaedb0a96c6028b6285e9136a4b3f36514c"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e4a47d6f10196b977ff0c4935f6cd40a5954a04a"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "484eea830198b640a5632384ab316312e7c47fc3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "tests.yaml",
+          "type": "blob",
+          "oid": "28f2ca7609ca2f5004e43ff0a6e7147f15f8e7c6",
+          "object": {
+            "text": "name: Tests\non: [push]\njobs:\n  tests:\n    name: ${{ matrix.python-version }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        python-version: [\"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\", \"3.15\"]\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-python@v7\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: package deps\n        run: |\n          sudo apt-get install libsqlite3-dev\n          pip install setuptools\n          python setup.py build_ext -i\n      - name: runtests\n        env:\n          PYTHONPATH: '.:$PYTHONPATH'\n        run: python tests/\n",
+            "byteSize": 641
+          }
+        },
+        {
+          "name": "wheels.yaml",
+          "type": "blob",
+          "oid": "d74d52b95e4abfb57e7b2449ea2a7e432b78cca3",
+          "object": {
+            "text": "name: Build wheels\non:\n  push:\n    tags:\n      - \"[0-9]+.[0-9]+.[0-9]+\"\n      - \"[0-9]+.[0-9]+.[0-9]+-**\"\n\njobs:\n  sdist:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: actions/setup-python@v7\n        with:\n          python-version: \"3.12\"\n\n      - name: Install build tools\n        run: |\n          python -m pip install -U pip\n          pip install setuptools\n\n      - name: Build sdist\n        run: |\n          python setup.py sdist\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: sdist\n          path: dist/pysqlite3*.tar.gz\n\n  wheels:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-latest]\n\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: actions/setup-python@v7\n        with:\n          python-version: \"3.12\"\n\n      - name: Install build tools\n        run: |\n          python -m pip install -U pip\n          pip install cibuildwheel\n\n      - name: Download sqlite sources\n        run: |\n          python build-scripts/fetch_source.py\n\n      - name: Build wheels\n        run: |\n          python -m cibuildwheel --output-dir wheelhouse\n        env:\n          CIBW_BUILD_VERBOSITY: 1\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: wheels-${{ matrix.os }}\n          path: wheelhouse/*.whl\n\n  publish:\n    needs: [sdist, wheels]\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          pattern: wheels-*\n          path: dist\n          merge-multiple: true\n\n      - uses: actions/download-artifact@v8\n        with:\n          name: sdist\n          path: dist\n          merge-multiple: true\n\n      - uses: pypa/gh-action-pypi-publish@release/v1\n        with:\n          user: __token__\n          password: ${{ secrets.PYPI_API_TOKEN }}\n",
+            "byteSize": 1843
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

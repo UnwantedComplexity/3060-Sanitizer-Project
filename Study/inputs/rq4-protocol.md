@@ -1,0 +1,7 @@
+# RQ4 selection and comparison protocol
+
+The case draw uses seed **306004**. A case must pass all three baseline runs and show the same integration barrier in at least two recorded attempts for one sanitizer. A build retry and a test repetition count only when each provides evidence of the same barrier. One affected sanitizer is drawn per eligible repository. The draw covers a multipart case if available, then each unrepresented barrier category, then fills up to five places. All random choices operate on sorted candidate lists.
+
+The frozen case file records the full pool and the selected cases before repairs. Each selected case receives up to two person-hours of equivalent diagnostic and configuration work. A trial begins in a fresh guest with a clean build and runs the selected sanitizer on the pinned source. Three original and three modified trials use the same guest image, resource limits, test inventory reference, and sanitizer checks. Known application diagnostics remain observable. A successful trial requires verified instrumentation and a complete intended CTest suite with a reported outcome. Clean test success and full-suite execution time are recorded separately.
+
+Interventions are limited to local build or test environment configuration. The evidence records configuration changes, attempt outcomes, and unresolved barriers. The [methodology](../../Data%20and%20Methodology.md) defines the review and selection rules.

@@ -1,0 +1,161 @@
+{
+  "repository": {
+    "id": "R_kgDOTo6iiQ",
+    "nameWithOwner": "FoloToy/ai-passport",
+    "url": "https://github.com/FoloToy/ai-passport",
+    "stargazerCount": 874,
+    "pushedAt": "2026-11-11T20:17:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "1c9e8b12c9c11a48419ea6c322c8a5d386d8ff22",
+        "tree": {
+          "oid": "278d9c0c5064a2f7d7aada3207bf12189f2ccfb1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "437f25545b79cc3e551869a3fdd4b9dcfbf57093"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7662ab46f2cd9c4d8d5313ba523dcd14f7681f99"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2c53b216553cace43aba0eaf96aa928651dd2b58"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "b86bead1ae02982b3e224228fb40fd7d7800d98f"
+        },
+        {
+          "name": "AGENTS.zh_CN.md",
+          "type": "blob",
+          "oid": "f6a21438c6c6c5cdee5ac50ad81c286fdbe74346"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "d803bced580d1e11e4358ab757971252c534aa25"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "9f5d660716b3cc015608c9d000f7dd5e06ec53a0"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "239db4308a90cbfa76e6307a4b92667cbab5072a"
+        },
+        {
+          "name": "components",
+          "type": "tree",
+          "oid": "4fbde3779428c9f434cbcfa341b954425718cfaf"
+        },
+        {
+          "name": "dependencies.lock",
+          "type": "blob",
+          "oid": "d6719e5f15280dea46dbde6f69adcb3650c34c06"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "42265129e4fdaa9a6db180e0459cda8848b72052"
+        },
+        {
+          "name": "main",
+          "type": "tree",
+          "oid": "fa99643e6385794965725bc9cbf5b5bbcab34209"
+        },
+        {
+          "name": "partitions.csv",
+          "type": "blob",
+          "oid": "40335b279aaccc8e803dadec38a9f5660553f266"
+        },
+        {
+          "name": "sdkconfig.defaults",
+          "type": "blob",
+          "oid": "4996178cbf101d605bd941ff24f9f52f4aeafb8e"
+        },
+        {
+          "name": "skills",
+          "type": "tree",
+          "oid": "75f81943da7a53f390ae3fab09545e98616043bd"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "208a7af7ee630b012366456917e6266f8c86a865"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "7ffd6eeae191f5e91c1856d613b95062db53a179"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-firmware.yml",
+          "type": "blob",
+          "oid": "e65d12fc2546bad9e08a6b70ae89b6b30efb40b8",
+          "object": {
+            "text": "name: Build firmware\n\non:\n  push:\n    tags:\n      - \"**\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: build-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    outputs:\n      artifact_name: ${{ steps.artifact_name.outputs.name }}\n    steps:\n      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6\n\n      - name: Restore ccache\n        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5\n        with:\n          path: .ccache\n          key: ccache-${{ github.ref_type }}-${{ github.ref_name }}-${{ github.sha }}\n          restore-keys: |\n            ccache-${{ github.ref_type }}-${{ github.ref_name }}-\n            ccache-\n\n      - name: Build firmware (ESP-IDF 5.5.3 / esp32c3)\n        uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1\n        with:\n          esp_idf_version: v5.5.3\n          target: esp32c3\n          extra_docker_args: >-\n            -e CCACHE_DIR=/app/${{ github.repository }}/.ccache\n            -e IDF_CCACHE_ENABLE=1\n          command: ./tools/validate.sh --firmware\n\n      - name: Set artifact name\n        id: artifact_name\n        run: echo \"name=passport-${GITHUB_REF_NAME//\\//-}\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Upload firmware artifact\n        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7\n        with:\n          name: ${{ steps.artifact_name.outputs.name }}\n          path: build/FoloToy-AI-Passport-full.bin\n          if-no-files-found: error\n\n  release:\n    if: github.ref_type == 'tag'\n    needs: build\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Download firmware artifact\n        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8\n        with:\n          name: ${{ needs.build.outputs.artifact_name }}\n          path: release\n\n      - name: Create release (tag push)\n        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2\n        with:\n          name: \"${{ github.ref_name }}\"\n          files: release/FoloToy-AI-Passport-full.bin\n          fail_on_unmatched_files: true\n",
+            "byteSize": 2184
+          }
+        },
+        {
+          "name": "firmware-checks.yml",
+          "type": "blob",
+          "oid": "f1ad1eb7018e2b19790b4e874e6867cb29a9c238",
+          "object": {
+            "text": "name: Firmware checks\n\non:\n  pull_request:\n    paths-ignore:\n      - \"docs/**\"\n      - \"skills/**\"\n      - \"*.md\"\n  push:\n    branches:\n      - main\n    paths-ignore:\n      - \"docs/**\"\n      - \"skills/**\"\n      - \"*.md\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: firmware-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  firmware:\n    name: ESP-IDF 5.5.3 firmware\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6\n\n      - name: Restore ccache\n        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5\n        with:\n          path: .ccache\n          key: ci-ccache-${{ github.sha }}\n          restore-keys: |\n            ci-ccache-\n\n      - name: Build and verify merged firmware\n        uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1\n        with:\n          esp_idf_version: v5.5.3\n          target: esp32c3\n          extra_docker_args: >-\n            -e CCACHE_DIR=/app/${{ github.repository }}/.ccache\n            -e IDF_CCACHE_ENABLE=1\n          command: ./tools/validate.sh --firmware\n\n      - name: Upload verified firmware\n        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7\n        with:\n          name: firmware-${{ github.run_id }}\n          path: build/FoloToy-AI-Passport-full.bin\n          if-no-files-found: error\n          retention-days: 7\n",
+            "byteSize": 1439
+          }
+        },
+        {
+          "name": "static-checks.yml",
+          "type": "blob",
+          "oid": "3cd3389ee4a3d52fd53bed7b3a815d8373802605",
+          "object": {
+            "text": "name: Static checks\n\non:\n  pull_request:\n  push:\n    branches:\n      - main\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: static-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  static:\n    name: Repository and host checks\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6\n\n      - name: Install verified actionlint\n        run: |\n          actionlint_bin=\"$(./tools/install-actionlint.sh \"$RUNNER_TEMP/actionlint\")\"\n          echo \"ACTIONLINT_BIN=${actionlint_bin}\" >> \"$GITHUB_ENV\"\n\n      - name: Validate repository and run host tests\n        run: ./tools/validate.sh --static\n",
+            "byteSize": 679
+          }
+        },
+        {
+          "name": "sync-main.yml",
+          "type": "blob",
+          "oid": "a5c016c7d51f5e2180ef8a6c7f7c77aadadcd718",
+          "object": {
+            "text": "name: Upstream Sync\n\npermissions:\n  contents: write\n\non:\n  schedule:\n    - cron: \"0 0 * * *\" # every day\n  workflow_dispatch:\n\njobs:\n  sync_latest_from_upstream:\n    name: Sync latest commits from upstream repo\n    runs-on: ubuntu-latest\n    if: ${{ github.event.repository.fork }}\n\n    steps:\n      # Step 1: run a standard checkout action\n      - name: Checkout target repo\n        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6\n        with:\n          ref: main\n          persist-credentials: false\n\n      # Step 2: run the sync action\n      - name: Sync upstream changes\n        id: sync\n        uses: aormsby/Fork-Sync-With-Upstream-action@3863de47aaf0256b8dee9cded3dfed090b7270a2 # v3.4.3 + rev-list ambiguity fix (aormsby/Fork-Sync-With-Upstream-action#85)\n        with:\n          upstream_sync_repo: FoloToy/ai-passport\n          upstream_sync_branch: main\n          target_sync_branch: main\n          target_repo_token: ${{ secrets.GITHUB_TOKEN }} # automatically generated, no need to set\n\n      - name: Sync check\n        if: failure()\n        run: |\n          echo \"[Error] \u540c\u6b65\u5931\u8d25\uff0c\u8bf7\u68c0\u67e5\u65e5\u5fd7\uff1b\u82e5\u6d89\u53ca\u4e0a\u6e38 workflow \u53d8\u66f4\uff0c\u8bf7\u624b\u52a8 Sync Fork\uff0c\u8be6\u89c1 docs/development/ci/CI-sync-main.md\u3002\"\n          echo \"[Error] Synchronization failed; inspect the logs. For upstream workflow changes, Sync the fork manually; see docs/development/ci/CI-sync-main.md.\"\n          exit 1\n",
+            "byteSize": 1424
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\ninclude($ENV{IDF_PATH}/tools/cmake/project.cmake)\n\nproject(FoloToy-AI-Passport)\n",
+      "byteSize": 117
+    }
+  }
+}

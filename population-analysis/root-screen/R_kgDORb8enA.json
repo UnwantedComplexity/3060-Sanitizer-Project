@@ -1,0 +1,89 @@
+{
+  "repository": {
+    "id": "R_kgDORb8enA",
+    "nameWithOwner": "earthonion/garlic-savemgr",
+    "url": "https://github.com/earthonion/garlic-savemgr",
+    "stargazerCount": 209,
+    "pushedAt": "2026-11-11T22:20:52Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "00578336f4df104c2721832f71f4b4818697fe95",
+        "tree": {
+          "oid": "6967aeb77e14cae4b16d2d318908700749ab1213"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bfd6f17691105d4d9898d4374edb70b88df2e1d4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "09cdb8a4cc07dc20f29533062b2e14c0891135bb"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "bfd0f219c52b2cd18b9e29e0d57a091e230a28e5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e79b29f4ecc8ab21528a06fef2e50eeea2545637"
+        },
+        {
+          "name": "package-lock.json",
+          "type": "blob",
+          "oid": "086057641706e76a5a1bd585a920255de128bfdc"
+        },
+        {
+          "name": "package.json",
+          "type": "blob",
+          "oid": "cec1f2973f698d98dbf7507159af16b5813c2ec5"
+        },
+        {
+          "name": "playwright.config.cjs",
+          "type": "blob",
+          "oid": "faa306457a62f5bfa3fa2c7cd0df46feb73e6f4d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "f95fb0a23461fc1fa5c1cce347969aed021524ff"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "0228c72b8993935b755f15c9e82b824d2cf34293"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-artifact.yml",
+          "type": "blob",
+          "oid": "38a2f0160da3d228ffc864492d198189c2da1f4f",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches: [main]\n    tags: ['v*']\n  pull_request:\n    branches: [main]\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install build deps\n        # The PS5 SDK's bin/clang etc. are wrappers that delegate to host\n        # LLVM via prospero-llvm-config (which probes for llvm-config-15..21\n        # in PATH). So the runner DOES need llvm/clang/lld installed \u2014 but\n        # use versioned package names (clang-18, llvm-18, lld-18) because\n        # the unversioned `clang` meta-package isn't in the default apt\n        # sources of catthehacker/ubuntu:act-latest.\n        run: |\n          APT=apt-get\n          if [ \"$(id -u)\" -ne 0 ]; then APT=\"sudo apt-get\"; fi\n          $APT update -qq\n          $APT install -y --no-install-recommends \\\n              xxd unzip ca-certificates curl \\\n              clang-18 llvm-18 lld-18\n\n      - name: Download PS5 Payload SDK\n        run: |\n          curl -fLsS -o /tmp/ps5-payload-sdk.zip \\\n            https://github.com/ps5-payload-dev/sdk/releases/latest/download/ps5-payload-sdk.zip\n          unzip -q /tmp/ps5-payload-sdk.zip -d /tmp\n\n      - name: Build\n        run: make PS5_PAYLOAD_SDK=/tmp/ps5-payload-sdk\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: garlic-savemgr\n          path: garlic-savemgr.elf\n        continue-on-error: true\n\n      - name: Create release (on tag push only)\n        if: ${{ startsWith(github.ref, 'refs/tags/') }}\n        env:\n          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          set -eu\n          TAG=\"${GITHUB_REF#refs/tags/}\"\n          API=\"${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}\"\n          if [ \"$GITHUB_SERVER_URL\" = \"https://github.com\" ]; then\n              API=\"https://api.github.com/repos/${GITHUB_REPOSITORY}\"\n          fi\n\n          # Re-use existing release for the tag if present, else create one.\n          REL_ID=$(curl -fsS -H \"Authorization: token $TOKEN\" \\\n              \"$API/releases/tags/$TAG\" 2>/dev/null \\\n              | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get(\"id\",\"\"))' \\\n              2>/dev/null || true)\n          if [ -z \"${REL_ID:-}\" ]; then\n              REL_ID=$(curl -fsS -X POST -H \"Authorization: token $TOKEN\" \\\n                  -H \"Content-Type: application/json\" \\\n                  -d \"{\\\"tag_name\\\":\\\"$TAG\\\",\\\"name\\\":\\\"$TAG\\\",\\\"target_commitish\\\":\\\"$GITHUB_SHA\\\"}\" \\\n                  \"$API/releases\" \\\n                  | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"id\"])')\n          fi\n\n          # Overwrite the asset if it already exists, then upload.\n          curl -fsS -H \"Authorization: token $TOKEN\" \"$API/releases/$REL_ID/assets\" \\\n              | python3 -c 'import json,sys; [print(a[\"id\"]) for a in json.load(sys.stdin) if a[\"name\"]==\"garlic-savemgr.elf\"]' \\\n              | while read aid; do\n                  [ -n \"$aid\" ] && curl -fsS -X DELETE -H \"Authorization: token $TOKEN\" \\\n                      \"$API/releases/$REL_ID/assets/$aid\"\n                done\n          if [ \"$GITHUB_SERVER_URL\" = \"https://github.com\" ]; then\n              curl -fsS -X POST -H \"Authorization: token $TOKEN\" \\\n                  -H \"Content-Type: application/octet-stream\" \\\n                  --data-binary @garlic-savemgr.elf \\\n                  \"https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/$REL_ID/assets?name=garlic-savemgr.elf\"\n          else\n              curl -fsS -X POST -H \"Authorization: token $TOKEN\" \\\n                  -F \"attachment=@garlic-savemgr.elf\" \\\n                  \"$API/releases/$REL_ID/assets?name=garlic-savemgr.elf\"\n          fi\n",
+            "byteSize": 3758
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

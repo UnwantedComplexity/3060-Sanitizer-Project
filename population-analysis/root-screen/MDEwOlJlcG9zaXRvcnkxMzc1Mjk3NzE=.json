@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMzc1Mjk3NzE=",
+    "nameWithOwner": "max-lt/nginx-jwt-module",
+    "url": "https://github.com/max-lt/nginx-jwt-module",
+    "stargazerCount": 110,
+    "pushedAt": "2026-08-02T10:38:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "507758fd82a074a5a044533acd7212f808467d00",
+        "tree": {
+          "oid": "3db22216030ebfc763376de2e9e5c6ba4c06889c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "d661230512f9e258838d6ab6cf2a5242c4279932"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "b1c6ad0870409430eee2366396f2195adef6b0db"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f2d94f15cf7a27b6d0576ab1819e9bf5fb39108d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "cc14855209337f26bdcb844862f14b1df4646c16"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "4347ed15601aee8d88107ba50cae03b823b08007"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "9d5fc7681f0ae0ec12a61c42bde3db0ff4ab8b77"
+        },
+        {
+          "name": "Dockerfile.test",
+          "type": "blob",
+          "oid": "3493d1c7e3e06abf25d407456aa2bf50aae66504"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "b442934b7df2ca786056d5ee739d2f3dd4f2661a"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "5fd648ae49851a130774e6b704d850b3643f696c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0f1a5ba5563f60796edb1c50a1298c950626fc59"
+        },
+        {
+          "name": "config",
+          "type": "blob",
+          "oid": "7b8d2227d8b08c5e311b422f1b3cdad9b78cdc38"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "586ef6183bb06043d609706da3ccf03beb8d7a24"
+        },
+        {
+          "name": "test-image",
+          "type": "tree",
+          "oid": "8d11467dc0d83a6d4a39cd66140ef44514ce460a"
+        },
+        {
+          "name": "test.sh",
+          "type": "blob",
+          "oid": "e6f2e403a6282ed77cfbf902ac25cbe65320dc38"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "docker.yml",
+          "type": "blob",
+          "oid": "05c75e0cfa3e6e2d25c0450bb000529d49c56391",
+          "object": {
+            "text": "name: Build docker image\n\non:\n  push:\n    branches: [ master ]\n    tags:\n      - 'v*.*.*'\n    paths:\n      - 'src/**.c'\n      - 'Dockerfile'\n      - 'Dockerfile.test'\n      - 'test.sh'\n      - 'test-image/**'\n      - '.github/workflows/docker.yml'\n  pull_request:\n    branches: [ master ]\n\njobs:\n  test:\n    name: Run tests\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        suffix: [\"\", \"-slim\"]\n    steps:\n      - name: Check Out Repo\n        uses: actions/checkout@v4\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v3\n      - name: Merge build image & test image\n        run: cat Dockerfile Dockerfile.test > Dockerfile.merged\n      - name: Test\n        id: docker_test_image\n        uses: docker/build-push-action@v5\n        with:\n          context: ./\n          file: ./Dockerfile.merged\n          push: false\n          build-args: |\n            BASE_SUFFIX=${{ matrix.suffix }}\n          cache-from: type=gha,scope=main${{ matrix.suffix }}\n          cache-to: type=gha,mode=max,scope=main${{ matrix.suffix }}\n  build:\n    needs:\n      - test\n    name: Build image\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        suffix: [\"\", \"-slim\"]\n    steps:\n      - name: Check Out Repo\n        uses: actions/checkout@v4\n      - name: Docker meta\n        id: meta\n        uses: docker/metadata-action@v5\n        with:\n          images: |\n            ghcr.io/${{ github.repository }}\n          # latest=false: the default \"auto\" would add an unsuffixed \"latest\" tag\n          # on semver tags for BOTH matrix variants (the slim one must not own \"latest\")\n          flavor: |\n            latest=false\n          tags: |\n            type=semver,pattern={{raw}},suffix=${{ matrix.suffix }}\n            type=raw,value=latest${{ matrix.suffix }},enable=${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v') }}\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@v3\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v3\n      - name: Login to GitHub Container Registry\n        if: github.event_name != 'pull_request'\n        uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.repository_owner }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      - name: Build\n        id: docker_build_image\n        uses: docker/build-push-action@v5\n        with:\n          context: ./\n          platforms: linux/amd64,linux/arm64\n          file: ./Dockerfile\n          push: ${{ github.event_name != 'pull_request' }}\n          tags: ${{ steps.meta.outputs.tags }}\n          build-args: |\n            BASE_SUFFIX=${{ matrix.suffix }}\n          cache-from: type=gha,scope=main${{ matrix.suffix }}\n          cache-to: type=gha,mode=max,scope=main${{ matrix.suffix }}\n",
+            "byteSize": 2853
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

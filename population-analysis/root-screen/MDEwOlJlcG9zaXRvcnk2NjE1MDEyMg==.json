@@ -1,0 +1,115 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2NjE1MDEyMg==",
+    "nameWithOwner": "jarun/nnn",
+    "url": "https://github.com/jarun/nnn",
+    "stargazerCount": 22120,
+    "pushedAt": "2026-11-01T14:37:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "9d9df122bb8c053fecf9fa1b265b6d5144983564",
+        "tree": {
+          "oid": "265fb2a41d7575b4e47136a2a7c6539ea7bf3f27"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".circleci",
+          "type": "tree",
+          "oid": "1af75cc2592a66f9bcf361e1a1f42d318ba16a74"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "72e57d775a294fee8d831ee1a6011ed44f2e70c8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a701a5be71472c438c8c334fdda9e3134f014fa8"
+        },
+        {
+          "name": "CHANGELOG",
+          "type": "blob",
+          "oid": "9274b10552aafe13510397cfe606f4ee663d9ab2"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "701f0730cb0786673d329312ef42f07fbeab9d58"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "47546a6c64f87bcb6d116552863888166a7dca7c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e5e34748511575355d6005258ea095f92ae1c781"
+        },
+        {
+          "name": "misc",
+          "type": "tree",
+          "oid": "51fdea67122ed84346b4178ab7d9a3191c55c264"
+        },
+        {
+          "name": "nnn.1",
+          "type": "blob",
+          "oid": "4fc3b603b6cd874907605a06fe1d2dd2d5445da8"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "bdb04882866ce2ec3881cd30cb6d76a2292f7bd5"
+        },
+        {
+          "name": "plugins",
+          "type": "tree",
+          "oid": "a1eb6858ccf57030c3f002d4ef672ce02c8bd2a2"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "236d5bf4ccce55a692ceffaacb2cf7ccf975c8f7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "f4a5de9e1d93cb16355caaf86f425f28f0499b7e",
+          "object": {
+            "text": "name: GitHubCI\n\non:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n\njobs:\n  macOS-gcc:\n    runs-on: macOS-latest\n    steps:\n      - uses: actions/checkout@v2\n      - name: Compile with gcc\n        env:\n          CC: gcc\n        run: |\n          export CFLAGS=\"$CFLAGS -Werror\"\n          make clean\n          make\n          make clean\n  macOS-clang:\n    runs-on: macOS-latest\n    steps:\n      - uses: actions/checkout@v2\n      - name: Compile with clang\n        env:\n          CC: clang\n        run: |\n          # see: https://github.com/actions/setup-python/issues/577\n          brew update || true\n          brew install llvm || true\n          # brew unlink python@3.11 && brew link python@3.11\n          export PATH=\"/usr/local/opt/llvm/bin:$PATH\"\n          export PATH=\"/opt/homebrew/opt/llvm/bin:$PATH\"\n          export CFLAGS=\"$CFLAGS -Werror\"\n          make clean\n          make\n          make clean\n          clang-tidy src/* -- -I/usr/include\n  ubuntu-patches:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v2\n      - name: Compile patches with gcc\n        env:\n          CC: gcc\n        run: |\n          sudo apt install libreadline-dev\n          make checkpatches\n  ubuntu-cppcheck:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v2\n      - name: Static analysis with cppcheck\n        run: |\n          sudo apt install cppcheck libreadline-dev\n          cppcheck --std=\"c11\" --error-exitcode=1 --enable=performance,portability \\\n                   --force --inline-suppr --max-ctu-depth=8 -j\"$(nproc)\" \\\n                   $(pkg-config --cflags ncurses) src/nnn.c\n",
+            "byteSize": 1642
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "0bbfc0dbf444dfc2e96d7f72e8b8a81c0ed64f1e",
+          "object": {
+            "text": "name: \"CodeQL\"\n\non:\n  push:\n    branches: [ \"master\" ]\n  pull_request:\n    branches: [ \"master\" ]\n  schedule:\n    - cron: \"11 23 * * 3\"\n\njobs:\n  analyze:\n    name: Analyze\n    runs-on: ubuntu-latest\n    permissions:\n      actions: read\n      contents: read\n      security-events: write\n\n    strategy:\n      fail-fast: false\n      matrix:\n        language: [ cpp, python ]\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v3\n\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v2\n        with:\n          languages: ${{ matrix.language }}\n          queries: +security-and-quality\n\n      - name: Autobuild\n        uses: github/codeql-action/autobuild@v2\n        if: ${{ matrix.language == 'cpp' || matrix.language == 'python' }}\n\n      - name: Perform CodeQL Analysis\n        uses: github/codeql-action/analyze@v2\n        with:\n          category: \"/language:${{ matrix.language }}\"\n",
+            "byteSize": 918
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3NDU3Mjc3OA==",
+    "nameWithOwner": "emukidid/pcsxgc",
+    "url": "https://github.com/emukidid/pcsxgc",
+    "stargazerCount": 198,
+    "pushedAt": "2026-09-17T09:08:52Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "a30b271718541dce8a8fe161b56b90553f66ab7d",
+        "tree": {
+          "oid": "e6d09414200f7c14d16ecb3e66e47698344dd5aa"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e6a91aacd45add1a564fdefd9114b8bc2a7c8794"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "1b2211df0790214715591d9b6986c768d12365cf"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "2868b52bb8adcefaedb69757b8143d44912c1e01"
+        },
+        {
+          "name": "Docs",
+          "type": "tree",
+          "oid": "d7c9925c8e9160e3126761bae25253ebc7cfa543"
+        },
+        {
+          "name": "Gamecube",
+          "type": "tree",
+          "oid": "879b333f8156eea14ebbc307d892a46a30488247"
+        },
+        {
+          "name": "PeopsGXGPU",
+          "type": "tree",
+          "oid": "3860e0640b8009f296cc6bf01c8d9a983c7f187d"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "681238b496a1fe7ca3bb073e9ce200326b712f9c"
+        },
+        {
+          "name": "build_gc_unai.sh",
+          "type": "blob",
+          "oid": "780c05656ac2e8cf02fabd510a5b4b2a68d66cca"
+        },
+        {
+          "name": "build_wii_unai.sh",
+          "type": "blob",
+          "oid": "55dacb85189f21137fe32acf1d7607d64db474ce"
+        },
+        {
+          "name": "pcsxAbout.bmp",
+          "type": "blob",
+          "oid": "2e35d2f58e0382f6ec0c251a14d62aeb59134876"
+        },
+        {
+          "name": "pcsx_rearmed",
+          "type": "tree",
+          "oid": "881d527e6f5fb9dc2715d18fab298821270e2b6b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "cb8ca445ff5c74553cf46260fc5fa7b5d8aece88",
+          "object": {
+            "text": "name: build\n\non: [push, pull_request]\n\njobs:\n  build:\n    name: Build CubeSX/WiiSX\n    runs-on: ubuntu-latest\n    container: ghcr.io/extremscorner/libogc2:latest\n\n    steps:\n    - name: Checkout pcsxgc\n      uses: actions/checkout@master\n      with:\n        path: pcsxgc\n\n    - name: add ppc gcc to PATH environment variable\n      uses: myci-actions/export-env-var@1\n      with:\n        name: PATH\n        value: $PATH:/opt/devkitpro/devkitPPC/bin\n\n    - name: Export CFLAGS\n      uses: myci-actions/export-env-var@1\n      with:\n        name: CFLAGS\n        value: -O3 -fipa-pta -flto -DNDEBUG\n\n    - name: Export CXXFLAGS\n      uses: myci-actions/export-env-var@1\n      with:\n        name: CXXFLAGS\n        value: -O3 -fipa-pta -flto -DNDEBUG\n\n    - name: Copy release files\n      run: |\n        cp -r Gamecube/release release\n        cp -r Gamecube/release release_unai\n      working-directory: pcsxgc\n\n    - name: Build WiiSX (peops gfx)\n      run: |\n        mkdir build_wii\n        cmake -B build_wii -DCMAKE_BUILD_TYPE=None -DWIISX_TARGET=NintendoWii -DGPU_PLUGIN=Peops\n        cmake --build build_wii\n        mv build_wii/WiiSX.dol release/apps/wiiSX/boot.dol\n      working-directory: pcsxgc\n      \n    - name: Build WiiSX (unai gpu)\n      run: |\n        mkdir build_wii_unai\n        cmake -B build_wii_unai -DCMAKE_BUILD_TYPE=None -DWIISX_TARGET=NintendoWii -DGPU_PLUGIN=Unai\n        cmake --build build_wii_unai\n        mv build_wii_unai/WiiSX.dol release_unai/apps/wiiSX/boot.dol\n      working-directory: pcsxgc\n\n    - name: Build CubeSX (soft gfx)\n      run: |\n        mkdir build_cube\n        cmake -B build_cube -DCMAKE_BUILD_TYPE=None -DWIISX_TARGET=NintendoGameCube -DGPU_PLUGIN=Peops\n        cmake --build build_cube\n        mv build_cube/CubeSX.dol release/CubeSX.dol\n      working-directory: pcsxgc\n      \n    - name: Build CubeSX (unai gpu)\n      run: |\n        mkdir build_cube_unai\n        cmake -B build_cube_unai -DCMAKE_BUILD_TYPE=None -DWIISX_TARGET=NintendoGameCube -DGPU_PLUGIN=Unai\n        cmake --build build_cube_unai\n        mv build_cube_unai/CubeSX.dol release_unai/CubeSX.dol\n      working-directory: pcsxgc\n\n    - name: Upload soft (Peops) CubeSX/WiiSX\n      uses: actions/upload-artifact@main\n      with:\n        name: WiiSX\n        path: pcsxgc/release\n\n        \n    - name: Upload soft (Unai) CubeSX/WiiSX\n      uses: actions/upload-artifact@main\n      with:\n        name: WiiSX_Unai\n        path: pcsxgc/release_unai\n",
+            "byteSize": 2455
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.18)\n\nset(CMAKE_PROJECT_INCLUDE_BEFORE /opt/devkitpro/cmake/devkitPPC.cmake)\nproject(wiisx VERSION 3.0 LANGUAGES C CXX ASM)\n\nif (NOT CMAKE_BUILD_TYPE)\n\tset(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING \"Type of build\" FORCE)\n\tset_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS\n\t\tNone Debug Release RelWithDebInfo MinSizeRel\n\t)\nendif()\n\nif (NOT WIISX_TARGET)\n\tset(WIISX_TARGET NintendoWii CACHE STRING \"System name\" FORCE)\n\tset_property(CACHE WIISX_TARGET PROPERTY\n\t\tSTRINGS NintendoWii NintendoGameCube\n\t)\nendif()\n\nunset(CMAKE_SYSTEM_NAME)\nset(CMAKE_SYSTEM_NAME ${WIISX_TARGET})\n\nif (CMAKE_SYSTEM_NAME STREQUAL NintendoWii)\n\tset(OGC_PLATFORM wii)\n\tset(OGC_COMPILE_OPTIONS -mrvl)\n\tset(LOGO_FILE \"wiiSX\")\nelse()\n\tset(OGC_PLATFORM gamecube)\n\tset(OGC_COMPILE_OPTIONS -mogc)\n\tset(LOGO_FILE \"cubeSX\")\nendif()\n\nset(OGC_COMPILE_OPTIONS ${OGC_COMPILE_OPTIONS} -mcpu=750 -meabi -msdata=sysv -mhard-float)\nadd_compile_options(${OGC_COMPILE_OPTIONS} -ffunction-sections -fdata-sections -O3 -fipa-pta -DNDEBUG)\nadd_link_options(${OGC_COMPILE_OPTIONS} -Wl,--gc-sections)\n\nlist(APPEND CMAKE_SYSTEM_PREFIX_PATH ${DEVKITPRO}/libogc2/${OGC_PLATFORM};${DEVKITPRO}/portlibs/ppc)\n\nfind_library(OGC_LIBRARIES ogc REQUIRED)\nadd_library(ogc STATIC IMPORTED)\nset_target_properties(ogc PROPERTIES\n\tIMPORTED_LOCATION ${OGC_LIBRARIES}\n\tINTERFACE_COMPILE_DEFINITIONS $<$<PLATFORM_ID:NintendoWii>:WII>\n)\ntarget_include_directories(ogc INTERFACE\n\t${DEVKITPRO}/libogc2/${OGC_PLATFORM}/include\n\t${DEVKITPRO}/portlibs/ppc/include\n)\n\nfind_library(AESND_LIBRARIES aesnd REQUIRED)\nfind_library(FAT_LIBRARIES fat REQUIRED)\nfind_library(ISO9660_LIBRARIES iso9660 REQUIRED)\nfind_library(ZLIB_LIBRARIES z REQUIRED)\nfind_path(ZLIB_INCLUDE_DIR zlib.h REQUIRED)\n\nif (CMAKE_SYSTEM_NAME STREQUAL NintendoWii)\n\tfind_library(TINYSMB_LIBRARIES tinysmb REQUIRED)\n\tfind_library(LIBDI_LIBRARIES di REQUIRED)\n\tfind_library(LIBWIIUSE_LIBRARIES wiiuse REQUIRED)\n\tfind_library(LIBBTE_LIBRARIES bte REQUIRED)\nendif()\n\nadd_library(lightning OBJECT\n\tpcsx_rearmed/deps/lightning/lib/lightning.c\n\tpcsx_rearmed/deps/lightning/lib/jit_disasm.c\n\tpcsx_rearmed/deps/lightning/lib/jit_fallback.c\n\tpcsx_rearmed/deps/lightning/lib/jit_memory.c\n\tpcsx_rearmed/deps/lightning/lib/jit_names.c\n\tpcsx_rearmed/deps/lightning/lib/jit_note.c\n\tpcsx_rearmed/deps/lightning/lib/jit_print.c\n\tpcsx_rearmed/deps/lightning/lib/jit_rewind.c\n\tpcsx_rearmed/deps/lightning/lib/jit_size.c\n)\ntarget_include_directories(lightning PRIVATE\n\tpcsx_rearmed/include/lightning\n)\ntarget_include_directories(lightning PUBLIC\n\tpcsx_rearmed/deps/lightning/include\n)\ntarget_compile_definitions(lightning PRIVATE HAVE_MMAP=0)\nset_target_properties(lightning PROPERTIES LINKER_LANGUAGE C)\n\nadd_library(lightrec OBJECT\n\tpcsx_rearmed/deps/lightrec/blockcache.c\n\tpcsx_rearmed/deps/lightrec/constprop.c\n\tpcsx_rearmed/deps/lightrec/disassembler.c\n\tpcsx_rearmed/deps/lightrec/emitter.c\n\tpcsx_rearmed/deps/lightrec/interpreter.c\n\tpcsx_rearmed/deps/lightrec/lightrec.c\n\tpcsx_rearmed/deps/lightrec/memmanager.c\n\tpcsx_rearmed/deps/lightrec/optimizer.c\n\tpcsx_rearmed/deps/lightrec/regcache.c\n\tpcsx_rearmed/deps/lightrec/tlsf/tlsf.c\n)\ntarget_include_directories(lightrec PRIVATE\n\tpcsx_rearmed/deps/lightrec\n\tpcsx_rearmed/include/lightrec\n\tpcsx_rearmed/include/lightning\n)\ntarget_compile_definitions(lightrec PRIVATE fprintf=lightrec_fprintf)\nset_target_properties(lightrec PROPERTIES LINKER_LANGUAGE C)\ntarget_link_libraries(lightrec PUBLIC lightning)\n\noption(WITH_LIGHTREC_THREADED_COMPILER \"Enabled Lightrec's threaded compiler\" OFF)\nif (WITH_LIGHTREC_THREADED_COMPILER)\n\ttarget_sources(lightrec PRIVATE\n\t\tpcsx_rearmed/deps/lightrec/reaper.c\n\t\tpcsx_rearmed/deps/lightrec/recompiler.c\n\t)\n\n\tfind_library(PTHREAD_LIBRARIES pthread REQUIRED)\n\tfind_path(PTHREAD_INCLUDE_DIR pthread.h REQUIRED)\n\n\ttarget_include_directories(lightrec PRIVATE ${PTHREAD_INCLUDE_DIR})\n\ttarget_link_libraries(lightrec PUBLIC ${PTHREAD_LIBRARIES})\n\n\ttarget_compile_definitions(lightrec PRIVATE LIGHTREC_ENABLE_THREADED_COMPILER)\nelse()\n\ttarget_compile_definitions(lightrec PRIVATE LIGHTREC_ENABLE_THREADED_COMPILER=0)\nendif()\n\nadd_library(lzma OBJECT\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/src/Alloc.c\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/src/Bra86.c\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/src/BraIA64.c\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/src/CpuArch.c\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/src/Delta.c\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/src/LzFind.c\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/src/Lzma86Dec.c\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/src/LzmaDec.c\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/src/LzmaEnc.c\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/src/Sort.c\n)\nset_target_properties(lzma PROPERTIES LINKER_LANGUAGE C)\ntarget_compile_definitions(lzma PRIVATE _7ZIP_ST)\ntarget_include_directories(lzma PUBLIC\n\tpcsx_rearmed/deps/libchdr/deps/lzma-19.00/include\n)\n\nadd_library(libchdr OBJECT\n\tpcsx_rearmed/deps/libchdr/src/libchdr_bitstream.c\n\tpcsx_rearmed/deps/libchdr/src/libchdr_cdrom.c\n\tpcsx_rearmed/deps/libchdr/src/libchdr_chd.c\n\tpcsx_rearmed/deps/libchdr/src/libchdr_flac.c\n\tpcsx_rearmed/deps/libchdr/src/libchdr_huffman.c\n)\nset_target_properties(libchdr PROPERTIES LINKER_LANGUAGE C)\ntarget_include_directories(libchdr PUBLIC\n\tpcsx_rearmed/deps/libchdr/include\n\tpcsx_rearmed/deps/libchdr/include/libchdr\n)\ntarget_include_directories(libchdr PRIVATE ${ZLIB_INCLUDE_DIR})\ntarget_compile_definitions(libchdr INTERFACE HAVE_CHD)\ntarget_link_libraries(libchdr PUBLIC lzma)\n\nadd_library(libpcsxcore OBJECT\n\tpcsx_rearmed/libpcsxcore/cdriso.c\n\tpcsx_rearmed/libpcsxcore/cdrom.c\n\tpcsx_rearmed/libpcsxcore/cheat.c\n\tpcsx_rearmed/libpcsxcore/database.c\n\tpcsx_rearmed/libpcsxcore/decode_xa.c\n\tpcsx_rearmed/libpcsxcore/disr3000a.c\n\tpcsx_rearmed/libpcsxcore/gpu.c\n\tpcsx_rearmed/libpcsxcore/gte.c\n\tpcsx_rearmed/libpcsxcore/gte_divider.c\n\tpcsx_rearmed/libpcsxcore/mdec.c\n\tpcsx_rearmed/libpcsxcore/misc.c\n\tpcsx_rearmed/libpcsxcore/plugins.c\n\tpcsx_rearmed/libpcsxcore/ppf.c\n\tpcsx_rearmed/libpcsxcore/psxbios.c\n\tpcsx_rearmed/libpcsxcore/psxcommon.c\n\tpcsx_rearmed/libpcsxcore/psxcounters.c\n\tpcsx_rearmed/libpcsxcore/psxdma.c\n\tpcsx_rearmed/libpcsxcore/psxevents.c\n\tpcsx_rearmed/libpcsxcore/psxhw.c\n\tpcsx_rearmed/libpcsxcore/psxinterpreter.c\n\tpcsx_rearmed/libpcsxcore/psxmem.c\n\tpcsx_rearmed/libpcsxcore/r3000a.c\n\tpcsx_rearmed/libpcsxcore/sio.c\n\tpcsx_rearmed/libpcsxcore/socket.c\n\tpcsx_rearmed/libpcsxcore/spu.c\n\tpcsx_rearmed/libpcsxcore/new_dynarec/emu_if.c\n\tpcsx_rearmed/libpcsxcore/lightrec/plugin.c\n)\ntarget_include_directories(libpcsxcore PUBLIC\n\tpcsx_rearmed/libpcsxcore\n\tpcsx_rearmed/include\n\tpcsx_rearmed\n)\ntarget_include_directories(libpcsxcore PRIVATE pcsx_rearmed/deps/lightrec)\ntarget_include_directories(libpcsxcore PUBLIC ${ZLIB_INCLUDE_DIR})\ntarget_compile_definitions(libpcsxcore PUBLIC LIGHTREC LIGHTREC_CUSTOM_MAP NO_SOCKET\n\t$<IF:$<PLATFORM_ID:NintendoWii>,HW_RVL,HW_DOL>\n\tDISABLE_MEM_LUTS CODE_BUFFER_SIZE=0x400000\n)\nset_target_properties(libpcsxcore PROPERTIES LINKER_LANGUAGE C)\ntarget_link_libraries(libpcsxcore PUBLIC ${ZLIB_LIBRARIES} libchdr)\n\nfile(RELATIVE_PATH LIBGUI_RESOURCES_PATH\n\t${CMAKE_BINARY_DIR}\n\t${CMAKE_SOURCE_DIR}/Gamecube/libgui/resources\n)\nconfigure_file(Gamecube/libgui/resources.s.cmakein libgui_resources.s @ONLY)\nadd_library(libgui OBJECT\n\tGamecube/libgui/Button.cpp\n\tGamecube/libgui/Component.cpp\n\tGamecube/libgui/CursorManager.cpp\n\tGamecube/libgui/FocusManager.cpp\n\tGamecube/libgui/Frame.cpp\n\tGamecube/libgui/GraphicsGX.cpp\n\tGamecube/libgui/Gui.cpp\n\tGamecube/libgui/GuiResources.cpp\n\tGamecube/libgui/IPLFont.cpp\n\tGamecube/libgui/Image.cpp\n\tGamecube/libgui/InputManager.cpp\n\tGamecube/libgui/InputStatusBar.cpp\n\tGamecube/libgui/LoadingBar.cpp\n\tGamecube/libgui/Logo.cpp\n\tGamecube/libgui/MessageBox.cpp\n\tGamecube/libgui/TextBox.cpp\n\tlibgui_resources.s\n)\ntarget_include_directories(libgui PRIVATE Gamecube/libgui)\nset_target_properties(libgui PROPERTIES LINKER_LANGUAGE CXX)\ntarget_link_libraries(libgui PUBLIC libpcsxcore ogc ${LIBDI_LIBRARIES})\n\nfile(RELATIVE_PATH MENU_RESOURCES_PATH\n\t${CMAKE_BINARY_DIR}\n\t${CMAKE_SOURCE_DIR}/Gamecube/menu/resources\n)\n\nconfigure_file(Gamecube/menu/MenuResources.s.cmakein menu_resources.s @ONLY)\nadd_library(menu OBJECT\n\tGamecube/menu/ConfigureButtonsFrame.cpp\n\tGamecube/menu/ConfigureInputFrame.cpp\n\tGamecube/menu/CurrentRomFrame.cpp\n\tGamecube/menu/FileBrowserFrame.cpp\n\tGamecube/menu/LoadRomFrame.cpp\n\tGamecube/menu/MainFrame.cpp\n\tGamecube/menu/MenuContext.cpp\n\tGamecube/menu/SettingsFrame.cpp\n\tmenu_resources.s\n)\nset_target_properties(menu PROPERTIES LINKER_LANGUAGE CXX)\ntarget_link_libraries(menu PUBLIC libgui)\n\nadd_library(filebrowser OBJECT\n\tGamecube/fileBrowser/fileBrowser-CARD.c\n\tGamecube/fileBrowser/fileBrowser-SMB.c\n\tGamecube/fileBrowser/fileBrowser-libfat.c\n\tGamecube/fileBrowser/fileBrowser.c\n\tGamecube/fileBrowser/m2loader.c\n)\nset_target_properties(filebrowser PROPERTIES LINKER_LANGUAGE C)\ntarget_link_libraries(filebrowser PUBLIC libgui ogc)\n\nadd_library(dfsound OBJECT\n\tpcsx_rearmed/plugins/dfsound/adsr.c\n\tpcsx_rearmed/plugins/dfsound/dma.c\n\tpcsx_rearmed/plugins/dfsound/freeze.c\n\tpcsx_rearmed/plugins/dfsound/nullsnd.c\n\tpcsx_rearmed/plugins/dfsound/out.c\n\tpcsx_rearmed/plugins/dfsound/registers.c\n\tpcsx_rearmed/plugins/dfsound/reverb.c\n\tpcsx_rearmed/plugins/dfsound/spu.c\n\tpcsx_rearmed/plugins/dfsound/xa.c\n)\nset_target_properties(dfsound PROPERTIES LINKER_LANGUAGE C)\ntarget_link_libraries(dfsound PUBLIC ogc)\ntarget_compile_definitions(dfsound PRIVATE HAVE_OSS)\n\nif (NOT GPU_PLUGIN)\n\tset(GPU_PLUGIN Peops CACHE STRING \"GPU plugin\" FORCE)\n\tset_property(CACHE GPU_PLUGIN PROPERTY\n\t\tSTRINGS Peops PeopsGX Unai Gles\n\t)\nendif()\n\nif (GPU_PLUGIN STREQUAL PeopsGX)\n\tadd_library(gpu OBJECT\n\t\tPeopsGXGPU/about.c\n\t\tPeopsGXGPU/cfg.c\n\t\tPeopsGXGPU/draw.c\n\t\tPeopsGXGPU/fps.c\n\t\tPeopsGXGPU/gpu.c\n\t\tPeopsGXGPU/gpuPeopsOpenGL.c\n\t\tPeopsGXGPU/key.c\n\t\tPeopsGXGPU/menu.c\n\t\tPeopsGXGPU/prim.c\n\t\tPeopsGXGPU/soft.c\n\t\tPeopsGXGPU/ssave.c\n\t\tPeopsGXGPU/texture.c\n\t\tPeopsGXGPU/zn.c\n\t)\n\ttarget_compile_definitions(gpu PRIVATE GX_GPU)\n\tset_target_properties(gpu PROPERTIES LINKER_LANGUAGE C)\nelseif (GPU_PLUGIN STREQUAL Peops)\n\tadd_library(gpu OBJECT\n\t\tpcsx_rearmed/plugins/dfxvideo/gpulib_if.c\n\t\tpcsx_rearmed/plugins/gpulib/gpu.c\n\t\tpcsx_rearmed/plugins/gpulib/vout_pl.c\n\t)\n\tset_target_properties(gpu PROPERTIES LINKER_LANGUAGE C)\nelseif (GPU_PLUGIN STREQUAL Gles)\n\tadd_library(gpu OBJECT\n\t\tpcsx_rearmed/plugins/gpu-gles/gpulib_if.c\n\t\tpcsx_rearmed/plugins/gpulib/gpu.c\n\t\tpcsx_rearmed/plugins/gpulib/vout_pl.c\n\t)\n\tset_target_properties(gpu PROPERTIES LINKER_LANGUAGE C)\nelse()\n\tadd_library(gpu OBJECT\n\t\tpcsx_rearmed/plugins/gpu_unai/gpulib_if.cpp\n\t\tpcsx_rearmed/plugins/gpulib/gpu.c\n\t\tpcsx_rearmed/plugins/gpulib/vout_pl.c\n\t)\n\tset_target_properties(gpu PROPERTIES LINKER_LANGUAGE CXX)\nendif()\ntarget_link_libraries(gpu PUBLIC ogc libgui)\ntarget_compile_definitions(gpu PRIVATE __GX__ _SDL USE_GPULIB)\n\nadd_executable(wiisx\n\tGamecube/aesnd.c\n\tGamecube/DEBUG.c\n\tGamecube/PlugGPU.c\n\tGamecube/PlugPAD.c\n\tGamecube/TEXT.c\n\tGamecube/gc_plugin.c\n\tGamecube/profile.c\n\tGamecube/sysconf.c\n\tGamecube/xxhash.c\n\tGamecube/GamecubeMain.cpp\n\tGamecube/Autoboot.cpp\n\tGamecube/GamecubePlugins.c\n\tGamecube/vm/vm.c\n\tGamecube/vm/dsihandler.s\n\tGamecube/gc_input/controller-Classic.c\n\tGamecube/gc_input/controller-GC.c\n\tGamecube/gc_input/controller-WiimoteNunchuk.c\n)\nset_source_files_properties(Gamecube/vm/dsihandler.s PROPERTIES\n\tCOMPILE_DEFINITIONS _LANGUAGE_ASSEMBLY\n\tCOMPILE_OPTIONS -xassembler-with-cpp\n)\ntarget_include_directories(wiisx PRIVATE\n\tGamecube\n\t${CMAKE_SOURCE_DIR}\n)\nset_target_properties(wiisx PROPERTIES\n\tOUTPUT_NAME $<IF:$<PLATFORM_ID:NintendoWii>,WiiSX,CubeSX>\n)\n\ntarget_link_libraries(wiisx PRIVATE\n\tmenu libgui filebrowser dfsound libpcsxcore libchdr lzma lightrec lightning gpu\n\t${AESND_LIBRARIES} ${FAT_LIBRARIES} ${ISO9660_LIBRARIES}\n\t${TINYSMB_LIBRARIES} ${LIBDI_LIBRARIES} ${LIBWIIUSE_LIBRARIES} ${LIBBTE_LIBRARIES}\n)\ntarget_compile_definitions(wiisx PRIVATE GEKKO)\nif (${CMAKE_BUILD_TYPE} STREQUAL Debug)\n\ttarget_compile_definitions(wiisx PRIVATE MAP_OFFSET=0x10000000)\nendif()\n\nfind_program(ELF2DOL_EXE NAMES elf2dol HINTS \"${DEVKITPRO}/tools/bin\")\nif (NOT ELF2DOL_EXE)\n    message(FATAL_ERROR \"Could not find elf2dol: try installing gamecube-tools\")\nendif()\n\nadd_custom_command(TARGET wiisx POST_BUILD\n\tCOMMAND ${ELF2DOL_EXE}\n\t$<TARGET_FILE:wiisx>\n\t$<TARGET_FILE_BASE_NAME:wiisx>.dol\n)\n",
+      "byteSize": 12383
+    }
+  }
+}

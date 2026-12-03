@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDY2NDg4Njg=",
+    "nameWithOwner": "objectbox/objectbox-c",
+    "url": "https://github.com/objectbox/objectbox-c",
+    "stargazerCount": 278,
+    "pushedAt": "2026-09-29T18:49:27Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d701b03ff680b26da219f0cb8961f2ea1fdb3e3c",
+        "tree": {
+          "oid": "95bef9f64514453b272952f608b14112a62e78f4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a8d9900ac9f656026eb35de8f7489ac0d654baa8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5de6f0ec03dd07ee02a16ee09e730fc3a40ff4e7"
+        },
+        {
+          "name": ".gitlab-ci.yml",
+          "type": "blob",
+          "oid": "3ca4b2dd5e7cd73291dfe92a7369afed3dd849db"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "6f00d8918bc16dc11f655ec9f42c508a06c6e198"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "b154bde60f1636940eb806ae8adf24865fcb96a9"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "8ab04ecef3a410c930a7ba12f97565a6cacf2fc7"
+        },
+        {
+          "name": "download.sh",
+          "type": "blob",
+          "oid": "604cf5284c227f8808afe49ea9f44a74ca79512a"
+        },
+        {
+          "name": "doxygen",
+          "type": "tree",
+          "oid": "7886bb46ec51e1df1f27fddab0e857681a01f74f"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "205b9b9f0adf5d5c1ce40ab1721aec6444f8acf4"
+        },
+        {
+          "name": "external",
+          "type": "tree",
+          "oid": "1796e1ee0bad0de33104c87de4b5405268ad5804"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "895253d2a52d6d44d4ba674c53bce2159543b0c6"
+        },
+        {
+          "name": "src-test-gen",
+          "type": "tree",
+          "oid": "8aee192843d0f21f33bc37bfa9dd045ffcfe9c27"
+        },
+        {
+          "name": "src-test",
+          "type": "tree",
+          "oid": "0bce2549e8e14948b3b4c3e0a0fad9d338cd6cb4"
+        },
+        {
+          "name": "test.sh",
+          "type": "blob",
+          "oid": "c76553a7285aa6d32a6ba38c3f02d15c6fc26dec"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "d59ea4c7531d7cd6e336231a1994bcb998ceb098",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    name: Build (${{ matrix.os }})\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        # Available runners: https://docs.github.com/en/actions/reference/runners/github-hosted-runners\n        os: [ ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-26, windows-latest, windows-11-arm ]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Build and Test\n        shell: bash\n        run: |\n          ./test.sh\n\n  examples:\n    name: Examples (${{ matrix.os }})\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-26, windows-latest, windows-11-arm ]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n      - name: Build and run examples\n        shell: bash\n        run: |\n          set -e\n          \n          # Only needed on Windows runners: copy required DLL next to the executable\n          copy_dll_to_dir() {\n            local bin_dir=\"$1\"\n            local src\n            for src in \\\n              build/_deps/objectbox-sync-download-src/lib/objectbox.dll \\\n              build/_deps/objectbox-download-src/lib/objectbox.dll; do\n              if [ -f \"$src\" ]; then\n                cp -f \"$src\" \"$bin_dir/\"\n                return 0\n              fi\n            done\n            return 1\n          }\n\n          # This is mainly useful for Windows, as it defaults to use Debug/Release sub-directories\n          find_bin() {\n            local base=\"$1\"\n            local candidate\n            local exe_file=\"$base\"\n            if [ \"${RUNNER_OS:-}\" == \"Windows\" ]; then\n              exe_file=\"$base.exe\"\n            fi\n          \n            for candidate in \"build/$exe_file\" \"build/Debug/$exe_file\" \"build/Release/$exe_file\"; do\n              if [ -f \"$candidate\" ]; then\n                if [ \"${RUNNER_OS:-}\" == \"Windows\" ]; then\n                  copy_dll_to_dir \"$(dirname \"$candidate\")\"\n                fi\n                echo \"$candidate\"\n                return 0\n              fi\n            done\n            return 1\n          }\n          \n          echo \"### c-tasks example ###\"\n          cd examples/c-tasks && ./build.sh\n          bin=$(find_bin objectbox-examples-c-tasks)\n          \"$bin\" \"Buy raspberries\"\n          \"$bin\"\n          \n          echo \"### c-tasks-lowlevel example ###\"\n          cd ../c-tasks-lowlevel && ./build.sh\n          bin=$(find_bin objectbox-examples-c-tasks-lowlevel)\n          \"$bin\" \"Buy blueberries\"\n          \"$bin\"\n          \n          echo \"### tasks example ###\"\n          cd ../tasks && ./build.sh\n          bin=$(find_bin objectbox-examples-tasks)\n          printf \"new \\\"Buy apples\\\"\\nls\\nexit\\n\" | \"$bin\"\n          \n          echo \"### vectorsearch-cities example ###\"\n          cd ../vectorsearch-cities && ./build.sh\n          bin=$(find_bin objectbox-examples-vectorsearch-cities)\n          printf \"name berlin\\nexit\\n\" | \"$bin\"\n",
+            "byteSize": 3057
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.5...4.0)\n# ^ We likely require a new minimum version soon, as we do not test those ancient CMake versions anymore.\n\n# This CMake file has the following purposes:\n# * Define the ObjectBox library target (target name \"objectbox\"; or, if the sync variant is used, \"objectbox-sync\")\n# * Fetch (download) the ObjectBoxGenerator CMake\n# * Unless this CMake is consumed from a user project, add the sub-projects (tests and examples)\n#\n# Options are available via plain (not cached) variables that can be declared before fetching this CMake module:\n# * ObjectBoxGenerator_CMAKE_DISABLE: set to ON to skip CMake integration of ObjectBox Generator\n# * ObjectBoxGenerator_CMAKE_VERSION: override the default version of the ObjectBox Generator CMake.\n#                                     Changes the version to be fetched (git tag or branch).\n\nproject(ObjectBoxCRoot)\n\n# Remove Warning (as of CMake >= 3.24): \n# \"The DOWNLOAD_EXTRACT_TIMESTAMP option was not given..\" \n# We use the new behaviour (file timestamps from downloaded/extracted archives are updated).\nif (POLICY CMP0135)\n    cmake_policy(SET CMP0135 NEW)\nendif ()\n\nif (${CMAKE_VERSION} VERSION_LESS \"3.11.0\")\n    message(\"Please consider upgrading your CMake to a more recent version (v3.11+) to get automatic library download.\")\n    if (NOT IS_DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}/lib\")\n        message(FATAL_ERROR \"Directory lib does not exist; please run ./download.sh first\")\n    endif ()\n    link_directories(\"${CMAKE_CURRENT_SOURCE_DIR}/lib\")\nelse ()\n    function(defineObjectBoxLibForURL VARIANT DL_URL)\n        # Fetch (download and un-archive) the ObjectBox library\n        include(FetchContent)\n        set(_obx_download_name objectbox${VARIANT}-download)\n        # Note: FetchContent_Populate(URL ${DL_URL}) on Windows CMake 3.31 downloaded to \"wrong\" dir (leaving out \"_deps\")\n        FetchContent_Declare(${_obx_download_name} URL ${DL_URL})\n        if(${CMAKE_VERSION} VERSION_GREATER_EQUAL \"3.14\") # FetchContent_Populate with single param is deprecated\n            FetchContent_MakeAvailable(${_obx_download_name})\n        else()\n            FetchContent_Populate(${_obx_download_name})\n        endif()\n        set(DL_DIR \"${${_obx_download_name}_SOURCE_DIR}\")\n        message(STATUS \"ObjectBox library saved to ${DL_DIR}\")\n\n        # Create the public imported target with the expected name: objectbox or objectbox-sync\n        set(_obx_public_target objectbox${VARIANT})\n        add_library(${_obx_public_target} SHARED IMPORTED GLOBAL)\n        set(objectbox_include_dirs ${DL_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/external/)\n        set_target_properties(\n                ${_obx_public_target} PROPERTIES\n                IMPORTED_LOCATION ${DL_DIR}/lib/${CMAKE_SHARED_LIBRARY_PREFIX}objectbox${CMAKE_SHARED_LIBRARY_SUFFIX}\n                IMPORTED_IMPLIB ${DL_DIR}/lib/${CMAKE_IMPORT_LIBRARY_PREFIX}objectbox${CMAKE_IMPORT_LIBRARY_SUFFIX}\n                INTERFACE_INCLUDE_DIRECTORIES \"${objectbox_include_dirs}\"\n        )\n    endfunction()\n\n    function(defineObjectBoxLib VARIANT)\n        # Configuration updated for each release\n        set(DL_VERSION 5.3.2)\n\n        # Platform detection and other setup\n        set(DL_URL https://github.com/objectbox/objectbox-c/releases/download)\n\n        set(DL_EXTENSION \"tar.gz\")\n        if (${CMAKE_SYSTEM_NAME} STREQUAL Darwin)\n            set(DL_PLATFORM \"MacOS-universal\")\n            set(DL_EXTENSION \"zip\")\n        elseif (${CMAKE_SYSTEM_NAME} STREQUAL Windows)\n            set(DL_EXTENSION \"zip\")\n            if (CMAKE_SYSTEM_PROCESSOR MATCHES \"^(ARM64|aarch64|arm64)$\")\n                set(DL_PLATFORM ${CMAKE_SYSTEM_NAME}-arm64)\n            elseif (CMAKE_SIZEOF_VOID_P MATCHES 8)\n                set(DL_PLATFORM ${CMAKE_SYSTEM_NAME}-x64)\n            else ()\n                set(DL_PLATFORM ${CMAKE_SYSTEM_NAME}-x86)\n            endif ()\n        elseif (${CMAKE_SYSTEM_PROCESSOR} STREQUAL x86_64)\n            set(DL_PLATFORM ${CMAKE_SYSTEM_NAME}-x64)\n        else ()\n            set(DL_PLATFORM ${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR})\n        endif ()\n\n        if (${DL_PLATFORM} MATCHES \"^Linux-armv7\")\n            set(DL_PLATFORM \"Linux-armv7hf\") # show what we actually download\n        elseif (${DL_PLATFORM} MATCHES \"^Linux-armv6\")\n            set(DL_PLATFORM \"Linux-armv6hf\") # show what we actually download\n        endif ()\n\n        string(TOLOWER ${DL_PLATFORM} DL_PLATFORM)\n        set(DL_URL ${DL_URL}/v${DL_VERSION}/objectbox${VARIANT}-${DL_PLATFORM}.${DL_EXTENSION})\n        message(STATUS \"Using pre-compiled ObjectBox${VARIANT} library v${DL_VERSION} for ${DL_PLATFORM}: ${DL_URL}\")\n\n        defineObjectBoxLibForURL(\"${VARIANT}\" \"${DL_URL}\")\n    endfunction()\n\n    if (DEFINED ENV{OBJECTBOX_ARTIFACT_URL})\n        set(DL_URL $ENV{OBJECTBOX_ARTIFACT_URL})\n        message(STATUS \"Using pre-compiled ObjectBox library from the OBJECTBOX_ARTIFACT_URL environment variable: ${DL_URL}\")\n        defineObjectBoxLibForURL(\"\" \"${DL_URL}\")\n    else ()\n        defineObjectBoxLib(\"\")\n        defineObjectBoxLib(\"-sync\")\n    endif ()\nendif ()\n\n# ObjectBoxGenerator CMake Downloader\n# -----------------------------------\n# Make \"FindObjectBoxGenerator\" available, which is used to download/find and run the ObjectBox Generator.\n\nif (ObjectBoxGenerator_CMAKE_DISABLE)\n    message(STATUS \"ObjectBox Generator: CMake integration disabled\")\nelse ()\n    if(NOT DEFINED ObjectBoxGenerator_CMAKE_VERSION OR ObjectBoxGenerator_CMAKE_VERSION STREQUAL \"\")\n        # The default version is a specific version that \"matches\" the ObjectBox library version of this repo.\n        # Nevertheless, it's often possible to use a newer Generator version as breaking changes are infrequent.\n        set(ObjectBoxGenerator_CMAKE_VERSION \"v5.0.0\")\n    endif ()\n    set(OBX_GEN_DL_URL https://raw.githubusercontent.com/objectbox/objectbox-generator/${ObjectBoxGenerator_CMAKE_VERSION}/cmake/FindObjectBoxGenerator.cmake)\n\n    if (${CMAKE_VERSION} VERSION_GREATER_EQUAL 3.18) # 3.18 because DOWNLOAD_NO_EXTRACT\n        message(STATUS \"ObjectBox Generator: fetching version \\\"${ObjectBoxGenerator_CMAKE_VERSION}\\\"\")\n        include(FetchContent)\n        FetchContent_Declare(FindObjectBoxGenerator URL ${OBX_GEN_DL_URL} DOWNLOAD_NO_EXTRACT TRUE)\n        FetchContent_MakeAvailable(FindObjectBoxGenerator)\n        set(OBX_GEN_MODULE_DIR ${findobjectboxgenerator_SOURCE_DIR})\n    else ()\n        message(STATUS \"ObjectBox Generator: fetching version \\\"${ObjectBoxGenerator_CMAKE_VERSION}\\\" (using old CMake version)\")\n        set(OBX_GEN_MODULE_DIR ${CMAKE_CURRENT_LIST_DIR}/cmake)\n        file(MAKE_DIRECTORY ${OBX_GEN_MODULE_DIR})\n        if (NOT EXISTS ${OBX_GEN_MODULE_DIR}/FindObjectBoxGenerator.cmake)\n            file(DOWNLOAD ${OBX_GEN_DL_URL} ${OBX_GEN_MODULE_DIR}/FindObjectBoxGenerator.cmake\n                    TLS_VERIFY ON\n                    STATUS DL_STATUS\n            )\n            if (NOT DL_STATUS EQUAL 0)\n                message(WARNING \"Downloading FindObjectBoxGenerator.cmake from URL ${DL_URL} failed\")\n            endif ()\n        endif ()\n    endif ()\n\n    if (EXISTS ${OBX_GEN_MODULE_DIR}/FindObjectBoxGenerator.cmake)\n        # Enable find_package to locate ObjectBoxGenerator find module.\n        list(APPEND CMAKE_MODULE_PATH ${OBX_GEN_MODULE_DIR})\n        get_directory_property(hasParent PARENT_DIRECTORY)\n        if (hasParent)\n            set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} PARENT_SCOPE)\n        endif ()\n    endif ()\nendif ()\n\n\n# If this project is top-level, include public tests.\n# Otherwise, this CMake file is used from a user project, so we do not want to expose these.\nif (CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)\n    add_subdirectory(src-test)     # target:  objectbox-c-test\n    add_subdirectory(src-test-gen) # target:  objectbox-c-gen-test\n    # Note: examples are standalone CMake projects, so we do not include them here.\nendif ()\n",
+      "byteSize": 7935
+    }
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2MDM3MzgzMg==",
+    "nameWithOwner": "alex-spataru/QJoysticks",
+    "url": "https://github.com/alex-spataru/QJoysticks",
+    "stargazerCount": 107,
+    "pushedAt": "2026-06-13T17:11:13Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "87b2219e0511ee9d3df7910bf6062e9852f34f5d",
+        "tree": {
+          "oid": "62c203303443d106a4c064577528c6a3ec68935c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "0b52cb70e330d98561318a80483200de9030551c"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "e710780a420696901b142dd349b4d956edec6ebe"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f68400e4edc35a021fba55b91a47a42c38d727d8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "1f2899eaa6703a483cbab1eff1f6e99c80a97589"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "23e29fd947232e58fb2729e2347545776d121fe3"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "8a9bfd3d460d9dfac4e26a4decb777a646b06df2"
+        },
+        {
+          "name": "QJoysticks.pri",
+          "type": "blob",
+          "oid": "8cae75cc99b2d48661991a48b392caffcf8389e4"
+        },
+        {
+          "name": "QJoysticks.pro",
+          "type": "blob",
+          "oid": "ba83d6df0010ae5f4b00a2fc59018be9fb80c890"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "541ca81b602fe6dd741ea4e58000c8888b5cdf85"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "e76216f558baa85a8811fe191b1d47381f80c37c"
+        },
+        {
+          "name": "etc",
+          "type": "tree",
+          "oid": "37d17ae5ba53ea97f7161eb9b3bf022f48eba810"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "de1b10ebca43910a4dbc931546824a8ab498f25e"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "25e1dd181e30e8baafaa8db95ecc3be81be63515"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e97a6c0b23d8ebf2c411bd49320b2d570bf980e0"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "483c133491119c13cf64203e5e98bdaf6ec78d1b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "tag-build-artifacts.yml",
+          "type": "blob",
+          "oid": "490df763f50417819815b265d750fbaaf6011c23",
+          "object": {
+            "text": "name: Build Artifacts On Tag\n\non:\n  push:\n    tags:\n      - '**'\n\npermissions:\n  contents: write\n\nenv:\n  QT_VERSION: 6.8.3\n  SDL2_VERSION: 2.32.10\n\njobs:\n  build-linux:\n    name: Linux ${{ matrix.arch }} (SDL2 embedded .so)\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - runner: ubuntu-22.04\n            arch: x86_64\n            artifact_name: qjoysticks-linux-x86_64.tar.gz\n            expected_file_arch: x86-64\n          - runner: ubuntu-22.04-arm\n            arch: aarch64\n            artifact_name: qjoysticks-linux-aarch64.tar.gz\n            expected_file_arch: aarch64\n    runs-on: ${{ matrix.runner }}\n    env:\n      DEPS_PREFIX: ${{ github.workspace }}/.static-deps\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      # Distro Qt (6.2.4 on Ubuntu 22.04) instead of Qt's official binaries:\n      # Qt's arm64 Linux binaries are built on Ubuntu 24.04 (glibc 2.38) and\n      # don't even run on this 22.04 runner. Building against the distro Qt\n      # keeps the glibc 2.35 baseline AND lets the lib load in any app using\n      # Qt >= 6.2 - widest compatibility.\n      - name: Install build tools and Qt\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y \\\n            build-essential cmake ninja-build pkg-config \\\n            qt6-base-dev \\\n            libasound2-dev libpulse-dev libdbus-1-dev libudev-dev \\\n            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \\\n            libxfixes-dev libxss-dev libxkbcommon-dev \\\n            libwayland-dev libegl1-mesa-dev libgl1-mesa-dev libdrm-dev libgbm-dev\n\n      - name: Cache static SDL2\n        id: cache-deps\n        uses: actions/cache@v4\n        with:\n          path: ${{ env.DEPS_PREFIX }}\n          key: qjoysticks-static-sdl2-v1-${{ matrix.arch }}-${{ env.SDL2_VERSION }}\n\n      - name: Build static SDL2\n        if: steps.cache-deps.outputs.cache-hit != 'true'\n        run: |\n          set -euo pipefail\n          curl -fsSLO \"https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_VERSION}/SDL2-${SDL2_VERSION}.tar.gz\"\n          tar xf \"SDL2-${SDL2_VERSION}.tar.gz\"\n          cmake -S \"SDL2-${SDL2_VERSION}\" -B sdl2-build -G Ninja \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DCMAKE_INSTALL_PREFIX=\"${DEPS_PREFIX}\" \\\n            -DSDL_SHARED=OFF \\\n            -DSDL_STATIC=ON \\\n            -DSDL_STATIC_PIC=ON \\\n            -DSDL_TEST=OFF\n          cmake --build sdl2-build --parallel\n          cmake --install sdl2-build\n\n      - name: Configure\n        run: >-\n          cmake -S . -B build\n          -G Ninja\n          -DCMAKE_BUILD_TYPE=Release\n          -DCMAKE_POSITION_INDEPENDENT_CODE=ON\n          -DCMAKE_PREFIX_PATH=\"${DEPS_PREFIX}\"\n          -DQJOYSTICKS_BUILD_SHARED=ON\n\n      - name: Build\n        run: cmake --build build --parallel\n\n      - name: Validate self-contained .so\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          LIB_PATH=\"$(find build -type f -name 'libQJoysticks.so' | head -n 1)\"\n          if [ -z \"${LIB_PATH}\" ]; then\n            echo \"libQJoysticks.so not found\"\n            exit 1\n          fi\n\n          mkdir -p dist/include/QJoysticks diagnostics\n          cp \"${LIB_PATH}\" dist/libQJoysticks.so\n          cp src/QJoysticks.h dist/include/\n          cp src/QJoysticks/JoysticksCommon.h dist/include/QJoysticks/\n\n          # 1) Architecture verification.\n          file dist/libQJoysticks.so | tee diagnostics/file.txt\n          if ! grep -q \"${{ matrix.expected_file_arch }}\" diagnostics/file.txt; then\n            echo \"Architecture mismatch: expected ${{ matrix.expected_file_arch }}\"\n            exit 1\n          fi\n\n          # 2) NEEDED entries: Qt + baseline system libraries only.\n          #    SDL2 must be embedded, never a runtime dependency.\n          readelf -d dist/libQJoysticks.so | tee diagnostics/readelf_dynamic.txt\n          awk '/NEEDED/ {gsub(/[\\[\\]]/, \"\", $NF); print $NF}' diagnostics/readelf_dynamic.txt \\\n            | sort -u > diagnostics/needed.txt\n          cat diagnostics/needed.txt\n          while IFS= read -r lib; do\n            case \"${lib}\" in\n              libQt6Core.so.6|libQt6Gui.so.6|libQt6Widgets.so.6)\n                ;;\n              libstdc++.so.6|libgcc_s.so.1|libc.so.6|libm.so.6|libpthread.so.0|libdl.so.2|librt.so.1|ld-linux-*)\n                ;;\n              *)\n                echo \"Unexpected runtime dependency: ${lib}\"\n                exit 1\n                ;;\n            esac\n          done < diagnostics/needed.txt\n\n          # 3) Symbols: public C++ API exported, SDL2 internals hidden.\n          nm -CD --defined-only dist/libQJoysticks.so > diagnostics/nm_exports.txt\n          if ! grep -q 'QJoysticks::getInstance' diagnostics/nm_exports.txt; then\n            echo \"QJoysticks C++ API not exported\"\n            exit 1\n          fi\n          if nm -D --defined-only dist/libQJoysticks.so | awk '{print $3}' | grep -qE '^SDL_'; then\n            echo \"SDL2 symbols leaked out of the library\"\n            exit 1\n          fi\n\n          # 4) glibc compatibility: nothing newer than Ubuntu 22.04 (glibc 2.35).\n          strings dist/libQJoysticks.so | grep -oE 'GLIBC_[0-9]+\\.[0-9]+' | sort -uV \\\n            | tee diagnostics/glibc_symbols.txt\n          max_glibc=\"$(sed 's/GLIBC_//' diagnostics/glibc_symbols.txt | sort -V | tail -n 1)\"\n          if [ -n \"${max_glibc}\" ] && [ \"$(printf '%s\\n2.35\\n' \"${max_glibc}\" | sort -V | tail -n 1)\" != \"2.35\" ]; then\n            echo \"glibc requirement too new: ${max_glibc} (must be <= 2.35)\"\n            exit 1\n          fi\n\n          glibc_version=\"$(ldd --version | head -n 1 | awk '{print $NF}')\"\n          qt_version=\"$(dpkg-query -W -f='${Version}' qt6-base-dev | cut -d+ -f1)\"\n          build_timestamp=\"$(date -u +'%Y-%m-%dT%H:%M:%SZ')\"\n\n          cat > dist/BUILD-MANIFEST.txt <<EOF\n          target_os=linux\n          target_arch=${{ matrix.arch }}\n          min_distro=ubuntu-22.04 (glibc >= 2.35)\n          build_glibc_version=${glibc_version}\n          qt_version=${qt_version} (dynamic - consumer app provides Qt >= this version)\n          sdl2_version=${SDL2_VERSION} (statically embedded)\n          git_commit=${GITHUB_SHA}\n          build_timestamp=${build_timestamp}\n          EOF\n\n          tar -C dist -czf \"${{ matrix.artifact_name }}\" \\\n            libQJoysticks.so \\\n            include \\\n            BUILD-MANIFEST.txt\n\n      - name: Upload Linux package\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.artifact_name }}\n          path: |\n            ${{ matrix.artifact_name }}\n            diagnostics/file.txt\n            diagnostics/needed.txt\n            diagnostics/nm_exports.txt\n            diagnostics/readelf_dynamic.txt\n            diagnostics/glibc_symbols.txt\n          if-no-files-found: error\n\n  build-windows:\n    name: Windows x64 (SDL2 embedded .dll)\n    runs-on: windows-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Install Qt ${{ env.QT_VERSION }}\n        uses: jurplel/install-qt-action@v4\n        with:\n          version: ${{ env.QT_VERSION }}\n          host: windows\n          target: desktop\n          arch: win64_msvc2022_64\n          cache: true\n\n      - name: Install static SDL2 (vcpkg)\n        shell: pwsh\n        run: '& \"$env:VCPKG_INSTALLATION_ROOT\\vcpkg.exe\" install sdl2:x64-windows-static-md --clean-after-build'\n\n      - name: Configure\n        shell: pwsh\n        run: |\n          $toolchain = Join-Path $env:VCPKG_INSTALLATION_ROOT 'scripts/buildsystems/vcpkg.cmake'\n          cmake -S . -B build -A x64 `\n            -DQJOYSTICKS_BUILD_SHARED=ON `\n            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md `\n            \"-DCMAKE_TOOLCHAIN_FILE=$toolchain\"\n\n      - name: Build\n        shell: pwsh\n        run: cmake --build build --config Release --parallel\n\n      - name: Validate self-contained .dll\n        shell: pwsh\n        run: |\n          $ErrorActionPreference = 'Stop'\n          $dll = 'build/Release/QJoysticks.dll'\n          if (-not (Test-Path $dll)) { throw 'QJoysticks.dll not found' }\n          New-Item -ItemType Directory -Force -Path diagnostics | Out-Null\n\n          $vswhere = \"${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe\"\n          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath\n          $dumpbin = Get-ChildItem -Recurse \"$vsPath\\VC\\Tools\\MSVC\" -Filter dumpbin.exe |\n            Where-Object { $_.FullName -match 'Hostx64\\\\x64' } |\n            Select-Object -First 1 -ExpandProperty FullName\n\n          # 1) Imports: SDL2 must be embedded. Qt and the CRT stay dynamic by\n          #    design - the consumer is a Qt/MSVC app and already ships those.\n          $deps = & $dumpbin /DEPENDENTS $dll\n          $deps | Out-File diagnostics\\dependents.txt\n          Write-Host ($deps -join \"`n\")\n          if ($deps | Select-String -Pattern '(?i)sdl2') {\n            Write-Host 'SDL2.dll import found - SDL2 was not statically embedded'\n            exit 1\n          }\n          if (-not ($deps | Select-String -Pattern 'Qt6Core\\.dll')) {\n            Write-Host 'Qt6Core.dll import missing - unexpected linkage'\n            exit 1\n          }\n\n          # 2) Exports: C++ API present, SDL2 internals hidden.\n          $exports = & $dumpbin /EXPORTS $dll\n          $exports | Out-File diagnostics\\exports.txt\n          if (-not ($exports | Select-String -Pattern 'QJoysticks')) {\n            Write-Host 'QJoysticks C++ API not exported'\n            exit 1\n          }\n          if ($exports | Select-String -Pattern '\\bSDL_[A-Za-z]') {\n            Write-Host 'SDL2 symbols leaked out of the library'\n            exit 1\n          }\n\n          # 3) Package.\n          New-Item -ItemType Directory -Force -Path dist\\include\\QJoysticks | Out-Null\n          Copy-Item $dll dist\\\n          Copy-Item build/Release/QJoysticks.lib dist\\\n          Copy-Item src\\QJoysticks.h dist\\include\\\n          Copy-Item src\\QJoysticks\\JoysticksCommon.h dist\\include\\QJoysticks\\\n          @(\n            'target_os=windows'\n            'target_arch=x64'\n            \"qt_version=$env:QT_VERSION (dynamic - consumer app provides Qt >= this version, MSVC build)\"\n            \"sdl2_version=$env:SDL2_VERSION (statically embedded)\"\n            'crt=dynamic (/MD, matches Qt)'\n            \"git_commit=$env:GITHUB_SHA\"\n            \"build_timestamp=$([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))\"\n          ) | Out-File dist\\BUILD-MANIFEST.txt\n          Compress-Archive -Path dist\\* -DestinationPath qjoysticks-windows-x64.zip\n\n      - name: Upload Windows package\n        uses: actions/upload-artifact@v4\n        with:\n          name: qjoysticks-windows-x64.zip\n          path: |\n            qjoysticks-windows-x64.zip\n            diagnostics/dependents.txt\n            diagnostics/exports.txt\n          if-no-files-found: error\n\n  release:\n    name: Create GitHub Release (single SDK zip)\n    needs: [build-linux, build-windows]\n    runs-on: ubuntu-22.04\n    steps:\n      - name: Download Linux x86_64 artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: qjoysticks-linux-x86_64.tar.gz\n          path: dl/x86_64\n\n      - name: Download Linux aarch64 artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: qjoysticks-linux-aarch64.tar.gz\n          path: dl/aarch64\n\n      - name: Download Windows x64 artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: qjoysticks-windows-x64.zip\n          path: dl/win64\n\n      - name: Assemble single SDK package\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          # Final layout:\n          #   lib/include/QJoysticks.h\n          #   lib/include/QJoysticks/JoysticksCommon.h\n          #   lib/linux_x86/libQJoysticks.so   (+ manifest)\n          #   lib/linux_aarch/libQJoysticks.so (+ manifest)\n          #   lib/win64/QJoysticks.dll + QJoysticks.lib (+ manifest)\n          mkdir -p lib/linux_x86 lib/linux_aarch lib/win64\n\n          tar xzf dl/x86_64/qjoysticks-linux-x86_64.tar.gz -C dl/x86_64\n          cp dl/x86_64/libQJoysticks.so dl/x86_64/BUILD-MANIFEST.txt lib/linux_x86/\n\n          tar xzf dl/aarch64/qjoysticks-linux-aarch64.tar.gz -C dl/aarch64\n          cp dl/aarch64/libQJoysticks.so dl/aarch64/BUILD-MANIFEST.txt lib/linux_aarch/\n\n          unzip -q dl/win64/qjoysticks-windows-x64.zip -d dl/win64/extracted\n          cp dl/win64/extracted/QJoysticks.dll \\\n             dl/win64/extracted/QJoysticks.lib \\\n             dl/win64/extracted/BUILD-MANIFEST.txt lib/win64/\n\n          # One shared header set (identical across platforms).\n          cp -r dl/x86_64/include lib/include\n\n          SAFE_TAG=\"${GITHUB_REF_NAME//\\//-}\"\n          zip -r \"qjoysticks-${SAFE_TAG}.zip\" lib\n          unzip -l \"qjoysticks-${SAFE_TAG}.zip\"\n\n      - name: Create release and upload single SDK zip\n        uses: softprops/action-gh-release@v2\n        with:\n          generate_release_notes: true\n          files: qjoysticks-*.zip\n",
+            "byteSize": 13070
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\n\nproject(QJoysticks\n    VERSION 1.0.0\n    DESCRIPTION \"Qt joystick input library (SDL2 statically embedded)\"\n    LANGUAGES C CXX)\n\noption(QJOYSTICKS_BUILD_SHARED \"Build QJoysticks as a shared library\" ON)\n\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nset(CMAKE_AUTOMOC ON)\nset(CMAKE_AUTORCC ON)\n\nfind_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)\nfind_package(SDL2 REQUIRED)\n\n# Prefer the regular target, but fall back to the static-only target so a\n# static SDL2 build (used for the self-contained library) works unchanged.\nif(TARGET SDL2::SDL2)\n    set(QJ_SDL2_TARGET SDL2::SDL2)\nelseif(TARGET SDL2::SDL2-static)\n    set(QJ_SDL2_TARGET SDL2::SDL2-static)\nelseif(SDL2_LIBRARIES)\n    set(QJ_SDL2_TARGET ${SDL2_LIBRARIES})\nelse()\n    message(FATAL_ERROR \"SDL2 was found but provides no usable target\")\nendif()\n\nset(QJ_LIB_TYPE STATIC)\nif(QJOYSTICKS_BUILD_SHARED)\n    set(QJ_LIB_TYPE SHARED)\nendif()\n\nadd_library(QJoysticks ${QJ_LIB_TYPE}\n    src/QJoysticks.cpp\n    src/QJoysticks/SDL_Joysticks.cpp\n    src/QJoysticks/VirtualJoystick.cpp\n    etc/resources/qjoysticks-res.qrc)\n\ntarget_include_directories(QJoysticks\n    PUBLIC\n        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>\n        $<INSTALL_INTERFACE:include>)\n\n# Same defines the qmake build (QJoysticks.pri / lib/SDL/SDL.pri) uses.\ntarget_compile_definitions(QJoysticks PRIVATE SDL_SUPPORTED SDL_MAIN_HANDLED)\nif(WIN32)\n    target_compile_definitions(QJoysticks PRIVATE SDL_WIN)\nendif()\n\ntarget_link_libraries(QJoysticks\n    PUBLIC\n        Qt6::Core\n        Qt6::Gui\n        Qt6::Widgets\n    PRIVATE\n        ${QJ_SDL2_TARGET})\n\n# Export the public QJoysticks class on Windows via QJOYSTICKS_EXPORT.\n# (WINDOWS_EXPORT_ALL_SYMBOLS is NOT used: it breaks with AUTORCC-generated\n# objects under the Visual Studio generator.)\nif(QJOYSTICKS_BUILD_SHARED)\n    target_compile_definitions(QJoysticks PRIVATE QJOYSTICKS_LIBRARY)\nelse()\n    target_compile_definitions(QJoysticks PUBLIC QJOYSTICKS_STATIC)\nendif()\n\nif(UNIX AND NOT APPLE AND QJOYSTICKS_BUILD_SHARED)\n    # Self-contained .so (apart from Qt and system libs):\n    #  - hide every symbol coming from the statically linked SDL2 archive so\n    #    it can never clash with an app's own SDL2\n    #  - fail the build if any symbol is left unresolved\n    # NOTE: the C++ API must stay exported, so do NOT use hidden visibility\n    # or static libstdc++ here.\n    target_link_options(QJoysticks PRIVATE\n        -Wl,--exclude-libs,ALL\n        -Wl,--no-undefined\n        -Wl,--as-needed)\nendif()\n\ninclude(GNUInstallDirs)\ninstall(TARGETS QJoysticks\n    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}\n    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}\n    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})\n# Only the headers consumers need: QJoysticks.h pulls in JoysticksCommon.h.\n# (SDL_Joysticks.h includes <SDL.h> and is intentionally not shipped.)\ninstall(FILES src/QJoysticks.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})\ninstall(FILES src/QJoysticks/JoysticksCommon.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/QJoysticks)\n",
+      "byteSize": 3075
+    }
+  }
+}

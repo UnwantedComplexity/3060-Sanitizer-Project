@@ -1,0 +1,123 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDUxNTE4MjQ=",
+    "nameWithOwner": "raysan5/rguilayout",
+    "url": "https://github.com/raysan5/rguilayout",
+    "stargazerCount": 181,
+    "pushedAt": "2026-10-14T21:09:33Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Zlib"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "64133a9bf94e05ee3dfc811cc195b3a9c3deec0e",
+        "tree": {
+          "oid": "59f4b0c09e8d44f51809b0eb5bdacef1912d347c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1a97dc57034ee54af2e025fbe096e45b0df2f610"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "354a5f937512936abbaa15c707a95cf547165fe2"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0f9263d4cc13f3e6fad5394d9bfe9d1425832b5b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4f7e337eb766628c9d94ae2088ae4008d3326f08"
+        },
+        {
+          "name": "USAGE.md",
+          "type": "blob",
+          "oid": "db2b8649b28a1de3fb0919e8c95247c4724828ae"
+        },
+        {
+          "name": "layouts",
+          "type": "tree",
+          "oid": "8367b392f1bd8f373f45545981cd01a2c5d6b0b6"
+        },
+        {
+          "name": "logo",
+          "type": "tree",
+          "oid": "876241fa89791690f0f26cf55408be5e0bf9b107"
+        },
+        {
+          "name": "projects",
+          "type": "tree",
+          "oid": "0e3875389b09ab8873f94227d4f268fd4c714498"
+        },
+        {
+          "name": "screenshots",
+          "type": "tree",
+          "oid": "8145a3cb6e9f62e93a11799f1176781f99bbcba7"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "204edb69c2255a4a143568aab4a8ad8596b2eb69"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_linux.yml",
+          "type": "blob",
+          "oid": "034d659d3ed845324f544f63fd9e50d454c1ebec",
+          "object": {
+            "text": "name: Build Project - Linux\n\non:\n  workflow_dispatch:\n  push:\n    paths:\n      - 'src/**'\n      - '.github/workflows/build_linux.yml'\n  release:\n    types: [published]\n    \npermissions:\n  contents: read\n\njobs:\n  build:\n    permissions:\n      contents: write       # Required for actions/upload-release-asset to upload release asset\n    runs-on: ubuntu-latest\n    \n    # WARNING: Project (internal) name could not be the same as repository name\n    env:\n      PROJECT_NAME: ${{ github.event.repository.name }}\n      PROJECT_REPO_NAME: ${{ github.event.repository.name }}\n      PROJECT_BUILD_PATH: ${{ github.event.repository.name }}/src\n      PROJECT_RELEASE_PATH: ${{ github.event.repository.name }}_dev_linux_x64\n      PROJECT_SOURCES: \"'${{ github.event.repository.name }}.c external/tinyfiledialogs.c'\"\n      PROJECT_RESOURCES_SRC_PATH: layouts\n      PROJECT_RESOURCES_DST_PATH: layouts\n      PROJECT_CUSTOM_FLAGS: \"\"\n      RAYLIB_CONFIG_FLAGS: \"'-DSUPPORT_MODULE_RSHAPES -DSUPPORT_MODULE_RTEXTURES -DSUPPORT_MODULE_RTEXT -DSUPPORT_COMPRESSION_API -DSUPPORT_SCREEN_CAPTURE -DSUPPORT_QUADS_DRAW_MODE -DSUPPORT_FILEFORMAT_PNG -DSUPPORT_IMAGE_EXPORT -DSUPPORT_TRACELOG'\"\n\n    steps:\n    - name: Checkout this repo\n      uses: actions/checkout@master\n      with:\n        path: ${{ env.PROJECT_REPO_NAME }}\n      \n    - name: Checkout raylib repo\n      uses: actions/checkout@master\n      with:\n        repository: raysan5/raylib\n        path: raylib\n        \n    - name: Setup Release Paths\n      run: |\n        echo \"PROJECT_VERSION=${{ github.event.release.tag_name }}\" >> $GITHUB_ENV\n        echo \"PROJECT_RELEASE_PATH=${{ env.PROJECT_NAME }}_v${{ github.event.release.tag_name }}_linux_x64\" >> $GITHUB_ENV\n      shell: bash\n      if: github.event_name == 'release' && github.event.action == 'published'\n    \n    - name: Setup Environment\n      run: | \n        sudo apt-get update -qq\n        sudo apt-get install -y --no-install-recommends libglfw3 libglfw3-dev libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libxext-dev libxfixes-dev libwayland-dev libxkbcommon-dev\n        mkdir ${{ env.PROJECT_RELEASE_PATH }}\n        ls\n      shell: bash\n        \n    - name: Build raylib Library\n      run: |\n        cd raylib/src\n        gcc --version\n        make PLATFORM=PLATFORM_DESKTOP BUILD_MODE=RELEASE RAYLIB_LIBTYPE=STATIC RAYLIB_CONFIG_FLAGS=${{ env.RAYLIB_CONFIG_FLAGS }} RAYLIB_RELEASE_PATH=. -B\n\n    - name: Build Product\n      run: |\n        cd ${{ env.PROJECT_REPO_NAME }}/src\n        make PLATFORM=PLATFORM_DESKTOP BUILD_MODE=RELEASE PROJECT_SOURCE_FILES=${{ env.PROJECT_SOURCES }} PROJECT_CUSTOM_FLAGS=${{ env.PROJECT_CUSTOM_FLAGS }} PROJECT_BUILD_PATH=. RAYLIB_PATH=../../raylib\n\n    - name: Generate Artifacts\n      run: |\n        ls ${{ env.PROJECT_BUILD_PATH }}\n        cp ${{ env.PROJECT_BUILD_PATH }}/${{ env.PROJECT_NAME }} ${{ env.PROJECT_RELEASE_PATH }}\n        cp -r ${{ env.PROJECT_REPO_NAME }}/${{ env.PROJECT_RESOURCES_SRC_PATH }} ${{ env.PROJECT_RELEASE_PATH }}/${{ env.PROJECT_RESOURCES_DST_PATH }}\n        cp ${{ env.PROJECT_REPO_NAME }}/README.md ${{ env.PROJECT_RELEASE_PATH }}\n        cp ${{ env.PROJECT_REPO_NAME }}/LICENSE ${{ env.PROJECT_RELEASE_PATH }}\n        cp ${{ env.PROJECT_REPO_NAME }}/USAGE.md ${{ env.PROJECT_RELEASE_PATH }}\n        ls ${{ env.PROJECT_RELEASE_PATH }}\n        7z a ./${{ env.PROJECT_RELEASE_PATH }}.zip ./${{ env.PROJECT_RELEASE_PATH }}\n\n    - name: Upload Artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ env.PROJECT_RELEASE_PATH }}.zip\n        path: |\n            ./${{ env.PROJECT_RELEASE_PATH }}\n            !./${{ env.PROJECT_RELEASE_PATH }}.zip\n\n    - name: Upload Artifact to Release\n      uses: softprops/action-gh-release@v3\n      with:\n        files: ${{ env.PROJECT_RELEASE_PATH }}.zip\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      if: github.event_name == 'release' && github.event.action == 'published'\n",
+            "byteSize": 3943
+          }
+        },
+        {
+          "name": "build_macos.yml",
+          "type": "blob",
+          "oid": "c06bcbe99edab29c6f6bb3bca2eff29c8e9e4407",
+          "object": {
+            "text": "name: Build Project - macOS\n\non:\n  workflow_dispatch:\n  push:\n    paths:\n      - 'src/**'\n      - '.github/workflows/build_macos.yml'\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    permissions:\n      contents: write       # Required for actions/upload-release-asset to upload release asset\n    runs-on: macos-latest\n\n    # WARNING: Project (internal) name could not be the same as repository name\n    env:\n      PROJECT_NAME: ${{ github.event.repository.name }}\n      PROJECT_REPO_NAME: ${{ github.event.repository.name }}\n      PROJECT_BUILD_PATH: ${{ github.event.repository.name }}/src\n      PROJECT_RELEASE_PATH: ${{ github.event.repository.name }}_dev_macos\n      PROJECT_SOURCES: \"'${{ github.event.repository.name }}.c external/tinyfiledialogs.c'\"\n      PROJECT_RESOURCES_SRC_PATH: layouts\n      PROJECT_RESOURCES_DST_PATH: layouts\n      PROJECT_CUSTOM_FLAGS: \"\"\n      RAYLIB_CONFIG_FLAGS: \"-DSUPPORT_MODULE_RSHAPES -DSUPPORT_MODULE_RTEXTURES -DSUPPORT_MODULE_RTEXT -DSUPPORT_COMPRESSION_API -DSUPPORT_SCREEN_CAPTURE -DSUPPORT_QUADS_DRAW_MODE -DSUPPORT_FILEFORMAT_PNG -DSUPPORT_IMAGE_EXPORT -DSUPPORT_TRACELOG\"\n\n    steps:\n    - name: Checkout this repo\n      uses: actions/checkout@master\n      with:\n        path: ${{ env.PROJECT_REPO_NAME }}\n\n    - name: Checkout raylib repo\n      uses: actions/checkout@master\n      with:\n        repository: raysan5/raylib\n        path: raylib\n\n    - name: Setup Release Paths\n      run: |\n        echo \"PROJECT_VERSION=${{ github.event.release.tag_name }}\" >> $GITHUB_ENV\n        echo \"PROJECT_RELEASE_PATH=${{ env.PROJECT_NAME }}_v${{ github.event.release.tag_name }}_macos\" >> $GITHUB_ENV\n      shell: bash\n      if: github.event_name == 'release' && github.event.action == 'published'\n\n    - name: Setup Environment\n      run: |\n        mkdir ${{ env.PROJECT_RELEASE_PATH }}\n        cd ${{ env.PROJECT_RELEASE_PATH }}\n        mkdir ${{ env.PROJECT_NAME }}.app\n        cd ${{ env.PROJECT_NAME }}.app\n        mkdir Contents\n        cd Contents\n        mkdir MacOS\n        mkdir Resources\n        cd ../../..\n        ls\n      shell: bash\n\n    # Generating static library, note that i386 architecture is deprecated\n    # Defining GL_SILENCE_DEPRECATION because OpenGL is deprecated on macOS\n    - name: Build raylib Library\n      run: |\n        cd raylib/src\n        clang --version\n\n        # Extract version numbers from Makefile\n        brew install grep\n        RAYLIB_API_VERSION=`ggrep -Po 'RAYLIB_API_VERSION\\s*=\\s\\K(.*)' Makefile`\n        RAYLIB_VERSION=`ggrep -Po 'RAYLIB_VERSION\\s*=\\s\\K(.*)' Makefile`\n\n        # Build raylib x86_64 static\n        make PLATFORM=PLATFORM_DESKTOP RAYLIB_LIBTYPE=STATIC CUSTOM_CFLAGS=\"-target x86_64-apple-macos10.12 -DGL_SILENCE_DEPRECATION\"\n        mv -v -f libraylib.a libraylib_x86_64.a\n        make clean\n\n        # Build raylib arm64 static\n        make PLATFORM=PLATFORM_DESKTOP RAYLIB_LIBTYPE=STATIC CUSTOM_CFLAGS=\"-target arm64-apple-macos11 -DGL_SILENCE_DEPRECATION\" -B\n        mv -v -f libraylib.a libraylib_arm64.a\n        make clean\n\n        # Join x86_64 and arm64 static\n        lipo -create -output libraylib.a libraylib_x86_64.a libraylib_arm64.a\n        lipo libraylib.a -detailed_info\n        cd ../..\n\n    - name: Build Product\n      run: |\n        cd ${{ env.PROJECT_REPO_NAME }}/src\n\n        # Build project x86_64 binary\n        # TODO: Link with x86_64 raylib library: libraylib_x86_64.a\n        make PLATFORM=PLATFORM_DESKTOP BUILD_MODE=RELEASE PROJECT_SOURCE_FILES=${{ env.PROJECT_SOURCES }} PROJECT_CUSTOM_FLAGS=${{ env.PROJECT_CUSTOM_FLAGS }} PROJECT_BUILD_PATH=. RAYLIB_PATH=../../raylib PROJECT_CUSTOM_FLAGS=\"-target x86_64-apple-macos10.12\"\n        mv -v -f ${{ env.PROJECT_NAME }} ${{ env.PROJECT_NAME }}_x86_64\n        make clean\n\n        # Build project arm64 binary\n        # TODO: Link with arm64 raylib library: libraylib_arm.a\n        make PLATFORM=PLATFORM_DESKTOP BUILD_MODE=RELEASE PROJECT_SOURCE_FILES=${{ env.PROJECT_SOURCES }} PROJECT_CUSTOM_FLAGS=${{ env.PROJECT_CUSTOM_FLAGS }} PROJECT_BUILD_PATH=. RAYLIB_PATH=../../raylib PROJECT_CUSTOM_FLAGS=\"-target arm64-apple-macos11\"\n        mv -v -f ${{ env.PROJECT_NAME }} ${{ env.PROJECT_NAME }}_arm64\n        make clean\n\n        # Join x86_64 and arm64 binaries\n        lipo -create -output ${{ env.PROJECT_NAME }} ${{ env.PROJECT_NAME }}_x86_64 ${{ env.PROJECT_NAME }}_arm64\n        lipo ${{ env.PROJECT_NAME }} -detailed_info\n        cd ..\n\n    - name: Generate Artifacts\n      run: |\n        ls ${{ env.PROJECT_BUILD_PATH }}\n        cp ${{ env.PROJECT_BUILD_PATH }}/${{ env.PROJECT_NAME }} ${{ env.PROJECT_RELEASE_PATH }}/${{ env.PROJECT_NAME }}.app/Contents/MacOS\n        cp ${{ env.PROJECT_REPO_NAME }}/logo/${{ env.PROJECT_NAME }}.icns ${{ env.PROJECT_RELEASE_PATH }}/${{ env.PROJECT_NAME }}.app/Contents/Resources\n        cp ${{ env.PROJECT_REPO_NAME }}/src/Info.plist ${{ env.PROJECT_RELEASE_PATH }}/${{ env.PROJECT_NAME }}.app/Contents\n        cp -r ${{ env.PROJECT_REPO_NAME }}/${{ env.PROJECT_RESOURCES_SRC_PATH }} ${{ env.PROJECT_RELEASE_PATH }}/${{ env.PROJECT_NAME }}.app/Contents/${{ env.PROJECT_RESOURCES_DST_PATH }}\n        cp ${{ env.PROJECT_REPO_NAME }}/README.md ${{ env.PROJECT_RELEASE_PATH }}\n        cp ${{ env.PROJECT_REPO_NAME }}/LICENSE ${{ env.PROJECT_RELEASE_PATH }}\n        cp ${{ env.PROJECT_REPO_NAME }}/USAGE.md ${{ env.PROJECT_RELEASE_PATH }}\n        ls ${{ env.PROJECT_RELEASE_PATH }}\n        7z a ./${{ env.PROJECT_RELEASE_PATH }}.zip ./${{ env.PROJECT_RELEASE_PATH }}\n\n    - name: Upload Artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ env.PROJECT_RELEASE_PATH }}.zip\n        path: |\n            ./${{ env.PROJECT_RELEASE_PATH }}\n            !./${{ env.PROJECT_RELEASE_PATH }}.zip\n\n    - name: Upload Artifact to Release\n      uses: softprops/action-gh-release@v3\n      with:\n        files: ${{ env.PROJECT_RELEASE_PATH }}.zip\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      if: github.event_name == 'release' && github.event.action == 'published'\n",
+            "byteSize": 6050
+          }
+        },
+        {
+          "name": "build_webassembly.yml",
+          "type": "blob",
+          "oid": "3815dc70d1526211d79875fe94edbb37e3e359a8",
+          "object": {
+            "text": "name: Build Project - WebAssembly\n\non:\n  workflow_dispatch:\n  push:\n    paths:\n      - 'src/**'\n      - '.github/workflows/build_webassembly.yml'\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    permissions:\n      contents: write       # Required for actions/upload-release-asset to upload release asset\n    runs-on: windows-latest\n\n    # WARNING: Project (internal) name could not be the same as repository name\n    env:\n      PROJECT_NAME: ${{ github.event.repository.name }}\n      PROJECT_REPO_NAME: ${{ github.event.repository.name }}\n      PROJECT_BUILD_PATH: ${{ github.event.repository.name }}\\\\src\n      PROJECT_RELEASE_PATH: ${{ github.event.repository.name }}_dev_wasm\n      PROJECT_SOURCES: ${{ github.event.repository.name }}.c\n      RAYLIB_CONFIG_FLAGS: \"'-DSUPPORT_MODULE_RSHAPES -DSUPPORT_MODULE_RTEXTURES -DSUPPORT_MODULE_RTEXT -DSUPPORT_COMPRESSION_API -DSUPPORT_SCREEN_CAPTURE -DSUPPORT_QUADS_DRAW_MODE -DSUPPORT_FILEFORMAT_PNG -DSUPPORT_IMAGE_EXPORT -DSUPPORT_TRACELOG'\"\n      BUILD_WEB_SHELL: minshell.html\n\n    steps:\n    - name: Checkout this repo\n      uses: actions/checkout@master\n      with:\n        path: ${{ env.PROJECT_REPO_NAME }}\n\n    - name: Checkout raylib repo\n      uses: actions/checkout@master\n      with:\n        repository: raysan5/raylib\n        path: raylib\n\n    - name: Setup emsdk\n      uses: emscripten-core/setup-emsdk@v15\n      with:\n        version: 5.0.3\n        actions-cache-folder: 'emsdk-cache'\n\n    - name: Setup Release Paths\n      run: |\n        echo \"PROJECT_VERSION=${{ github.event.release.tag_name }}_wasm\" >> $GITHUB_ENV\n        echo \"PROJECT_RELEASE_PATH=${{ env.PROJECT_NAME }}_v${{ github.event.release.tag_name }}_wasm\" >> $GITHUB_ENV\n      shell: bash\n      if: github.event_name == 'release' && github.event.action == 'published'\n\n    - name: Setup Environment\n      run: |\n        mkdir ${{ env.PROJECT_RELEASE_PATH }}\n        dir\n\n    - name: Build raylib Library\n      run: |\n        cd raylib/src\n        emcc -v\n        make PLATFORM=PLATFORM_WEB RAYLIB_BUILD_MODE=RELEASE RAYLIB_LIBTYPE=STATIC EMSDK_PATH=\"D:/a/${{ env.PROJECT_REPO_NAME }}/${{ env.PROJECT_REPO_NAME }}/emsdk-cache/emsdk-main\" RAYLIB_CONFIG_FLAGS=${{ env.RAYLIB_CONFIG_FLAGS }} RAYLIB_RELEASE_PATH=. -B\n\n    - name: Build Product\n      run: |\n        cd ${{ env.PROJECT_REPO_NAME }}/src\n        make PLATFORM=PLATFORM_WEB BUILD_MODE=RELEASE EMSDK_PATH=\"D:/a/${{ env.PROJECT_REPO_NAME }}/${{ env.PROJECT_REPO_NAME }}/emsdk-cache/emsdk-main\" PROJECT_SOURCE_FILES=${{ env.PROJECT_SOURCES }} PROJECT_BUILD_PATH=. RAYLIB_PATH=../../raylib -B\n\n    - name: Generate Artifacts\n      run: |\n        dir ${{ env.PROJECT_BUILD_PATH }}\n        copy /Y ${{ env.PROJECT_BUILD_PATH }}\\${{ env.PROJECT_NAME }}.wasm ${{ env.PROJECT_RELEASE_PATH }}\\${{ env.PROJECT_NAME }}.wasm\n        copy /Y ${{ env.PROJECT_BUILD_PATH }}\\${{ env.PROJECT_NAME }}.data ${{ env.PROJECT_RELEASE_PATH }}\\${{ env.PROJECT_NAME }}.data\n        copy /Y ${{ env.PROJECT_BUILD_PATH }}\\${{ env.PROJECT_NAME }}.js ${{ env.PROJECT_RELEASE_PATH }}\\${{ env.PROJECT_NAME }}.js\n        copy /Y ${{ env.PROJECT_BUILD_PATH }}\\${{ env.PROJECT_NAME }}.html ${{ env.PROJECT_RELEASE_PATH }}\\index.html\n        copy /Y ${{ env.PROJECT_REPO_NAME }}\\README.md ${{ env.PROJECT_RELEASE_PATH }}\\README.md\n        copy /Y ${{ env.PROJECT_REPO_NAME }}\\LICENSE ${{ env.PROJECT_RELEASE_PATH }}\\LICENSE\n        dir ${{ env.PROJECT_RELEASE_PATH }}\n        7z a .\\${{ env.PROJECT_RELEASE_PATH }}.zip .\\${{ env.PROJECT_RELEASE_PATH }}\\*\n      shell: cmd\n\n    - name: Upload Artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ env.PROJECT_RELEASE_PATH }}.zip\n        path: |\n            ./${{ env.PROJECT_RELEASE_PATH }}\n            !./${{ env.PROJECT_RELEASE_PATH }}.zip\n\n    - name: Upload Artifact to Release\n      uses: softprops/action-gh-release@v3\n      with:\n        files: ${{ env.PROJECT_RELEASE_PATH }}.zip\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      if: github.event_name == 'release' && github.event.action == 'published'\n",
+            "byteSize": 4088
+          }
+        },
+        {
+          "name": "build_windows.yml",
+          "type": "blob",
+          "oid": "86ab46ed3842ff052504a1a2d541ff4cedc503e1",
+          "object": {
+            "text": "name: Build Project - Windows\n\non:\n  workflow_dispatch:\n  push:\n    paths:\n      - 'src/**'\n      - '.github/workflows/build_windows.yml'\n  release:\n    types: [published]\n    \npermissions:\n  contents: read\n\njobs:\n  build:\n    permissions:\n      contents: write       # Required for actions/upload-release-asset to upload release asset\n    runs-on: windows-latest\n\n    # WARNING: Project (internal) name could not be the same as repository name\n    env:\n      PROJECT_NAME: ${{ github.event.repository.name }}\n      PROJECT_REPO_NAME: ${{ github.event.repository.name }}\n      PROJECT_BUILD_PATH: \"${{ github.event.repository.name }}\\\\projects\\\\VS2022\\\\build\\\\${{ github.event.repository.name }}\\\\bin\\\\x64\\\\Release\"\n      PROJECT_RELEASE_PATH: ${{ github.event.repository.name }}_dev_win_x64\n      PROJECT_RESOURCES_SRC_PATH: layouts\n      PROJECT_RESOURCES_DST_PATH: layouts\n\n    steps:\n    - name: Checkout this repo\n      uses: actions/checkout@master\n      with:\n        path: ${{ env.PROJECT_REPO_NAME }}\n      \n    - name: Checkout raylib repo\n      uses: actions/checkout@master\n      with:\n        repository: raysan5/raylib\n        path: raylib\n\n    # NOTE: Visual Studio project build configuration already defines all required directories where project is generated:\n    # $(SolutionDir)\\build\\$(ProjectName)\\bin\\$(Platform)\\$(Configuration)\\\n    - name: Setup Release Paths\n      run: |\n        echo \"PROJECT_VERSION=${{ github.event.release.tag_name }}\" >> $GITHUB_ENV\n        echo \"PROJECT_RELEASE_PATH=${{ env.PROJECT_NAME }}_v${{ github.event.release.tag_name }}_win_x64\" >> $GITHUB_ENV\n      shell: bash\n      if: github.event_name == 'release' && github.event.action == 'published'\n\n    - name: Setup Environment\n      run: |\n        mkdir ${{ env.PROJECT_RELEASE_PATH }}\n        dir\n      shell: cmd\n\n    # Setup MSBuild.exe path if required\n    - name: Setup MSBuild path\n      uses: microsoft/setup-msbuild@v3\n\n    - name: Build raylib Library + Product (VS2022 solution)\n      run: |\n        dir\n        cd ${{ env.PROJECT_REPO_NAME }}/projects/VS2022\n        msbuild.exe ${{ env.PROJECT_NAME }}.sln /target:${{ env.PROJECT_NAME }} /property:Configuration=Release /property:Platform=x64 /property:RaylibSrcPath=\"..\\..\\..\\..\\raylib\\src\"\n        cd ../..\n      shell: cmd\n\n    - name: Generate Artifacts\n      run: |\n        dir ${{ env.PROJECT_BUILD_PATH }}\n        copy /Y ${{ env.PROJECT_BUILD_PATH }}\\${{ env.PROJECT_NAME }}.exe ${{ env.PROJECT_RELEASE_PATH }}\\${{ env.PROJECT_NAME }}.exe\n        xcopy ${{ env.PROJECT_REPO_NAME }}\\${{ env.PROJECT_RESOURCES_SRC_PATH }} ${{ env.PROJECT_RELEASE_PATH }}\\${{ env.PROJECT_RESOURCES_DST_PATH }} /s /e /i\n        copy /Y ${{ env.PROJECT_REPO_NAME }}\\README.md ${{ env.PROJECT_RELEASE_PATH }}\\README.md\n        copy /Y ${{ env.PROJECT_REPO_NAME }}\\LICENSE ${{ env.PROJECT_RELEASE_PATH }}\\LICENSE\n        copy /Y ${{ env.PROJECT_REPO_NAME }}\\USAGE.md ${{ env.PROJECT_RELEASE_PATH }}\\USAGE.md\n        dir ${{ env.PROJECT_RELEASE_PATH }}\n        7z a .\\${{ env.PROJECT_RELEASE_PATH }}.zip .\\${{ env.PROJECT_RELEASE_PATH }}\n      shell: cmd\n\n    - name: Upload Artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ env.PROJECT_RELEASE_PATH }}.zip\n        path: |\n            ./${{ env.PROJECT_RELEASE_PATH }}\n            !./${{ env.PROJECT_RELEASE_PATH }}.zip\n\n    - name: Upload Artifact to Release\n      uses: softprops/action-gh-release@v3\n      with:\n        files: ${{ env.PROJECT_RELEASE_PATH }}.zip\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      if: github.event_name == 'release' && github.event.action == 'published'\n",
+            "byteSize": 3634
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

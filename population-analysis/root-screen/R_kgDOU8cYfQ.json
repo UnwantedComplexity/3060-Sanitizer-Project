@@ -1,0 +1,81 @@
+{
+  "repository": {
+    "id": "R_kgDOU8cYfQ",
+    "nameWithOwner": "lonewolf0622/HelixSR",
+    "url": "https://github.com/lonewolf0622/HelixSR",
+    "stargazerCount": 1083,
+    "pushedAt": "2026-11-09T03:20:59Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a01c031247f75e5a15b726a780def0a8cb1ed288",
+        "tree": {
+          "oid": "817b1a2ad6bf8a4fc995bcc9b4e1eff9afa537d7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9452c8cca4b332344222b4b7caabe8692abe3525"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d3bd86c7ab33b666994306708e64c24d850cc69e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b8fa412af85eebc5a3f497666db8ef83b71f2765"
+        },
+        {
+          "name": "SOURCE.md",
+          "type": "blob",
+          "oid": "919ee2d3f5438c467ac30293b0c0e29315e46f04"
+        },
+        {
+          "name": "THIRD_PARTY_NOTICES.md",
+          "type": "blob",
+          "oid": "3d8be0caace0d29922a0b7a1b1f3c210efb9d8f8"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "58538faf987c51329251350f41cb3d0a674f9112"
+        },
+        {
+          "name": "timing-kit",
+          "type": "tree",
+          "oid": "4d725a6e662e8661b0af137a9c725f80a954fa10"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "attach-builds.yml",
+          "type": "blob",
+          "oid": "abe2a677274f9db5f44ba5dc2bfa938d7f449370",
+          "object": {
+            "text": "# Copies the newest HelixSR Scaler and HelixSR Desktop releases into a HelixSR release (the latest by default), where\n# the HelixSR app and people download them: older copies are replaced and SHA256SUMS.txt is written again.\n#\n# HelixSR Desktop's repository is private: the secret DESKTOP_TOKEN (a fine-grained token with read access to\n# lonewolf0622/HelixSR-Desktop- contents) lets this read its releases. Without it HelixSR Desktop is left as it is.\nname: Attach HelixSR Scaler and HelixSR Desktop\n\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: 'HelixSR release to attach them to (empty: the latest)'\n        required: false\n        default: ''\n\npermissions:\n  contents: write\n\njobs:\n  attach:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Download the newest builds\n        env:\n          GH_TOKEN: ${{ github.token }}\n          DESKTOP_TOKEN: ${{ secrets.DESKTOP_TOKEN }}\n        run: |\n          set -euo pipefail\n          mkdir -p new\n          gh release download -R lonewolf0622/HelixSR-Scaler -D new -p 'HelixSR-Scaler-*.zip' -p 'HelixSR-Scaler-*-linux.tar.gz'\n          if [ -n \"$DESKTOP_TOKEN\" ]; then\n            GH_TOKEN=\"$DESKTOP_TOKEN\" gh release download -R lonewolf0622/HelixSR-Desktop- -D new -p '*.exe' -p '*.AppImage' -p '*.deb'\n          else\n            echo \"::warning::No DESKTOP_TOKEN secret: HelixSR Desktop is left as it is in the release\"\n          fi\n          ls -la new\n\n      - name: Replace them in the HelixSR release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          TAG: ${{ inputs.tag }}\n        run: |\n          set -euo pipefail\n          repo=\"${{ github.repository }}\"\n          [ -n \"$TAG\" ] || TAG=$(gh release view -R \"$repo\" --json tagName -q .tagName)\n          echo \"HelixSR release: $TAG\"\n          has_desktop=$(ls new | grep -c '\\.\\(exe\\|AppImage\\|deb\\)$' || true)\n          # older copies (not the ones about to be uploaded) go\n          gh release view \"$TAG\" -R \"$repo\" --json assets -q '.assets[].name' | while read -r a; do\n            case \"$a\" in\n              HelixSR-Scaler-*) old=1 ;;\n              *.exe|*.AppImage|*.deb) old=$has_desktop ;;\n              *) old=0 ;;\n            esac\n            if [ \"$old\" != 0 ] && [ ! -e \"new/$a\" ]; then\n              echo \"removing $a\"\n              gh release delete-asset \"$TAG\" \"$a\" -R \"$repo\" -y\n            fi\n          done\n          gh release upload \"$TAG\" new/* -R \"$repo\" --clobber\n          # SHA256SUMS.txt for everything in the release\n          mkdir -p all\n          gh release download \"$TAG\" -R \"$repo\" -D all\n          rm -f all/SHA256SUMS.txt\n          (cd all && sha256sum -- * >../SHA256SUMS.txt)\n          cat SHA256SUMS.txt\n          gh release upload \"$TAG\" SHA256SUMS.txt -R \"$repo\" --clobber\n",
+            "byteSize": 2762
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

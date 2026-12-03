@@ -1,0 +1,94 @@
+{
+  "repository": {
+    "id": "R_kgDOGcQIKw",
+    "nameWithOwner": "floooh/qoiview",
+    "url": "https://github.com/floooh/qoiview",
+    "stargazerCount": 136,
+    "pushedAt": "2026-10-26T11:54:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "061d1a2313192812fea0646b03a0ff27dfaf54cc",
+        "tree": {
+          "oid": "c5867fa4a8d598b2c88dbff04270f27bb03a07a9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "55e587ddbe15f93204c268e8d49f69673a16de06"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4ea92cbf0d8b6ab86874886e14d2bc7a6ac99ba2"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "12486cef57c2f912ca46234e56e34f7e652aab13"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8f7f6565d166fd4ea3b930e6b7d9623c50d2d329"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "8cc562ad31b6c6dcefbb5444d325debc1a4616e7"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "c6d6d1e3c6681bf3d4883faa30ade7866a6312c9"
+        },
+        {
+          "name": "qoi.h",
+          "type": "blob",
+          "oid": "c9034fc9c97f078b51a5e436c6e465aede9117ec"
+        },
+        {
+          "name": "qoiview.c",
+          "type": "blob",
+          "oid": "7733ad97d44ab0718d611785e90ebb380bcf8301"
+        },
+        {
+          "name": "sokol",
+          "type": "tree",
+          "oid": "f6acf71af037aea14a1fdb5925a1faf9b522fb0f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "8c4fbcf77fa737422ffbdd0e44ed23a14ba360e0",
+          "object": {
+            "text": "name: build_and_test\n\non: [push, pull_request]\n\njobs:\n    windows:\n        runs-on: windows-latest\n        steps:\n        - uses: actions/checkout@main\n        - name: build\n          run: |\n            mkdir build\n            cd build\n            cmake ..\n            cmake --build .\n    mac:\n        runs-on: macos-latest\n        steps:\n        - uses: actions/checkout@main\n        - name: build\n          run: |\n            mkdir build\n            cd build\n            cmake ..\n            cmake --build .\n    linux:\n        runs-on: ubuntu-latest\n        steps:\n        - uses: actions/checkout@main\n        - name: prepare\n          run:  |\n            sudo apt-get update\n            sudo apt-get install libglu1-mesa-dev mesa-common-dev xorg-dev libasound-dev\n        - name: build\n          run: |\n            mkdir build\n            cd build\n            cmake ..\n            cmake --build .\n",
+            "byteSize": 901
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.20)\nproject(qoiview)\nset(CMAKE_C_STANDARD 99)\n\nif(CMAKE_SYSTEM_NAME STREQUAL Windows)\n    add_executable(qoiview WIN32 qoiview.c)\n    target_link_libraries(qoiview PRIVATE d3d11)\n    set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT qoiview)\nelse()\n    add_executable(qoiview qoiview.c)\n    if(CMAKE_SYSTEM_NAME STREQUAL Darwin)\n        target_compile_options(qoiview PRIVATE -x objective-c)\n        target_link_libraries(qoiview PRIVATE \"-framework QuartzCore\" \"-framework Cocoa\" \"-framework MetalKit\" \"-framework Metal\")\n    elseif (CMAKE_SYSTEM_NAME STREQUAL Linux)\n        set(THREADS_PREFER_PTHREAD_FLAG ON)\n        find_package(Threads REQUIRED)\n        target_link_libraries(qoiview PRIVATE X11 Xi Xcursor GL dl m)\n        target_link_libraries(qoiview PRIVATE Threads::Threads)\n    elseif (CMAKE_SYSTEM_NAME STREQUAL OpenBSD)\n        target_include_directories(qoiview PRIVATE \"/usr/X11R6/include\")\n        target_link_directories(qoiview PRIVATE \"/usr/X11R6/lib\")\n        set(THREADS_PREFER_PTHREAD_FLAG ON)\n        find_package(Threads REQUIRED)\n        target_link_libraries(qoiview PRIVATE X11 Xi Xcursor GL m pthread)\n    elseif (CMAKE_SYSTEM_NAME STREQUAL Emscripten)\n        set(CMAKE_EXECUTABLE_SUFFIX \".html\")\n        target_link_options(qoiview PRIVATE --shell-file ../sokol/shell.html)\n        target_link_options(qoiview PRIVATE -sINITIAL_MEMORY=67108864 -sNO_FILESYSTEM=1 -sASSERTIONS=0 -sMALLOC=emmalloc -sUSE_WEBGL2 --closure=1)\n    endif()\nendif()\n\ninclude(CheckIPOSupported)\ncheck_ipo_supported(RESULT is_IPO_supported)\nif(is_IPO_supported)\n    set_property(TARGET qoiview PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)\n    set_property(TARGET qoiview PROPERTY INTERPROCEDURAL_OPTIMIZATION_MINSIZEREL TRUE)\nendif()\n\nif(CMAKE_C_COMPILER_ID MATCHES \"Clang\" AND NOT CMAKE_SYSTEM_NAME STREQUAL Emscripten AND NOT CMAKE_SYSTEM_NAME STREQUAL OpenBSD)\n    find_program(LLVM_STRIP_EXECUTABLE NAMES llvm-strip PATHS ${LLVM_TOOLS_BINARY_DIR})\n    if(LLVM_STRIP_EXECUTABLE)\n        message(STATUS \"Found llvm-strip: ${LLVM_STRIP_EXECUTABLE}\")\n        add_custom_command(\n                TARGET qoiview POST_BUILD\n                # Generator expressions support multi-config generators such as Visual Studio\n                COMMAND $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:${LLVM_STRIP_EXECUTABLE}> $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:$<TARGET_FILE:qoiview>>\n                COMMENT \"Stripping symbols from target\"\n        )\n    else()\n        message(STATUS \"llvm-strip not found. Using dead_strip linker flag\")\n        target_link_options(qoiview PRIVATE $<$<CONFIG:Release>:LINKER:-dead_strip> $<$<CONFIG:MinSizeRel>:LINKER:-dead_strip>)\n    endif()\nendif()\n",
+      "byteSize": 2758
+    }
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNjk0Nzc2Nzg=",
+    "nameWithOwner": "digital-fabric/extralite",
+    "url": "https://github.com/digital-fabric/extralite",
+    "stargazerCount": 310,
+    "pushedAt": "2026-11-08T13:55:02Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "7ab734cb40c605124f7ca2b7c068f2f8ad156cc8",
+        "tree": {
+          "oid": "2e62d963650bd50defe41db7f96e7abef7e61460"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "ed7f9d30982f4e416c1d0d5374aaf06198103365"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ceaa7be12950c0230dd977e13d01c21b6d988337"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2e504eab72e4d63a8e8abdd2cb97d5b684efc5c4"
+        },
+        {
+          "name": ".yardopts",
+          "type": "blob",
+          "oid": "013fb9a7ec0bdb1f0fd61890caf596fbd255e861"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "5596fd24427efe7fa42aa57e65e67b4c5a86e80d"
+        },
+        {
+          "name": "Gemfile",
+          "type": "blob",
+          "oid": "7f14ccb4afacd5afaf59c029610e727450141fd0"
+        },
+        {
+          "name": "Gemfile-bundle",
+          "type": "blob",
+          "oid": "6f68e1845c6dbc558a7cb071fb930bae5d03fc56"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "dca6258dd14df8cf7bf6299f04a8339e0ecc867c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ff2e56fd8ed7083dbedee760c469ddd1816f842f"
+        },
+        {
+          "name": "Rakefile",
+          "type": "blob",
+          "oid": "7b9ced1fcba4678fa6d0ce3ecb9863f6e905e91a"
+        },
+        {
+          "name": "TODO.md",
+          "type": "blob",
+          "oid": "1208c049ea2887b855bea791a8ebbfa34c6053fd"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "23e4f567d1a3bf3c4ba45041c343501d37283da0"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "d6a855a8dc3a0c2d1f7a6b09ac886a7452621829"
+        },
+        {
+          "name": "ext",
+          "type": "tree",
+          "oid": "e4bc221c236d85714fbd9e6ce448707d67e073ea"
+        },
+        {
+          "name": "extralite-bundle.gemspec",
+          "type": "blob",
+          "oid": "95e5d8907aeb29858ad17fb70036c68f91212bd0"
+        },
+        {
+          "name": "extralite.gemspec",
+          "type": "blob",
+          "oid": "a908fe1e81ffa7aaeb2154c0204f5c889d15dd38"
+        },
+        {
+          "name": "gemspec.rb",
+          "type": "blob",
+          "oid": "705f32e05b8689f624a3545c71725122dde2b0e2"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "11812fca5c7ec14e67ff501389721df7ce78e9f2"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "f5e43c3f48305e8938266c7078187bfb1155dfd1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "test-asan.yml",
+          "type": "blob",
+          "oid": "4b5b0930c272b8180e67742d6ef5075dccc773d4",
+          "object": {
+            "text": "name: Tests (AddressSanitizer)\n\non: [push, pull_request]\n\nconcurrency:\n  group: tests-${{ format('{0}-{1}', github.head_ref || github.run_number, github.job) }}\n  cancel-in-progress: true\n\njobs:\n  asan:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # Ruby is not instrumented, rake test:asan preloads libasan\n          - { ruby: '3.4', os: ubuntu-latest, test_task: 'test:asan' }\n          - { ruby: '4.0', os: ubuntu-latest, test_task: 'test:asan' }\n          # Ruby built with ASan (latest stable release), only on ubuntu-24.04\n          - { ruby: 'asan-release', os: ubuntu-24.04, test_task: 'test' }\n\n    name: ASan, ${{matrix.ruby}}\n\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n\n    runs-on: ${{matrix.os}}\n    steps:\n    - uses: actions/checkout@v4\n    - uses: ruby/setup-ruby@v1\n      with:\n        ruby-version: ${{matrix.ruby}}\n        bundler-cache: true\n    - name: Compile C-extension with ASan (bundled SQLite)\n      run: EXTRALITE_BUNDLE=1 EXTRALITE_ASAN=1 bundle exec rake compile\n    - name: Run tests\n      run: bundle exec rake ${{matrix.test_task}}\n    - name: Run tests with GC.stress\n      run: EXTRALITE_GC_STRESS=1 bundle exec rake ${{matrix.test_task}}\n",
+            "byteSize": 1307
+          }
+        },
+        {
+          "name": "test-bundle.yml",
+          "type": "blob",
+          "oid": "0bea94745e4f98f7a215f8edbc40a3be3a394408",
+          "object": {
+            "text": "name: Tests (extralite-bundle)\n\non: [push, pull_request]\n\nconcurrency:\n  group: tests-${{ format('{0}-{1}', github.head_ref || github.run_number, github.job) }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest]\n        ruby: ['3.4', '4.0', 'head']\n\n    name: ${{matrix.os}}, ${{matrix.ruby}}\n\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n\n    runs-on: ${{matrix.os}}\n    steps:\n    - uses: actions/checkout@v4\n    - uses: ruby/setup-ruby@v1\n      with:\n        ruby-version: ${{matrix.ruby}}\n        bundler-cache: true # 'bundle install' and cache\n    - name: Compile C-extension\n      run: EXTRALITE_BUNDLE=1 bundle exec rake compile\n    - name: Run tests\n      run:  bundle exec rake test\n",
+            "byteSize": 875
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "831395ca25183f8557007267c0124b9c991335c0",
+          "object": {
+            "text": "name: Tests (extralite)\n\non: [push, pull_request]\n\nconcurrency:\n  group: tests-${{ format('{0}-{1}', github.head_ref || github.run_number, github.job) }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest]\n        ruby: ['3.4', '4.0', 'head']\n\n    name: ${{matrix.os}}, ${{matrix.ruby}}\n\n    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name\n\n    runs-on: ${{matrix.os}}\n    steps:\n    - uses: actions/checkout@v4\n    - uses: ruby/setup-ruby@v1\n      with:\n        ruby-version: ${{matrix.ruby}}\n        bundler-cache: true\n        apt-get: libsqlite3-dev\n    - name: Compile C-extension\n      run: bundle exec rake compile\n    - name: Run tests\n      run:  bundle exec rake test\n",
+            "byteSize": 852
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

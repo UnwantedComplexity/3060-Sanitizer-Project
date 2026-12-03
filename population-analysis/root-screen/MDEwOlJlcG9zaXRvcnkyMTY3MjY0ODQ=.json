@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTY3MjY0ODQ=",
+    "nameWithOwner": "flatpak/libportal",
+    "url": "https://github.com/flatpak/libportal",
+    "stargazerCount": 113,
+    "pushedAt": "2026-09-12T10:43:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "cc398d79eb6718f2f27ae92a73d32ece9e5dcadb",
+        "tree": {
+          "oid": "9836a6c84afd0186f4dce6e33e39e54e113e1dad"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e159184ccff26aee0e2c36b07dc75fdbcc5e8bfc"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "fee46df3dd79caa805d4a834dcf99c3a90418214"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "0a041280bd00a9d068f503b8ee7ce35214bd24a1"
+        },
+        {
+          "name": "NEWS",
+          "type": "blob",
+          "oid": "8fa0827fe945b11cf65191e7fe765b7a2b0411ab"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "560d83f4118e229da48e24f563350549f308fe8d"
+        },
+        {
+          "name": "build-aux",
+          "type": "tree",
+          "oid": "098155522a2beec96c7b826feb35dd519c5dd0cb"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "d1e3e633fd823cfcc306e7530a5ac38168242ec3"
+        },
+        {
+          "name": "libportal",
+          "type": "tree",
+          "oid": "574d4db9f0ca3fc5f67f9b54ff67dde3e9639f25"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "cd1ddb341d586dc83ea8a86c547e63e505fa465b"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "410c4ece57e8719fe21e19b67ad078f5459e7e89"
+        },
+        {
+          "name": "portal-test",
+          "type": "tree",
+          "oid": "72653088ca9cd6dcbb4b7626a7464392909cad2a"
+        },
+        {
+          "name": "subprojects",
+          "type": "tree",
+          "oid": "d24710e118b5d68e1afe1689a4b3e879dd4263cf"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "d5b438fae760997e3c682deb9a59c3fdd0754a05"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "87ba31c9af07bb13fabd418e3dbbdb3a9909363a",
+          "object": {
+            "text": "name: libportal CI\n\nenv:\n  DEBIAN_FRONTEND: noninteractive\n\non:\n  push:\n    branches:\n    - main\n  pull_request:\n    branches:\n    - main\n\njobs:\n  ubuntu:\n    name: Ubuntu\n    runs-on: ubuntu-latest\n    container: ubuntu:${{ matrix.ubuntu-version }}\n    strategy:\n      matrix:\n        ubuntu-version: ['24.04', '26.04']\n        compiler: ['gcc', 'clang']\n\n    env:\n      CC: ${{ matrix.compiler }}\n\n    steps:\n      - name: Install dependencies\n        run: |\n          echo \"$HOME/.local/bin\" >> $GITHUB_PATH\n          apt-get update --quiet\n          apt-get install --quiet -y \\\n            ${{ matrix.compiler }} \\\n            dbus \\\n            gettext \\\n            git \\\n            gi-docgen \\\n            libgirepository1.0-dev \\\n            libglib2.0 \\\n            libgtk-3-dev \\\n            libgtk-4-dev \\\n            libqt5x11extras5-dev \\\n            meson \\\n            python3-dbusmock \\\n            python3-pytest \\\n            qtbase5-dev \\\n            qt6-base-dev \\\n            qt6-base-private-dev \\\n            valac\n      - name: Check out libportal\n        uses: actions/checkout@v6\n      - name: Fix Git ownership\n        run: |\n          echo $GITHUB_WORKSPACE\n          git config --global --add safe.directory $GITHUB_WORKSPACE\n          git status\n      - name: Configure libportal\n        run: meson setup --prefix=/usr _build -Dbackend-gtk3=enabled -Dbackend-gtk4=enabled -Dbackend-qt5=enabled -Dbackend-qt6=enabled\n      - name: Build libportal\n        run: ninja -C_build\n      - name: Run libportal tests\n        working-directory: _build\n        run: meson test --verbose --print-errorlogs\n      - name: Generate dist tarball\n        working-directory: _build\n        run: meson dist\n      - name: Upload test logs\n        uses: actions/upload-artifact@v7\n        if: success() || failure()\n        with:\n          name: test logs (ubuntu ${{ matrix.ubuntu-version }} ${{ matrix.compiler }})\n          path: |\n            tests/*.log\n            test-*.log\n            installed-test-logs/\n            _build/meson-logs/testlog.txt\n            _build/meson-dist/\n\n  fedora:\n    name: Fedora\n    runs-on: ubuntu-latest\n    container: fedora:${{ matrix.fedora-version }}\n    strategy:\n      matrix:\n        fedora-version: ['43', '44']\n        compiler: ['gcc', 'clang']\n\n    env:\n      CC: ${{ matrix.compiler }}\n\n    steps:\n      - name: Install dependencies\n        run: |\n          dnf install --quiet -y \\\n            ${{ matrix.compiler }} \\\n            git \\\n            gi-docgen \\\n            gobject-introspection-devel \\\n            gtk3-devel \\\n            gtk4-devel \\\n            meson \\\n            python3-pytest \\\n            python3-dbusmock \\\n            qt5-qtbase-devel \\\n            qt5-qtx11extras-devel \\\n            qt6-qtbase-devel \\\n            qt6-qtbase-private-devel \\\n            vala\n      - name: Check out libportal\n        uses: actions/checkout@v4\n      - name: Fix Git ownership\n        run: |\n          echo $GITHUB_WORKSPACE\n          git config --global --add safe.directory $GITHUB_WORKSPACE\n          git status\n      - name: Configure libportal\n        run: meson setup --prefix=/usr _build -Dbackend-gtk3=enabled -Dbackend-gtk4=enabled -Dbackend-qt5=enabled -Dbackend-qt6=enabled\n      - name: Build libportal\n        run: ninja -C_build\n      - name: Run libportal tests\n        working-directory: _build\n        run: meson test --verbose --print-errorlogs\n      - name: Generate dist tarball\n        working-directory: _build\n        run: meson dist\n      - name: Upload test logs\n        uses: actions/upload-artifact@v7\n        if: success() || failure()\n        with:\n          name: test logs (fedora ${{ matrix.fedora-version }} ${{ matrix.compiler }})\n          path: |\n            tests/*.log\n            test-*.log\n            installed-test-logs/\n            _build/meson-logs/testlog.txt\n            _build/meson-dist/\n\n  abi-check:\n    name: ABI check\n    runs-on: ubuntu-latest\n    container: fedora:latest\n    env:\n      LAST_ABI_BREAK: \"467a397fd7996557f837cdc26ac07c01c62810e5\"\n\n    steps:\n      - name: Install dependencies\n        run: |\n          dnf install -y meson gcc gobject-introspection-devel gtk3-devel gtk4-devel qt5-qtbase-devel qt5-qtx11extras-devel qt6-qtbase-devel qt6-qtbase-private-devel git libabigail\n      - name: Install check-abi\n        run: |\n          curl https://gitlab.freedesktop.org/hadess/check-abi/-/raw/main/contrib/check-abi-fedora.sh | bash\n          rm -rf check-abi/\n      - name: Check out libportal\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n      - name: Work around git safe directory check\n        run: git config --global --add safe.directory $GITHUB_WORKSPACE\n      - name: Run ABI check\n        run: check-abi --old-parameters=\"-Dvapi=false -Ddocs=false -Dintrospection=false\" --new-parameters=\"-Dvapi=false -Ddocs=false -Dtests=false -Dintrospection=false\" ${LAST_ABI_BREAK} $GITHUB_SHA\n",
+            "byteSize": 4959
+          }
+        },
+        {
+          "name": "flatpak.yml",
+          "type": "blob",
+          "oid": "a528461a69b4c4b9a1f209968a7508db9a4b43c5",
+          "object": {
+            "text": "---\n\nname: Flatpak Portal Test App\n\non:\n  push:\n    paths-ignore: ['**.md']\n    branches: [main]\n  pull_request:\n    paths-ignore: ['**.md']\n    branches: [main]\n\njobs:\n  build-flatpak-gtk3:\n    name: GTK3\n    runs-on: ubuntu-latest\n    container:\n      image: bilelmoussaoui/flatpak-github-actions:gnome-46\n      options: --privileged\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Build GTK3 portal test\n        uses: bilelmoussaoui/flatpak-github-actions/flatpak-builder@v6\n        with:\n          bundle: portal-test-gtk3.flatpak\n          manifest-path: build-aux/org.gnome.PortalTest.Gtk3.json\n          cache-key: gtk3-${{ github.sha }}\n\n  build-flatpak-gtk4:\n    name: GTK4\n    runs-on: ubuntu-latest\n    container:\n      image: bilelmoussaoui/flatpak-github-actions:gnome-46\n      options: --privileged\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Build GTK4 portal test\n        uses: bilelmoussaoui/flatpak-github-actions/flatpak-builder@v6\n        with:\n          bundle: portal-test-gtk4.flatpak\n          manifest-path: build-aux/org.gnome.PortalTest.Gtk4.json\n          cache-key: gtk4-${{ github.sha }}\n\n  build-flatpak-qt5:\n    name: Qt5\n    runs-on: ubuntu-latest\n    container:\n      image: bilelmoussaoui/flatpak-github-actions:kde-5.15-23.08\n      options: --privileged\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Build Qt5 portal test\n        uses: bilelmoussaoui/flatpak-github-actions/flatpak-builder@v6\n        with:\n          bundle: portal-test-qt5.flatpak\n          manifest-path: build-aux/org.gnome.PortalTest.Qt5.json\n          cache-key: qt5-${{ github.sha }}\n\n  build-flatpak-qt6:\n    name: Qt6\n    runs-on: ubuntu-latest\n    container:\n      image: bilelmoussaoui/flatpak-github-actions:kde-6.7\n      options: --privileged\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n\n      - name: Build Qt6 portal test\n        uses: bilelmoussaoui/flatpak-github-actions/flatpak-builder@v6\n        with:\n          bundle: portal-test-qt6.flatpak\n          manifest-path: build-aux/org.gnome.PortalTest.Qt6.json\n          cache-key: qt6-${{ github.sha }}\n",
+            "byteSize": 2209
+          }
+        },
+        {
+          "name": "pages.yml",
+          "type": "blob",
+          "oid": "addc30173c4bab612a9a4c09ae76f292c35a7673",
+          "object": {
+            "text": "name: Documentation\n\non: [push, pull_request]\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: \"pages\"\n  cancel-in-progress: false\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container:\n      image: fedora:latest\n\n    steps:\n      - name: Install dependencies\n        run: |\n          dnf install -y \\\n            gcc \\\n            gi-docgen \\\n            git \\\n            gobject-introspection-devel \\\n            meson \\\n            python3-pytest \\\n            python3-dbusmock\n\n      - name: Check out libportal\n        uses: actions/checkout@v6\n\n      - name: Configure libportal\n        run: meson setup --prefix=/usr builddir -Dtests=false -Dvapi=false\n\n      - name: Build libportal\n        run: ninja -C builddir doc/libportal-1\n\n      - name: Prepare docs\n        working-directory: builddir/doc\n        run: |\n          mv ./libportal-1 ../../_site\n\n      - name: Upload artifact\n        uses: actions/upload-pages-artifact@v5\n\n  # Deployment job\n  deploy:\n    needs: build\n    runs-on: ubuntu-latest\n    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') }}\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n\n    steps:\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v5\n",
+            "byteSize": 1338
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

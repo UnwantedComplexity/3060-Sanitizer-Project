@@ -1,0 +1,158 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDE0NTM2MzA=",
+    "nameWithOwner": "fangfufu/httpdirfs",
+    "url": "https://github.com/fangfufu/httpdirfs",
+    "stargazerCount": 975,
+    "pushedAt": "2026-11-09T18:06:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d3936cf87339c70bf28204eafb7a1f4726828c5c",
+        "tree": {
+          "oid": "38264d63f4b2c2f216f871dc2ecf1e6a2bdf324c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "f5774b0efd0f5d48f4fd40afee18d6a72521b7f1"
+        },
+        {
+          "name": ".clang-tidy",
+          "type": "blob",
+          "oid": "0a38d1efca357cc2ceaa834c7abdc6d2ee1053a1"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1ac24094b5aa077f79358cb5da89276fde9a2d38"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "dbedf2a1fa33990401287b78e091d98aa330b0a7"
+        },
+        {
+          "name": ".pre-commit-config.yaml",
+          "type": "blob",
+          "oid": "89de2166e03820bbc192a8c060498ad51e108ebc"
+        },
+        {
+          "name": ".release-please-manifest.json",
+          "type": "blob",
+          "oid": "b3e33957998832419f0d6e64a025819b144c5ad6"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "c8ac837656e7868ba26ea90c5d42206ea640396a"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "9ee70bd55489a0a62636bb189f8794d6ee2988e6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "9832ecf47284162a468666061c630ba4b0db097b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e70f01a0299f007cb7155dd133e4da6e53203004"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "d52bb50554ce5127d912f75cf107d38f9f0850e1"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "617fb7ae5c0bae37d610782fd6efde5f765b1894"
+        },
+        {
+          "name": "release-please-config.json",
+          "type": "blob",
+          "oid": "47ab6432eb971afbc81f6f7220c7802ec2b87050"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "b00ad859c4ba2e9442f54f9b16f74a5995c29d2b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "3740c380aef4ef8678730345f778a7b6026f35c2"
+        },
+        {
+          "name": "subprojects",
+          "type": "tree",
+          "oid": "28e5f515b880461658c6fcf823c847aa67f31f7c"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "db3869746a13fde3274025098fc798a72139d9a3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "6d3f5e67c57c1226e6fab7d6f352012d925ff26d",
+          "object": {
+            "text": "name: Build\non:\n  push:\n    branches: [\"master\"]\n  pull_request:\n    branches: [\"master\"]\npermissions:\n  contents: read\njobs:\n  build-mac:\n    name: Build (macOS, ${{ matrix.buildtype }})\n    runs-on: macos-latest\n    strategy:\n      matrix:\n        buildtype: [debug, release]\n    steps:\n      - uses: actions/checkout@v7\n      - name: Install dependencies\n        run: |\n          brew update\n          brew install \\\n            gumbo-parser \\\n            expat \\\n            meson \\\n            ossp-uuid\n          brew install --cask macfuse\n      - name: Setup Meson\n        run: |\n          OPENSSL_PREFIX=$(brew --prefix openssl@3)\n          BREW_PREFIX=$(brew --prefix)\n          export PKG_CONFIG_PATH=\"$OPENSSL_PREFIX/lib/pkgconfig\"\n          export PKG_CONFIG_PATH=\"$BREW_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH\"\n          meson setup build -Dbuildtype=${{ matrix.buildtype }}\n      - name: Compile\n        run: meson compile -C build\n      - name: Unit tests\n        run: meson test -C build --no-suite integration --verbose\n      - name: Upload Meson logs\n        if: always()\n        uses: actions/upload-artifact@v7\n        with:\n          name: meson-logs-mac-${{ matrix.buildtype }}\n          path: build/meson-logs/\n  build-ubuntu:\n    name: Build (Ubuntu, ${{ matrix.compiler }}, ${{ matrix.buildtype }})\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        compiler: [gcc, clang]\n        buildtype: [debug, release]\n    steps:\n      - uses: actions/checkout@v7\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y \\\n            libgumbo-dev \\\n            libcurl4-openssl-dev \\\n            libfuse3-dev \\\n            fuse3 \\\n            uuid-dev \\\n            libexpat1-dev \\\n            libssl-dev \\\n            meson \\\n            ninja-build \\\n            help2man \\\n            python3 \\\n            clang\n      - name: Setup Meson\n        run: |\n          export CC=${{ matrix.compiler }}\n          meson setup build -Dbuildtype=${{ matrix.buildtype }}\n      - name: Compile\n        run: meson compile -C build\n      - name: Unit tests\n        run: meson test -C build --no-suite integration --verbose\n      - name: Integration tests (short)\n        run: meson test -C build --suite integration_short --verbose\n      - name: Integration tests (long)\n        run: meson test -C build --suite integration_long --verbose\n      - name: Upload Meson logs\n        if: always()\n        uses: actions/upload-artifact@v7\n        with:\n          name: meson-logs-ubuntu-${{ matrix.compiler }}-${{ matrix.buildtype }}\n          path: build/meson-logs/\n",
+            "byteSize": 2636
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "d1ea6c39bbc411574fd40663404d13b53ce18335",
+          "object": {
+            "text": "name: \"CodeQL\"\non:\n  push:\n    branches: [\"master\", \"release-please--branches--master\"]\n  pull_request:\n    branches: [\"master\", \"release-please--branches--master\"]\n  schedule:\n    - cron: \"18 19 * * 1\"\n  workflow_dispatch:\njobs:\n  analyze-c:\n    name: Analyze C\n    runs-on: \"ubuntu-latest\"\n    timeout-minutes: 360\n    permissions:\n      security-events: write\n      actions: read\n      contents: read\n    strategy:\n      fail-fast: true\n      matrix:\n        buildtype: [\"debug\", \"release\"]\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libgumbo-dev libfuse3-dev libssl-dev \\\n            libcurl4-openssl-dev uuid-dev help2man libexpat1-dev pkg-config \\\n            meson ninja-build\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v4\n        with:\n          languages: c\n      - name: Setup Meson\n        run: meson setup build -Dbuildtype=${{ matrix.buildtype }}\n      - name: Compile\n        run: meson compile -C build\n      - name: Perform CodeQL Analysis\n        uses: github/codeql-action/analyze@v4\n        with:\n          category: \"/language:c/buildtype:${{matrix.buildtype}}\"\n  analyze-actions:\n    name: Analyze Actions\n    runs-on: \"ubuntu-latest\"\n    timeout-minutes: 360\n    permissions:\n      security-events: write\n      actions: read\n      contents: read\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v4\n        with:\n          languages: actions\n      - name: Perform CodeQL Analysis\n        uses: github/codeql-action/analyze@v4\n        with:\n          category: \"/language:actions\"\n",
+            "byteSize": 1782
+          }
+        },
+        {
+          "name": "pre-commit.yml",
+          "type": "blob",
+          "oid": "9857342990196f9333de53fbc93cde4a80554cbc",
+          "object": {
+            "text": "name: pre-commit\non:\n  pull_request:\n    branches: [master]\n  push:\n    branches: [master]\npermissions:\n  contents: read\njobs:\n  pre-commit:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-python@v7\n        with:\n          python-version: \"3.x\"\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y \\\n            libgumbo-dev libfuse3-dev libssl-dev \\\n            libcurl4-openssl-dev uuid-dev help2man libexpat1-dev pkg-config \\\n            meson ninja-build astyle clang clang-tidy clang-format \\\n            fuse3 python3\n      - name: Set up build directory\n        run: |\n          meson setup build\n      - uses: pre-commit/action@v3.0.1\n        with:\n          extra_args: --all-files --hook-stage pre-commit\n",
+            "byteSize": 828
+          }
+        },
+        {
+          "name": "release-please.yml",
+          "type": "blob",
+          "oid": "1d8e48fa5a61b675198f750364afcd7c0481f4e3",
+          "object": {
+            "text": "name: release-please\non:\n  push:\n    branches:\n      - master\npermissions:\n  contents: write\n  pull-requests: write\njobs:\n  release-please:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: googleapis/release-please-action@v5\n        id: release\n        with:\n          config-file: release-please-config.json\n          manifest-file: .release-please-manifest.json\n",
+            "byteSize": 367
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

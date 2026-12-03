@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5NTU1MzAwMA==",
+    "nameWithOwner": "nem0/OpenFBX",
+    "url": "https://github.com/nem0/OpenFBX",
+    "stargazerCount": 1352,
+    "pushedAt": "2026-05-16T12:02:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "4d4a45a0ed8f357d11ff83904b087530547a4071",
+        "tree": {
+          "oid": "a56d8d07d9eefe4500d6ba10b6950057b8a308f2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "bcab1019fdc27f361aab13de92ea9715342e4ae4"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c2281dc28cdbcc97365103cd8171140ab59c175a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a9ba36cb2c902d0d523983e78c0719dc699ac76d"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "0eb28e63930694e0705b838baede332fc18cce81"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "45cc0d228fd2a467ab4c7e9c7aed9541a64c232e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9589bfb98d69572c07298f930b6e480359be8d7c"
+        },
+        {
+          "name": "demo",
+          "type": "tree",
+          "oid": "5c43631fb8c0c8e19734ac372546766f526b0b1e"
+        },
+        {
+          "name": "openfbxConfig.cmake.in",
+          "type": "blob",
+          "oid": "496efc9ca45808627d7a6219a48b9d687f101e37"
+        },
+        {
+          "name": "projects",
+          "type": "tree",
+          "oid": "98357b8c7c4e6a8290d0d69a186d68b3a32c6837"
+        },
+        {
+          "name": "runtime",
+          "type": "tree",
+          "oid": "085e5fea9a0597ec7817d28717793ead97f2dfa3"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "60283eaa33424993fd61da2503e4d77cd02cac62"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "23a976535037c1525f7163d7f943d10ff1f9067d",
+          "object": {
+            "text": "name: build\non: [push]\njobs:\n    windows:\n        runs-on: windows-2019\n        steps:\n            - uses: actions/checkout@v1\n              with:\n                fetch-depth: 1\n            - name: make project\n              working-directory: projects\n              run: |\n                ./genie.exe vs2019\n            - name: build engine\n              working-directory: projects\n              shell: cmd\n              run: |\n                \"C:/Program Files (x86)/Microsoft Visual Studio/2019/Enterprise/MSBuild/Current/Bin/MSBuild.exe\" tmp/vs2019/OpenFBX.sln /p:Configuration=RelWithDebInfo\n",
+            "byteSize": 598
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.11)\n\nproject(OpenFBX LANGUAGES CXX)\n\nset(CMAKE_CXX_STANDARD 11)\n\ninclude(GNUInstallDirs)\ninclude(FetchContent)\n\nFetchContent_Declare(\n        libdeflate\n        GIT_REPOSITORY https://github.com/ebiggers/libdeflate.git\n        GIT_TAG master\n)\nFetchContent_MakeAvailable(libdeflate)\n\n# Check if libdeflate_static is already defined\nif(NOT TARGET libdeflate_static)\n    add_library(libdeflate_static STATIC IMPORTED)\n    set_target_properties(libdeflate_static PROPERTIES\n            IMPORTED_LOCATION \"${libdeflate_SOURCE_DIR}/libdeflate.a\"\n            INTERFACE_INCLUDE_DIRECTORIES \"${libdeflate_SOURCE_DIR}\"\n    )\nendif()\n\n# Check if libdeflate_shared is already defined\nif(NOT TARGET libdeflate_shared)\n    add_library(libdeflate_shared SHARED IMPORTED)\n    set_target_properties(libdeflate_shared PROPERTIES\n            IMPORTED_LOCATION \"${libdeflate_SOURCE_DIR}/libdeflate.so\"\n            INTERFACE_INCLUDE_DIRECTORIES \"${libdeflate_SOURCE_DIR}\"\n    )\nendif()\n\nadd_library(OpenFBX src/ofbx.cpp)\ntarget_link_libraries(OpenFBX PRIVATE libdeflate_static)\n\ntarget_include_directories(OpenFBX\n        PUBLIC\n        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>\n        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>\n        PRIVATE\n        ${libdeflate_SOURCE_DIR}\n)\n\ntarget_compile_definitions(OpenFBX PRIVATE _LARGEFILE64_SOURCE)\nset_target_properties(OpenFBX PROPERTIES\n        WINDOWS_EXPORT_ALL_SYMBOLS ON\n        POSITION_INDEPENDENT_CODE ON)\n\ninstall(TARGETS OpenFBX EXPORT openfbxTargets\n        RUNTIME DESTINATION bin\n        ARCHIVE DESTINATION lib\n        LIBRARY DESTINATION lib\n        INCLUDES DESTINATION include)\n\ninclude(CMakePackageConfigHelpers)\nconfigure_package_config_file(\n        openfbxConfig.cmake.in\n        \"${CMAKE_CURRENT_BINARY_DIR}/openfbxConfig.cmake\"\n        INSTALL_DESTINATION \"${CMAKE_INSTALL_DATADIR}/openfbx\"\n)\n\ninstall(\n        FILES \"${CMAKE_CURRENT_BINARY_DIR}/openfbxConfig.cmake\"\n        DESTINATION \"${CMAKE_INSTALL_DATADIR}/openfbx\"\n)\n\ninstall(\n        EXPORT openfbxTargets\n        FILE openfbxTargets.cmake\n        DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/openfbx\n)\n\ninstall(FILES ${CMAKE_SOURCE_DIR}/src/ofbx.h\n        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}\n)\n",
+      "byteSize": 2253
+    }
+  }
+}

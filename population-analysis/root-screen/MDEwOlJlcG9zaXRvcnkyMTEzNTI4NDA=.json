@@ -1,0 +1,74 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTEzNTI4NDA=",
+    "nameWithOwner": "ssrlive/akelpad",
+    "url": "https://github.com/ssrlive/akelpad",
+    "stargazerCount": 119,
+    "pushedAt": "2026-06-22T10:16:38Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d092066cb9ec1f73d138ac7da3ea480c5f0581a5",
+        "tree": {
+          "oid": "176e384f451d324392bb426ba0067427fb6ede82"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c5d854d3c7486cc79ea53e097f11164c486722b8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0ac06440684f1e4d7932d8ec10255e25daf62746"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "439115ee123bf08fc100a83598f33b9667f39e31"
+        },
+        {
+          "name": "old",
+          "type": "tree",
+          "oid": "9e902dbaf492d6b11988e6fac48659aa6103546a"
+        },
+        {
+          "name": "sample.png",
+          "type": "blob",
+          "oid": "1f45bc60ee88b08b9fe4ef304477f86289293118"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "3bff5a24a26ceeec8eee64163d4fdb3b8ccd2eaa"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "msbuild.yml",
+          "type": "blob",
+          "oid": "db0ddb0cf252494441e59e3ba9aa85cc0a2e43fe",
+          "object": {
+            "text": "# This workflow uses actions that are not certified by GitHub.\n# They are provided by a third-party and are governed by\n# separate terms of service, privacy policy, and support\n# documentation.\n\nname: MSBuild\n\non: [push, pull_request]\n\nenv:\n  # Path to the solution file relative to the root of the project.\n  SOLUTION_FILE_PATH: ./src/AkelPad.sln  # Path to the directory containing build outputs.\n  SOLUTION_DIR: ./src\n  # Configuration type to build.\n  # You can convert this to a build matrix if you need coverage of multiple configuration types.\n  # https://docs.github.com/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix\n  BUILD_CONFIGURATION: Release\n\npermissions:\n  contents: write\n  id-token: write\n  attestations: write\n\njobs:\n  build:\n    runs-on: windows-latest\n\n    strategy:\n      fail-fast: false\n      matrix:\n        platform: [Win32, x64]\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Add MSBuild to PATH\n        uses: microsoft/setup-msbuild@v3\n\n      - name: Restore NuGet packages\n        working-directory: ${{env.GITHUB_WORKSPACE}}\n        run: nuget restore ${{env.SOLUTION_FILE_PATH}}\n\n      - name: Build\n        if: ${{ !cancelled() }}\n        working-directory: ${{env.GITHUB_WORKSPACE}}\n        shell: powershell\n        # Add additional options to the MSBuild command line here (like platform or verbosity level).\n        # See https://docs.microsoft.com/visualstudio/msbuild/msbuild-command-line-reference\n        run: msbuild /m /p:Platform=${{matrix.platform}} /p:Configuration=${{env.BUILD_CONFIGURATION}} ${{env.SOLUTION_FILE_PATH}}\n\n      - name: Package binaries\n        if: startsWith(github.ref, 'refs/tags/v')\n        shell: powershell\n        run: |\n          New-Item -ItemType Directory -Force -Path output\n          if (\"${{ matrix.platform }}\" -eq \"Win32\") {\n            Get-ChildItem -Path ${{env.SOLUTION_DIR}}/${{env.BUILD_CONFIGURATION}} -Recurse -Include *.pdb, *.lib, *.exp, *.ilk, *.bsc | Remove-Item -Force\n            Compress-Archive -Path ${{env.SOLUTION_DIR}}/${{env.BUILD_CONFIGURATION}}/* -DestinationPath output/akelpad-${{ matrix.platform }}.zip\n          } else {\n            Get-ChildItem -Path ${{env.SOLUTION_DIR}}/${{ matrix.platform }}/${{env.BUILD_CONFIGURATION}} -Recurse -Include *.pdb, *.lib, *.exp, *.ilk, *.bsc | Remove-Item -Force\n            Compress-Archive -Path ${{env.SOLUTION_DIR}}/${{ matrix.platform }}/${{env.BUILD_CONFIGURATION}}/* -DestinationPath output/akelpad-${{ matrix.platform }}.zip\n          }\n\n      - name: Publish\n        if: startsWith(github.ref, 'refs/tags/v')\n        uses: softprops/action-gh-release@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          files: output/*\n",
+            "byteSize": 2754
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

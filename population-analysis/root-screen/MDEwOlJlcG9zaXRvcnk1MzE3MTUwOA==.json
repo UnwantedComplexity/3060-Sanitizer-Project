@@ -1,0 +1,151 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1MzE3MTUwOA==",
+    "nameWithOwner": "KallistiOS/KallistiOS",
+    "url": "https://github.com/KallistiOS/KallistiOS",
+    "stargazerCount": 652,
+    "pushedAt": "2026-11-08T05:23:29Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "38aeee7e9b4e9ad764c4f82a287edee8d228b355",
+        "tree": {
+          "oid": "0d4f3ee1309c5a23ca2649ce865358cea73b0b69"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "407d47da168e8595cceff85a9479338fd19e79d3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "deb94762a41e347d95c5c7e5c3ab2d78c220604f"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "0b133184eb45cd53f46ee50d19f186cf45259d00"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "6ed486a0c1915898341cc81e38a235e32438ea34"
+        },
+        {
+          "name": "Makefile.prefab",
+          "type": "blob",
+          "oid": "dc9a3e869dbbd55230653626967d00980286fa24"
+        },
+        {
+          "name": "Makefile.rules",
+          "type": "blob",
+          "oid": "cfe09d44f72e92b5e4eaa24f8b9cd897277b7dd8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e8b96fad84837c6f3fcb37e482fa45c369935807"
+        },
+        {
+          "name": "addons",
+          "type": "tree",
+          "oid": "246d6c19a43444317b792fab98c69ed5f1c29217"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "e7353145fc4d17fdda8a887d6733352d3b65f450"
+        },
+        {
+          "name": "env",
+          "type": "tree",
+          "oid": "a12dbe7f69e2b8bad0623480559c2676847d6e64"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "e7119d5df6b0c8476da470fb7c4fdf3cd6b5fe51"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "5905c0753c1e5e2f39c06d817dc0d316288e2713"
+        },
+        {
+          "name": "kernel",
+          "type": "tree",
+          "oid": "92d918061263408fa1d34fc9c757cc88b0128709"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "98b546fccac3bd57f96a6cb24540b3e6d6e3171d"
+        },
+        {
+          "name": "loadable",
+          "type": "tree",
+          "oid": "3532c989240f95cbcc337cba1c6939fd9fa113f5"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "a1cca2217a435eb848edfb6fcfcc963c81b373e9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "autobuild.yml",
+          "type": "blob",
+          "oid": "d3b025a1b5a8b4a4fa656ab515efad962184c928",
+          "object": {
+            "text": "name: Linux build\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n    branches:\n      - master\n\nenv:\n  dockerhub_user: pcercuei\n\njobs:\n  matrix:\n    if: github.repository == 'KallistiOS/KallistiOS'\n    runs-on: ubuntu-latest\n    outputs:\n      matrix: ${{ steps.setup-matrix.outputs.matrix }}\n\n    steps:\n    - uses: actions/checkout@v7\n\n    - name: Setup matrix\n      id: setup-matrix\n      run: |\n        echo \"matrix=$($GITHUB_WORKSPACE/.github/list-profiles.sh)\" >> $GITHUB_OUTPUT\n\n  build:\n    needs: matrix\n    if: github.repository == 'KallistiOS/KallistiOS'\n    strategy:\n      fail-fast: false\n      matrix:\n        toolchain: ${{ fromJSON(needs.matrix.outputs.matrix) }}\n\n    runs-on: ubuntu-latest\n\n    env:\n      platform: ${{ fromJSON(matrix.toolchain).platform }}\n      profile: ${{ fromJSON(matrix.toolchain).profile }}\n\n    steps:\n    - uses: actions/checkout@v7\n\n    - uses: dorny/paths-filter@v4\n      id: filter\n      with:\n        filters: |\n          paths:\n            - .github/workflows/autobuild.yml\n            - .github/workflows/build-kos.sh\n            - .github/workflows/list-profiles.sh\n            - utils/kos-chain/**\n\n    - name: build-toolchain\n      if: steps.filter.outputs.paths == 'true'\n      run: >\n        sudo docker build\n        -t $dockerhub_user/$platform-toolchain:$profile\n        --build-arg platform=$platform\n        --build-arg profile=$profile\n        -f $GITHUB_WORKSPACE/utils/kos-chain/docker/Dockerfile\n        $GITHUB_WORKSPACE\n\n    - name: publish\n      if: steps.filter.outputs.paths == 'true' && github.event_name == 'push'\n      run: |\n        echo \"${{ secrets.DOCKER_HUB_KEY }}\" | sudo docker login -u $dockerhub_user --password-stdin\n        sudo docker push $dockerhub_user/$platform-toolchain:$profile\n        sudo docker logout\n\n    - name: build-kos-check\n      run: |\n        if [ -d $GITHUB_WORKSPACE/kernel/arch/$platform ] ; then\n          echo \"BUILD_KOS=true\" >> $GITHUB_ENV\n        else\n          echo \"BUILD_KOS=false\" >> $GITHUB_ENV\n        fi\n\n    - name: build-kos\n      if: env.BUILD_KOS == 'true'\n      run: >\n        # Login to Docker before building to get the usage limits of an authenticated user\n        echo \"${{ secrets.DOCKER_HUB_KEY }}\" | sudo docker login -u $dockerhub_user --password-stdin\n\n        sudo docker run --rm --name kallistios\n        -v $GITHUB_WORKSPACE:/workspace -w /workspace\n        $dockerhub_user/$platform-toolchain:$profile\n        .github/build-kos.sh $platform\n\n        sudo docker logout\n",
+            "byteSize": 2518
+          }
+        },
+        {
+          "name": "no-tab.yml",
+          "type": "blob",
+          "oid": "86cd31c02a6ee99eb412b839b799e395fbdd7050",
+          "object": {
+            "text": "name: No-tabulation check\n\non: pull_request\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: No-tabulation check\n      run: |\n        git fetch origin ${{ github.base_ref }}:${{ github.base_ref }}\n        git diff ${{ github.base_ref }} -- . ':(exclude)*Makefile' ':(exclude)*.mk' | awk '\n          /^\\+\\+\\+ / { f=$2; sub(/^b\\//,\"\",f); next }\n          /^@@ /     { match($0,/\\+[0-9]+/); ln=substr($0,RSTART+1,RLENGTH-1)+0; next }\n          /^\\+/      { if(index($0,\"\\t\")){ printf \"::error file=%s,line=%d::Tab character not allowed\\n\", f, ln; rc=1 } ln++; next }\n          /^[ ]/     { ln++ }\n          END        { exit rc }\n        '\n",
+            "byteSize": 722
+          }
+        },
+        {
+          "name": "sourceforge.yml",
+          "type": "blob",
+          "oid": "21557e469e7d8776fbabacd2fd6cc573355366bc",
+          "object": {
+            "text": "name: Sourceforge sync\n\non:\n  push:\n    branches:\n    - master\n\njobs:\n  deploy:\n    if: github.repository == 'KallistiOS/KallistiOS'\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: setup-ssh\n      run: |\n        install -m 600 -D /dev/null ~/.ssh/id_ed25519\n        echo \"${{ secrets.SF_MIRROR_KEY }}\" > ~/.ssh/id_ed25519\n        ssh-keyscan -H git.code.sf.net > ~/.ssh/known_hosts\n\n    - name: sourceforge-sync\n      run: |\n        git remote add sourceforge ssh://kosmirror@git.code.sf.net/p/cadcdev/kallistios\n        git push sourceforge master\n",
+            "byteSize": 620
+          }
+        },
+        {
+          "name": "whitespace.yml",
+          "type": "blob",
+          "oid": "e40af09edc815da456abe758c4989dca22b551cc",
+          "object": {
+            "text": "name: Whitespace check\n\non: pull_request\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Whitespace check\n      run: |\n        git fetch origin ${{ github.base_ref }}:${{ github.base_ref }}\n        git diff ${{ github.base_ref }} | awk '\n          /^\\+\\+\\+ / { f=$2; sub(/^b\\//,\"\",f); next }\n          /^@@ /     { match($0,/\\+[0-9]+/); ln=substr($0,RSTART+1,RLENGTH-1)+0; next }\n          /^\\+/      { if($0 ~ / $/){ printf \"::error file=%s,line=%d::Trailing whitespace\\n\", f, ln; rc=1 } ln++; next }\n          /^[ ]/     { ln++ }\n          END        { exit rc }\n        '\n",
+            "byteSize": 661
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

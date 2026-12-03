@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "R_kgDOGJfk-g",
+    "nameWithOwner": "szpajder/dumphfdl",
+    "url": "https://github.com/szpajder/dumphfdl",
+    "stargazerCount": 162,
+    "pushedAt": "2026-05-31T08:00:46Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "bb7234bdf12ff1ca5f1dc99a5710555f968c4e6e",
+        "tree": {
+          "oid": "5e931031953bbdcced452f9c554a694bef438852"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "495e639458cbe43e99e6c857db37c21e9d64ef6c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c4b7ce0356573f0ca3bcc8c10fed2c6d4de5588b"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "2fb4dcdf782a57ff3c13b487bc28e4c3ec94ba7e"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "753f9eba1f1c5ad2273106bb4e6276d8ac211711"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0651a49fa62dc489cd8f0e31725faad97f944450"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "9df1036d5b0fbcd7e48e59d9893e629c92dd4a1c"
+        },
+        {
+          "name": "etc",
+          "type": "tree",
+          "oid": "de6ab1d1fa9759fc0fd41576cf534c5e8786f8cb"
+        },
+        {
+          "name": "extras",
+          "type": "tree",
+          "oid": "3b04f3e364a6b1b8bec91b03d4fbcc6e2852bb30"
+        },
+        {
+          "name": "screenshots",
+          "type": "tree",
+          "oid": "350e2c16c10f2ae47712f09265ba2004eba1e792"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "ae54dc908f49f51ea69965a6eacc5d72ff995993"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "b087bd2b8300999ac87a35b807e61f73f834dc49",
+          "object": {
+            "text": "name: CMake\n\non:\n  [ push, pull_request ]\n\nenv:\n  BUILD_TYPE: Release\n\njobs:\n  build:\n    strategy:\n      matrix:\n        os: [ ubuntu-24.04, ubuntu-22.04, macos-15, macos-14 ]\n    runs-on: ${{ matrix.os }}\n    env:\n      HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1\n      HOMEBREW_NO_INSTALL_UPGRADE: 1\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v4\n\n    - name: Install packaged dependencies\n      run: |\n        if [[ \"$RUNNER_OS\" == \"Linux\" ]]; then sudo apt-get update; fi\n        if [[ \"$RUNNER_OS\" == \"Linux\" ]]; then sudo apt-get install libliquid-dev libglib2.0-dev libfftw3-dev libsoapysdr-dev libconfig++-dev; fi\n        if [[ \"$RUNNER_OS\" == \"macOS\" ]]; then brew update; fi\n        if [[ \"$RUNNER_OS\" == \"macOS\" ]]; then brew install glib liquid-dsp fftw soapysdr libconfig; fi\n\n    - name: Install libacars\n      run: |\n        cd \"$RUNNER_TEMP\"\n        git clone https://github.com/szpajder/libacars.git\n        cd libacars\n        mkdir build\n        cd build\n        cmake ..\n        make -j\n        sudo make install\n        if [[ \"$RUNNER_OS\" == \"Linux\" ]]; then sudo ldconfig; fi\n        if [[ \"$RUNNER_OS\" == \"macOS\" ]]; then sudo update_dyld_shared_cache; fi\n\n    - name: Configure CMake\n      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}\n\n    - name: Build\n      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}\n\n    - name: Install\n      run: sudo cmake --install ${{github.workspace}}/build\n\n    - name: Test run\n      run: /usr/local/bin/dumphfdl --help\n",
+            "byteSize": 1568
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required (VERSION 3.10)\nproject (dumphfdl C)\n\nset (DUMPHFDL_VERSION_MAJOR 1)\nset (DUMPHFDL_VERSION_MINOR 7)\nset (DUMPHFDL_VERSION_PATCH 0)\nset (DUMPHFDL_VERSION \"${DUMPHFDL_VERSION_MAJOR}.${DUMPHFDL_VERSION_MINOR}.${DUMPHFDL_VERSION_PATCH}\")\nset (CMAKE_C_STANDARD 11)\nset (C_STANDARD_REQUIRED ON)\nset (CMAKE_C_EXTENSIONS OFF)\n\nif(NOT CMAKE_BUILD_TYPE)\n   set(CMAKE_BUILD_TYPE Release)\n   message(STATUS \"Build type not specified: defaulting to Release\")\nendif(NOT CMAKE_BUILD_TYPE)\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wall -Wextra\")\nset(CMAKE_C_FLAGS_DEBUG \"${CMAKE_C_FLAGS_DEBUG} -Og -DDEBUG\")\n\nadd_subdirectory (src)\n\n# build a CPack driven installer package\ninclude (InstallRequiredSystemLibraries)\nset (CPACK_RESOURCE_FILE_LICENSE\n\t\"${CMAKE_CURRENT_SOURCE_DIR}/LICENSE\")\nset (CPACK_RESOURCE_FILE_README\n\t\"${CMAKE_CURRENT_SOURCE_DIR}/README.md\")\nset (CPACK_PACKAGE_VERSION_MAJOR \"${DUMPHFDL_VERSION_MAJOR}\")\nset (CPACK_PACKAGE_VERSION_MINOR \"${DUMPHFDL_VERSION_MINOR}\")\nset (CPACK_PACKAGE_VERSION_PATCH \"${DUMPHFDL_VERSION_PATCH}\")\nset (CPACK_PACKAGE_CHECKSUM \"SHA256\")\nset (CPACK_STRIP_FILES TRUE)\nif (UNIX)\n\tset (CPACK_GENERATOR \"TGZ\")\nelseif (WIN32)\n\tset (CPACK_GENERATOR \"ZIP\")\nendif ()\ninclude (CPack)\n",
+      "byteSize": 1226
+    }
+  }
+}

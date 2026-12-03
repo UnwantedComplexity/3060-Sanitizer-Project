@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNjU3MjE1",
+    "nameWithOwner": "wolfcw/libfaketime",
+    "url": "https://github.com/wolfcw/libfaketime",
+    "stargazerCount": 3128,
+    "pushedAt": "2026-11-10T20:25:35Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "0812570d4ed5dccdbcbd924c7685623058686c18",
+        "tree": {
+          "oid": "cefda832a134c3b8c43d7570f95b16d76f6081a8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "9f2192e2b7598b8398999d9b5c9944862fc77523"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f3dda8208f90f56de5972519e4f866c40b63d5d2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "33ac2df11e346dc0bb5d576624b2f4f95352799a"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "eb000b25559039bed5478b0203ed54b4852008fc"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "5ef8ce636405a2812a16b1713fe3531238cf3bf9"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "fa1e5c22008e38f12f6e5e01095a49583fc4acc5"
+        },
+        {
+          "name": "NEWS",
+          "type": "blob",
+          "oid": "f2791c25c199001cbb63ac4623f497b168592718"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "dcd1d460f94ac0d48c2be7e72aa28ed29d3bc962"
+        },
+        {
+          "name": "README.OSX",
+          "type": "blob",
+          "oid": "9690fcb720579fabe35a4ef31de4d4432e1603ac"
+        },
+        {
+          "name": "README.developers",
+          "type": "blob",
+          "oid": "1e33c1f4e80e400b2921616133ef8e3df6ce66b5"
+        },
+        {
+          "name": "README.packagers",
+          "type": "blob",
+          "oid": "60ffe02346a1f1b67b74c77be33d7ec8cd6f2135"
+        },
+        {
+          "name": "TODO",
+          "type": "blob",
+          "oid": "490823d0809fbd6fd72cb72109e4a383695ee708"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "f9792e1754957c3cf5bcdad5ed08f2487c29348f"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "bf20392302c67fa243e720052ea467459e7e64b3"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "bff43a61f13d3af5c0bc6ffb50663347bc94709c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "make-test.yml",
+          "type": "blob",
+          "oid": "31706c4a794fb311f81e0236613d57a1495f4ecf",
+          "object": {
+            "text": "name: Run make test\n\non:\n  workflow_dispatch:\n  pull_request:\n  push:\n    branches:\n      - master\n      - develop\n  schedule:\n    - cron: '30 9 * * *'\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n        - os: ubuntu-latest\n          compiler: gcc\n          compile_flags: \"\"\n          sanitizer: false\n        - os: ubuntu-latest\n          compiler: clang\n          compile_flags: \"-DFORCE_MONOTONIC_FIX\"\n          sanitizer: false\n        - os: macos-14\n          compiler: clang\n          compile_flags: \"\"\n          sanitizer: false\n        - os: macos-14\n          compiler: clang\n          compile_flags: \"-DFAKE_FILE_TIMESTAMPS\"\n          sanitizer: false\n        - os: ubuntu-latest\n          compiler: gcc\n          compile_flags: \"-DFAKE_FILE_TIMESTAMPS\"\n          sanitizer: false\n        - os: ubuntu-latest\n          compiler: gcc\n          compile_flags: \"-DFAKE_PID\"\n          sanitizer: false\n        - os: ubuntu-latest\n          compiler: gcc\n          compile_flags: \"-DFAKE_RANDOM\"\n          sanitizer: false\n        - os: ubuntu-latest\n          compiler: gcc\n          compile_flags: \"-DINTERCEPT_SYSCALL -DINTERCEPT_FUTEX\"\n          sanitizer: false\n        - os: ubuntu-latest\n          compiler: gcc\n          compile_flags: \"\"\n          sanitizer: true\n    runs-on: ${{ matrix.os }}\n    timeout-minutes: 30\n    env:\n      CC: ${{ matrix.compiler }}\n      FAKETIME_COMPILE_CFLAGS: ${{ matrix.compile_flags }}\n\n    steps:\n    - uses: actions/checkout@v4\n    - name: Run release hygiene checks\n      run: ./test/release_check.sh\n    - name: Validate test harness syntax\n      run: ./test/ci_validate.sh\n    - name: Compile ABI variants\n      if: ${{ !matrix.sanitizer }}\n      working-directory: test\n      run: ./compile_abi_variants.sh\n    - name: clean build and bounded test\n      if: ${{ !matrix.sanitizer }}\n      run: |\n        set -o pipefail\n        ./test/clean_build.sh 2>&1 | tee make-test.log\n    - name: Upload build test log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: build-${{ matrix.os }}-${{ matrix.compiler }}-${{ matrix.compile_flags || 'default' }}-log\n        path: make-test.log\n    - name: make test with sanitizers\n      if: ${{ matrix.sanitizer }}\n      env:\n        ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:verify_asan_link_order=0\n        CC: ${{ matrix.compiler }}\n        FAKETIME_COMPILE_CFLAGS: ${{ matrix.compile_flags }}\n        CFLAGS: -fsanitize=address,undefined -fno-omit-frame-pointer\n        LDFLAGS: -fsanitize=address,undefined\n      run: |\n        ASAN_LIB=$(gcc -print-file-name=libasan.so.8)\n        set -o pipefail\n        FAKETIME_SANITIZER_LIB=\"$ASAN_LIB:../src/libfaketime.so.1\" make test 2>&1 | tee make-test.log\n    - name: Upload sanitizer test log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: build-${{ matrix.os }}-${{ matrix.compiler }}-sanitizer-log\n        path: make-test.log\n\n  musl:\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n    - uses: actions/checkout@v4\n    - name: Pull Alpine baseline image\n      run: docker pull alpine:3.20\n    - name: make test on Alpine musl\n      run: |\n        set -o pipefail\n        test/docker_baseline.sh alpine:3.20 2>&1 | tee alpine-baseline.log\n    - name: Upload Alpine baseline log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: alpine-baseline-log\n        path: alpine-baseline.log\n\n  snippets:\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n    - uses: actions/checkout@v4\n    - name: Build project\n      env:\n        FAKETIME_COMPILE_CFLAGS: \"-DFAKE_PID -DFAKE_RANDOM\"\n      run: make\n    - name: Compile and run documented snippet checks\n      env:\n        FAKETIME_COMPILE_CFLAGS: \"-DFAKE_PID -DFAKE_RANDOM\"\n      run: |\n        make -C test snippets\n\n  debian:\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n    - uses: actions/checkout@v4\n    - name: Pull Debian 13 baseline image\n      run: docker pull debian:13\n    - name: make test on Debian 13\n      run: |\n        set -o pipefail\n        test/docker_baseline.sh debian:13 2>&1 | tee debian-baseline.log\n    - name: Upload Debian baseline log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: debian-baseline-log\n        path: debian-baseline.log\n\n  debian-legacy:\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n    - uses: actions/checkout@v4\n    - name: Pull Debian 11 baseline image\n      run: docker pull debian:11\n    - name: make test on legacy Debian\n      env:\n        FAKETIME_COMPILE_CFLAGS: \"-DFORCE_MONOTONIC_FIX\"\n        CFLAGS: \"-DFORCE_MONOTONIC_FIX\"\n      run: |\n        set -o pipefail\n        test/docker_baseline.sh debian:11 2>&1 | tee debian-legacy-baseline.log\n    - name: Upload legacy Debian baseline log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: debian-legacy-baseline-log\n        path: debian-legacy-baseline.log\n\n  fedora:\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n    - uses: actions/checkout@v4\n    - name: Pull Fedora baseline image\n      run: docker pull fedora:latest\n    - name: make test on Fedora\n      env:\n        DOCKER_PLATFORM: linux/amd64\n        FAKETIME_TEST_PHASE_TIMEOUT: 120\n      run: |\n        set -o pipefail\n        test/docker_baseline.sh fedora:latest 2>&1 | tee fedora-baseline.log\n    - name: Upload Fedora baseline log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: fedora-baseline-log\n        path: fedora-baseline.log\n\n  rocky:\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n    - uses: actions/checkout@v4\n    - name: Pull Rocky Linux baseline image\n      run: docker pull rockylinux:9\n    - name: make test on Rocky Linux\n      env:\n        DOCKER_PLATFORM: linux/amd64\n        FAKETIME_TEST_PHASE_TIMEOUT: 120\n      run: |\n        set -o pipefail\n        test/docker_baseline.sh rockylinux:9 2>&1 | tee rocky-baseline.log\n    - name: Upload Rocky Linux baseline log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: rocky-baseline-log\n        path: rocky-baseline.log\n\n  centos:\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n    - uses: actions/checkout@v4\n    - name: Pull CentOS Stream baseline image\n      run: docker pull quay.io/centos/centos:stream9\n    - name: make test on CentOS Stream\n      env:\n        DOCKER_PLATFORM: linux/amd64\n        FAKETIME_TEST_PHASE_TIMEOUT: 120\n      run: |\n        set -o pipefail\n        test/docker_baseline.sh quay.io/centos/centos:stream9 2>&1 | tee centos-baseline.log\n    - name: Upload CentOS baseline log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: centos-baseline-log\n        path: centos-baseline.log\n\n  opensuse:\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n    - uses: actions/checkout@v4\n    - name: Pull openSUSE Tumbleweed baseline image\n      run: docker pull opensuse/tumbleweed:latest\n    - name: make test on openSUSE Tumbleweed\n      env:\n        DOCKER_PLATFORM: linux/amd64\n        FAKETIME_TEST_PHASE_TIMEOUT: 120\n      run: |\n        set -o pipefail\n        test/docker_baseline.sh opensuse/tumbleweed:latest 2>&1 | tee opensuse-baseline.log\n    - name: Upload openSUSE baseline log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: opensuse-baseline-log\n        path: opensuse-baseline.log\n\n  archlinux:\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n    - uses: actions/checkout@v4\n    - name: Pull Arch Linux baseline image\n      run: docker pull archlinux:base-devel\n    - name: make test on native Arch Linux\n      run: |\n        set -o pipefail\n        test/docker_baseline.sh archlinux:base-devel 2>&1 | tee archlinux-baseline.log\n    - name: Upload Arch Linux baseline log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: archlinux-baseline-log\n        path: archlinux-baseline.log\n\n  linux-architectures:\n    runs-on: ubuntu-latest\n    timeout-minutes: 25\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n        - name: i386\n          platform: linux/386\n        - name: arm64\n          platform: linux/arm64\n    steps:\n    - uses: actions/checkout@v4\n    - name: Set up QEMU for non-native containers\n      uses: docker/setup-qemu-action@v3\n      with:\n        platforms: all\n    - name: Pull Debian baseline image\n      run: docker pull --platform \"${{ matrix.platform }}\" debian:13\n    - name: make test on ${{ matrix.name }} Debian\n      env:\n        DOCKER_PLATFORM: ${{ matrix.platform }}\n      run: |\n        set -o pipefail\n        test/docker_baseline.sh debian:13 2>&1 | tee \"debian-${{ matrix.name }}-baseline.log\"\n    - name: Upload ${{ matrix.name }} baseline log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: debian-${{ matrix.name }}-baseline-log\n        path: debian-${{ matrix.name }}-baseline.log\n\n  fedora-sanitizers:\n    runs-on: ubuntu-latest\n    timeout-minutes: 25\n    steps:\n    - uses: actions/checkout@v4\n    - name: Pull Fedora sanitizer image\n      run: docker pull fedora:latest\n    - name: Run Fedora sanitizers\n      env:\n        DOCKER_PLATFORM: linux/amd64\n      run: |\n        set -o pipefail\n        test/docker_sanitizers.sh fedora:latest 2>&1 | tee fedora-sanitizers.log\n    - name: Upload Fedora sanitizer log\n      if: ${{ always() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: fedora-sanitizers-log\n        path: fedora-sanitizers.log\n",
+            "byteSize": 9712
+          }
+        },
+        {
+          "name": "stale.yml",
+          "type": "blob",
+          "oid": "02e95756449c916744539a5d4c2a8fe6ae6021a7",
+          "object": {
+            "text": "name: Close inactive issues\non:\n  schedule:\n    - cron: \"30 1 * * *\"\n\njobs:\n  close-issues:\n    runs-on: ubuntu-latest\n    permissions:\n      issues: write\n      pull-requests: write\n    steps:\n      - uses: actions/stale@v10\n        with:\n          days-before-issue-stale: 30\n          days-before-issue-close: 14\n          stale-issue-label: \"stale\"\n          stale-issue-message: \"This issue is stale because it has been open for 30 days with no activity.\"\n          close-issue-message: \"This issue was closed because it has been inactive for 14 days since being marked as stale.\"\n          days-before-pr-stale: -1\n          days-before-pr-close: -1\n          repo-token: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 706
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

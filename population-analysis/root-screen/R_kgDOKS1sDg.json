@@ -1,0 +1,134 @@
+{
+  "repository": {
+    "id": "R_kgDOKS1sDg",
+    "nameWithOwner": "ethteck/kh1",
+    "url": "https://github.com/ethteck/kh1",
+    "stargazerCount": 116,
+    "pushedAt": "2026-08-17T18:13:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "0df3b6586d2d0b4dab39d1eb7e9859c464934e19",
+        "tree": {
+          "oid": "71de80b602c476c4bfb8aa57311ad5444f852c26"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "1ce701854aa71ac9104c9d2b20ab62b93cacd37a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a540f5de82d2924a6129ca241e8fa0eb3ffff278"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "88083ab9ba7ba8d0fce4ced95739bd4727710883"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "ec17eee8ac42e11f90cc172c57db26b328e0fa91"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5880ccbe32cf4881d1f777446f6256bd693c5a1a"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "7c2eca9a208e002b7543edf2e8ceac8603e71a9c"
+        },
+        {
+          "name": "configure.py",
+          "type": "blob",
+          "oid": "4b91f741f0c34cfa255b26f790edf051a644209f"
+        },
+        {
+          "name": "decomp.yaml",
+          "type": "blob",
+          "oid": "b5271b844524f77a9bd0e38a13313f2c1f275e3a"
+        },
+        {
+          "name": "diff.py",
+          "type": "blob",
+          "oid": "b54ff9b511039c5142646b4d4a733a0461ea45c1"
+        },
+        {
+          "name": "diff_settings.py",
+          "type": "blob",
+          "oid": "eebdf1d12c6be11af39c75749f431e05a2d071e5"
+        },
+        {
+          "name": "find_splits.py",
+          "type": "blob",
+          "oid": "1b31cbc18eb4acec529bbec66e35e8c3c1489fe5"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "dd04f0ce5c0f5570b2447186e166c5f386b7ccf5"
+        },
+        {
+          "name": "linker_script_extra.ld",
+          "type": "blob",
+          "oid": "dd854e727a61731535e27b2c5b4ddc003ccd3b25"
+        },
+        {
+          "name": "overlays.tsv",
+          "type": "blob",
+          "oid": "1207d12c5ebdfb3512ac16b1dbda1aeeea678dc3"
+        },
+        {
+          "name": "requirements.txt",
+          "type": "blob",
+          "oid": "62bf3805b426c5e299c1a1dc9863a3d9702c7b46"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "1dcfd8f8c17ef1438d95a2f3ed70242ffade57df"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "2b7e054099b38ec582eb0f3acb5afa7e298ae69a"
+        },
+        {
+          "name": "undefined_syms.txt",
+          "type": "blob",
+          "oid": "7a38963700694b574656ed4c4a96ea9a58b6dd90"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "440350bbe70dde344478f072e839034edbb71ec4",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n\n\njobs:\n  build_repo:\n    container: ghcr.io/ethteck/kh-build:main\n    name: Build repo (${{ matrix.version }})\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - version: jp\n            executable: SLPS_251.05\n          - version: fm\n            executable: SLPS_251.98\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v6\n\n      - name: Install system dependencies\n        run: |\n          apt-get install -y binutils-mips-linux-gnu build-essential git ninja-build python3 python3-pip\n          curl -LsSf https://astral.sh/uv/install.sh | sh\n\n      - name: Setup Rust toolchain\n        uses: dtolnay/rust-toolchain@stable\n\n      - name: Provide game executable\n        run: ln -s \"/orig/kh1/${{ matrix.version }}/${{ matrix.executable }}\" \"${{ matrix.executable }}\"\n\n      - name: Install Python dependencies\n        run: python3 -m pip install -U -r requirements.txt --break-system-packages\n\n      - name: Configure ${{ matrix.version }}\n        run: ./configure.py -v \"${{ matrix.version }}\"\n\n      - name: Build ${{ matrix.version }}\n        id: build\n        run: ninja\n\n      - name: Report ROM differences\n        if: failure() && steps.build.outcome == 'failure'\n        run: ./tools/romdiff.py -v \"${{ matrix.version }}\"\n\n      - name: Upload linker map\n        if: always()\n        uses: actions/upload-artifact@v6\n        with:\n          name: kh1-${{ matrix.version }}.map\n          path: build/${{ matrix.version }}/${{ matrix.executable }}.map\n          if-no-files-found: ignore\n\n  all_versions_built:\n    name: All versions built\n    needs: [build_repo]\n    runs-on: ubuntu-latest\n    if: always()\n    steps:\n      - name: Check build result\n        run: |\n          if [ \"${{ needs.build_repo.result }}\" != \"success\" ]; then\n            exit 1\n          fi\n",
+            "byteSize": 1900
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

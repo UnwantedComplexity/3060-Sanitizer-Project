@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3MDk4MDQ4",
+    "nameWithOwner": "Aorimn/dislocker",
+    "url": "https://github.com/Aorimn/dislocker",
+    "stargazerCount": 1958,
+    "pushedAt": "2026-10-21T12:00:55Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "21ef6e58deb400502121e80fc0dfc7d9974e364f",
+        "tree": {
+          "oid": "528e1066b1ad83720646c6fffa251a991497eaae"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "54f6e8b8aadc729c3c8a5b143392833d1b84611c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "fb9308870ecee185fecd322d69d630f7e1f32224"
+        },
+        {
+          "name": "BUILD.md",
+          "type": "blob",
+          "oid": "f11c620b7cb6f866829cf18eb48855d1b59462ff"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "5908bf67c8e3802bb1ba9e010d60c18541015c85"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "89870e391a86547bb3b96e1c91bb81018f35e6c1"
+        },
+        {
+          "name": "INSTALL.md",
+          "type": "blob",
+          "oid": "3372cb3653eab2ea8a459e9ecc405f6e25e68433"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6ac4e2e58afd3b24a1616db2bb264e1370426b39"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "9fe37b29367f4a48e7d4905e3c86ef93697548e8"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "61af82e9f1bb5bf0eda5189a3a0a33d7da5f7e17"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "10810a5ed39635bc1f78df9ab8a6ff5c9c465066"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "7fbb81f7bd573c1d9a6a7f016903c04b2c63d0e6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "ab1e78b305c884e52bd9a2f8d08d3cce60eb1895"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "52cb35a2384d90d674140551817a12fb97ab998f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "tests.yml",
+          "type": "blob",
+          "oid": "e54603cdce5c7384fde074800f491f43b1ac7ef4",
+          "object": {
+            "text": "name: Tests\n\non:\n  push:\n    branches: [master]\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  linux:\n    name: Linux (${{ matrix.cc }}, ${{ matrix.crypto }})\n    runs-on: ubuntu-latest\n    # Ubuntu runners ship mbedTLS 2.28, while dislocker requires mbedTLS 3\n    container: debian:trixie\n    strategy:\n      fail-fast: false\n      matrix:\n        cc: [gcc, clang]\n        crypto: [mbedtls, openssl]\n    env:\n      CC: ${{ matrix.cc }}\n    steps:\n      - uses: actions/checkout@v5\n\n      - name: Install dependencies\n        run: |\n          CRYPTO_PKG=${{ matrix.crypto == 'mbedtls' && 'libmbedtls-dev' || 'libssl-dev' }}\n          apt-get update -qq\n          apt-get install -y --no-install-recommends \\\n            ${{ matrix.cc }} make cmake pkgconf libfuse3-dev ruby-dev man-db \"$CRYPTO_PKG\"\n\n      - name: Configure\n        run: cmake -S . -B build -DCRYPTO_BACKEND=${{ matrix.crypto }} -DWITH_RUBY=ON\n\n      - name: Build\n        run: cmake --build build --parallel\n\n      - name: Test\n        run: ctest --test-dir build --output-on-failure\n\n      - name: Install\n        run: |\n          cmake --install build\n          ldconfig\n\n      - name: Check installed binaries and man pages\n        run: |\n          for bin in dislocker dislocker-fuse dislocker-file dislocker-metadata dislocker-bek dislocker-find; do\n            \"$bin\" -h\n          done\n          for page in dislocker dislocker-fuse dislocker-file dislocker-find; do\n            man -w \"$page\"\n          done\n\n  freebsd:\n    name: FreeBSD (${{ matrix.crypto }})\n    # GitHub has no FreeBSD runners, so the job runs inside a VM on Linux\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        crypto: [mbedtls, openssl]\n    steps:\n      - uses: actions/checkout@v5\n\n      - name: Build, test and install in a FreeBSD VM\n        uses: vmactions/freebsd-vm@v1\n        with:\n          release: \"14.3\"\n          usesh: true\n          prepare: |\n            # OpenSSL ships with the base system; mbedTLS 3 comes from ports\n            CRYPTO_PKG=${{ matrix.crypto == 'mbedtls' && 'mbedtls3' || '' }}\n            pkg install -y cmake pkgconf fusefs-libs3 ruby $CRYPTO_PKG\n          run: |\n            set -e\n            cmake -S . -B build -DCRYPTO_BACKEND=${{ matrix.crypto }} -DWITH_RUBY=ON\n            # BSD make rejects a bare -j, so give --parallel an explicit job count\n            cmake --build build --parallel \"$(sysctl -n hw.ncpu)\"\n            ctest --test-dir build --output-on-failure\n            cmake --install build\n            for bin in dislocker dislocker-fuse dislocker-file dislocker-metadata dislocker-bek dislocker-find; do\n              \"$bin\" -h\n            done\n            for page in dislocker dislocker-fuse dislocker-file dislocker-find; do\n              man -w \"$page\"\n            done\n\n  macos:\n    name: macOS (${{ matrix.crypto }})\n    runs-on: macos-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        crypto: [mbedtls, openssl]\n    steps:\n      - uses: actions/checkout@v5\n\n      - name: Install dependencies\n        run: |\n          brew install pkgconf\n          brew install --cask macfuse\n          if [ \"${{ matrix.crypto }}\" = \"mbedtls\" ]; then\n            # dislocker needs mbedTLS 3; the unversioned formula may be newer\n            if brew info mbedtls@3 >/dev/null 2>&1; then\n              CRYPTO_FORMULA=mbedtls@3\n            else\n              CRYPTO_FORMULA=mbedtls\n            fi\n          else\n            CRYPTO_FORMULA=openssl@3\n          fi\n          brew install \"$CRYPTO_FORMULA\"\n          echo \"CMAKE_PREFIX_PATH=$(brew --prefix \"$CRYPTO_FORMULA\")\" >> \"$GITHUB_ENV\"\n          # macFUSE installs fuse3.pc outside of Homebrew's prefix\n          echo \"PKG_CONFIG_PATH=/usr/local/lib/pkgconfig\" >> \"$GITHUB_ENV\"\n\n      - name: Configure\n        run: cmake -S . -B build -DCRYPTO_BACKEND=${{ matrix.crypto }} -DWITH_RUBY=OFF\n\n      - name: Build\n        run: cmake --build build --parallel\n\n      - name: Test\n        run: ctest --test-dir build --output-on-failure\n\n      - name: Install\n        run: sudo cmake --install build\n\n      # dislocker-find needs the Ruby bindings, which are disabled on macOS\n      - name: Check installed binaries and man pages\n        run: |\n          for bin in dislocker dislocker-fuse dislocker-file dislocker-metadata dislocker-bek; do\n            \"$bin\" -h\n          done\n          for page in dislocker dislocker-fuse dislocker-file; do\n            man -w \"$page\"\n          done\n",
+            "byteSize": 4599
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# Dislocker -- enables to read/write on BitLocker encrypted partitions under\n# Linux\n# Copyright (C) 2012-2013  Romain Coltel, Herv\u00e9 Schauer Consultants\n#\n# This program is free software; you can redistribute it and/or\n# modify it under the terms of the GNU General Public License\n# as published by the Free Software Foundation; either version 2\n# of the License, or (at your option) any later version.\n#\n# This program is distributed in the hope that it will be useful,\n# but WITHOUT ANY WARRANTY; without even the implied warranty of\n# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n# GNU General Public License for more details.\n#\n# You should have received a copy of the GNU General Public License\n# along with this program; if not, write to the Free Software\n# Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301,\n# USA.\n\ncmake_minimum_required (VERSION 3.5)\nproject (dislocker C)\n\nset (AUTHOR \"Romain Coltel\")\n\nfind_program (GIT_EXE NAMES git PATHS /usr/bin /usr/local/bin)\n\ninclude(CTest)\nenable_testing()\n\nif(GIT_EXE)\n\texecute_process (\n\t\tCOMMAND ${GIT_EXE} rev-parse --abbrev-ref HEAD\n\t\tWORKING_DIRECTORY ${PROJECT_SOURCE_DIR}\n\t\tOUTPUT_VARIABLE GIT_RELEASE_BRANCH\n\t)\n\texecute_process (\n\t\tCOMMAND ${GIT_EXE} log -n 1 --pretty=format:%t\n\t\tWORKING_DIRECTORY ${PROJECT_SOURCE_DIR}\n\t\tOUTPUT_VARIABLE GIT_RELEASE_COMMIT\n\t)\n\tstring (STRIP \"${GIT_RELEASE_BRANCH}\" GIT_RELEASE_BRANCH)\n\tstring (STRIP \"${GIT_RELEASE_COMMIT}\" GIT_RELEASE_COMMIT)\n\tadd_definitions (-DVERSION_DBG=\"${GIT_RELEASE_BRANCH}:${GIT_RELEASE_COMMIT}\")\nendif()\n\n\nset (VERSION_MAJOR 0)\nset (VERSION_MINOR 7)\nset (VERSION_RELEASE 4)\nset (VERSION \"${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_RELEASE}\")\n\nadd_subdirectory (${PROJECT_SOURCE_DIR}/src)\nif(BUILD_TESTING)\n\tadd_subdirectory (${PROJECT_SOURCE_DIR}/test)\nendif()\nconfigure_file(\n\t\"${CMAKE_CURRENT_SOURCE_DIR}/cmake/cmake_uninstall.cmake.in\"\n\t\"${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake\"\n\tIMMEDIATE @ONLY\n)\nadd_custom_target(uninstall\n\tCOMMAND \"${CMAKE_COMMAND}\" -P \"${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake\"\n)\n",
+      "byteSize": 2090
+    }
+  }
+}

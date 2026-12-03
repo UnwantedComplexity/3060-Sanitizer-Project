@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNzM4MDQyNg==",
+    "nameWithOwner": "libnano/primer3-py",
+    "url": "https://github.com/libnano/primer3-py",
+    "stargazerCount": 196,
+    "pushedAt": "2026-11-05T02:22:04Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "30159d1df0ecad919d53f24c8fecff6b95d35c1c",
+        "tree": {
+          "oid": "483dbc98e8e8c8b1824acef5da60e83b3964b37f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "455a8c3050eca7c8a650e5acdb6784ec176e98dc"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "431924124f8c7018bcd3f4c782d17e11f81c7ae4"
+        },
+        {
+          "name": ".pre-commit-config.yaml",
+          "type": "blob",
+          "oid": "edeef51100049e5875fc26ace1d970ad5c563435"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "af7cf30705f585fcae63fef3a9c0d09adec4bcb7"
+        },
+        {
+          "name": "CHANGES",
+          "type": "blob",
+          "oid": "24537b98e4d071f36cf07e1c6256117fabd89893"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d7f105139782ab695d86613e343916f7372f4ac0"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "be08028c8e93c58aee4112498e9ade44a6b7c77e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "da26140bc05935194cc3acb260ad3630c3e0990f"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "d0384905057c2a9c339c698fc80cd22233606ce1"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "3a598795e6529a7de3b3ce175e1087da923d8138"
+        },
+        {
+          "name": "primer3",
+          "type": "tree",
+          "oid": "5b47561feddd8b119c4d69570361fc2f016ca06d"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "6d82afd3f088c4d8cf2ddd89c203c2e0d7bfd090"
+        },
+        {
+          "name": "setup.cfg",
+          "type": "blob",
+          "oid": "f07cd9a452bd665abb801f6f195d4a14d7cd5a8b"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "7e428c05b809c329469f4df6807ff3c13d7f9188"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "23e0ea3f8f0df2504141f98582cc119e84d5d855"
+        },
+        {
+          "name": "valgrind-python.supp",
+          "type": "blob",
+          "oid": "8f9ec95048760c22b7c41915a84166307070b48c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "docs.yml",
+          "type": "blob",
+          "oid": "c9412274240b46fbcfa1027f6cca3a9fc7285d0a",
+          "object": {
+            "text": "# .github/workflows/docs.yml\n# Documentation workflow for building and publishing Sphinx docs\n# - Builds HTML documentation using Sphinx\n# - Publishes to gh-pages on version tags\n# - Publishes to gh-pages-test on doc branches\n# - Allows manual publishing to either branch via workflow dispatch\n#\n# NOTE: Requires PRIMER3_TOKEN secret with \"Contents\" Read/Write permissions\nname: Documentation\n\non:\n  push:\n    tags:\n      - \"v[0-9]+.[0-9]+.[0-9]+\"\n    branches:\n      - \"**docs**\"  # Matches any branch that contains \"docs\"\n\n  # Allow manual triggering with branch choice\n  workflow_dispatch:\n    inputs:\n      target_branch:\n        description: 'Target branch for documentation'\n        required: true\n        default: 'gh-pages-test'\n        type: 'choice'\n        options:\n          - 'gh-pages'\n          - 'gh-pages-test'\n\njobs:\n  build-and-deploy:\n    name: Build and deploy documentation\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 1  # Shallow clone is fine for docs\n        persist-credentials: false  # Don't persist credentials as we use PRIMER3_TOKEN explicitly\n\n    - name: Set up Python\n      uses: actions/setup-python@v5\n      with:\n        python-version: '3.13'\n        cache: 'pip'\n\n    - name: Install dependencies\n      run: |\n        python -m pip install --upgrade pip\n        python -m pip install -e \".[docs]\"\n\n    - name: Build documentation\n      run: |\n        cd docs/\n        make html\n        cd ..\n\n    - name: Determine deployment branch\n      run: |\n        TAG_NAME=${GITHUB_REF#refs/tags/}\n        if [[ \"$GITHUB_EVENT_NAME\" == \"workflow_dispatch\" ]]; then\n          echo \"BRANCH_NAME=${{ github.event.inputs.target_branch }}\" >> $GITHUB_ENV\n        elif [[ \"$TAG_NAME\" == v* ]]; then\n          echo \"BRANCH_NAME=gh-pages\" >> $GITHUB_ENV\n        else\n          echo \"BRANCH_NAME=gh-pages-test\" >> $GITHUB_ENV\n        fi\n\n    - name: Prepare deployment\n      run: |\n        git clone https://github.com/libnano/primer3-py.git --branch $BRANCH_NAME --single-branch gh-pages\n        cp -r docs/_build/html/* gh-pages/\n        cd gh-pages\n        git config --local user.email \"action@github.com\"\n        git config --local user.name \"GitHub Action\"\n        git add .\n        git commit -m \"Update documentation\" -a || true\n\n    - name: Deploy documentation\n      uses: ad-m/github-push-action@v0.8.0\n      with:\n        branch: ${{ env.BRANCH_NAME }}\n        directory: gh-pages\n        github_token: ${{ secrets.PRIMER3_TOKEN }}\n        force: true\n",
+            "byteSize": 2614
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "785b37365676eb6ec67b3dd015af4a3d99817ced",
+          "object": {
+            "text": "# .github/workflows/release.yml\n# Release workflow that builds and publishes packages to PyPI\n# - Builds wheels for all supported Python versions and platforms\n# - Builds source distribution\n# - Uses __init__.py version as source of truth (supports any valid PEP 440 version)\n# - For test builds: adds .devN suffix (e.g., 2.1.0.dev1 or 2.1.0a1.dev1)\n# - For production: uses base version, adds .postN only if rebuild needed\n# See https://github.com/pypa/cibuildwheel for details\nname: Release\n\non:\n  workflow_dispatch:\n    inputs:\n      is_test:\n        description: 'Push to TestPyPI'\n        type: boolean\n        default: true\n        required: true\n      build_number:\n        description: 'Build number (adds .devN for test, .postN for production rebuild if > 1)'\n        type: string\n        required: true\n        default: '1'\n\njobs:\n  validate-version:\n    name: Validate package version\n    runs-on: ubuntu-latest\n    outputs:\n      version: ${{ steps.get-version.outputs.version }}\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          fetch-depth: 0  # Need full history for tags\n\n      - name: Set up Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.13'\n\n      - name: Get version from __init__.py\n        id: get-version\n        run: |\n          # Extract version from __init__.py\n          # This supports any valid PEP 440 version including pre-releases (e.g., 2.1.0a1)\n          VERSION=$(sed -n \"s/^__version__ = '\\(.*\\)'/\\1/p\" primer3/__init__.py)\n          echo \"version=${VERSION}\" >> $GITHUB_OUTPUT\n          echo \"Base version from __init__.py: ${VERSION}\"\n\n          # If this is a tagged commit, validate tag matches version\n          # For pre-releases: tag should match exactly (e.g., v2.1.0a1)\n          GIT_TAG=$(git describe --exact-match --tags HEAD 2>/dev/null || echo \"\")\n          if [[ -n \"$GIT_TAG\" ]]; then\n            # Remove 'v' prefix if present\n            TAG_VERSION=${GIT_TAG#v}\n            if [[ \"$VERSION\" != \"$TAG_VERSION\" ]]; then\n              echo \"Error: __init__.py version ${VERSION} does not match git tag ${TAG_VERSION}\"\n              exit 1\n            fi\n            echo \"Version matches git tag\"\n          fi\n\n  build-wheels:\n    name: Build wheel for ${{ matrix.os }} / Python ${{ matrix.python-version }}\n    needs: validate-version\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-22.04, macos-latest, windows-2022]\n        python-version: [\"3.9\", \"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\", \"3.15\"]\n      fail-fast: false\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      - name: Configure version\n        shell: bash\n        run: |\n          # Get base version from validate job\n          BASE_VERSION=\"${{ needs.validate-version.outputs.version }}\"\n\n          if [[ \"${{ inputs.is_test }}\" == \"true\" ]]; then\n            # Test builds always use .devN\n            VERSION=\"${BASE_VERSION}.dev${{ inputs.build_number }}\"\n          else\n            # Production builds only use .postN if build_number > 1\n            if [[ \"${{ inputs.build_number }}\" == \"1\" ]]; then\n              VERSION=\"${BASE_VERSION}\"\n            else\n              # Subtract 1 from build_number for post suffix (so first retry is post1)\n              POST_NUM=$((${{ inputs.build_number }} - 1))\n              VERSION=\"${BASE_VERSION}.post${POST_NUM}\"\n            fi\n          fi\n          echo \"PACKAGE_VERSION=${VERSION}\" >> $GITHUB_ENV\n          # Update the version in primer3/__init__.py (the single source of\n          # truth; pyproject.toml resolves its dynamic version from\n          # primer3.__version__, so patching setup.py here is a no-op)\n          sed -i.bak \"s/^__version__ = '.*'/__version__ = '${VERSION}'/\" primer3/__init__.py\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.2.0\n        env:\n          CIBW_PROJECT_REQUIRES_PYTHON: \"==${{ matrix.python-version }}.*\"\n          CIBW_SKIP: \"{*-musllinux_*,pp*}\"  # Skip musl linux and PyPy versions\n          CIBW_ARCHS_MACOS: \"x86_64 arm64\"\n          CIBW_ARCHS_LINUX: \"auto64\"\n          CIBW_ARCHS_WINDOWS: \"auto64\"\n          MACOSX_DEPLOYMENT_TARGET: \"10.14\"\n          CIBW_BEFORE_BUILD: >-\n            python -m pip install --upgrade pip setuptools wheel &&\n            cd {project} &&\n            python -m pip install -e \".[dev]\"\n          CIBW_TEST_COMMAND_MACOS: \"pytest {project}/tests/test_thermoanalysis.py -v\"\n          CIBW_TEST_COMMAND_LINUX: \"pytest {project}/tests/test_thermoanalysis.py -v\"\n          CIBW_TEST_COMMAND_WINDOWS: \"pytest {project}\\\\tests\\\\test_thermoanalysis.py\"\n          CIBW_BUILD_VERBOSITY: 1\n\n      - name: Upload wheel artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: dist-${{ matrix.python-version }}-${{ matrix.os }}\n          path: ./wheelhouse/*.whl\n\n  build-sdist:\n    name: Build source distribution\n    needs: validate-version\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      - name: Configure version\n        shell: bash\n        run: |\n          # Get base version from validate job\n          BASE_VERSION=\"${{ needs.validate-version.outputs.version }}\"\n\n          if [[ \"${{ inputs.is_test }}\" == \"true\" ]]; then\n            # Test builds always use .devN\n            VERSION=\"${BASE_VERSION}.dev${{ inputs.build_number }}\"\n          else\n            # Production builds only use .postN if build_number > 1\n            if [[ \"${{ inputs.build_number }}\" == \"1\" ]]; then\n              VERSION=\"${BASE_VERSION}\"\n            else\n              # Subtract 1 from build_number for post suffix (so first retry is post1)\n              POST_NUM=$((${{ inputs.build_number }} - 1))\n              VERSION=\"${BASE_VERSION}.post${POST_NUM}\"\n            fi\n          fi\n          echo \"PACKAGE_VERSION=${VERSION}\" >> $GITHUB_ENV\n          # Update the version in primer3/__init__.py (the single source of\n          # truth; pyproject.toml resolves its dynamic version from\n          # primer3.__version__, so patching setup.py here is a no-op)\n          sed -i.bak \"s/^__version__ = '.*'/__version__ = '${VERSION}'/\" primer3/__init__.py\n\n      - name: Set up Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: '3.13'\n          cache: 'pip'\n\n      - name: Install build dependencies\n        run: |\n          python -m pip install --upgrade pip\n          python -m pip install build \"setuptools>=67.1.0\" \"Cython~=3.3.0\" wheel\n\n      - name: Build sdist\n        run: python -m build --sdist\n\n      - name: Upload sdist artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: dist-sdist\n          path: dist/*.tar.gz\n\n  publish:\n    name: Publish to ${{ inputs.is_test && 'TestPyPI' || 'PyPI' }}\n    needs: [validate-version, build-wheels, build-sdist]\n    runs-on: ubuntu-latest\n    permissions:\n      id-token: write  # Required for trusted publishing\n\n    steps:\n      - name: Download distribution artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: dist\n          merge-multiple: true\n\n      - name: Verify distribution files\n        run: ls -lR dist/\n\n      - name: Publish to PyPI\n        if: inputs.is_test == false\n        uses: pypa/gh-action-pypi-publish@v1.14.3\n        with:\n          password: ${{ secrets.PRIMER3_PYPI_API_TOKEN }}\n          verify-metadata: true\n          verbose: true\n\n      - name: Publish to TestPyPI\n        if: inputs.is_test == true\n        uses: pypa/gh-action-pypi-publish@v1.14.3\n        with:\n          password: ${{ secrets.PRIMER3_TEST_PYPI_API_TOKEN }}\n          repository-url: https://test.pypi.org/legacy/\n          verify-metadata: true\n          verbose: true\n          skip-existing: false\n",
+            "byteSize": 7828
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "572f090faf4aaf6984a18b5c8ae7e6db1cb40f8a",
+          "object": {
+            "text": "# .github/workflows/test.yml\n# Primary CI workflow that runs on every push and PR\n# - Builds the package\n# - Runs all tests\n# - Runs pre-commit hooks for code quality\n# - Full matrix testing on pull requests and workflow_dispatch\n# - Minimal testing (ubuntu-latest + Python 3.13) on push\nname: Test\n\non: [push, pull_request, workflow_dispatch]\n\njobs:\n  test:\n    name: Test Python ${{ matrix.python-version }} on ${{ matrix.os }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      # Testing strategy:\n      # - Push events: Limited testing (ubuntu-latest + Python 3.13 only) for quick feedback\n      # - Pull requests and manual triggers: Full matrix testing across all platforms and Python versions\n      matrix:\n        os: >-\n          ${{\n            github.event_name == 'push'\n            && fromJSON('[\"ubuntu-latest\"]')\n            || fromJSON('[\"ubuntu-latest\", \"macos-latest\", \"windows-latest\"]')\n          }}\n        python-version: >-\n          ${{\n            github.event_name == 'push'\n            && fromJSON('[\"3.13\"]')\n            || fromJSON('[\"3.9\", \"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\", \"3.15\"]')\n          }}\n      fail-fast: false\n    defaults:\n      run:\n        shell: bash -l {0}\n    permissions:\n      id-token: write\n      contents: read\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v4\n    - name: Set up Python ${{ matrix.python-version }}\n      uses: actions/setup-python@v5\n      with:\n        python-version: ${{ matrix.python-version }}\n        cache: 'pip'\n    - name: Install package with dev dependencies\n      run: |\n        python -m pip install --upgrade pip\n        python -m pip install -e \".[dev]\"\n    - name: Run tests\n      run: pytest\n    - name: Run pre-commit hooks\n      run: pre-commit run --all-files\n",
+            "byteSize": 1779
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

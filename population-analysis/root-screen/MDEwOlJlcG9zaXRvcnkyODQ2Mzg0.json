@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyODQ2Mzg0",
+    "nameWithOwner": "georgmartius/vid.stab",
+    "url": "https://github.com/georgmartius/vid.stab",
+    "stargazerCount": 994,
+    "pushedAt": "2026-08-14T20:16:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e2445c4081658318223762a696eb1c645c2d7168",
+        "tree": {
+          "oid": "c27371dbcb97964b9920351bfbe6a45402ac8ed6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "aaee10db8addb794f0d459804155f66278da637b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "563698f33870649f427ff3ba0f3a9ee5a9a704a3"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "cffa0bdfa1ac2805b7550f7b284ebca9f6afeb6b"
+        },
+        {
+          "name": "CMakeModules",
+          "type": "tree",
+          "oid": "1b53877c0bb44971a85de13f9a92d782f250f403"
+        },
+        {
+          "name": "COPYING.LESSER",
+          "type": "blob",
+          "oid": "4362b49151d7b34ef83b3067a8f9c9f877d72a0e"
+        },
+        {
+          "name": "Changelog",
+          "type": "blob",
+          "oid": "b535f641749c8757efc7f41765d383673d963a9c"
+        },
+        {
+          "name": "Install",
+          "type": "blob",
+          "oid": "00d2bcdecbc5e34dddac49b5f1ba6e553aa62562"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "44318210dc97c6e20b39243a43312df382acc82e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c0cf77fa6af168e4f88f5636d31815f5f958f01a"
+        },
+        {
+          "name": "RELICENSE.md",
+          "type": "blob",
+          "oid": "17f88b178fdf2c73aced3f4f08da9d3e0f7272cc"
+        },
+        {
+          "name": "Todo",
+          "type": "blob",
+          "oid": "c72c4f7d3264ba7fffd28cd5e8d496e3f9e442ac"
+        },
+        {
+          "name": "bench",
+          "type": "tree",
+          "oid": "66f3143e4ceea8751a406be97f1309344940cbd4"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "a421c4d67ad249c62dd417a2a1d4dc7b4b0ca7cf"
+        },
+        {
+          "name": "libavfilter",
+          "type": "tree",
+          "oid": "bac265b1ba4b25ed693384624407cbbe97040c4f"
+        },
+        {
+          "name": "mktags.sh",
+          "type": "blob",
+          "oid": "757e886705003fdcf448f15570b07c1706b3a1bc"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "ca5b19f2849963fc0beb8e9becc5f9faf88bd962"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "4905ab24c6ab4f729794e00f711439028d35d255"
+        },
+        {
+          "name": "version.cmake",
+          "type": "blob",
+          "oid": "8fc07700241b1bb9269bdf9bdd9be97e71891c8d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "c-cpp.yml",
+          "type": "blob",
+          "oid": "ce24aa1e638b76dbb203521b77c988e0632132e2",
+          "object": {
+            "text": "name: C/C++ CI\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n\njobs:\n  # x86-64: whichever SIMD kernels the runner's CPU supports.  Which ones those\n  # are varies between runner generations, so the test suite skips the kernels\n  # it cannot execute and prints \"N of M kernel(s) checked\" -- read that line to\n  # see what a given run actually covered.\n  x86_64:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: cpu features\n      run: |\n        lscpu | grep -E 'Model name|Vendor ID|^CPU\\(s\\):' || true\n        lscpu | grep -o 'sse2\\|avx2\\|avx512bw\\|avx512vl' | sort -u | tr '\\n' ' '; echo\n    - name: cmake\n      run: cmake .\n    - name: make\n      run: make\n    - name: cmake tests\n      run: cmake .\n      working-directory: tests\n    - name: make tests\n      run: make\n      working-directory: tests\n    - name: run tests\n      run: ./tests --all\n      working-directory: tests\n    # The dispatcher picks one kernel per run, so a single run leaves the others\n    # untested end to end.  These are cheap and pin each one down.\n    - name: run tests, scalar dispatch\n      run: VIDSTAB_SIMD=none ./tests --all\n      working-directory: tests\n    - name: run tests, SSE2 dispatch\n      run: VIDSTAB_SIMD=sse2 ./tests --all\n      working-directory: tests\n    # Timings, not a gate.  GitHub runners are shared VMs, so absolute numbers\n    # are not comparable between runs and no threshold is asserted -- nothing\n    # here can fail the build.  What is meaningful is the *ratio* between\n    # dispatch levels within one run, since those execute back to back on the\n    # same machine.\n    - name: benchmark (informational)\n      continue-on-error: true\n      working-directory: tests\n      run: |\n        make bench -j2\n        # Best of three. A shared runner only ever adds time -- other tenants,\n        # steal, thermal -- so the minimum is much closer to the real cost than\n        # a mean, and a single sample is not worth reading at all.\n        for s in none sse2 avx2 avx512 neon; do\n          best=\n          for r in 1 2 3; do\n            t=$(VIDSTAB_SIMD=$s ./bench 1280 720 20 2>/dev/null \\\n                  | grep -o '[0-9.]* ms/frame' | grep -o '[0-9.]*')\n            [ -n \"$t\" ] || continue\n            best=$(printf '%s\\n%s\\n' \"$best\" \"$t\" | grep . | sort -g | head -1)\n          done\n          if [ -n \"$best\" ]; then\n            printf '%-7s %s ms/frame (best of 3)\\n' \"$s\" \"$best\"\n          else\n            printf '%-7s not available on this CPU\\n' \"$s\"\n          fi\n        done\n\n  # MSVC on a Visual Studio runner.  The Windows port is the least exercised\n  # configuration here -- it has no user reporting breakage the way the Linux\n  # builds do -- so this job exists to notice a break at the commit that causes\n  # it.  Both link modes are built: the export macro in src/vidstab_export.h\n  # resolves differently for each, and only the shared build exercises the\n  # dllexport path at all.\n  msvc:\n    runs-on: windows-latest\n    steps:\n    - uses: actions/checkout@v4\n    # cl.exe is only on PATH inside a developer prompt; the compiler it picked\n    # is printed by the configure step below anyway.\n    - name: cmake version\n      run: cmake --version\n    - name: cmake, shared\n      run: cmake -B build-shared -DBUILD_SHARED_LIBS=ON\n    - name: build, shared\n      run: cmake --build build-shared --config Release\n    - name: cmake, static\n      run: cmake -B build-static -DBUILD_SHARED_LIBS=OFF\n    - name: build, static\n      run: cmake --build build-static --config Release\n    - name: cmake tests\n      run: cmake -B build\n      working-directory: tests\n    - name: build tests\n      run: cmake --build build --config Release\n      working-directory: tests\n    # The dispatcher picks the best kernel the runner's CPU supports; the two\n    # forced runs below pin down the levels it did not choose, exactly as the\n    # x86_64 job does.\n    - name: run tests\n      run: build\\Release\\tests.exe --all\n      working-directory: tests\n    - name: run tests, scalar dispatch\n      run: |\n        $env:VIDSTAB_SIMD='none'\n        build\\Release\\tests.exe --all\n      working-directory: tests\n    - name: run tests, SSE2 dispatch\n      run: |\n        $env:VIDSTAB_SIMD='sse2'\n        build\\Release\\tests.exe --all\n      working-directory: tests\n\n  # Native AArch64 -- real hardware, real NEON, no emulation.  This is what\n  # actually validates src/motiondetect_neon.c; the neon_emu.h path in the x86\n  # job only proves the logic.\n  aarch64:\n    runs-on: ubuntu-24.04-arm\n    steps:\n    - uses: actions/checkout@v4\n    - name: cmake\n      run: cmake .\n    - name: make\n      run: make\n    - name: cmake tests\n      run: cmake .\n      working-directory: tests\n    - name: make tests\n      run: make\n      working-directory: tests\n    - name: run tests\n      run: ./tests --all\n      working-directory: tests\n    - name: run tests, scalar dispatch\n      run: VIDSTAB_SIMD=none ./tests --all\n      working-directory: tests\n    # Timings, not a gate.  GitHub runners are shared VMs, so absolute numbers\n    # are not comparable between runs and no threshold is asserted -- nothing\n    # here can fail the build.  What is meaningful is the *ratio* between\n    # dispatch levels within one run, since those execute back to back on the\n    # same machine.\n    - name: benchmark (informational)\n      continue-on-error: true\n      working-directory: tests\n      run: |\n        make bench -j2\n        # Best of three. A shared runner only ever adds time -- other tenants,\n        # steal, thermal -- so the minimum is much closer to the real cost than\n        # a mean, and a single sample is not worth reading at all.\n        for s in none sse2 avx2 avx512 neon; do\n          best=\n          for r in 1 2 3; do\n            t=$(VIDSTAB_SIMD=$s ./bench 1280 720 20 2>/dev/null \\\n                  | grep -o '[0-9.]* ms/frame' | grep -o '[0-9.]*')\n            [ -n \"$t\" ] || continue\n            best=$(printf '%s\\n%s\\n' \"$best\" \"$t\" | grep . | sort -g | head -1)\n          done\n          if [ -n \"$best\" ]; then\n            printf '%-7s %s ms/frame (best of 3)\\n' \"$s\" \"$best\"\n          else\n            printf '%-7s not available on this CPU\\n' \"$s\"\n          fi\n        done\n\n  # 32 bit ARM under qemu.  Not for speed -- this is the only place the ARMv7\n  # reduction fallbacks in motiondetect_neon.c (vs_haddq_u32 / vs_hminq_u8 /\n  # vs_hmaxq_u8, which AArch64 never compiles) get executed at all.\n  armv7-qemu:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - name: install cross toolchain and qemu\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y gcc-arm-linux-gnueabihf qemu-user-static\n    - name: cmake\n      run: |\n        cmake -B build-armv7 \\\n          -DCMAKE_SYSTEM_NAME=Linux \\\n          -DCMAKE_SYSTEM_PROCESSOR=armv7l \\\n          -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc \\\n          -DCMAKE_C_FLAGS=\"-mfpu=neon -mfloat-abi=hard -march=armv7-a\" \\\n          -DUSE_OMP=OFF\n    - name: make\n      run: cmake --build build-armv7 -j\n    - name: cmake tests\n      run: |\n        cmake -B build-armv7 -S . \\\n          -DCMAKE_SYSTEM_NAME=Linux \\\n          -DCMAKE_SYSTEM_PROCESSOR=armv7l \\\n          -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc \\\n          -DCMAKE_C_FLAGS=\"-mfpu=neon -mfloat-abi=hard -march=armv7-a\" \\\n          -DUSE_OMP=OFF\n      working-directory: tests\n    - name: make tests\n      run: cmake --build build-armv7 -j\n      working-directory: tests\n    # Deliberately not --all: test_serialize_robust fails here for a\n    # pre-existing reason unrelated to SIMD -- an unbounded frame index from a\n    # corrupt .trf overflows the growth loop in vs_vector_set and asks for a\n    # negative allocation, which 32 bit refuses and 64 bit often satisfies.\n    # See https://github.com/georgmartius/vid.stab/issues/168 .  Widen this\n    # back to --all once that is fixed.\n    - name: run tests under qemu\n      run: >\n        qemu-arm-static -L /usr/arm-linux-gnueabihf ./build-armv7/tests\n        --testSIMD --testBB --testCCI --testMD --testLM --testDET\n      working-directory: tests\n",
+            "byteSize": 8142
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required (VERSION 3.14)\nproject (vid.stab C)\n\nset(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} \"${CMAKE_CURRENT_SOURCE_DIR}/CMakeModules/\")\n\ninclude (FindSSE)\ninclude (GNUInstallDirs)\n# include (ExternalProject) # There must be a nicer way to include this\nfind_package(OpenMP)\n\ninclude(${CMAKE_CURRENT_SOURCE_DIR}/version.cmake)\n# note the separator between minor and patch: without it this produced \"1.20\"\n# for 1.2.0 (and \"1.10\" for 1.1.0), which is what ends up in the Version field\n# of the generated vidstab.pc\nset(VIDSTAB_VERSION ${MAJOR_VERSION}.${MINOR_VERSION}.${PATCH_VERSION})\n\n# Default to release builds if no explicit build type specified.\nif(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n  set(CMAKE_BUILD_TYPE \"Release\")\nendif()\n\noption(BUILD_SHARED_LIBS \"build shared libraries instead of static libraries\"\n       ON)\n\noption(USE_OMP \"use parallelization use OMP\" ON)\n\nset(CMAKE_C_STANDARD 99)\n\nif(CMAKE_C_COMPILER_ID MATCHES \"GNU\" OR CMAKE_C_COMPILER_ID MATCHES \"Clang\")\n  add_definitions(-Wall -Wno-pointer-sign)\nelseif(MSVC)\n  add_definitions(/W3)\n  # MSVC's <math.h> only defines M_PI and friends when asked to.\n  add_definitions(-D_USE_MATH_DEFINES)\nendif()\n\nif(NOT WIN32)\n  add_definitions(-fPIC)\nendif()\n\nif(APPLE AND NOT CMAKE_OSX_ARCHITECTURES AND NOT SSE2_FOUND)\n  add_definitions(-march=armv8-a+fp+simd+crypto+crc)\nendif()\n\n# --- SIMD kernels ------------------------------------------------------------\n# Which kernel runs is decided at runtime (src/cpudetect.c), so the AVX2 and\n# AVX-512 variants are compiled in wherever the *compiler* can build them and\n# the resulting binary still runs on an SSE2-only host.  Only the SSE2 flag is\n# global, since SSE2 is baseline on x86_64.\ninclude (VidstabSimd)\nvidstab_configure_simd(\"${CMAKE_CURRENT_SOURCE_DIR}/src\")\nmessage(STATUS \"SIMD kernels compiled in: ${VIDSTAB_SIMD_SUMMARY}\")\n\nif(NOT MSVC AND SSE2_FOUND)\n  add_definitions( -msse2 -ffast-math )\nendif()\nif(MSVC AND USE_OMP)\n  add_compile_options(/openmp)\nendif()\nif(USE_OMP AND OPENMP_FOUND)\nadd_definitions(${OpenMP_C_FLAGS} -DUSE_OMP)\nendif()\n\nset(SOURCES src/frameinfo.c src/transformtype.c src/libvidstab.c\n  src/transform.c src/transformfixedpoint.c src/motiondetect.c\n  src/serialize.c src/localmotion2transform.c\n  src/boxblur.c src/vsvector.c src/lensdistortion.c src/lensmap.c)\nlist(APPEND SOURCES ${VIDSTAB_SIMD_SOURCES})\nadd_compile_definitions(${VIDSTAB_SIMD_DEFS})\n\n# --- LP solver backend for the L1 optimal camera path -------------------------\n# The built-in interior point solver keeps vid.stab dependency free; GLPK can be\n# selected instead and serves as the cross-check in the test suite.\nset(VIDSTAB_LPSOLVER \"builtin\" CACHE STRING\n    \"LP solver for the L1 optimal camera path: builtin or glpk\")\nset_property(CACHE VIDSTAB_LPSOLVER PROPERTY STRINGS builtin glpk)\n\nset(LP_SOURCES src/l1campathoptimization.c src/lpsolver_ipm.c)\nset(LP_DEFS -DUSE_IPM -DVS_HAVE_LPSOLVER)\nset(LP_BACKEND \"built-in interior point\")\nif(VIDSTAB_LPSOLVER STREQUAL \"glpk\")\n  find_package(GLPK)\n  if(GLPK_FOUND)\n    set(LP_SOURCES src/l1campathoptimization.c src/lpsolver_glpk.c)\n    set(LP_DEFS -DUSE_GLPK -DVS_HAVE_LPSOLVER)\n    set(LP_BACKEND \"GLPK ${GLPK_VERSION}\")\n  else()\n    message(WARNING \"VIDSTAB_LPSOLVER=glpk but GLPK was not found, using the built-in solver\")\n  endif()\nendif()\nadd_definitions(${LP_DEFS})\nmessage(STATUS \"L1 optimal camera path LP solver: ${LP_BACKEND}\")\nlist(APPEND SOURCES ${LP_SOURCES})\n\nset(HEADERS src/frameinfo.h src/transformtype.h src/libvidstab.h\n  src/transform.h src/motiondetect.h src/serialize.h\n  src/localmotion2transform.h src/boxblur.h src/vsvector.h )\n\nconfigure_file(src/libvidstab_version.h.in libvidstab_version.h @ONLY)\n\n\n# Create the vidstab library\nadd_library (vidstab ${SOURCES})\n\n#set version of lib\nset_target_properties(vidstab PROPERTIES SOVERSION ${MAJOR_VERSION}.${MINOR_VERSION})\n\n\n# VS_API (see src/vidstab_api.h) needs to expand to nothing for a static\n# build: there is no import library to point a __declspec(dllimport) at, and\n# saying so anyway makes consumers fail to link.  PUBLIC, because the headers\n# our users compile against have to see the same definition we did.\nif(NOT BUILD_SHARED_LIBS)\n  target_compile_definitions(vidstab PUBLIC VIDSTAB_STATIC_DEFINE)\nendif()\ntarget_include_directories(vidstab PUBLIC\n        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>\n        $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>\n)\nif (NOT MSVC)\n  target_link_libraries(vidstab m)\nendif ()\nset(PKG_EXTRA_LIBS -lm)\nif(GLPK_FOUND AND VIDSTAB_LPSOLVER STREQUAL \"glpk\")\n  target_link_libraries(vidstab GLPK::GLPK)\n  set(PKG_EXTRA_LIBS \"${PKG_EXTRA_LIBS} -lglpk\")\nendif()\nif(USE_OMP AND OPENMP_FOUND)\nif(TARGET OpenMP::OpenMP_C)\ntarget_link_libraries(vidstab OpenMP::OpenMP_C)\nendif()\nset(PKG_EXTRA_LIBS \"${PKG_EXTRA_LIBS} ${OpenMP_C_FLAGS}\")\nendif()\n\n\n#if(!NOHEADERS)\nFILE(GLOB HEADERS \"${CMAKE_CURRENT_SOURCE_DIR}/src/*.h\")\nINSTALL(FILES ${HEADERS} \"${CMAKE_CURRENT_BINARY_DIR}/libvidstab_version.h\"\n        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/vid.stab)\n#endif()\n\nINSTALL(TARGETS vidstab\n  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}\n  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}\n  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}\n)\n\ninclude(create_pkgconfig_file)\ncreate_pkgconfig_file(vidstab \"Vid.Stab, a library for stabilizing video clips\")\n",
+      "byteSize": 5357
+    }
+  }
+}

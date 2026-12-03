@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNDIyNTQ=",
+    "nameWithOwner": "evanmiller/mod_zip",
+    "url": "https://github.com/evanmiller/mod_zip",
+    "stargazerCount": 224,
+    "pushedAt": "2026-11-09T01:58:10Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "a17f1c12b5726fed0504ce30cefce476a0ef5da5",
+        "tree": {
+          "oid": "6a8d44ace3f87ce747c2ed7958fb11bdf0b50fcc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "77daa79c015146a174ab4fee717a303ffc76ab75"
+        },
+        {
+          "name": "CHANGES",
+          "type": "blob",
+          "oid": "05404df6d71760c5c21c667bb12ddf8048745745"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "422e930c5896743fa1ee588a1cb388541a468ea2"
+        },
+        {
+          "name": "README.markdown",
+          "type": "blob",
+          "oid": "2ad0fad7686d1921c7811e3d4a5941e6bb1ec12d"
+        },
+        {
+          "name": "config",
+          "type": "blob",
+          "oid": "7254275855810ea0e62db38277232ed3da26391c"
+        },
+        {
+          "name": "ngx_http_zip_endian.h",
+          "type": "blob",
+          "oid": "2bd96a20ed5e1e36cabcc64c0d5f2871310c6dd8"
+        },
+        {
+          "name": "ngx_http_zip_file.c",
+          "type": "blob",
+          "oid": "9d1b0a69c87b25834f2d7158587bc7f41f015b8f"
+        },
+        {
+          "name": "ngx_http_zip_file.h",
+          "type": "blob",
+          "oid": "85419b3f1424cb0f88bee4fb5f078b4bc9ff2711"
+        },
+        {
+          "name": "ngx_http_zip_file_format.h",
+          "type": "blob",
+          "oid": "c080a51fcc218a68fa863fad7a1dae310d82b0ed"
+        },
+        {
+          "name": "ngx_http_zip_headers.c",
+          "type": "blob",
+          "oid": "0c1f7f299b6c355217a82a4647f3c7ef7681136f"
+        },
+        {
+          "name": "ngx_http_zip_headers.h",
+          "type": "blob",
+          "oid": "f2a618762d56c8a7bf6359157c074ccf694b46e7"
+        },
+        {
+          "name": "ngx_http_zip_module.c",
+          "type": "blob",
+          "oid": "acd85bc27428d0ee8afa4b6b3d232fb71326c78c"
+        },
+        {
+          "name": "ngx_http_zip_module.h",
+          "type": "blob",
+          "oid": "1cb6fd75e000440467557b0c978430db697db84c"
+        },
+        {
+          "name": "ngx_http_zip_parsers.c",
+          "type": "blob",
+          "oid": "877a1c2bdd3a06a44716aef36240739c69e46486"
+        },
+        {
+          "name": "ngx_http_zip_parsers.h",
+          "type": "blob",
+          "oid": "f87571da01805a1747a6aefa253adb943b18d327"
+        },
+        {
+          "name": "ngx_http_zip_parsers.rl",
+          "type": "blob",
+          "oid": "ccfe7a082ddda8141869733d2dccf4913cd6550e"
+        },
+        {
+          "name": "t",
+          "type": "tree",
+          "oid": "d1dc259d09fd8aa93d4593c0aedb17df160f1ae1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "71c00ea3451f289a8796b42b5b47a0f73e3d501d",
+          "object": {
+            "text": "name: build\non: [ push, pull_request ]\njobs:\n  linux:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        mode: [ static, dynamic ]\n        compiler: [ gcc, clang ]\n        version:\n          # HTTP/3 support starts with nginx 1.25.0.\n          - number: 1.22.1\n            http3: false\n          - number: 1.24.0\n            http3: false\n          - number: 1.26.3\n            http3: true\n          - number: 1.28.0\n            http3: true\n          - number: 1.29.1\n            http3: true\n    steps:\n      # Prepare environment\n      - name: Install carton\n        run: sudo apt install carton libssl-dev\n      - uses: actions/checkout@v2\n      - name: Download nginx\n        run: wget http://nginx.org/download/nginx-${{ matrix.version.number }}.tar.gz\n      - name: Untar nginx\n        run: tar xvfz nginx-${{ matrix.version.number }}.tar.gz\n\n      # Configure nginx with static mod_zip\n      - name: Configure (static)\n        if: ${{ matrix.mode == 'static' }}\n        run: >-\n          ./configure --prefix=\"${GITHUB_WORKSPACE}/t/nginx\"\n          --add-module=\"${GITHUB_WORKSPACE}\"\n          ${{ matrix.version.http3 && '--with-http_v3_module' || '' }}\n        working-directory: nginx-${{ matrix.version.number }}\n        env:\n          CC: ${{ matrix.compiler }}\n          CFLAGS: -Wno-implicit-fallthrough\n\n      # Configure nginx without modules\n      - name: Configure (nginx only)\n        if: ${{ matrix.mode == 'dynamic' }}\n        run: >-\n          ./configure --prefix=\"${GITHUB_WORKSPACE}/t/nginx\"\n          ${{ matrix.version.http3 && '--with-http_v3_module' || '' }}\n        working-directory: nginx-${{ matrix.version.number }}\n        env:\n          CC: ${{ matrix.compiler }}\n          CFLAGS: -Wno-implicit-fallthrough\n\n      # Both paths require nginx to be compiled and installed\n      - name: Make\n        run: make -j${nproc}\n        working-directory: nginx-${{ matrix.version.number }}\n      - name: Make install\n        run: make install\n        working-directory: nginx-${{ matrix.version.number }}\n\n      # mod_zip dynamic module\n      - name: Configure (mod_zip dynamic)\n        if: ${{ matrix.mode == 'dynamic' }}\n        run: >-\n          ./configure --prefix=\"${GITHUB_WORKSPACE}/t/nginx\"\n          --add-dynamic-module=\"${GITHUB_WORKSPACE}\"\n          ${{ matrix.version.http3 && '--with-http_v3_module' || '' }}\n        working-directory: nginx-${{ matrix.version.number }}\n        env:\n          CC: ${{ matrix.compiler }}\n          CFLAGS: -Wno-implicit-fallthrough\n      - name: Make modules\n        run: make -j${nproc} modules\n        if: ${{ matrix.mode == 'dynamic' }}\n        working-directory: nginx-${{ matrix.version.number }}\n      - name: Add load_module to nginx.conf\n        if: ${{ matrix.mode == 'dynamic' }}\n        run: sed -i \"1iload_module ${GITHUB_WORKSPACE}/nginx-${{ matrix.version.number }}/objs/ngx_http_zip_module.so;\" ${GITHUB_WORKSPACE}/t/nginx.conf\n\n      # Run test harness\n      - name: Start nginx\n        run: ./restart.sh\n        working-directory: t\n      - name: Carton install\n        run: carton install\n        working-directory: t\n      - name: Carton exec\n        run: carton exec ./ziptest.pl\n        working-directory: t\n",
+            "byteSize": 3237
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

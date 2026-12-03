@@ -1,0 +1,110 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDM4Njc3MDY=",
+    "nameWithOwner": "KamilSJaron/smudgeplot",
+    "url": "https://github.com/KamilSJaron/smudgeplot",
+    "stargazerCount": 305,
+    "pushedAt": "2026-09-23T15:03:24Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8ff8cd9885f8edcdf938e51dcfe9b9631d8cd1d0",
+        "tree": {
+          "oid": "6a0ddc02b25c49dd1a218ea120445007154c81d8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "56f3dc37a2ee428dc9ad19b5a655abf1dc5ae03d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b03eeceeeb2443679171e92a54b3b8347c4235d3"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "8f71f43fee3f78649d238238cbde51e6d7055c82"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "86983f319a888884a10aead4a331ce5052e3f82f"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "4834060efe1b23cb8f7fbf289b01c9dee581c3a6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "87b0feb387865021151bc133db124b6c8386b246"
+        },
+        {
+          "name": "playground",
+          "type": "tree",
+          "oid": "bbe4bb6310ceccda71acc256259c11e36dfd03e1"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "e3a3aa8a17009bbc70074f33968fd0a6c27429dd"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "de1df16abf19fc8f838c4494e94c97dcedebcf3b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "bf93d12bd18e7ff6db1120fa19bfa79a509775d6"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "dd1b905234bea8b1104d18d74508c8814f24d08f"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "acf05fe95bfb4b2c93055de252038d7366a5ca85",
+          "object": {
+            "text": "name: Build and Test\n\non:\n  push:\n    branches: [main, master]\n  pull_request:\n    branches: [main, master]\n\njobs:\n  test:\n    name: Test on ${{ matrix.os }} / Python ${{ matrix.python-version }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest]\n        python-version: [\"3.9\", \"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\"]\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Set up Python ${{ matrix.python-version }}\n        uses: actions/setup-python@v5\n        with:\n          python-version: ${{ matrix.python-version }}\n\n      - name: Install build dependencies\n        run: |\n          python -m pip install --upgrade pip\n          pip install build pytest\n\n      - name: Build and install package\n        run: |\n          pip install .\n\n      - name: Verify binaries are bundled\n        run: |\n          python -c \"from smudgeplot.cli import get_binary_path; print(get_binary_path('hetmers'))\"\n          python -c \"from smudgeplot.cli import get_binary_path; print(get_binary_path('extract_kmer_pairs'))\"\n\n      - name: Test CLI\n        run: |\n          smudgeplot --version\n          smudgeplot -h\n          smudgeplot hetmers --help\n          smudgeplot extract --help\n\n  build-wheels:\n    name: Build wheels on ${{ matrix.os }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macos-15-intel, macos-14]  # macos-15-intel=x86, macos-14=arm64\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v3.3.1\n        # Config is read from pyproject.toml [tool.cibuildwheel]\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: wheels-${{ matrix.os }}\n          path: ./wheelhouse/*.whl\n\n  build-sdist:\n    name: Build source distribution\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build sdist\n        run: |\n          pip install build\n          python -m build --sdist\n\n      - name: Verify sdist doesn't contain binaries\n        run: |\n          tar -tzf dist/*.tar.gz | grep -E 'bin/(hetmers|extract_kmer_pairs)$' && exit 1 || echo \"Good: no binaries in sdist\"\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: sdist\n          path: dist/*.tar.gz\n\n  test-sdist:\n    name: Test sdist on ${{ matrix.os }}\n    needs: build-sdist\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macos-latest]\n\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          name: sdist\n          path: dist\n\n      - name: Set up Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: \"3.11\"\n\n      - name: Install from sdist\n        run: |\n          pip install dist/*.tar.gz\n\n      - name: Verify binaries are compiled\n        run: |\n          python -c \"from smudgeplot.cli import get_binary_path; print(get_binary_path('hetmers'))\"\n          python -c \"from smudgeplot.cli import get_binary_path; print(get_binary_path('extract_kmer_pairs'))\"\n\n      - name: Test compiled binaries execute\n        run: |\n          smudgeplot hetmers --help\n          smudgeplot extract --help\n",
+            "byteSize": 3197
+          }
+        },
+        {
+          "name": "publish.yml",
+          "type": "blob",
+          "oid": "0bbb9d79639006725a1234a3aa4e4acd53afdd43",
+          "object": {
+            "text": "name: Publish to PyPI\n\non:\n  release:\n    types: [published]\n\njobs:\n  build-wheels:\n    name: Build wheels on ${{ matrix.os }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macos-15-intel, macos-14]\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v3.3.1\n        # Config is read from pyproject.toml [tool.cibuildwheel]\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: wheels-${{ matrix.os }}\n          path: ./wheelhouse/*.whl\n\n  build-sdist:\n    name: Build source distribution\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Build sdist\n        run: |\n          pip install build\n          python -m build --sdist\n\n      - name: Verify sdist doesn't contain binaries\n        run: |\n          tar -tzf dist/*.tar.gz | grep -E 'bin/(hetmers|extract_kmer_pairs)$' && exit 1 || echo \"Good: no binaries in sdist\"\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: sdist\n          path: dist/*.tar.gz\n\n  publish:\n    name: Publish to PyPI\n    needs: [build-wheels, build-sdist]\n    runs-on: ubuntu-latest\n    environment: \n      name: pypi\n      url: https://pypi.org/project/smudgeplot\n    permissions:\n      id-token: write  # Required for trusted publishing\n\n    steps:\n      - name: Download all artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: dist\n          merge-multiple: true\n\n      - name: List distribution files\n        run: ls -la dist/\n\n      - name: Publish to PyPI\n        uses: pypa/gh-action-pypi-publish@release/v1\n        with:\n          packages-dir: dist/\n",
+            "byteSize": 1689
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

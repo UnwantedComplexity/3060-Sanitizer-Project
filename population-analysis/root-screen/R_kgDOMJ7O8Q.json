@@ -1,0 +1,101 @@
+{
+  "repository": {
+    "id": "R_kgDOMJ7O8Q",
+    "nameWithOwner": "cavemanloverboy/vanity",
+    "url": "https://github.com/cavemanloverboy/vanity",
+    "stargazerCount": 145,
+    "pushedAt": "2026-10-06T18:25:00Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a7ad53630be9b11b895eeb0aee3bc9361a7f46ce",
+        "tree": {
+          "oid": "37fb05a4453ab68677b626b0158f9c3175954b12"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "46f870847ac1c11dea28ec874f2485c6f6207c82"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c88049aa5ef5d897f87f9b4f463336247d96fb94"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "dfc79cfbe93e7c48ae0efed8dc857044a443c088"
+        },
+        {
+          "name": "Cargo.lock",
+          "type": "blob",
+          "oid": "bfec8dbc5776e316eb5e9d0bb71ab518f3b77fed"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "1adadb2976cb3a7519a54bdb9d1c256d78771f0d"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "4fa502831df7c420004211f2b61b7c8af6dea291"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3cdb1069b49cfe44a14a84fed8205033a92f33fc"
+        },
+        {
+          "name": "build.rs",
+          "type": "blob",
+          "oid": "cc3b0f2136ff96acd0b0164df65733e9a0f52a68"
+        },
+        {
+          "name": "kernels",
+          "type": "tree",
+          "oid": "fb1310b0ef09369339be4bf67e42e412fe238405"
+        },
+        {
+          "name": "rustfmt.toml",
+          "type": "blob",
+          "oid": "ecc2902249fcea9be61e73496db747d2fa2a0816"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "90a6accc96c55af8a1b302fed5c8983ba5fdc614"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "be0877f5f3631847986cb7964501fed4188d4ba1",
+          "object": {
+            "text": "# `gpu` needs the CUDA toolkit (nvcc) at build time; `opencl` needs an\n# OpenCL ICD + headers. GitHub-hosted runners have no NVIDIA GPU, so the\n# `gpu` job only compile-checks (clippy) \u2014 it does not launch CUDA kernels.\nname: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\npermissions:\n  contents: read\n\nenv:\n  CARGO_TERM_COLOR: always\n  RUSTFLAGS: -Dwarnings\n\njobs:\n  test:\n    name: test\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: dtolnay/rust-toolchain@stable\n      - uses: Swatinem/rust-cache@v2\n      - name: Test\n        run: cargo test --locked\n      - name: Test (deploy)\n        run: cargo test --locked --features deploy\n\n  fmt:\n    name: fmt\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: dtolnay/rust-toolchain@nightly\n        with:\n          components: rustfmt\n      - name: rustfmt\n        run: cargo fmt --all -- --check\n\n  clippy:\n    name: clippy\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: dtolnay/rust-toolchain@stable\n        with:\n          components: clippy\n      - uses: Swatinem/rust-cache@v2\n      - name: Clippy\n        run: cargo clippy --locked --all-targets -- -D warnings\n      - name: Clippy (deploy)\n        run: cargo clippy --locked --all-targets --features deploy -- -D warnings\n\n  opencl:\n    name: opencl\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: dtolnay/rust-toolchain@stable\n        with:\n          components: clippy\n      - uses: Swatinem/rust-cache@v2\n      - name: Install OpenCL\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y ocl-icd-opencl-dev opencl-headers\n      - name: Clippy\n        run: cargo clippy --locked --all-targets --features opencl -- -D warnings\n      - name: Clippy (opencl + deploy)\n        run: cargo clippy --locked --all-targets --features opencl,deploy -- -D warnings\n\n  gpu:\n    name: gpu\n    # 22.04 has the most reliable CUDA network packages for this action.\n    runs-on: ubuntu-22.04\n    env:\n      # One arch is enough to compile-check the kernels; the default matrix\n      # (75/80/86/89 + PTX) is several minutes of nvcc on CI.\n      VANITY_CUDA_ARCH: \"75\"\n    steps:\n      - uses: actions/checkout@v5\n      - uses: dtolnay/rust-toolchain@stable\n        with:\n          components: clippy\n      - uses: Swatinem/rust-cache@v2\n      - uses: Jimver/cuda-toolkit@v0.2.36\n        with:\n          cuda: \"12.8.1\"\n          method: network\n          sub-packages: '[\"nvcc\", \"cudart-dev\", \"driver-dev\"]'\n      - name: Clippy\n        run: cargo clippy --locked --all-targets --features gpu -- -D warnings\n      - name: Clippy (gpu + deploy)\n        run: cargo clippy --locked --all-targets --features gpu,deploy -- -D warnings\n",
+            "byteSize": 2804
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

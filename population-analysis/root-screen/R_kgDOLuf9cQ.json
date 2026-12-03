@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDOLuf9cQ",
+    "nameWithOwner": "koopthekoopa/wii-ipl",
+    "url": "https://github.com/koopthekoopa/wii-ipl",
+    "stargazerCount": 227,
+    "pushedAt": "2026-10-15T22:38:06Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "CC0-1.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "f4c09f4001c5a0b9af734ad1e3f80a54c5e5723c",
+        "tree": {
+          "oid": "4380279544caa62c4e50e67f326b0fa8b1226ed7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "6ec4ed9191e262a595bd47de4de14153d77c1242"
+        },
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "9d8435331ca0ca747a11540768c6557721bd4718"
+        },
+        {
+          "name": ".flake8",
+          "type": "blob",
+          "oid": "17e8e8588d103690e1bf96541e4fdb9e5a13bd66"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "47d43017a2205cd08f3cf0bc043dd617fe9c858a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8f0238d011b0327330de7bd30cfbc9adf412f8e9"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "960a0d88ed656bc2b2efa16dee37a08c7eafd9ae"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "061c8793bf612f7446af0ebb84941e081e9e91ca"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "c96b546fe77f567fbc41712fda1411b9d7258fe9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0e259d42c996742e9e3cba14c677129b2c1b6311"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5800fb57fbe6bb7eed00acc79d7d2e134d03590c"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "ffe9e3ed25edc2300df09180ef0ad66131afafa8"
+        },
+        {
+          "name": "configure.py",
+          "type": "blob",
+          "oid": "f494153719e7a5224ecd8b6d7f37d418df80012b"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "dab6a74f173af984cd64b8aa86fda16b7a1b4d08"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "3abead84baef753e09d397e16d99c396a09be35e"
+        },
+        {
+          "name": "misc",
+          "type": "tree",
+          "oid": "dfc61bc26cc39842929147e133ac2ea451b2f325"
+        },
+        {
+          "name": "orig",
+          "type": "tree",
+          "oid": "2fa606702a32bf741b201ac36e95c78614e4717b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "111811817f004b6e7864d655e12c2b2c62a59aad"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "fa624ebf69a79dab74a389968dceb8a81875da30"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "75aee9262e4ad6cf3d25ce4e9ec4fd356c6f1273",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  build:\n    # This is a *private* build container.\n    container: ghcr.io/koopthekoopa/wii-ipl-build:main\n\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        version: [43U, 43E, 43J, 43K]\n\n    steps:\n    # Checkout the repository\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 0\n        submodules: recursive\n\n    # Set Git config\n    - name: Git config\n      run: git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n    # Normalize file mod times\n    - name: Restore timestamps\n      run: |\n        uv run https://raw.githubusercontent.com/MestreLion/git-tools/refs/tags/v2022.12/git-restore-mtime \\\n            --merge --commit-time\n\n    # Copy the original files to the workspace\n    - name: Prepare\n      run: cp -a /orig .\n\n    # Restore cached files\n    - name: Cache build\n      uses: actions/cache@v4\n      with:\n        path: |\n          build\n          .ninja_deps\n          .ninja_log\n        key: ${{ runner.os }}-${{ matrix.version }}-${{ github.sha }}\n        restore-keys: ${{ runner.os }}-${{ matrix.version }}-\n\n    # Build the project\n    - name: Build\n      run: |\n        python configure.py --map --version ${{ matrix.version }} \\\n            --binutils /binutils --compilers /compilers\n        ninja all_source progress build/${{ matrix.version }}/report.json\n\n    # Upload map files\n    - name: Upload map\n      uses: actions/upload-artifact@v4\n      with:\n        name: ${{ matrix.version }}_maps\n        path: build/${{ matrix.version }}/**/*.MAP\n\n    # Upload progress report\n    - name: Upload report\n      uses: actions/upload-artifact@v4\n      with:\n        name: ${{ matrix.version }}_report\n        path: build/${{ matrix.version }}/report.json\n",
+            "byteSize": 1830
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

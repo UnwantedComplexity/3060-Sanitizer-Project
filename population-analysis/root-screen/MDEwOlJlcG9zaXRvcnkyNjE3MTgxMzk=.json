@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNjE3MTgxMzk=",
+    "nameWithOwner": "freebsd/drm-kmod",
+    "url": "https://github.com/freebsd/drm-kmod",
+    "stargazerCount": 227,
+    "pushedAt": "2026-11-08T06:38:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "bfc8005133730e46713eb3bccaf044a9127dc131",
+        "tree": {
+          "oid": "8d10d2a00faff4b00d527192cd17ed674264fa6c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "76d87b2748495b9105a97b64a6b6ce5ed147b3ad"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ad53a47250544a1a432f6d09e1dd90072047c0bb"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "3a16d26222d3c32f2b87be571609245069c09af3"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a39b6dfa5bb526205b8fb1a30db11196e752c4ba"
+        },
+        {
+          "name": "amd",
+          "type": "tree",
+          "oid": "5eede75d92c976497d0f806fe608fe7a7965c0fd"
+        },
+        {
+          "name": "compiler_flags.mk",
+          "type": "blob",
+          "oid": "e31bdbca038eeb8ebaa3799acccf4eb0ce52c8c7"
+        },
+        {
+          "name": "dmabuf",
+          "type": "tree",
+          "oid": "f925f34d6b07705f7d0cf0548dbffbf47d199ea8"
+        },
+        {
+          "name": "drivers",
+          "type": "tree",
+          "oid": "e338d9279d29cb32638a3fdfd0b6f2368b5fec9a"
+        },
+        {
+          "name": "drm",
+          "type": "tree",
+          "oid": "179e42ad608a19f218900f731aac7a4bc4223165"
+        },
+        {
+          "name": "dummygfx",
+          "type": "tree",
+          "oid": "f48ffc0c3c7180e207eb60cdd19a83841f3b3e26"
+        },
+        {
+          "name": "i915",
+          "type": "tree",
+          "oid": "c173da12c895a100edca6158ce20ef0f0dd8fceb"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "005706575c84c7c477139dd49dc1f4295860ebe1"
+        },
+        {
+          "name": "kconfig.mk",
+          "type": "blob",
+          "oid": "af61cbb9c36ea535536ea955240479ee6990afd1"
+        },
+        {
+          "name": "linuxkpi",
+          "type": "tree",
+          "oid": "bdc9f7c7268ecf789ef188b0761b6f27a83e6591"
+        },
+        {
+          "name": "linuxkpi_version.mk",
+          "type": "blob",
+          "oid": "ce898e002979415fdcbb58b3a3f4bad1e5287b7a"
+        },
+        {
+          "name": "linuxkpi_video",
+          "type": "tree",
+          "oid": "d94d3e468b4013c925ee8f8926488b2bc848adfd"
+        },
+        {
+          "name": "radeon",
+          "type": "tree",
+          "oid": "6e526f7d10de562a9b35962ec276af19b507a815"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "f6669b2cd433ad536552176f4ab383ed5159dd65"
+        },
+        {
+          "name": "ttm",
+          "type": "tree",
+          "oid": "154b48b8b81c17a492428fd76172c8221aa31c28"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "test.yaml",
+          "type": "blob",
+          "oid": "1b14e7ee2e1928e8196ed9812615836d2162e0b9",
+          "object": {
+            "text": "name: Test build + kldload\n\non:\n  - pull_request\n  - push\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true\n\njobs:\n  test:\n    name: \"FreeBSD ${{ matrix.freebsd_src_ref }} \u2014 ${{ matrix.arch }}\"\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        freebsd_src_ref: ['main']\n        arch: ['x86_64']\n\n    steps:\n      - name: Checkout drm-kmod repository\n        uses: actions/checkout@v6\n        with:\n          path: drm-kmod\n\n      - name: Cache FreeBSD source repository\n        uses: actions/cache@v5\n        with:\n          path: src/.git\n          key: freebsd-src-${{ matrix.freebsd_src_ref }}\n\n      - name: Checkout FreeBSD source repository\n        uses: actions/checkout@v6\n        with:\n          repository: freebsd/freebsd-src\n          ref: ${{ matrix.freebsd_src_ref }}\n          path: src\n\n      - name: Compile drm-kmod\n        uses: vmactions/freebsd-vm@v1\n        with:\n          release: ${{ matrix.vm_release }}\n          arch: ${{ matrix.arch }}\n          usesh: true\n          run: |\n            set -ex\n\n            export SYSDIR=$PWD/src/sys\n            test -d \"$SYSDIR\"\n\n            make -j$(sysctl -n hw.ncpu) -C drm-kmod\n            make -C drm-kmod install\n\n      - name: Load DRM drivers\n        if: ${{ matrix.test_kldload == true }}\n        uses: vmactions/freebsd-vm@v1\n        with:\n          release: ${{ matrix.vm_release }}\n          arch: ${{ matrix.arch }}\n          usesh: true\n          run: |\n            set -ex\n\n            # The firmwares are missing, but that's ok, there are no GPU in CI\n            # anyway. The goal is just to check the modules are loadable and\n            # there are no missing symbols.\n            kldload amdgpu i915kms radeonkms\n\n            cat /var/log/messages\n",
+            "byteSize": 1849
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

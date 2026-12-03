@@ -1,0 +1,132 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMjk3OTA5Mg==",
+    "nameWithOwner": "arduino-libraries/WiFi",
+    "url": "https://github.com/arduino-libraries/WiFi",
+    "stargazerCount": 154,
+    "pushedAt": "2026-09-27T14:09:27Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-2.1"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "abfbf1137eba6e860eb322c60fb50992811cc019",
+        "tree": {
+          "oid": "babb7153b666897446bf6b448194594f64624b05"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".codespellrc",
+          "type": "blob",
+          "oid": "5d92cefd608b92ba42f9e8730478843358bafc90"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0ec4a3420b7c1481a1768372d24fcc42c5213780"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "8000a6faacf471c537530805ab29523c7732e11a"
+        },
+        {
+          "name": "README.adoc",
+          "type": "blob",
+          "oid": "057e684b35269fd8c033ae11628838ac91922f0b"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "81e1d88fde9791a88072c7572e4808b9d883b612"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "b3550fa105acfd8d9963b140d0fe373a49de452b"
+        },
+        {
+          "name": "extras",
+          "type": "tree",
+          "oid": "f4a73163708e6bc0610b01c93090679a218a33ff"
+        },
+        {
+          "name": "keywords.txt",
+          "type": "blob",
+          "oid": "341114d951fbe9c8559c95d07ab983ba4e2c7bc5"
+        },
+        {
+          "name": "library.properties",
+          "type": "blob",
+          "oid": "94e83080095d7686e3964dbf02062cd428409cf1"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "7f2bb463899f6bf3bf1c6ff9494903eac1e6038c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "check-arduino.yml",
+          "type": "blob",
+          "oid": "be200da476ecc735131930a94b6df4ac5c3ab6be",
+          "object": {
+            "text": "name: Check Arduino\n\n# See: https://docs.github.com/en/free-pro-team@latest/actions/reference/events-that-trigger-workflows\non:\n  push:\n  pull_request:\n  schedule:\n    # Run every Tuesday at 8 AM UTC to catch breakage caused by new rules added to Arduino Lint.\n    - cron: \"0 8 * * TUE\"\n  workflow_dispatch:\n  repository_dispatch:\n\njobs:\n  lint:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n\n      - name: Arduino Lint\n        uses: arduino/arduino-lint-action@v3\n        with:\n          compliance: specification\n          library-manager: update\n          # Always use this setting for official repositories. Remove for 3rd party projects.\n          official: true\n          project-type: library\n",
+            "byteSize": 761
+          }
+        },
+        {
+          "name": "compile-examples.yml",
+          "type": "blob",
+          "oid": "946af16b152077aa44432ac92f9616371fb7088d",
+          "object": {
+            "text": "name: Compile Examples\n\n# See: https://docs.github.com/en/free-pro-team@latest/actions/reference/events-that-trigger-workflows\non:\n  push:\n    paths:\n      - \".github/workflows/compile-examples.yml\"\n      - \"library.properties\"\n      - \"examples/**\"\n      - \"src/**\"\n  pull_request:\n    paths:\n      - \".github/workflows/compile-examples.yml\"\n      - \"library.properties\"\n      - \"examples/**\"\n      - \"src/**\"\n  schedule:\n    # Run every Tuesday at 8 AM UTC to catch breakage caused by changes to external resources (libraries, platforms).\n    - cron: \"0 8 * * TUE\"\n  workflow_dispatch:\n  repository_dispatch:\n\njobs:\n  build:\n    name: ${{ matrix.board.fqbn }}\n    runs-on: ubuntu-latest\n\n    env:\n      SKETCHES_REPORTS_PATH: sketches-reports\n\n    strategy:\n      fail-fast: false\n\n      matrix:\n        board:\n          - fqbn: arduino:avr:uno\n            platforms: |\n              - name: arduino:avr\n            artifact-name-suffix: arduino-avr-uno\n          - fqbn: arduino:avr:mega\n            platforms: |\n              - name: arduino:avr\n            artifact-name-suffix: arduino-avr-mega\n          - fqbn: arduino:avr:leonardo\n            platforms: |\n              - name: arduino:avr\n            artifact-name-suffix: arduino-avr-leonardo\u00b4\n          - fqbn: arduino:samd:arduino_zero_edbg\n            platforms: |\n              - name: arduino:samd\n            artifact-name-suffix: arduino-samd-arduino_zero_edbg\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n\n      - name: Compile examples\n        uses: arduino/compile-sketches@v1\n        with:\n          github-token: ${{ secrets.GITHUB_TOKEN }}\n          fqbn: ${{ matrix.board.fqbn }}\n          platforms: ${{ matrix.board.platforms }}\n          libraries: |\n            # Install the library from the local path.\n            - source-path: ./\n            # Additional library dependencies can be listed here.\n            # See: https://github.com/arduino/compile-sketches#libraries\n          sketch-paths: |\n            - examples\n          enable-deltas-report: true\n          sketches-report-path: ${{ env.SKETCHES_REPORTS_PATH }}\n\n      - name: Save sketches report as workflow artifact\n        uses: actions/upload-artifact@v7\n        with:\n          if-no-files-found: error\n          path: ${{ env.SKETCHES_REPORTS_PATH }}\n          name: sketches-report-${{ matrix.board.artifact-name-suffix }}\n",
+            "byteSize": 2409
+          }
+        },
+        {
+          "name": "report-size-deltas.yml",
+          "type": "blob",
+          "oid": "39e2a0ad2e73d55423823af0c3ba8e024c4e9e78",
+          "object": {
+            "text": "name: Report Size Deltas\n\n# See: https://docs.github.com/en/free-pro-team@latest/actions/reference/events-that-trigger-workflows\non:\n  push:\n    paths:\n      - \".github/workflows/report-size-deltas.yml\"\n  schedule:\n    # Run at the minimum interval allowed by GitHub Actions.\n    # Note: GitHub Actions periodically has outages which result in workflow failures.\n    # In this event, the workflows will start passing again once the service recovers.\n    - cron: \"*/5 * * * *\"\n  workflow_dispatch:\n  repository_dispatch:\n\njobs:\n  report:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Comment size deltas reports to PRs\n        uses: arduino/report-size-deltas@v1\n        with:\n          # Regex matching the names of the workflow artifacts created by the \"Compile Examples\" workflow\n          sketches-reports-source: ^sketches-report-.+\n",
+            "byteSize": 843
+          }
+        },
+        {
+          "name": "spell-check.yml",
+          "type": "blob",
+          "oid": "8717032bad8c700d6d5878348639a9bfffac822a",
+          "object": {
+            "text": "name: Spell Check\n\n# See: https://docs.github.com/en/free-pro-team@latest/actions/reference/events-that-trigger-workflows\non:\n  push:\n  pull_request:\n  schedule:\n    # Run every Tuesday at 8 AM UTC to catch new misspelling detections resulting from dictionary updates.\n    - cron: \"0 8 * * TUE\"\n  workflow_dispatch:\n  repository_dispatch:\n\njobs:\n  spellcheck:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n\n      - name: Spell check\n        uses: codespell-project/actions-codespell@master\n",
+            "byteSize": 551
+          }
+        },
+        {
+          "name": "sync-labels.yml",
+          "type": "blob",
+          "oid": "83615bc529a6c3361881489f1a223e7cc6e446f1",
+          "object": {
+            "text": "# Source: https://github.com/arduino/tooling-project-assets/blob/main/workflow-templates/sync-labels.md\nname: Sync Labels\n\n# See: https://docs.github.com/en/actions/reference/events-that-trigger-workflows\non:\n  push:\n    paths:\n      - \".github/workflows/sync-labels.ya?ml\"\n      - \".github/label-configuration-files/*.ya?ml\"\n  pull_request:\n    paths:\n      - \".github/workflows/sync-labels.ya?ml\"\n      - \".github/label-configuration-files/*.ya?ml\"\n  schedule:\n    # Run daily at 8 AM UTC to sync with changes to shared label configurations.\n    - cron: \"0 8 * * *\"\n  workflow_dispatch:\n  repository_dispatch:\n\nenv:\n  CONFIGURATIONS_FOLDER: .github/label-configuration-files\n  CONFIGURATIONS_ARTIFACT: label-configuration-files\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7\n\n      - name: Download JSON schema for labels configuration file\n        id: download-schema\n        uses: carlosperate/download-file-action@v2\n        with:\n          file-url: https://raw.githubusercontent.com/arduino/tooling-project-assets/main/workflow-templates/assets/sync-labels/arduino-tooling-gh-label-configuration-schema.json\n          location: ${{ runner.temp }}/label-configuration-schema\n\n      - name: Install JSON schema validator\n        run: |\n          sudo npm install \\\n            --global \\\n            ajv-cli \\\n            ajv-formats\n\n      - name: Validate local labels configuration\n        run: |\n          # See: https://github.com/ajv-validator/ajv-cli#readme\n          ajv validate \\\n            --all-errors \\\n            -c ajv-formats \\\n            -s \"${{ steps.download-schema.outputs.file-path }}\" \\\n            -d \"${{ env.CONFIGURATIONS_FOLDER }}/*.{yml,yaml}\"\n\n  download:\n    needs: check\n    runs-on: ubuntu-latest\n\n    strategy:\n      matrix:\n        filename:\n          # Filenames of the shared configurations to apply to the repository in addition to the local configuration.\n          # https://github.com/arduino/tooling-project-assets/blob/main/workflow-templates/assets/sync-labels\n          - universal.yml\n\n    steps:\n      - name: Download\n        uses: carlosperate/download-file-action@v2\n        with:\n          file-url: https://raw.githubusercontent.com/arduino/tooling-project-assets/main/workflow-templates/assets/sync-labels/${{ matrix.filename }}\n\n      - name: Pass configuration files to next job via workflow artifact\n        uses: actions/upload-artifact@v7\n        with:\n          path: |\n            *.yaml\n            *.yml\n          if-no-files-found: error\n          name: ${{ env.CONFIGURATIONS_ARTIFACT }}\n\n  sync:\n    needs: download\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Set environment variables\n        run: |\n          # See: https://docs.github.com/en/actions/reference/workflow-commands-for-github-actions#setting-an-environment-variable\n          echo \"MERGED_CONFIGURATION_PATH=${{ runner.temp }}/labels.yml\" >> \"$GITHUB_ENV\"\n\n      - name: Determine whether to dry run\n        id: dry-run\n        if: >\n          github.event_name == 'pull_request' ||\n          (\n            (\n              github.event_name == 'push' ||\n              github.event_name == 'workflow_dispatch'\n            ) &&\n            github.ref != format('refs/heads/{0}', github.event.repository.default_branch)\n          )\n        run: |\n          # Use of this flag in the github-label-sync command will cause it to only check the validity of the\n          # configuration.\n          echo \"::set-output name=flag::--dry-run\"\n\n      - name: Checkout repository\n        uses: actions/checkout@v7\n\n      - name: Download configuration files artifact\n        uses: actions/download-artifact@v8\n        with:\n          name: ${{ env.CONFIGURATIONS_ARTIFACT }}\n          path: ${{ env.CONFIGURATIONS_FOLDER }}\n\n      - name: Remove unneeded artifact\n        uses: geekyeggo/delete-artifact@v6\n        with:\n          name: ${{ env.CONFIGURATIONS_ARTIFACT }}\n\n      - name: Merge label configuration files\n        run: |\n          # Merge all configuration files\n          shopt -s extglob\n          cat \"${{ env.CONFIGURATIONS_FOLDER }}\"/*.@(yml|yaml) > \"${{ env.MERGED_CONFIGURATION_PATH }}\"\n\n      - name: Install github-label-sync\n        run: sudo npm install --global github-label-sync\n\n      - name: Sync labels\n        env:\n          GITHUB_ACCESS_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          # See: https://github.com/Financial-Times/github-label-sync\n          github-label-sync \\\n            --labels \"${{ env.MERGED_CONFIGURATION_PATH }}\" \\\n            ${{ steps.dry-run.outputs.flag }} \\\n            ${{ github.repository }}\n",
+            "byteSize": 4676
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

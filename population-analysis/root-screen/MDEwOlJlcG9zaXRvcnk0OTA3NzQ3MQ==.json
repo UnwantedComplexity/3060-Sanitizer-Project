@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0OTA3NzQ3MQ==",
+    "nameWithOwner": "phyphox/phyphox-android",
+    "url": "https://github.com/phyphox/phyphox-android",
+    "stargazerCount": 669,
+    "pushedAt": "2026-11-11T05:08:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "45fa55a0727653ccce439b86acb69c00cf435436",
+        "tree": {
+          "oid": "473e6f4a41177ec5853a831f76c14932d3a5866d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "b1b9eb9a020ec17a7af003b3e324f10bb70083a4"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5d631422a14f753043187900508daf2dcb6a95e2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "29e85bd2bf0de43e403204ee5cfc8fa9b1c167d5"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "bfd4dd8e9f9799f1f7e508261f51464f0d61801d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c38e5c3c49c0114d27bc588e46ad8e882add91ef"
+        },
+        {
+          "name": "Screengrabfile",
+          "type": "blob",
+          "oid": "7bb4fde22335935f9b165bddcddcdabc8816f342"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "afa31ff3ec14f3c64a3cea4843b9782ef1f805af"
+        },
+        {
+          "name": "build.gradle",
+          "type": "blob",
+          "oid": "0557f00fa2228dd17963d4961f84c5549bfe90d5"
+        },
+        {
+          "name": "fastlane",
+          "type": "tree",
+          "oid": "be0d5e09cfc2aeb1cd02d70b91f751926a44dcd0"
+        },
+        {
+          "name": "gradle.properties",
+          "type": "blob",
+          "oid": "101c5da67ce1984e92d7175b1640a13e8ba13337"
+        },
+        {
+          "name": "gradle",
+          "type": "tree",
+          "oid": "7381e3a73884f593afff465dd11adf57a85495be"
+        },
+        {
+          "name": "gradlew",
+          "type": "blob",
+          "oid": "83f2acfdc319a24e8766cca78f32474ad7a22dd6"
+        },
+        {
+          "name": "gradlew.bat",
+          "type": "blob",
+          "oid": "24467a141f791695fc1009c78d913b2c849d1412"
+        },
+        {
+          "name": "settings.gradle",
+          "type": "blob",
+          "oid": "4555e128d4cb2702a0b9090b5a85be535dbbb3fc"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "c070a8998344d98085279516275aad3e72943abd"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "t1.yml",
+          "type": "blob",
+          "oid": "34514dce850ba1b5b1a6bc755e33b3214f5c2899",
+          "object": {
+            "text": "# T1 of the phyphox test strategy: the suites that need a running app. They drive an emulator\n# from the host over adb and the remote API, so every job below is one command a developer can\n# run locally against an emulator or a device first - the workflow only arranges the emulator,\n# the sibling phyphox-docs checkout and the app install around it.\n#\n# Not on every push and never on a schedule: an emulator run costs minutes of CI time, and a\n# nightly cron would report failures nobody asked for. Development and release branches, plus\n# manual dispatch, are enough - T0 (test.yml) covers every push.\n#\n# The app serves the remote API for these runs through the shell-only debug.phyphox.* properties\n# (see DebugSwitches in the app sources); the drivers set and clear them themselves.\n#\n# API 36, one below the app's targetSdk 37: there are no emulator images for 37 yet. When they\n# arrive, the remote server also needs ACCESS_LOCAL_NETWORK, which an unattended run has to grant\n# with \"adb shell pm grant\" - the interactive request in the menu path cannot answer itself.\nname: t1\non:\n  push:\n    branches: [development, 'release/**']\n  workflow_dispatch:\n\n# Same as test.yml, and it matters more here: five jobs, each with an emulator, are minutes of CI\n# time that a superseded push has no use for.\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}\n\nenv:\n  API_LEVEL: 36\n  EMULATOR_ARCH: x86_64\n  EMULATOR_TARGET: google_apis\n\njobs:\n  remote-contract:\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          path: phyphox-android\n          submodules: recursive\n      - uses: actions/checkout@v5\n        with:\n          repository: phyphox/phyphox-docs\n          path: phyphox-docs\n      - uses: actions/setup-java@v5\n        with:\n          distribution: temurin\n          java-version: 21\n          cache: gradle\n      - name: Enable KVM\n        run: |\n          echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules\n          sudo udevadm control --reload-rules\n          sudo udevadm trigger --name-match=kvm\n      - name: Install the contract test's dependencies\n        run: pip install pyyaml 'jsonschema>=4.18'\n      # phyphox-test: remote-contract-t1\n      - name: Remote interface contract test\n        uses: reactivecircus/android-emulator-runner@v2\n        with:\n          api-level: ${{ env.API_LEVEL }}\n          arch: ${{ env.EMULATOR_ARCH }}\n          target: ${{ env.EMULATOR_TARGET }}\n          ram-size: 4096M\n          script: |\n            cd phyphox-android && ./gradlew installRegularDebug && cd ..\n            adb shell setprop debug.phyphox.remote 1\n            adb shell setprop debug.phyphox.remotePort 8080\n            adb shell am start -a android.intent.action.VIEW -d \"phyphox://asset=accelerometer.phyphox\"\n            adb forward tcp:8080 tcp:8080\n            # Wait for the experiment to be up and serving before probing it.\n            for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/config > /dev/null && break; sleep 1; done\n            sh phyphox-android/tools/t1_ci_run.sh remote-contract python3 phyphox-docs/tools/contract_test.py --android http://127.0.0.1:8080 --allow-control\n            adb shell setprop debug.phyphox.remote '\"\"' || true\n\n      - name: Keep the device log\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: t1-remote-contract-logs\n          path: logcat-remote-contract*.txt\n          if-no-files-found: ignore\n\n  experiments-e2e:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    strategy:\n      fail-fast: false\n      matrix:\n        #Two shards, because this became the longest job in the workflow once the language sweep\n        #moved out of view-and-chrome-suites: 13.2 minutes against 9.8 for the next one. Halving\n        #the sweep puts it under that, which is as far as sharding here can help - the chrome job\n        #is the floor. Round-robin inside the driver, so the two shards cost about the same.\n        shard: [\"1/2\", \"2/2\"]\n    name: experiments-e2e (${{ matrix.shard }})\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          path: phyphox-android\n          submodules: recursive\n      - uses: actions/checkout@v5\n        with:\n          repository: phyphox/phyphox-docs\n          path: phyphox-docs\n      - uses: actions/setup-java@v5\n        with:\n          distribution: temurin\n          java-version: 21\n          cache: gradle\n      - name: Enable KVM\n        run: |\n          echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules\n          sudo udevadm control --reload-rules\n          sudo udevadm trigger --name-match=kvm\n      # phyphox-test: experiments-e2e-t1\n      - name: Shipped experiments end to end\n        uses: reactivecircus/android-emulator-runner@v2\n        with:\n          api-level: ${{ env.API_LEVEL }}\n          arch: ${{ env.EMULATOR_ARCH }}\n          target: ${{ env.EMULATOR_TARGET }}\n          ram-size: 4096M\n          # Every line of this script runs in its own shell, so the exit code the log wrapper\n          # has to preserve lives in a script file rather than inline. The driver grants the\n          # runtime permissions an unattended run cannot confirm itself (since 2026-08-25).\n          script: |\n            cd phyphox-android && ./gradlew installRegularDebug && cd ..\n            sh phyphox-android/tools/t1_ci_run.sh experiments python3 phyphox-docs/tools/t1_experiments.py --platform android --emulator --require-rows --shard ${{ matrix.shard }}\n      - name: Keep the per-experiment results\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: t1-experiments-results-${{ strategy.job-index }}\n          path: |\n            t1-results.json\n            logcat-experiments*.txt\n          if-no-files-found: ignore\n\n  view-and-chrome-suites:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    strategy:\n      fail-fast: false\n      matrix:\n        #Two device profiles, because the layouts differ across the sw600dp boundary and the\n        #graph goldens are recorded per device class. The tablet run is not a copy of the phone\n        #run: it is where a tablet-only layout regression shows up.\n        #\n        #And two suite selections, because the language sweep was 222 of the 492 seconds this job\n        #spent instrumenting: it restarts the app once per enabled language, which nothing else\n        #does, and that made this the longest job in the workflow. It needs both profiles like\n        #everything else here - what it looks for is text that does not fit, and what fits\n        #depends on the screen.\n        #Spelled out rather than crossed, so what runs is what is written here.\n        include:\n          - suite: chrome\n            profile: pixel_6\n            device: phone\n          - suite: chrome\n            profile: 10.1in WXGA (Tablet)\n            device: tablet\n          - suite: translations\n            profile: pixel_6\n            device: phone\n          - suite: translations\n            profile: 10.1in WXGA (Tablet)\n            device: tablet\n    name: view-and-chrome-suites (${{ matrix.suite }}, ${{ matrix.device }})\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          path: phyphox-android\n          submodules: recursive\n      - uses: actions/checkout@v5\n        with:\n          repository: phyphox/phyphox-docs\n          path: phyphox-docs\n      - uses: actions/setup-java@v5\n        with:\n          distribution: temurin\n          java-version: 21\n          cache: gradle\n      - name: Enable KVM\n        run: |\n          echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules\n          sudo udevadm control --reload-rules\n          sudo udevadm trigger --name-match=kvm\n      # The chrome selection:\n      # phyphox-test: graph-snapshots\n      # phyphox-test: view-behavior\n      # phyphox-test: app-chrome\n      # phyphox-test: lifecycle\n      # phyphox-test: accessibility-smoke\n      # phyphox-test: switch-bypassed-ui\n      # phyphox-test: save-to-collection\n      # and the translations selection:\n      # phyphox-test: translations-ui\n      - name: ${{ matrix.suite }} suites\n        uses: reactivecircus/android-emulator-runner@v2\n        with:\n          api-level: ${{ env.API_LEVEL }}\n          arch: ${{ env.EMULATOR_ARCH }}\n          target: ${{ env.EMULATOR_TARGET }}\n          profile: ${{ matrix.profile }}\n          ram-size: 4096M\n          script: |\n            sh phyphox-android/tools/t1_instrumented.sh phyphox-android ${{ matrix.suite }}\n      - name: Keep the device log and the captured screens\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: t1-instrumented-logs-${{ matrix.suite }}-${{ matrix.device }}\n          path: |\n            logcat-instrumented*.txt\n            instrumented-*.txt\n          if-no-files-found: ignore\n\n  network-fixtures:\n    runs-on: ubuntu-latest\n    timeout-minutes: 45\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          path: phyphox-android\n          submodules: recursive\n      - uses: actions/checkout@v5\n        with:\n          repository: phyphox/phyphox-docs\n          path: phyphox-docs\n      - uses: actions/setup-java@v5\n        with:\n          distribution: temurin\n          java-version: 21\n          cache: gradle\n      - name: Enable KVM\n        run: |\n          echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules\n          sudo udevadm control --reload-rules\n          sudo udevadm trigger --name-match=kvm\n      - name: Install mosquitto\n        # The driver starts its own broker with the fixture's configuration, so the packaged\n        # service must not sit on port 1883.\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y mosquitto\n          sudo systemctl disable --now mosquitto || true\n      # phyphox-test: network-http\n      # phyphox-test: network-mqtt\n      - name: Network fixtures\n        uses: reactivecircus/android-emulator-runner@v2\n        with:\n          api-level: ${{ env.API_LEVEL }}\n          arch: ${{ env.EMULATOR_ARCH }}\n          target: ${{ env.EMULATOR_TARGET }}\n          ram-size: 4096M\n          script: |\n            cd phyphox-android && ./gradlew installRegularDebug && cd ..\n            sh phyphox-android/tools/t1_ci_run.sh network-fixtures python3 phyphox-android/tools/t1_network_fixtures.py --docs phyphox-docs --out network-fixtures.json\n      - name: Keep the per-fixture results\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: t1-network-fixture-results\n          path: |\n            network-fixtures.json\n            logcat-network-fixtures*.txt\n          if-no-files-found: ignore\n",
+            "byteSize": 11047
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "0d944e17738353a39e1be3d3cab62604c3c50458",
+          "object": {
+            "text": "# T0 of the phyphox test strategy: JVM unit tests, including the conformance corpus from the\n# public phyphox-docs repository, which is checked out as a sibling of this repository - the\n# same layout the corpus lookup in app/src/test expects on a development machine. If that\n# checkout fails, the run fails: in CI the corpus is mandatory, the skip-with-notice path in\n# the tests exists for plain local clones without the sibling.\nname: tests\non: [push, pull_request]\n\n# A new push supersedes the run of the one before it, so the queue does not fill with results\n# nobody is waiting for any more. Not on master: what master reports is the record of a released\n# commit, and that is worth keeping even when two land in a row.\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}\n\njobs:\n  t0:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          path: phyphox-android\n          submodules: recursive\n      - uses: actions/checkout@v5\n        with:\n          repository: phyphox/phyphox-docs\n          path: phyphox-docs\n      - uses: actions/setup-java@v5\n        with:\n          distribution: temurin\n          java-version: 21\n          cache: gradle\n      - name: Unit tests\n        run: cd phyphox-android && ./gradlew testRegularDebugUnitTest\n",
+            "byteSize": 1387
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

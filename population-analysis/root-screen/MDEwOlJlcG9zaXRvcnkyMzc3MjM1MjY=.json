@@ -1,0 +1,91 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMzc3MjM1MjY=",
+    "nameWithOwner": "hfiref0x/KDU",
+    "url": "https://github.com/hfiref0x/KDU",
+    "stargazerCount": 2806,
+    "pushedAt": "2026-11-10T07:51:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "715b86b8575f26e53b0c9fdcb8049dfad9e537b2",
+        "tree": {
+          "oid": "cb0ae5a4b3c4e0f255fc69ceac8253609c48b9de"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "dfe0770424b2a19faf507a501ebfc23be8f54e7b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e1092cc19c860af47d418aa30e2f54b7e7237d6d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0baa07b9149a9bd03a42a3bbcdcd0b10c895273d"
+        },
+        {
+          "name": "CHANGELOG.txt",
+          "type": "blob",
+          "oid": "82ebfa25e4521cf3bf78bc179c7c7c3109ad0ef2"
+        },
+        {
+          "name": "Help",
+          "type": "tree",
+          "oid": "6921813791268d2d8f65c1bd83f205fb0bbfe394"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "87ebb0ede1707aaece6c68575bd405ed2308b01f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "58d548158387ff2e3ed353b921f34cb432a81270"
+        },
+        {
+          "name": "Source",
+          "type": "tree",
+          "oid": "16e0e80c7cb45e443a300dba9b3b77d030092f38"
+        },
+        {
+          "name": "appveyor.yml",
+          "type": "blob",
+          "oid": "d2e227c82f432c99ca981f614080d0b4f2076325"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "02eb202854e05d7a9fe0200536b92fe4f97765c2",
+          "object": {
+            "text": "name: Build KDU\n\non:\n  push:\n    branches: [ \"master\" ]\n  pull_request:\n    branches: [ \"master\" ]\n  workflow_dispatch:\n\nenv:\n  BUILD_CONFIGURATION: Release\n  PLATFORM: x64\n\njobs:\n  build:\n    runs-on: windows-latest\n\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v5\n\n      - name: Setup MSBuild\n        uses: microsoft/setup-msbuild@v3\n\n      - name: Build Taigei Win32\n        working-directory: ./Source/Taigei\n        run: msbuild Taigei.vcxproj /m /p:Platform=Win32 /p:Configuration=${{ env.BUILD_CONFIGURATION }} /p:PlatformToolset=v145 /p:SolutionDir=..\\\n\n      - name: Build Taigei x64\n        working-directory: ./Source/Taigei\n        run: msbuild Taigei.vcxproj /m /p:Platform=${{ env.PLATFORM }} /p:Configuration=${{ env.BUILD_CONFIGURATION }} /p:PlatformToolset=v145 /p:SolutionDir=..\\\n\n      - name: Build PCOMP\n        working-directory: ./Source/Utils/PCOMP\n        run: msbuild PCOMP.vcxproj /m /p:Platform=${{ env.PLATFORM }} /p:Configuration=${{ env.BUILD_CONFIGURATION }} /p:PlatformToolset=v145 /p:SolutionDir=..\\..\\\n\n      - name: Prepare compressed Taigei resources\n        shell: pwsh\n        run: |\n          $taigeiWin32Out = \"Source\\Taigei\\output\\Win32\\${{ env.BUILD_CONFIGURATION }}\"\n          $taigeiX64Out = \"Source\\Taigei\\output\\${{ env.PLATFORM }}\\${{ env.BUILD_CONFIGURATION }}\"\n          $pcompOut = \"Source\\Utils\\PCOMP\\output\\${{ env.PLATFORM }}\\${{ env.BUILD_CONFIGURATION }}\"\n          $resOut = \"Source\\Hamakaze\\res\"\n\n          if (!(Test-Path \"$taigeiWin32Out\\Taigei32.dll\")) {\n            throw \"Taigei32.dll not found in $taigeiWin32Out\"\n          }\n\n          if (!(Test-Path \"$taigeiX64Out\\Taigei64.dll\")) {\n            throw \"Taigei64.dll not found in $taigeiX64Out\"\n          }\n\n          if (!(Test-Path \"$pcompOut\\PCOMP.exe\")) {\n            throw \"PCOMP.exe not found in $pcompOut\"\n          }\n\n          Copy-Item \"$taigeiWin32Out\\Taigei32.dll\" \".\\Taigei32.dll\" -Force\n          Copy-Item \"$taigeiX64Out\\Taigei64.dll\" \".\\SB_SMBUS_SDK.dll\" -Force\n\n          & \"$pcompOut\\PCOMP.exe\" \".\\Taigei32.dll\" 4130237664\n          & \"$pcompOut\\PCOMP.exe\" \".\\SB_SMBUS_SDK.dll\" 4130237664\n\n          if (!(Test-Path \".\\Taigei32.bin\")) {\n            throw \"Taigei32.bin was not created\"\n          }\n\n          if (!(Test-Path \".\\SB_SMBUS_SDK.bin\")) {\n            throw \"SB_SMBUS_SDK.bin was not created\"\n          }\n\n          Copy-Item \".\\Taigei32.bin\" \"$resOut\\Taigei32.bin\" -Force\n          Copy-Item \".\\SB_SMBUS_SDK.bin\" \"$resOut\\SB_SMBUS_SDK.bin\" -Force\n\n      - name: Build Tanikaze\n        working-directory: ./Source/Tanikaze\n        run: msbuild Tanikaze.vcxproj /m /p:Platform=${{ env.PLATFORM }} /p:Configuration=${{ env.BUILD_CONFIGURATION }} /p:PlatformToolset=v145 /p:SolutionDir=..\\\n\n      - name: Build Hamakaze\n        working-directory: ./Source/Hamakaze\n        run: msbuild KDU.vcxproj /m /p:Platform=${{ env.PLATFORM }} /p:Configuration=${{ env.BUILD_CONFIGURATION }} /p:PlatformToolset=v145 /p:SolutionDir=..\\\n\n      - name: Collect snapshot files\n        shell: pwsh\n        run: |\n          New-Item -ItemType Directory -Force -Path Package\\Application | Out-Null\n\n          $tanikazeOut = \"Source\\Tanikaze\\output\\${{ env.PLATFORM }}\\${{ env.BUILD_CONFIGURATION }}\"\n          $hamakazeOut = \"Source\\Hamakaze\\output\\${{ env.PLATFORM }}\\${{ env.BUILD_CONFIGURATION }}\"\n\n          if (!(Test-Path \"$tanikazeOut\\drv64.dll\")) {\n            throw \"drv64.dll not found in $tanikazeOut\"\n          }\n\n          if (!(Test-Path \"$hamakazeOut\\kdu.exe\")) {\n            throw \"kdu.exe not found in $hamakazeOut\"\n          }\n\n          Copy-Item \"$tanikazeOut\\drv64.dll\" \"Package\\Application\\drv64.dll\" -Force\n          Copy-Item \"$hamakazeOut\\kdu.exe\" \"Package\\Application\\KDU.exe\" -Force\n\n      - name: Upload KDU snapshot\n        uses: actions/upload-artifact@v6\n        with:\n          name: kdu_snapshot.zip\n          path: Package\\Application\\*\n",
+            "byteSize": 3918
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

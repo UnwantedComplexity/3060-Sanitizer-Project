@@ -1,0 +1,150 @@
+{
+  "repository": {
+    "id": "R_kgDORe0ETw",
+    "nameWithOwner": "TrNgTien/vfs",
+    "url": "https://github.com/TrNgTien/vfs",
+    "stargazerCount": 145,
+    "pushedAt": "2026-08-18T04:05:46Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "de1412afcf30d2388f4fa68fba72a159b1aebdfc",
+        "tree": {
+          "oid": "083f3542c5c1ff4096e8e0ab635de760812b9ede"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".cursor",
+          "type": "tree",
+          "oid": "c3161939edb71183528eaaa83b40c7ed28dc67fc"
+        },
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "e4c3d6f2d207f1f3d5f5914a8ef16b37fe0b391c"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "513437d11d81f17f28ab3c1803244b8c0d9787ee"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "6f5324d6b821c8d490b0c0c453ef798599deac0f"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "f205134cccdb9ba831948e0b26fea52f421f52a0"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "c4028bfb0e714b977138ebeed20246afea830876"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "d7d7677255a95dda1cb741807de3453a29f137c0"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "cdd7c46f5a1e8195b7357db153842ffd091bd3c2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "219515a6dfa6dae214e91a90b7294557e5b21ef5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "533f5bb41080c3497721d5a2a8dc288cdb55b82c"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "d79a5f8c990b7f30f38b244d820f12a7245b70b8"
+        },
+        {
+          "name": "cmd",
+          "type": "tree",
+          "oid": "4d7aedfb4cfe8b4091b6274f73e667f61a00cc55"
+        },
+        {
+          "name": "entrypoint.sh",
+          "type": "blob",
+          "oid": "285f67ddf3c3ebd2a0c4906832f418a94363a025"
+        },
+        {
+          "name": "go.mod",
+          "type": "blob",
+          "oid": "1ba9c9cb5337b411798fd1483cc2a4b5908e250e"
+        },
+        {
+          "name": "go.sum",
+          "type": "blob",
+          "oid": "1a7e4025f7efbcaf8839b2f3cbf1f910d6d2cc09"
+        },
+        {
+          "name": "internal",
+          "type": "tree",
+          "oid": "b39588a6d119af0878aeb2bfe9d6c8f3b8c0474b"
+        },
+        {
+          "name": "pkg",
+          "type": "tree",
+          "oid": "1a71e84db0b3ea3aed035aa01f081deb61a85181"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "113431ce24156b19d0fc1a8ba251b4c17454ee22"
+        },
+        {
+          "name": "static",
+          "type": "tree",
+          "oid": "fd389bdbb6c78dfc0ab1cb56cefbad90bf134c2b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "74329f92acacc55c2c45de6d49db4856dc0a4ea9",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n\npermissions:\n  contents: write\n\njobs:\n  build-and-test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-go@v5\n        with:\n          go-version: \"1.24\"\n\n      - name: Build\n        run: |\n          VERSION=\"$(cat VERSION)\"\n          COMMIT=\"$(git rev-parse --short HEAD)\"\n          DATE=\"$(date -u +%Y-%m-%d)\"\n          go build -ldflags \"-X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${DATE}\" -o bin/vfs ./cmd/vfs\n\n      - name: Verify binary\n        run: |\n          ./bin/vfs --version\n          ./bin/vfs --help\n\n      - name: Test\n        run: go test ./...\n\n      - name: Test with race detector\n        run: go test -race ./...\n\n  version-check:\n    runs-on: ubuntu-latest\n    if: github.event_name == 'pull_request'\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Check VERSION was bumped\n        run: |\n          BASE_VERSION=\"$(git show origin/main:VERSION 2>/dev/null | tr -d '[:space:]')\" || BASE_VERSION=\"\"\n          PR_VERSION=\"$(cat VERSION | tr -d '[:space:]')\"\n\n          if [ -z \"$BASE_VERSION\" ]; then\n            echo \"No VERSION on main yet -- skipping check\"\n            exit 0\n          fi\n\n          if [ \"$BASE_VERSION\" = \"$PR_VERSION\" ]; then\n            echo \"::warning::VERSION file was not bumped (still ${PR_VERSION}). Remember to bump it before releasing.\"\n          else\n            echo \"VERSION bumped: ${BASE_VERSION} -> ${PR_VERSION}\"\n          fi\n\n  auto-tag:\n    needs: build-and-test\n    runs-on: ubuntu-latest\n    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Create tag and release branch if VERSION changed\n        run: |\n          VERSION=\"$(cat VERSION | tr -d '[:space:]')\"\n          TAG=\"v${VERSION}\"\n\n          if git rev-parse \"$TAG\" >/dev/null 2>&1; then\n            echo \"Tag ${TAG} already exists -- skipping\"\n          else\n            git config user.name \"github-actions[bot]\"\n            git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n            echo \"Creating tag ${TAG}\"\n            git tag -a \"$TAG\" -m \"Release ${TAG}\"\n            git push origin \"refs/tags/${TAG}\"\n            echo \"Creating release branch ${TAG}\"\n            git push origin \"HEAD:refs/heads/${TAG}\"\n            echo \"Pushed tag + branch ${TAG} -- release workflow will now run\"\n          fi\n",
+            "byteSize": 2582
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "a747eee2e608e793eceb4f924b42c7ef2a6b6903",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    branches: [\"v*\"]\n\npermissions:\n  contents: write\n\nenv:\n  GO_VERSION: \"1.24\"\n\njobs:\n  build:\n    strategy:\n      fail-fast: true\n      matrix:\n        include:\n          - goos: linux\n            goarch: amd64\n            cc: gcc\n            artifact: vfs-linux-amd64\n          - goos: linux\n            goarch: arm64\n            cc: aarch64-linux-gnu-gcc\n            cross: true\n            artifact: vfs-linux-arm64\n\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-go@v5\n        with:\n          go-version: ${{ env.GO_VERSION }}\n\n      - name: Install cross-compiler\n        if: matrix.cross\n        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu\n\n      - name: Build\n        env:\n          CGO_ENABLED: \"1\"\n          GOOS: ${{ matrix.goos }}\n          GOARCH: ${{ matrix.goarch }}\n          CC: ${{ matrix.cc }}\n        run: |\n          VERSION=\"${GITHUB_REF_NAME#v}\"\n          COMMIT=\"$(git rev-parse --short HEAD)\"\n          DATE=\"$(date -u +%Y-%m-%d)\"\n          LDFLAGS=\"-X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${DATE}\"\n          go build -ldflags \"$LDFLAGS\" -o vfs ./cmd/vfs\n\n      - name: Test\n        if: ${{ !matrix.cross }}\n        run: go test ./...\n\n      - name: Verify binary\n        if: ${{ !matrix.cross }}\n        run: |\n          ./vfs --version\n          echo \"--- smoke test ---\"\n          ./vfs . -f Extract | head -5\n\n      - name: Package\n        run: |\n          tar czf ${{ matrix.artifact }}.tar.gz vfs\n          sha256sum ${{ matrix.artifact }}.tar.gz > ${{ matrix.artifact }}.tar.gz.sha256\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.artifact }}\n          path: |\n            ${{ matrix.artifact }}.tar.gz\n            ${{ matrix.artifact }}.tar.gz.sha256\n\n  release:\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - uses: actions/download-artifact@v4\n        with:\n          path: artifacts\n          merge-multiple: true\n\n      - name: Generate changelog\n        run: |\n          TAG=\"${GITHUB_REF_NAME}\"\n          PREV_TAG=\"$(git tag --sort=-version:refname | head -1 || true)\"\n          if [ -n \"$PREV_TAG\" ]; then\n            echo \"Generating changelog from ${PREV_TAG} to HEAD\"\n            COMMITS=\"$(git log --oneline \"${PREV_TAG}..HEAD\" --no-merges)\"\n          else\n            echo \"First release -- showing all commits\"\n            COMMITS=\"$(git log --oneline --no-merges)\"\n          fi\n          {\n            echo \"## Install\"\n            echo \"\"\n            echo \"**Download a pre-built binary** (no Go or C compiler needed):\"\n            echo \"\"\n            echo '```bash'\n            echo \"# Linux (x86_64)\"\n            echo \"curl -L https://github.com/TrNgTien/vfs/releases/download/${TAG}/vfs-linux-amd64.tar.gz | tar xz\"\n            echo \"sudo mv vfs /usr/local/bin/\"\n            echo \"\"\n            echo \"# Linux (ARM64)\"\n            echo \"curl -L https://github.com/TrNgTien/vfs/releases/download/${TAG}/vfs-linux-arm64.tar.gz | tar xz\"\n            echo \"sudo mv vfs /usr/local/bin/\"\n            echo '```'\n            echo \"\"\n            echo \"**macOS / Windows** -- build from source:\"\n            echo \"\"\n            echo '```bash'\n            echo \"git clone https://github.com/TrNgTien/vfs.git && cd vfs\"\n            echo \"go install ./cmd/vfs\"\n            echo '```'\n            echo \"\"\n            echo \"## What's changed\"\n            echo \"\"\n            echo '```'\n            echo \"${COMMITS}\"\n            echo '```'\n            echo \"\"\n            echo \"## Verify checksums\"\n            echo \"\"\n            echo 'Each `.tar.gz` has a matching `.sha256` file:'\n            echo \"\"\n            echo '```bash'\n            echo \"sha256sum -c vfs-linux-amd64.tar.gz.sha256\"\n            echo '```'\n          } > notes.md\n\n      - name: List artifacts\n        run: ls -lh artifacts/\n\n      - name: Create tag if missing\n        run: |\n          TAG=\"${GITHUB_REF_NAME}\"\n          if git rev-parse \"refs/tags/${TAG}\" >/dev/null 2>&1; then\n            echo \"Tag ${TAG} already exists, skipping\"\n          else\n            git tag -a \"${TAG}\" -m \"Release ${TAG}\"\n            git push origin \"${TAG}\"\n            echo \"Created and pushed tag ${TAG}\"\n          fi\n\n      - name: Create GitHub Release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          TAG=\"${GITHUB_REF_NAME}\"\n          if gh release view \"${TAG}\" >/dev/null 2>&1; then\n            echo \"Release ${TAG} already exists, skipping\"\n          else\n            gh release create \"${TAG}\" \\\n              artifacts/*.tar.gz artifacts/*.sha256 \\\n              --title \"vfs ${TAG}\" \\\n              --notes-file notes.md \\\n              --verify-tag\n          fi",
+            "byteSize": 4862
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

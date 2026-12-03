@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "R_kgDOIG2YBQ",
+    "nameWithOwner": "heiher/natmap",
+    "url": "https://github.com/heiher/natmap",
+    "stargazerCount": 1972,
+    "pushedAt": "2026-11-09T15:05:30Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b7c09eb633d788438a5040a072a562afcd9e6caa",
+        "tree": {
+          "oid": "1cd1184c724964658d1b09136983cae2af077618"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "b4efc28504e7d1f1e872e3797e71b16374e4615e"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "abea40ce26cac7d51a24eb4bbb5efdfec6a19c33"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c7459193787871ecef1ae600bc88ab94eec31fff"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "cba5f05f3de6d15e842362391646203687fb07c3"
+        },
+        {
+          "name": "Android.mk",
+          "type": "blob",
+          "oid": "6dfd6fadc3be540d096fd4da9cb78355ca83e531"
+        },
+        {
+          "name": "Application.mk",
+          "type": "blob",
+          "oid": "def3cad24c1e35834a29dc5bef8597c75ff87e51"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "60a7d088b68331ea58ce88f3dacf0876af43765e"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "86f1e5941eb274fbf18eb136b7b885e0e3a9294b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4717c147ea1f57b2ad3e43e6a5bbd27a6de604bb"
+        },
+        {
+          "name": "build.mk",
+          "type": "blob",
+          "oid": "c12ec97b7e4eb4c9bb2e0119506460915b7b5533"
+        },
+        {
+          "name": "docker",
+          "type": "tree",
+          "oid": "91d4bf9666b016750d6332c5c1acc0ef75b86cde"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "775d62efc6b9325a4bc3dad42ecba8f276ae7a1e"
+        },
+        {
+          "name": "third-part",
+          "type": "tree",
+          "oid": "d4dccadc7c2f56574f843dc444d0dcd02ace3438"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "b363aa36ada44dfc7896c0724be9324e1c426f17",
+          "object": {
+            "text": "name: \"CI\"\n\non:\n  push:\n    branches:\n      - main\n  pull_request:\n  release:\n    types:\n      - published\n  workflow_dispatch:\n\njobs:\n  code-format:\n    name: Code Format\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n      - name: Prepare\n        run: |\n          sudo apt install -y clang-format\n      - name: Format\n        run: |\n          find src -iname \"*.[h,c]\" -exec clang-format -i {} \\;\n      - name: Check\n        run: |\n          git status\n          git diff --quiet\n\n  source:\n    name: Source\n    runs-on: ubuntu-latest\n    env:\n      BRANCH_NAME: ${{ github.base_ref || github.ref_name }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n          submodules: true\n      - name: Gen Source\n        run: |\n          REV_ID=$(git tag --points-at HEAD)\n          if [ -z \"${REV_ID}\" ]; then\n            REV_ID=$(git rev-parse --short HEAD)\n          fi\n          mkdir -p natmap-${{ env.BRANCH_NAME }}\n          git ls-files --recurse-submodules | tar c -O -T- | tar x -C natmap-${{ env.BRANCH_NAME }}\n          echo ${REV_ID} > natmap-${{ env.BRANCH_NAME }}/.version\n          tar cJf natmap-${{ env.BRANCH_NAME }}.tar.xz natmap-${{ env.BRANCH_NAME }}\n      - name: Upload source\n        uses: actions/upload-artifact@v7\n        with:\n          name: natmap-${{ env.BRANCH_NAME }}.tar.xz\n          path: natmap-${{ env.BRANCH_NAME }}.tar.xz\n          if-no-files-found: error\n          retention-days: 1\n\n  linux:\n    name: Linux\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        include:\n          - name: arm64\n            tool: aarch64-unknown-linux-musl\n          - name: arm32\n            tool: arm-unknown-linux-musleabi\n          - name: arm32hf\n            tool: arm-unknown-linux-musleabihf\n          - name: arm32v7\n            tool: armv7-unknown-linux-musleabi\n          - name: arm32v7hf\n            tool: armv7-unknown-linux-musleabihf\n          - name: i586\n            tool: i586-unknown-linux-musl\n          - name: i686\n            tool: i686-unknown-linux-musl\n          - name: loong64\n            tool: loongarch64-unknown-linux-musl\n          - name: m68k\n            tool: m68k-unknown-linux-musl\n          - name: microblazeel\n            tool: microblazeel-xilinx-linux-musl\n          - name: microblaze\n            tool: microblaze-xilinx-linux-musl\n          - name: mips64el\n            tool: mips64el-unknown-linux-musl\n          - name: mips64\n            tool: mips64-unknown-linux-musl\n          - name: mips32el\n            tool: mipsel-unknown-linux-musl\n          - name: mips32elsf\n            tool: mipsel-unknown-linux-muslsf\n          - name: mips32\n            tool: mips-unknown-linux-musl\n          - name: mips32sf\n            tool: mips-unknown-linux-muslsf\n          - name: or1k\n            tool: or1k-unknown-linux-musl\n          - name: powerpc64le\n            tool: powerpc64le-unknown-linux-musl\n          - name: powerpc64\n            tool: powerpc64-unknown-linux-musl\n          - name: powerpcle\n            tool: powerpcle-unknown-linux-musl\n          - name: powerpc\n            tool: powerpc-unknown-linux-musl\n          - name: riscv32\n            tool: riscv32-unknown-linux-musl\n          - name: riscv64\n            tool: riscv64-unknown-linux-musl\n          - name: s390x\n            tool: s390x-ibm-linux-musl\n          - name: sh4\n            tool: sh4-multilib-linux-musl\n          - name: x86_64\n            tool: x86_64-unknown-linux-musl\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n          submodules: true\n      - name: Build ${{ matrix.name }}\n        run: |\n          sudo mkdir -p /opt/x-tools\n          wget https://github.com/cross-tools/musl-cross/releases/download/20261001/${{ matrix.tool }}.tar.xz\n          sudo tar xf ${{ matrix.tool }}.tar.xz -C /opt/x-tools\n          make CROSS_PREFIX=/opt/x-tools/${{ matrix.tool }}/bin/${{ matrix.tool }}- CFLAGS=${{ matrix.env.CFLAGS }} ENABLE_STATIC=1 -j`nproc`\n          cp bin/natmap natmap-linux-${{ matrix.name }}\n      - name: Upload ${{ matrix.name }}\n        uses: actions/upload-artifact@v7\n        with:\n          name: natmap-linux-${{ matrix.name }}\n          path: natmap-linux-${{ matrix.name }}\n          if-no-files-found: error\n          retention-days: 1\n\n  windows-msvc-x64:\n    name: Windows (MSVC, x64)\n    runs-on: windows-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n          submodules: true\n      - name: Setup MSVC environment\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: x64\n      - name: Setup GNU make for Win32\n        shell: pwsh\n        run: |\n          choco install make --no-progress -y\n          Add-Content $env:GITHUB_PATH \"C:\\Program Files\\Git\\usr\\bin\"\n      - name: Build\n        shell: cmd\n        run: |\n          make -j4 ARCH=x64\n          copy bin\\natmap.exe natmap-win-x64.exe\n      - name: Upload x64\n        uses: actions/upload-artifact@v7\n        with:\n          name: natmap-win-x64.exe\n          path: natmap-win-x64.exe\n          if-no-files-found: error\n          retention-days: 1\n\n  windows-msvc-x86:\n    name: Windows (MSVC, x86)\n    runs-on: windows-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n          submodules: true\n      - name: Setup MSVC environment\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: x86\n      - name: Setup GNU make for Win32\n        shell: pwsh\n        run: |\n          choco install make --no-progress -y\n          Add-Content $env:GITHUB_PATH \"C:\\Program Files\\Git\\usr\\bin\"\n      - name: Build\n        shell: cmd\n        run: |\n          make -j4 ARCH=x86\n          copy bin\\natmap.exe natmap-win-x86.exe\n      - name: Upload x86\n        uses: actions/upload-artifact@v7\n        with:\n          name: natmap-win-x86.exe\n          path: natmap-win-x86.exe\n          if-no-files-found: error\n          retention-days: 1\n\n  windows-msvc-arm64:\n    name: Windows (MSVC, arm64)\n    runs-on: windows-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n          submodules: true\n      - name: Setup MSVC environment\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: amd64_arm64\n      - name: Setup GNU make for Win32\n        shell: pwsh\n        run: |\n          choco install make --no-progress -y\n          Add-Content $env:GITHUB_PATH \"C:\\Program Files\\Git\\usr\\bin\"\n      - name: Build\n        shell: cmd\n        run: |\n          make -j4 ARCH=arm64\n          copy bin\\natmap.exe natmap-win-arm64.exe\n      - name: Upload arm64\n        uses: actions/upload-artifact@v7\n        with:\n          name: natmap-win-arm64.exe\n          path: natmap-win-arm64.exe\n          if-no-files-found: error\n          retention-days: 1\n\n  macos:\n    name: macOS\n    runs-on: macos-latest\n    strategy:\n      matrix:\n        include:\n          - name: arm64\n            flags: -arch arm64 -mmacosx-version-min=11.0\n          - name: x86_64\n            flags: -arch x86_64 -mmacosx-version-min=10.7\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n          submodules: true\n      - name: Build ${{ matrix.name }}\n        run: |\n          make CC=clang CFLAGS=\"${{ matrix.flags }}\" LFLAGS=\"${{ matrix.flags }}\" -j $(sysctl -n hw.logicalcpu)\n          cp bin/natmap natmap-darwin-${{ matrix.name }}\n      - name: Upload ${{ matrix.name }}\n        uses: actions/upload-artifact@v7\n        with:\n          name: natmap-darwin-${{ matrix.name }}\n          path: natmap-darwin-${{ matrix.name }}\n          if-no-files-found: error\n          retention-days: 1\n\n  freebsd:\n    name: FreeBSD\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n          submodules: true\n      - name: Build\n        uses: vmactions/freebsd-vm@v1\n        with:\n          usesh: true\n          prepare: |\n            pkg install -y gmake gcc\n          run: |\n            gmake\n            cp bin/natmap natmap-freebsd-x86_64\n      - name: Upload\n        uses: actions/upload-artifact@v7\n        with:\n          name: natmap-freebsd-x86_64\n          path: natmap-freebsd-x86_64\n          if-no-files-found: error\n          retention-days: 1\n\n  release:\n    name: Release\n    runs-on: ubuntu-latest\n    needs:\n      - code-format\n      - source\n      - linux\n      - windows-msvc-x64\n      - windows-msvc-x86\n      - windows-msvc-arm64\n      - macos\n      - freebsd\n    if: github.event_name == 'release'\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n      - name: Download artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: release\n          pattern: \"natmap-*\"\n          merge-multiple: true\n      - name: Upload artifacts\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          for i in release/natmap-*; do\n            gh release upload ${{ github.event.release.tag_name }} $i\n          done\n\n  snapshot:\n    name: Snapshot\n    runs-on: ubuntu-latest\n    needs:\n      - code-format\n      - source\n      - linux\n      - windows-msvc-x64\n      - windows-msvc-x86\n      - windows-msvc-arm64\n      - macos\n      - freebsd\n    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n    permissions:\n      contents: write\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n      - name: Download artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: release\n          pattern: \"natmap-*\"\n          merge-multiple: true\n      - name: Update snapshot tag\n        run: |\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n          git tag -f snapshot ${{ github.sha }}\n          git push -f origin refs/tags/snapshot\n      - name: Publish snapshot release\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          LAST=$(gh release list --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName')\n          if [ -n \"${LAST}\" ]; then\n            NOTES=\"Full Changelog: https://github.com/${{ github.repository }}/compare/${LAST}...snapshot\"\n          else\n            NOTES=\"Full Changelog: https://github.com/${{ github.repository }}/commits/snapshot\"\n          fi\n          gh release delete snapshot --yes || true\n          gh release create snapshot --prerelease --verify-tag \\\n            --title snapshot --notes \"${NOTES}\" release/natmap-*\n\n  android:\n    name: Android\n    runs-on: ubuntu-latest\n    if: github.event_name != 'release'\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n          submodules: true\n      - name: Prepare\n        run: |\n          wget https://dl.google.com/android/repository/android-ndk-r27d-linux.zip\n          unzip android-ndk-r27d-linux.zip\n          ln -sf . jni\n      - name: Build\n        run: |\n          ./android-ndk-r27d/ndk-build\n\n  llvm:\n    name: LLVM\n    runs-on: ubuntu-latest\n    if: github.event_name != 'release'\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 1\n          submodules: true\n      - name: Prepare\n        run: |\n          sudo apt install -y clang\n      - name: Build\n        run: |\n          make CC=clang ENABLE_STATIC=1 -j`nproc`\n\n  docker-prepare:\n    needs: linux\n    runs-on: ubuntu-latest\n    outputs:\n      repo_name_lc: ${{ steps.set-repo.outputs.repo_name_lc }}\n    steps:\n      - name: Set lowercase repo name\n        id: set-repo\n        run: |\n          REPO_NAME_LC=$(echo \"${{ github.repository }}\" | tr '[:upper:]' '[:lower:]')\n          echo \"repo_name_lc=$REPO_NAME_LC\" >> $GITHUB_OUTPUT\n\n  docker-build-and-push:\n    needs: docker-prepare\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        include:\n          - arch: amd64\n            natmap_arch: x86_64\n          - arch: arm64\n            natmap_arch: arm64\n          - arch: arm\n            natmap_arch: arm32v7\n          - arch: riscv64\n            natmap_arch: riscv64\n          - arch: s390x\n            natmap_arch: s390x\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: docker/setup-buildx-action@v3\n        with:\n          driver: docker-container\n          platforms: linux/${{ matrix.arch }}\n\n      - name: Login to GitHub Container Registry\n        uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.repository_owner }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Download built arch artifacts\n        uses: actions/download-artifact@v4\n        with:\n          pattern: natmap-linux-${{matrix.natmap_arch}}\n          path: ./tmp/artifact\n\n      - name: Build and push platform-specific image\n        id: build\n        uses: docker/build-push-action@v5\n        with:\n          context: .\n          file: ./docker/Dockerfile\n          platforms: linux/${{ matrix.arch }}\n          outputs: type=image,name=ghcr.io/${{ needs.docker-prepare.outputs.repo_name_lc }},push-by-digest=true,name-canonical=true,push=${{ github.event_name != 'pull_request' }}\n          build-args: |\n            NATMAP_ARCH=${{ matrix.natmap_arch }}\n          provenance: false\n          sbom: false\n\n      - name: Export Digest\n        if: github.event_name != 'pull_request'\n        run: |\n          mkdir -p /tmp/digests\n          digest=\"${{ steps.build.outputs.digest }}\"\n          touch \"/tmp/digests/${digest#sha256:}\"\n          ls -l /tmp/digests/\n\n      - name: Upload Digest\n        uses: actions/upload-artifact@v7\n        if: github.event_name != 'pull_request'\n        with:\n          name: docker-digest-${{ matrix.arch }}\n          path: /tmp/digests/*\n          if-no-files-found: error\n          retention-days: 1\n\n  docker-merge:\n    needs: [docker-prepare, docker-build-and-push]\n    runs-on: ubuntu-latest\n    if: github.event_name != 'pull_request'\n    steps:\n      - name: Download Digests\n        uses: actions/download-artifact@v4\n        with:\n          path: /tmp/digests\n          pattern: docker-digest-*\n          merge-multiple: true\n\n      - name: Prepare Buildx\n        uses: docker/setup-buildx-action@v3\n\n      - name: Login to GitHub Container Registry\n        uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.repository_owner }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Format Docker Image Meta\n        uses: docker/metadata-action@v5\n        id: docker_meta\n        with:\n          images: ghcr.io/${{ needs.docker-prepare.outputs.repo_name_lc }}\n          tags: |\n            type=ref,event=branch\n            type=ref,event=pr\n            type=semver,pattern={{version}}\n            type=semver,pattern={{major}}.{{minor}}\n            type=raw,value=nightly,enable={{is_default_branch}}\n            type=ref,event=tag\n      - name: Create Manifest List and Push\n        working-directory: /tmp/digests\n        run: |\n          docker buildx imagetools create $(jq -cr '.tags | map(\"-t \" + .) | join(\" \")' <<< \"$DOCKER_METADATA_OUTPUT_JSON\") \\\n            $(printf 'ghcr.io/${{ needs.docker-prepare.outputs.repo_name_lc }}@sha256:%s ' *)\n      - name: Inspect image\n        run: |\n          docker buildx imagetools inspect ghcr.io/${{ needs.docker-prepare.outputs.repo_name_lc }}:${{ steps.docker_meta.outputs.version }}\n\n      - name: Delete current run's built artifacts\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          RUN_ID: ${{ github.run_id }}\n        run: |\n          sudo apt-get update && sudo apt-get install -y gh\n          echo \"Deleting docker-digests artifacts for run ID: $RUN_ID\"\n\n          gh api \\\n            \"repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts\" \\\n            -q '.artifacts[] | select(.name | startswith(\"docker-digest\")) | .id' |\n          while read ARTIFACT_ID; do\n            echo \"Deleting artifact ID: $ARTIFACT_ID\"\n            gh api --method DELETE \"repos/${{ github.repository }}/actions/artifacts/$ARTIFACT_ID\"\n          done\n",
+            "byteSize": 16485
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

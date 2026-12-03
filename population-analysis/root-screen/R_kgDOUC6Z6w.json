@@ -1,0 +1,134 @@
+{
+  "repository": {
+    "id": "R_kgDOUC6Z6w",
+    "nameWithOwner": "mediacutlet/pocket-tank",
+    "url": "https://github.com/mediacutlet/pocket-tank",
+    "stargazerCount": 273,
+    "pushedAt": "2026-11-06T18:26:52Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "952ef4d4eadeaa1ef455292e1516376cd8365eb9",
+        "tree": {
+          "oid": "df2872491d6b696383525ad666d2e0640880d563"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7fc5ab48cbb3e690dc0f228c390cdc81fd9a9651"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8cef1f6cdb2ffcfe8e882b50b77f0af0cb6becfa"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "64626c0762b80229a6313448aed85b8d50bd4850"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "22a4929a748dcdba5ff16947e93df3d2ed6c7c87"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "1fefdf3a771bae721123f5910590013ad1159c67"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "638eec5d1790bf395ce4b4079d9e7f72543f7759"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "4f037dbe8c59cc71751102329680c4cc54892556"
+        },
+        {
+          "name": "common",
+          "type": "tree",
+          "oid": "164a53f0273a04e2c58960872010b9465469ed6e"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "f3f2e517176f55abd39b6cd7bbe040c6fb5dac0e"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "24868f8321bfede0b5b049c4fdd770da5e5948d8"
+        },
+        {
+          "name": "installer",
+          "type": "tree",
+          "oid": "2a6d990a202347ad136f75e52562ebee74fce388"
+        },
+        {
+          "name": "model",
+          "type": "tree",
+          "oid": "a01756941d6e59a7af07414fc74f5181dea25c17"
+        },
+        {
+          "name": "sim",
+          "type": "tree",
+          "oid": "6a4155df4ad827540abe41b8ae677811dd7e2748"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "a4d34de3a67cf6c9fc9ac86393cbdc2034be9777"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "checks.yml",
+          "type": "blob",
+          "oid": "406ed5034e21c88cd8a5949364184b8c67e2209f",
+          "object": {
+            "text": "name: checks\n\non:\n  pull_request:\n  push:\n    branches: [main]\n\npermissions:\n  contents: read\n\njobs:\n  host-tests:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install simulator dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libsdl2-dev\n          git clone --depth 1 --branch v9.2.2 https://github.com/lvgl/lvgl.git sim/lvgl\n      - name: Build and test the simulator\n        run: |\n          # all four boards' worlds (docs/BOARDS.md): the rectangle, the bowl, the watch, the square.\n          # the dev repo does not track model/out; the public one does (the LLM selftest needs it)\n          if [ -f model/out/model_q4.bin ]; then make -C sim -j\"$(nproc)\" check-all\n          else echo \"no model in this checkout: the LLM selftest is skipped\"; make -C sim -j\"$(nproc)\" NOMODEL=1 check-all; fi\n      - name: Test the audio mixer\n        working-directory: firmware/host_test\n        run: |\n          cc -O2 -std=c11 -Wall -Wextra -Werror -I../../common \\\n            -o audio_host audio_host.c ../../common/audio.c ../../common/sounds.c\n          ./audio_host\n      - name: Compare batched and sequential inference\n        if: hashFiles('model/out/model_q4.bin') != ''\n        working-directory: firmware/host_test\n        run: |\n          cc -O2 -std=c11 -Wall -Wextra -Werror -I../../common/llm \\\n            -o q4_host q4_host.c ../../common/llm/q4_model.c ../../common/llm/word_tok.c -lm\n          ./q4_host ../../model/out/model_q4.bin ../../model/out/tokenizer.bin \\\n            \"zone 2 hunger 7 energy 5 stress 2 curiosity 8 bold 4 social 6 stage adult trust 6 bored 3 food near 12 friend mid 3 bubble mid 10 reef far 7 wall clear last explore time day ->\"\n      - name: Check Python syntax\n        run: python3 -m compileall -q tools model\n",
+            "byteSize": 1835
+          }
+        },
+        {
+          "name": "installer.yml",
+          "type": "blob",
+          "oid": "c8cb14a3dc8fddcabe75eb0a87fd88fb239ed661",
+          "object": {
+            "text": "# Browser installer, published to GitHub Pages on every push to main that\n# touches the firmware, the shared tank code, the model or the installer:\n# build the firmware for every board (docs/BOARDS.md: one manifest per board,\n# the 1.8's keeps the plain manifest.json) with the same ESP-IDF, assemble\n# installer/dist (page + manifest + binaries + vendored ESP Web Tools) and\n# deploy it. Pages serves HTTPS with open CORS, so a page on another site\n# can point its <esp-web-install-button> at this manifest and always offer\n# the firmware of the latest push.\nname: installer\n\non:\n  push:\n    branches: [main]\n    paths:\n      - \"firmware/**\"\n      - \"common/**\"\n      - \"model/out/**\"\n      - \"installer/**\"\n      - \"tools/make_installer.py\"\n      - \"tools/pt_boards.py\"\n      - \".github/workflows/installer.yml\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          fetch-depth: 0          # git describe wants the tags\n      - name: Signing key (the cable build carries the OTA trust root - docs/OTA.md)\n        env:\n          OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}\n        run: |\n          mkdir -p firmware/keys\n          if [ -n \"$OTA_SIGNING_KEY\" ]; then\n            printf '%s\\n' \"$OTA_SIGNING_KEY\" > firmware/keys/ota_signing_key.pem\n            echo \"signing with the project's key\"\n          elif [ \"${{ github.repository }}\" = \"mediacutlet/pocket-tank\" ]; then\n            echo \"no OTA_SIGNING_KEY secret on the public repo: an unsigned cable build could never update itself\"; exit 1\n          else\n            openssl genrsa -out firmware/keys/ota_signing_key.pem 3072 2> /dev/null\n            echo \"THROWAWAY signing key (no secret here): this image compiles but can never take an update\"\n          fi\n      - name: Build the firmware - the 1.8\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: v5.4.1\n          target: esp32s3\n          path: firmware\n      # the other boards (docs/BOARDS.md): the same tree on top of their\n      # sdkconfig fragment, each in its own build dir\n      - name: Build the firmware - the round board (1.75C)\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: v5.4.1\n          target: esp32s3\n          path: firmware\n          command: idf.py -B build-round -DSDKCONFIG=build-round/sdkconfig \"-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.round\" build\n      - name: Build the firmware - the watch (2.06)\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: v5.4.1\n          target: esp32s3\n          path: firmware\n          command: idf.py -B build-watch -DSDKCONFIG=build-watch/sdkconfig \"-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.watch\" build\n      - name: Build the firmware - the square (2.16)\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: v5.4.1\n          target: esp32s3\n          path: firmware\n          command: idf.py -B build-square -DSDKCONFIG=build-square/sdkconfig \"-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.square\" build\n      # Only the public repo publishes: it tracks model/out/model_q4.bin and\n      # owns the Pages site. Anywhere else (the dev repo ignores model/out/*)\n      # the job stops here, a compile check of the firmware.\n      - name: Assemble the installer\n        if: github.repository == 'mediacutlet/pocket-tank'\n        run: |\n          python3 tools/make_installer.py --build-dir firmware/build \\\n            --board-build firmware/build-round --board-build firmware/build-watch --board-build firmware/build-square --out installer/dist\n          touch installer/dist/.nojekyll\n          ls -la installer/dist installer/dist/firmware\n      - uses: actions/upload-pages-artifact@v3\n        if: github.repository == 'mediacutlet/pocket-tank'\n        with:\n          path: installer/dist\n\n  deploy:\n    needs: build\n    if: github.repository == 'mediacutlet/pocket-tank'\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 4315
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "cfb089a9951745d7c44a62877256b33a0920860e",
+          "object": {
+            "text": "# The over-the-air release (docs/OTA.md): on a version tag, build the firmware\n# for every board (docs/BOARDS.md) SIGNED with the project's key, make each\n# board's OTA manifest, and attach the images and the manifests to the GitHub\n# Release for that tag. A tank fetches its own board's\n#   https://github.com/mediacutlet/pocket-tank/releases/latest/download/latest-<board>.json\n# (amoled18, round175c, watch206, square216: common/version.h PT_BOARD)\n# so a release is live for every tank the moment it is published - and a\n# PRE-RELEASE is skipped by \"latest\": the private test channel (the\n# director's `ota url` points a tank at a pre-release's own asset URL).\n#\n# The signing key is the repository secret OTA_SIGNING_KEY (the PEM text of\n# firmware/keys/ota_signing_key.pem; tools/ota_key.sh). It never appears in\n# a log. Fork PRs do not see secrets and this workflow does not run for them.\nname: release\n\non:\n  push:\n    tags: [\"v*\"]\n\npermissions:\n  contents: write\n\njobs:\n  ota:\n    if: github.repository == 'mediacutlet/pocket-tank'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          fetch-depth: 0          # git describe wants the tags; the tag's message is the manifest note\n      # checkout leaves the pushed tag as a plain ref to its commit: fetch the\n      # annotated tag itself, or the note below is the commit's message\n      - name: The tag's own message\n        run: git fetch --force origin \"refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}\"\n      - name: Signing key\n        env:\n          OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}\n        run: |\n          test -n \"$OTA_SIGNING_KEY\" || { echo \"no OTA_SIGNING_KEY secret\"; exit 1; }\n          mkdir -p firmware/keys\n          printf '%s\\n' \"$OTA_SIGNING_KEY\" > firmware/keys/ota_signing_key.pem\n      - name: Build (signed) - the 1.8\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: v5.4.1\n          target: esp32s3\n          path: firmware\n      # the other boards (docs/BOARDS.md): the same tree on top of their\n      # sdkconfig fragment, each in its own build dir\n      - name: Build (signed) - the round board (1.75C)\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: v5.4.1\n          target: esp32s3\n          path: firmware\n          command: idf.py -B build-round -DSDKCONFIG=build-round/sdkconfig \"-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.round\" build\n      - name: Build (signed) - the watch (2.06)\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: v5.4.1\n          target: esp32s3\n          path: firmware\n          command: idf.py -B build-watch -DSDKCONFIG=build-watch/sdkconfig \"-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.watch\" build\n      - name: Build (signed) - the square (2.16)\n        uses: espressif/esp-idf-ci-action@v1\n        with:\n          esp_idf_version: v5.4.1\n          target: esp32s3\n          path: firmware\n          command: idf.py -B build-square -DSDKCONFIG=build-square/sdkconfig \"-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.square\" build\n      - name: OTA image + manifest\n        run: |\n          TAG=\"${GITHUB_REF_NAME}\"\n          for B in firmware/build firmware/build-round firmware/build-watch firmware/build-square; do   # the board comes from each image's marker\n            python3 tools/make_ota_manifest.py --build-dir \"$B\" \\\n              --base-url \"https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}\" --out ota\n          done\n          ls -la ota\n          test \"$(ls ota/latest-*.json | wc -l)\" -eq 4 || { echo \"expected four board manifests\"; exit 1; }\n          rm -f firmware/keys/ota_signing_key.pem\n      - name: Attach to the release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          TAG=\"${GITHUB_REF_NAME}\"\n          # a tag with a suffix (v0.3.0-rc1) is a pre-release: invisible to \"latest\"\n          PRE=\"\"; case \"$TAG\" in *-*) PRE=\"--prerelease\";; esac\n          if gh release view \"$TAG\" > /dev/null 2>&1; then\n            gh release upload \"$TAG\" ota/latest-*.json ota/pocket_tank-*.bin --clobber\n          else\n            gh release create \"$TAG\" ota/latest-*.json ota/pocket_tank-*.bin $PRE --verify-tag \\\n              --title \"$TAG\" --notes \"$(git tag -l --format='%(contents)' \"$TAG\")\"\n          fi\n",
+            "byteSize": 4377
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5MjgyMjIxOA==",
+    "nameWithOwner": "xmoezzz/SiglusExtract",
+    "url": "https://github.com/xmoezzz/SiglusExtract",
+    "stargazerCount": 373,
+    "pushedAt": "2026-06-05T09:02:33Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "5ac65650e8141bb5cabaaf2a5ab55aec0a8d43b8",
+        "tree": {
+          "oid": "10d6c62ff7ea8c47565e758fc0c0cde6726c9ed6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e08f3a2d7dd07b1d0daea7403aa99bbebdf752a6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e9d55165de7eb889b34925ee3662d1e3b6d7931c"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "111cdb62c0503521089934d6d566a1f695098b54"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4d6b375f86d5da32a9eedf196d83ffa085dd16bf"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "55c064662dffe7a72e57afdcb2e1bea552cf46d6"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "9819160af0a686ffbba7e37f6108e0f8a07ad3f3"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "1ae52b7d2bd0186361fda2a904fb4e1967653bd5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "windows-ci.yml",
+          "type": "blob",
+          "oid": "f958f50f4c1c5549830448de10de8136b6b2617c",
+          "object": {
+            "text": "name: SiglusExtract Windows CI v8 vcpkg deps\n\non:\n  push:\n    branches:\n      - \"**\"\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    name: Build Release Win32\n    runs-on: windows-2022\n\n    env:\n      SOLUTION_DIR: source/SiglusExtract\n      SOLUTION_PATH: source/SiglusExtract/SiglusExtract.sln\n      CONFIGURATION: Release\n      PLATFORM: Win32\n      PLATFORM_TOOLSET: v143\n      VCPKG_TRIPLET: x86-windows-static\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Set up MSBuild\n        uses: microsoft/setup-msbuild@v3\n        with:\n          msbuild-architecture: x64\n\n      - name: Inspect Visual Studio and select Windows SDK\n        shell: pwsh\n        run: |\n          $ErrorActionPreference = 'Stop'\n\n          if (-not (Test-Path $env:SOLUTION_PATH)) {\n            throw \"Solution was not found: $env:SOLUTION_PATH\"\n          }\n\n          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\\Installer\\vswhere.exe'\n          if (-not (Test-Path $vswhere)) {\n            throw \"vswhere.exe was not found: $vswhere\"\n          }\n\n          $installPath = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath\n          if (-not $installPath) {\n            throw 'No Visual Studio installation with MSBuild was found.'\n          }\n          Write-Host \"Visual Studio installation: $installPath\"\n\n          $vcToolsRoot = Join-Path $installPath 'VC\\Tools\\MSVC'\n          if (-not (Test-Path $vcToolsRoot)) {\n            throw \"MSVC tools directory was not found: $vcToolsRoot\"\n          }\n\n          $msvc = Get-ChildItem $vcToolsRoot -Directory | Sort-Object Name -Descending | Select-Object -First 1\n          if (-not $msvc) {\n            throw \"No MSVC toolset was found under: $vcToolsRoot\"\n          }\n          Write-Host \"Selected MSVC: $($msvc.Name)\"\n          Write-Host \"MSVC path: $($msvc.FullName)\"\n          \"MSVC_TOOL_PATH=$($msvc.FullName)\" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append\n\n          $mfcLib = Join-Path $msvc.FullName 'atlmfc\\lib\\x86\\nafxcw.lib'\n          if (-not (Test-Path $mfcLib)) {\n            throw \"Static MFC x86 library was not found: $mfcLib\"\n          }\n          Write-Host \"Static MFC x86 library found: $mfcLib\"\n\n          $kitsInclude = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\\10\\Include'\n          if (-not (Test-Path $kitsInclude)) {\n            throw \"Windows Kits include directory was not found: $kitsInclude\"\n          }\n\n          $installedSdks = Get-ChildItem $kitsInclude -Directory |\n            Where-Object { Test-Path (Join-Path $_.FullName 'um\\Windows.h') } |\n            ForEach-Object { $_.Name } |\n            Sort-Object\n\n          if (-not $installedSdks) {\n            throw \"No usable Windows SDK include directories were found under: $kitsInclude\"\n          }\n\n          Write-Host 'Installed Windows SDKs:'\n          $installedSdks | ForEach-Object { Write-Host \"  $_\" }\n\n          $preferredSdks = @(\n            '10.0.17763.0',\n            '10.0.19041.0',\n            '10.0.22621.0',\n            '10.0.26100.0'\n          )\n\n          $selectedSdk = $preferredSdks | Where-Object { $installedSdks -contains $_ } | Select-Object -First 1\n          if (-not $selectedSdk) {\n            $selectedSdk = $installedSdks | Sort-Object {[version]$_} -Descending | Select-Object -First 1\n          }\n\n          Write-Host \"Selected Windows SDK: $selectedSdk\"\n          \"WINDOWS_SDK_VERSION=$selectedSdk\" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append\n\n      - name: Locate or bootstrap vcpkg\n        shell: pwsh\n        run: |\n          $ErrorActionPreference = 'Stop'\n\n          $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT\n          if (-not $vcpkgRoot -or -not (Test-Path (Join-Path $vcpkgRoot 'vcpkg.exe'))) {\n            $vcpkgRoot = Join-Path $env:RUNNER_TEMP 'vcpkg'\n            git clone --depth 1 https://github.com/microsoft/vcpkg $vcpkgRoot\n            & (Join-Path $vcpkgRoot 'bootstrap-vcpkg.bat') -disableMetrics\n          }\n\n          if (-not (Test-Path (Join-Path $vcpkgRoot 'vcpkg.exe'))) {\n            throw \"vcpkg.exe was not found under: $vcpkgRoot\"\n          }\n\n          Write-Host \"vcpkg root: $vcpkgRoot\"\n          \"VCPKG_ROOT=$vcpkgRoot\" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append\n\n      - name: Cache vcpkg binary archives\n        uses: actions/cache@v4\n        with:\n          path: ~\\AppData\\Local\\vcpkg\\archives\n          key: siglusextract-vcpkg-${{ runner.os }}-${{ env.VCPKG_TRIPLET }}-libogg-libtheora-libvorbis-libflac-libpng-zlib-v3\n          restore-keys: |\n            siglusextract-vcpkg-${{ runner.os }}-${{ env.VCPKG_TRIPLET }}-\n\n      - name: Build external static libraries\n        shell: pwsh\n        run: |\n          $ErrorActionPreference = 'Stop'\n\n          $vcpkgExe = Join-Path $env:VCPKG_ROOT 'vcpkg.exe'\n          & $vcpkgExe install `\n            \"libogg:$env:VCPKG_TRIPLET\" `\n            \"libtheora:$env:VCPKG_TRIPLET\" `\n            \"libvorbis:$env:VCPKG_TRIPLET\" `\n            \"libflac:$env:VCPKG_TRIPLET\" `\n            \"libpng:$env:VCPKG_TRIPLET\" `\n            \"zlib:$env:VCPKG_TRIPLET\" `\n            --clean-after-build\n\n          $libDir = Join-Path $env:VCPKG_ROOT \"installed\\$env:VCPKG_TRIPLET\\lib\"\n          if (-not (Test-Path $libDir)) {\n            throw \"vcpkg lib directory was not found: $libDir\"\n          }\n\n          Write-Host \"vcpkg library directory: $libDir\"\n          Get-ChildItem $libDir -Filter '*.lib' | Sort-Object Name | ForEach-Object { Write-Host \"  $($_.Name)\" }\n\n          $releaseDir = Join-Path (Resolve-Path $env:SOLUTION_DIR) 'Release'\n          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null\n\n          function Resolve-Lib([string[]]$names) {\n            foreach ($name in $names) {\n              $path = Join-Path $libDir $name\n              if (Test-Path $path) {\n                return $path\n              }\n            }\n            throw (\"None of these library candidates exists in {0}: {1}\" -f $libDir, ($names -join ', '))\n          }\n\n          function Copy-Lib([string]$outName, [string[]]$candidates) {\n            $src = Resolve-Lib $candidates\n            $dst = Join-Path $releaseDir $outName\n            Copy-Item -Force $src $dst\n            Write-Host \"Prepared $outName from $(Split-Path $src -Leaf)\"\n          }\n\n          function Merge-Libs([string]$outName, [string[]]$candidateNames) {\n            $inputs = @()\n            foreach ($name in $candidateNames) {\n              $path = Join-Path $libDir $name\n              if (Test-Path $path) {\n                $inputs += $path\n              }\n            }\n            if (-not $inputs) {\n              throw \"No input libraries found for $outName. Candidates: $($candidateNames -join ', ')\"\n            }\n\n            $libExe = Join-Path $env:MSVC_TOOL_PATH 'bin\\Hostx64\\x86\\lib.exe'\n            if (-not (Test-Path $libExe)) {\n              throw \"lib.exe was not found: $libExe\"\n            }\n\n            $dst = Join-Path $releaseDir $outName\n            & $libExe /NOLOGO \"/OUT:$dst\" $inputs\n            if ($LASTEXITCODE -ne 0) {\n              throw \"lib.exe failed while creating $outName\"\n            }\n            Write-Host \"Prepared $outName from: $($inputs | ForEach-Object { Split-Path $_ -Leaf } | Join-String -Separator ', ')\"\n          }\n\n          Copy-Lib 'libogg_static.lib' @('ogg.lib', 'libogg.lib')\n          Merge-Libs 'libtheora_static.lib' @('theora.lib', 'theoradec.lib', 'theoraenc.lib', 'libtheora.lib', 'libtheoradec.lib', 'libtheoraenc.lib')\n          Merge-Libs 'libvorbis_static.lib' @('vorbis.lib', 'vorbisenc.lib', 'vorbisfile.lib', 'libvorbis.lib', 'libvorbisenc.lib', 'libvorbisfile.lib')\n          Copy-Lib 'libFLAC_static.lib' @('FLAC.lib', 'libFLAC.lib', 'flac.lib', 'libflac.lib')\n          Copy-Lib 'zlib.lib' @('zlib.lib', 'zlibstatic.lib', 'zs.lib', 'z.lib', 'zdll.lib')\n          Copy-Lib 'libpng16.lib' @('libpng16.lib', 'png16.lib', 'libpng.lib', 'png.lib')\n\n          Write-Host 'Prepared compatibility libraries:'\n          Get-ChildItem $releaseDir -Filter '*.lib' | Sort-Object Name | Format-Table Name, Length -AutoSize\n\n      - name: Build native projects retargeted to VS2022 toolset\n        shell: pwsh\n        run: |\n          $ErrorActionPreference = 'Stop'\n\n          $targets = @(\n            'NativeLib',\n            'SiglusUniversalPatch',\n            'PatchLoader',\n            'Loader',\n            'Omv2Avi',\n            'ScriptRepacker',\n            'SiglusExtract'\n          ) -join ';'\n\n          msbuild $env:SOLUTION_PATH `\n            /m `\n            /verbosity:minimal `\n            \"/t:$targets\" `\n            \"/p:Configuration=$env:CONFIGURATION\" `\n            \"/p:Platform=$env:PLATFORM\" `\n            \"/p:PlatformToolset=$env:PLATFORM_TOOLSET\" `\n            \"/p:WindowsTargetPlatformVersion=$env:WINDOWS_SDK_VERSION\"\n\n      - name: Build C# helper with installed .NET Framework targeting pack\n        shell: pwsh\n        run: |\n          $ErrorActionPreference = 'Stop'\n\n          msbuild source/SiglusExtract/SiglusExtractCfg/SiglusExtractCfg.csproj `\n            /m `\n            /verbosity:minimal `\n            /p:Configuration=Release `\n            /p:Platform=AnyCPU `\n            /p:TargetFrameworkVersion=v4.8\n\n      - name: Show build outputs\n        shell: pwsh\n        run: |\n          $ErrorActionPreference = 'Stop'\n\n          $paths = @(\n            'source/SiglusExtract/Release',\n            'source/SiglusExtract/SiglusExtract',\n            'source/SiglusExtract/SiglusExtractCfg/bin/Release'\n          )\n\n          foreach ($path in $paths) {\n            if (Test-Path $path) {\n              Write-Host \"== $path ==\"\n              Get-ChildItem $path -File -Recurse |\n                Where-Object { $_.Extension -in '.exe', '.dll', '.pdb', '.json', '.config', '.toml' } |\n                Sort-Object FullName |\n                Format-Table FullName, Length -AutoSize\n            }\n          }\n\n      - name: Upload build artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: SiglusExtract-Release-Win32\n          if-no-files-found: error\n          path: |\n            source/SiglusExtract/Release/*.exe\n            source/SiglusExtract/Release/*.dll\n            source/SiglusExtract/Release/*.pdb\n            source/SiglusExtract/SiglusExtract/*.exe\n            source/SiglusExtract/SiglusExtract/*.dll\n            source/SiglusExtract/SiglusExtract/*.pdb\n            source/SiglusExtract/SiglusExtract/*.json\n            source/SiglusExtract/SiglusExtract/*.toml\n            source/SiglusExtract/SiglusExtractCfg/bin/Release/*\n",
+            "byteSize": 10739
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

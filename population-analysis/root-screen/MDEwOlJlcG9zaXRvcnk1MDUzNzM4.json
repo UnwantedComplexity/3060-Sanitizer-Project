@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1MDUzNzM4",
+    "nameWithOwner": "cs50/libcs50",
+    "url": "https://github.com/cs50/libcs50",
+    "stargazerCount": 2196,
+    "pushedAt": "2026-09-11T22:51:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "37709b01398c9d72a112b864f12c789a910c61fb",
+        "tree": {
+          "oid": "0d326afd14e4a9679bdf6793bb9f5d9ad06eb8d3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3124845153b6d1513c34edb5b17fe1033f5782b5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "850f7e02721b142e979d5bfbe28d53deececb219"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "f7ea79726025fc9b0484bce260fc781f38333681"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3f9e6110b6153218b4c730699038ed4ac0a8c6e4"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "c380bb0573feede7494b6b2bf9e3354121abd0ef"
+        },
+        {
+          "name": "post",
+          "type": "blob",
+          "oid": "38bbe3449567a67e49a9d0c77242c3c2b9d56090"
+        },
+        {
+          "name": "postinst",
+          "type": "blob",
+          "oid": "501a3c199c097e62a8fc9ddc2c174b5c2da06597"
+        },
+        {
+          "name": "postrm",
+          "type": "blob",
+          "oid": "8a084cdb42f501ee3e2cbccafd7f39fa67eade6f"
+        },
+        {
+          "name": "postun",
+          "type": "blob",
+          "oid": "4ddbc8b49d2207eed8d69b9e89609949db350354"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "927f053acb56b5a4f122b82889c39b7b1f26b27b"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "ce48263a20308fb1e181b89eba2662c8f3149ed1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "d30a48bbfb412c44eeff2553897e8602fdb7e149",
+          "object": {
+            "text": "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - name: Build packages for linux/arm64 platform\n        run: |\n\n          # Enable an execution of different multi-architecture containers by QEMU\n          # (the \"qemu\" metapackage no longer exists on Ubuntu 24.04+ runners)\n          sudo apt-get update -y\n          sudo apt-get install -y qemu-user-static\n          docker run --rm --privileged multiarch/qemu-user-static --reset -p yes\n\n          # Build packages on aarch64 architecture\n          docker run \\\n            -e DEBIAN_FRONTEND=noninteractive \\\n            --platform linux/arm64 \\\n            --rm \\\n            --tty \\\n            --volume \"${PWD}/artifacts:/artifacts\" \\\n            --volume \"${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}\" \\\n            --workdir \"${GITHUB_WORKSPACE}\" \\\n            arm64v8/ubuntu:22.04 \\\n            /bin/bash -c \\\n            \"apt-get update && \\\n            apt-get -qq install -y build-essential gem rpm ruby-full && \\\n            gem install fpm package_cloud && \\\n            make deb && \\\n            make rpm && \\\n            cp build/deb/*.deb /artifacts && \\\n            cp build/rpm/*.rpm /artifacts && \\\n            rm -rf build\"\n\n      - name: Build packages for linux/amd64 platform\n        run: |\n          sudo apt-get install -y rpm\n          sudo gem install fpm package_cloud\n          make deb\n          make rpm\n          sudo cp build/deb/*.deb ${PWD}/artifacts\n          sudo cp build/rpm/*.rpm ${PWD}/artifacts\n\n      - name: Deploy\n        if: ${{ github.ref == 'refs/heads/main' }}\n        run: |\n          PACKAGECLOUD_REPO=\"cs50/repo\"\n\n          # Deploy deb to ubuntu repos\n          UBUNTU_REPOS=( xenial yakkety zesty artful bionic cosmic disco eoan focal groovy hirsute impish jammy kinetic lunar noble oracular plucky questing resolute )\n          for repo in \"${UBUNTU_REPOS[@]}\"; do\n            package_cloud push \"$PACKAGECLOUD_REPO\"/ubuntu/\"$repo\" ${PWD}/artifacts/*.deb\n          done\n\n          # Deploy rpm to fedora repos\n          for repo in $(seq 28 44); do\n            package_cloud push \"$PACKAGECLOUD_REPO\"/fedora/\"$repo\" ${PWD}/artifacts/*.rpm\n          done\n        env:\n          PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}\n\n      - name: Extract version from Makefile\n        id: make_version\n        run: |\n          echo \"version=$(make version)\" >> $GITHUB_OUTPUT\n\n      - name: Create Release\n        if: ${{ github.ref == 'refs/heads/main' }}\n        uses: actions/github-script@v9\n        with:\n          github-token: ${{ github.token }}\n          script: |\n            github.rest.repos.createRelease({\n              owner: context.repo.owner,\n              repo: context.repo.repo,\n              tag_name: \"v${{ steps.make_version.outputs.version }}\",\n              tag_commitish: \"${{ github.sha }}\"\n            })\n",
+            "byteSize": 2888
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

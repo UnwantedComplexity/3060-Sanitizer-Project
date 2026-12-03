@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "R_kgDOMxIVVQ",
+    "nameWithOwner": "HoolockLinux/docs",
+    "url": "https://github.com/HoolockLinux/docs",
+    "stargazerCount": 203,
+    "pushedAt": "2026-09-04T08:18:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "23ebe1fbc375599221553a7e1815e5de182a6b42",
+        "tree": {
+          "oid": "3078649144c101448165b23a581544cb9095265b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "80b23cc64252ea9bf001af4d199a71923c0d5fc0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2d7abb621861661a1abb076b5d1549b2ecfb89d2"
+        },
+        {
+          "name": "FEATURES.md",
+          "type": "blob",
+          "oid": "c180078c38588a944b2350d15faa8084ce7f3b92"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "46a1e1f3d101e99621452d5d758540976eba9f42"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "dbff2d3d139f06ae5e809ac926080ecef87e6509"
+        },
+        {
+          "name": "binaries",
+          "type": "tree",
+          "oid": "ce362379284b7c954b7f73fff0ce06a8f3e8d922"
+        },
+        {
+          "name": "config_16k",
+          "type": "blob",
+          "oid": "08dcb98df1a7da5755ce15f879f5954b986981ae"
+        },
+        {
+          "name": "features",
+          "type": "tree",
+          "oid": "98526cbc6150e998e9955c470f12eed5f7fce92e"
+        },
+        {
+          "name": "hw",
+          "type": "tree",
+          "oid": "01d05653e3639503102b548ad98a20489a0deee8"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "d045f99ca346fbcfe7a2417edb3aa0d3f8ebc314"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "3697000c1f40b573c8b154c85ff05aab1745f8bb"
+        },
+        {
+          "name": "policies",
+          "type": "tree",
+          "oid": "d7ba698723c12051e322e41b3f1b8af67a59c0dd"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "dc8841cbbf9e6dd46f656557e428586dd9077888"
+        },
+        {
+          "name": "tutorials",
+          "type": "tree",
+          "oid": "bb35982eeb5b05d0a7e295e4fb7d27a215762c9e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "161d86677e95e19ff0d07ccd7f24cf5d51b78852",
+          "object": {
+            "text": "name: Build on-device support tools\n\non:\n  push:\n    paths:\n      - 'tools/**'\n  workflow_dispatch:\n  schedule:\n    - cron: '0 0 1 * *'\n\njobs:\n  build-darwin:\n    strategy:\n      matrix:\n        include:\n          - arch: arm64\n            gnu_triple: aarch64-apple-darwin\n            os: iphoneos\n            targetos_os: ios\n            minos: 10.3\n          - arch: arm64\n            gnu_triple: aarch64-apple-darwin\n            os: appletvos\n            targetos_os: tvos\n            minos: 10.3\n          - arch: arm64\n            gnu_triple: aarch64-apple-darwin\n            os: bridgeos\n            targetos_os: bridgeos\n            minos: 2.0\n    runs-on: macos-15\n    env:\n      GPTFDISK_VERSION: 1.0.10\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n\n      - name: Install dependencies (packages)\n        run: |\n          brew install make gnu-sed\n          curl -LO https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_macosx_x86_64\n          sudo install -m755 ldid_macosx_x86_64 /usr/local/bin/ldid\n\n      - name: Download dependencies\n        run: |\n          if [ \"${{ matrix.os }}\" = \"bridgeos\" ]; then\n            git clone --depth=1 https://github.com/palera1n/BridgeOS.sdk.git\n            echo \"SDK=$(pwd)/BridgeOS.sdk\" >> $GITHUB_ENV\n          else\n            echo \"SDK=$(xcrun -sdk ${{ matrix.os }} --show-sdk-path)\" >> $GITHUB_ENV\n          fi\n          curl -LO https://sourceforge.net/projects/gptfdisk/files/gptfdisk/${{ env.GPTFDISK_VERSION }}/gptfdisk-${{ env.GPTFDISK_VERSION }}.tar.gz\n          tar -xf gptfdisk-${{ env.GPTFDISK_VERSION }}.tar.gz\n\n      - name: Setup environment\n        run: |\n          mkdir sysroot out\n          echo \"DESTDIR=$(pwd)/sysroot\" >> $GITHUB_ENV\n          echo \"PREFIX=/usr/local\" >> $GITHUB_ENV\n          echo \"PKG_CONFIG_PATH=$(pwd)/sysroot/usr/local/lib/pkgconfig\" >> $GITHUB_ENV\n          echo \"CONFIGURE_ARGS=--prefix=/usr/local --disable-shared --enable-static --build=x86_64-apple-darwin --host=${{ matrix.gnu_triple }}\" >> $GITHUB_ENV\n          echo \"CC=$(xcrun --find cc)\" >> $GITHUB_ENV\n          echo \"CXX=$(xcrun --find c++)\" >> $GITHUB_ENV\n          echo \"CPP=$(xcrun --find cc) -E\" >> $GITHUB_ENV\n          echo \"CFLAGS=-g -Os -isystem ${{ env.SDK }}/usr/include/c++/v1 -arch ${{ matrix.arch }} -mtargetos=${{ matrix.targetos_os }}${{ matrix.minos }} -isysroot ${{ env.SDK }} -isystem $(pwd)/sysroot/usr/local/include -Os -g -flto=full -Wl,-object_path_lto,lto.o -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64\" >> $GITHUB_ENV\n          echo \"CPPFLAGS=-g -Os -isystem ${{ env.SDK }}/usr/include/c++/v1 -arch ${{ matrix.arch }} -mtargetos=${{ matrix.targetos_os }}${{ matrix.minos }} -isysroot ${{ env.SDK }} -isystem $(pwd)/sysroot/usr/local/include -Wno-error-implicit-function-declaration -Os -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64\" >> $GITHUB_ENV\n          echo \"CXXFLAGS=-stdlib=libc++ -g -Os -isystem${{ env.SDK }}/usr/include/c++/v1 -isysroot ${{ env.SDK }} -arch ${{ matrix.arch }} -mtargetos=${{ matrix.targetos_os }}${{ matrix.minos }} -isystem $(pwd)/sysroot/usr/local/include -Os -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64\" >> $GITHUB_ENV\n          echo \"LDFLAGS=-g -Wl,-dead_strip -arch ${{ matrix.arch }} -isysroot ${{ env.SDK }} -mtargetos=${{ matrix.targetos_os }}${{ matrix.minos }} -L$(pwd)/sysroot/usr/local/lib\" >> $GITHUB_ENV\n          echo \"CFLAGS_FOR_BUILD=-arch $(uname -m) -isysroot $(xcrun -sdk macosx --show-sdk-path) -Os\" >> $GITHUB_ENV\n          echo \"CXXFLAGS_FOR_BUILD=-stdlib=libc++ -arch $(uname -m) -isysroot $(xcrun -sdk macosx --show-sdk-path) -Os\" >> $GITHUB_ENV\n          echo \"CPPFLAGS_FOR_BUILD=-arch $(uname -m) -isysroot $(xcrun -sdk macosx --show-sdk-path) -Wno-error-implicit-function-declaration -Os\" >> $GITHUB_ENV\n          echo \"LDFLAGS_FOR_BUILD=-Wl,-dead_strip\" >> $GITHUB_ENV\n\n      - name: Prepare headers\n        if: matrix.os != 'macosx'\n        run: |\n          mkdir -p sysroot/{{,System}/Library/Frameworks,/usr/{local/include/{bsm,objc,os/internal,sys,firehose,CoreFoundation,FSEvents,IOKit/kext,libkern,kern,arm,{mach/,}machine,CommonCrypto,Security,CoreSymbolication,Kernel/{kern,IOKit,libkern},rpc,rpcsvc,xpc/private,ktrace,mach-o,dispatch},lib/pkgconfig,/local/lib}}\n          MACOSX_SYSROOT=$(xcrun -sdk macosx --show-sdk-path)\n          TARGET_SYSROOT=${{ env.SDK }}\n          cp -af ${MACOSX_SYSROOT}/usr/include/{arpa,bsm,hfs,net,xpc,netinet,servers,timeconv.h,launch.h} sysroot/usr/local/include\n          cp -af ${MACOSX_SYSROOT}/usr/include/objc/objc-runtime.h sysroot/usr/local/include/objc\n          cp -af ${MACOSX_SYSROOT}/usr/include/libkern/{OSDebug.h,OSKextLib.h,OSReturn.h,OSThermalNotification.h,OSTypes.h,machine} sysroot/usr/local/include/libkern\n          cp -af ${MACOSX_SYSROOT}/usr/include/kern sysroot/usr/local/include\n          cp -af ${MACOSX_SYSROOT}/usr/include/sys/{tty*,ptrace,kern*,random,reboot,user,vnode,disk,vmmeter,conf}.h sysroot/usr/local/include/sys\n          cp -af ${MACOSX_SYSROOT}/System/Library/Frameworks/Kernel.framework/Versions/Current/Headers/sys/disklabel.h sysroot/usr/local/include/sys\n          cp -af ${MACOSX_SYSROOT}/System/Library/Frameworks/IOKit.framework/Headers/{AppleConvergedIPCKeys.h,IOBSD.h,IOCFBundle.h,IOCFPlugIn.h,IOCFURLAccess.h,IOKitServer.h,IORPC.h,IOSharedLock.h,IOUserServer.h,audio,avc,firewire,graphics,hid,hidsystem,i2c,iokitmig.h,kext,ndrvsupport,network,ps,pwr_mgt,sbp2,scsi,serial,storage,stream,usb,video} sysroot/usr/local/include/IOKit\n          cp -af ${MACOSX_SYSROOT}/System/Library/Frameworks/Security.framework/Headers/{mds_schema,oidsalg,SecKeychainSearch,certextensions,Authorization,eisl,SecDigestTransform,SecKeychainItem,oidscrl,cssmcspi,CSCommon,cssmaci,SecCode,CMSDecoder,oidscert,SecRequirement,AuthSession,SecReadTransform,oids,cssmconfig,cssmkrapi,SecPolicySearch,SecAccess,cssmtpi,SecACL,SecEncryptTransform,cssmapi,cssmcli,mds,x509defs,oidsbase,SecSignVerifyTransform,cssmspi,cssmkrspi,SecTask,cssmdli,SecAsn1Coder,cssm,SecTrustedApplication,SecCodeHost,SecCustomTransform,oidsattr,SecIdentitySearch,cssmtype,SecAsn1Types,emmtype,SecTransform,SecTrustSettings,SecStaticCode,emmspi,SecTransformReadTransform,SecKeychain,SecDecodeTransform,CodeSigning,AuthorizationPlugin,cssmerr,AuthorizationTags,CMSEncoder,SecEncodeTransform,SecureDownload,SecAsn1Templates,AuthorizationDB,SecCertificateOIDs,cssmapple}.h sysroot/usr/local/include/Security\n          cp -af ${MACOSX_SYSROOT}/usr/include/{ar,bootstrap,launch,libc,libcharset,localcharset,nlist,NSSystemDirectories,tzfile,vproc}.h sysroot/usr/local/include\n          cp -af ${MACOSX_SYSROOT}/usr/include/mach/{*.defs,{mach_vm,shared_region}.h} sysroot/usr/local/include/mach\n          cp -af ${MACOSX_SYSROOT}/usr/include/mach/machine/*.defs sysroot/usr/local/include/mach/machine\n          cp -af ${MACOSX_SYSROOT}/usr/include/rpc/pmap_clnt.h sysroot/usr/local/include/rpc\n          cp -af ${MACOSX_SYSROOT}/usr/include/rpcsvc/yp{_prot,clnt}.h sysroot/usr/local/include/rpcsvc\n          cp -af ${TARGET_SYSROOT}/usr/include/mach/machine/thread_state.h sysroot/usr/local/include/mach/machine\n          cp -af ${TARGET_SYSROOT}/usr/include/mach/arm sysroot/usr/local/include/mach\n          cp -af ${MACOSX_SYSROOT}/System/Library/Frameworks/IOKit.framework/Headers/* sysroot/usr/local/include/IOKit\n          gsed -E s/'__IOS_PROHIBITED|__TVOS_PROHIBITED|__WATCHOS_PROHIBITED'//g < ${TARGET_SYSROOT}/usr/include/stdlib.h > sysroot/usr/local/include/stdlib.h\n          gsed -E s/'__IOS_PROHIBITED|__TVOS_PROHIBITED|__WATCHOS_PROHIBITED'//g < ${TARGET_SYSROOT}/usr/include/time.h > sysroot/usr/local/include/time.h\n          gsed -E s/'__IOS_PROHIBITED|__TVOS_PROHIBITED|__WATCHOS_PROHIBITED'//g < ${TARGET_SYSROOT}/usr/include/unistd.h > sysroot/usr/local/include/unistd.h\n          gsed -E s/'__IOS_PROHIBITED|__TVOS_PROHIBITED|__WATCHOS_PROHIBITED'//g < ${TARGET_SYSROOT}/usr/include/mach/task.h > sysroot/usr/local/include/mach/task.h\n          gsed -E s/'__IOS_PROHIBITED|__TVOS_PROHIBITED|__WATCHOS_PROHIBITED'//g < ${TARGET_SYSROOT}/usr/include/mach/mach_host.h > sysroot/usr/local/include/mach/mach_host.h\n          gsed -E s/'__IOS_PROHIBITED|__TVOS_PROHIBITED|__WATCHOS_PROHIBITED'//g < ${TARGET_SYSROOT}/usr/include/ucontext.h > sysroot/usr/local/include/ucontext.h\n          gsed -E s/'__IOS_PROHIBITED|__TVOS_PROHIBITED|__WATCHOS_PROHIBITED'//g < ${TARGET_SYSROOT}/usr/include/signal.h > sysroot/usr/local/include/signal.h\n          gsed -E /'__API_UNAVAILABLE'/d < ${TARGET_SYSROOT}/usr/include/pthread.h > sysroot/usr/local/include/pthread.h\n          gsed -i -E s/'__API_UNAVAILABLE\\(.*\\)'// sysroot/usr/local/include/IOKit/IOKitLib.h\n\n      - name: Build resize tool\n        run: |\n          ${{ env.CC }} ${{ env.CFLAGS }} ${{ env.LDFLAGS}} tools/resize.c -o out/resize_apfs\n          ldid -Stools/resize.xml out/resize_apfs\n\n      - name: Build gdisk\n        run: |\n          cd gptfdisk-${{ env.GPTFDISK_VERSION }}\n          gsed -i -e 's|/local/|/meow/|g' Makefile.mac\n          gsed -i '/FATBINFLAGS=/d' Makefile.mac\n          gsed -i '/CXX=/d' Makefile.mac\n          gsed -i '/CXXFLAGS=/d' Makefile.mac\n          gsed -i '/THINBINFLAGS=/d' Makefile.mac\n          gmake -j$(sysctl -n hw.ncpu) -f Makefile.mac gdisk LDLIBS=\"-lc++\"\n          ldid -S../tools/gdisk.xml gdisk\n          install -m755 gdisk ../out\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: hoolock-support-${{ matrix.os }}\n          path: |\n            out/gdisk\n            out/resize_apfs\n",
+            "byteSize": 9560
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

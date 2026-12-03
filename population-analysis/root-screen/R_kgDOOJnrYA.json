@@ -1,0 +1,137 @@
+{
+  "repository": {
+    "id": "R_kgDOOJnrYA",
+    "nameWithOwner": "pcm720/OSDMenu",
+    "url": "https://github.com/pcm720/OSDMenu",
+    "stargazerCount": 103,
+    "pushedAt": "2026-07-31T22:09:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a2b847a2d1b319483fe1fa84d4dc14493b7bbc6f",
+        "tree": {
+          "oid": "86bb3d608131b31458ec573dc6c66421a7a91873"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "cc8a1d5c3c5603672166294925753435ac6b96b7"
+        },
+        {
+          "name": ".clangd",
+          "type": "blob",
+          "oid": "bd18c9cf62deaaca107f78c17975cd7731a0cfd3"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "94c64cd52f4f0945d428893977b669fcef06df07"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "caa7a556dd0d6d87e675eaef8c60fcb4f630e892"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5ea37121fcf9f6ef195adf32eb4bbdbc3c112133"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "48ae1409dc9d4edaab6a86a5294df6f187a57d5f"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "78d99379cae2ae67f2e2f10a8d98cc561fb62f9a"
+        },
+        {
+          "name": ".zed",
+          "type": "tree",
+          "oid": "e7f92848636f6cb42682f0fdc3af06cd28a8b65f"
+        },
+        {
+          "name": "BUILDING.md",
+          "type": "blob",
+          "oid": "455ab2107c1bc25299d929ad0645f3f30cc5f6de"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "4a03b4445dea4b26f1636ed702bbc73dd41a4bce"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6e7c0e0417769b6fea869c02617f72956958648e"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "aa47b13f1e8de78014bf490f0aba6e4ccdf324e2"
+        },
+        {
+          "name": "common",
+          "type": "tree",
+          "oid": "70943f6342e7bd1dc4af2211edc2562b13ca8194"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "7fcf597af29384062f683af5749704b9fc19d1d9"
+        },
+        {
+          "name": "launcher",
+          "type": "tree",
+          "oid": "153f429420862c260645a01d0afbba5e0fcedf5b"
+        },
+        {
+          "name": "mbr",
+          "type": "tree",
+          "oid": "c7fcb316965484b94ad5dd509352882cf73571d1"
+        },
+        {
+          "name": "patcher",
+          "type": "tree",
+          "oid": "f1198c7dade61d004ac528d20f9e6d4196360065"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "a5f43a25d61672b0f049083f3224b54727004152"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "e15647972eaf0a79a5e71ba1e84fd85bc4266972",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: ghcr.io/ps2homebrew/ps2homebrew:main\n    steps:\n      - name: Install cmake\n        run: |\n          apk add cmake\n\n      - uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Fetch full clone\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n          git fetch --prune --unshallow\n\n      - name: Compile project\n        id: make\n        env:\n          KELFSERVER_API_ADDRESS: ${{ secrets.KELFSERVER_API_ADDRESS }}\n          KELFSERVER_API_KEY: ${{ secrets.KELFSERVER_API_KEY }}\n        run: |\n          cmake -B build -DRELEASE=ON\n          cmake --build build\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v4\n        if: steps.make.outcome == 'success'\n        with:\n          name: artifacts\n          path: |\n            build/release/**\n\n  release:\n    needs: [build]\n    runs-on: ubuntu-latest\n    permissions: write-all\n    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Fetch full clone\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n          git fetch --prune --unshallow\n\n      - name: Get git describe\n        run: |\n          echo \"GIT_VERSION=$(git describe --always --dirty --tags --exclude nightly)\" >> $GITHUB_ENV\n\n      - name: Download all artifacts\n        uses: actions/download-artifact@v4\n\n      - name: Prepare release archive\n        run: |\n          cd artifacts\n          zip -r ../osdmenu-${{ env.GIT_VERSION }}.zip ./*\n\n      - uses: \"marvinpinto/action-automatic-releases@latest\"\n        if: github.ref == 'refs/heads/main'\n        with:\n          repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n          automatic_release_tag: \"nightly\"\n          prerelease: true\n          title: \"Nightly build\"\n          files: |\n            osdmenu-${{ env.GIT_VERSION }}.zip\n\n      - uses: \"marvinpinto/action-automatic-releases@latest\"\n        if: startsWith(github.ref, 'refs/tags/v')\n        with:\n          repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n          draft: true\n          files: |\n            osdmenu-${{ env.GIT_VERSION }}.zip\n",
+            "byteSize": 2279
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# OSDMenu CMake configuration\ncmake_minimum_required(VERSION 3.13)\n\noption(RELEASE \"Build release package\" OFF)\n\ninclude($ENV{PS2SDK}/ps2dev.cmake)\nset(BIN2C \"$ENV{PS2SDK}/bin/bin2c\")\nset(PS2_PACKER \"$ENV{PS2DEV}/bin/ps2-packer\")\n\ninclude(${CMAKE_SOURCE_DIR}/cmake/functions.cmake)\n\n# Remove default linkfile from CMAKE_EXE_LINKER_FLAGS_INIT\n# Targets will add them via target_link_options\nstring(REGEX REPLACE \"-T[^ ]*linkfile[^ ]*\" \"\" CLEANED_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS_INIT}\")\nstring(REGEX REPLACE \"  +\" \" \" CLEANED_LINKER_FLAGS \"${CLEANED_LINKER_FLAGS}\")\nstring(STRIP \"${CLEANED_LINKER_FLAGS}\" CLEANED_LINKER_FLAGS)\nset(CMAKE_EXE_LINKER_FLAGS_INIT \"${CLEANED_LINKER_FLAGS}\")\n\nproject(OSDMenu C ASM)\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n\n# Find Python 3 for KELF signing\nfind_program(PYTHON3 NAMES python3)\nif(NOT PYTHON3)\n  message(WARNING \"Python 3 not found. KELF signing will not work. Install Python 3 or set PYTHON3 manually.\")\nendif()\n\noption(ENABLE_PRINTF \"Enable printf debugging output\" OFF)\n# Print debug output to EE SIO\noption(USE_EESIO \"Use EE SIO for debugging\" ON)\noption(DEBUG \"Disable stripping ELFs (keeps debug symbols)\" OFF)\n\n\nadd_subdirectory(utils/ps1vn)\nadd_subdirectory(utils/loader)\nadd_subdirectory(launcher)\nadd_subdirectory(mbr)\n\n# Build patcher twice: once as osdmenu and once as hosdmenu\nset(PATCHER_HOSD OFF)\ninclude(${CMAKE_SOURCE_DIR}/patcher/CMakeLists.txt)\n\nset(PATCHER_HOSD ON)\ninclude(${CMAKE_SOURCE_DIR}/patcher/CMakeLists.txt)\n\n# Build release package\nif(RELEASE)\n  # Build installer only for release\n  add_subdirectory(utils/installer)\n\n  # Get binary directories for file paths\n  get_target_property(mbr_binary_dir osdmbr BINARY_DIR)\n  get_target_property(launcher_binary_dir launcher BINARY_DIR)\n  get_target_property(installer_binary_dir osdmbr-installer BINARY_DIR)\n\n  # Custom launcher, MBR and MBR installer paths\n  add_custom_command(\n        OUTPUT \"${CMAKE_BINARY_DIR}/release/osdmbr/payloads/osdmbr.elf\"\n        COMMAND ${CMAKE_COMMAND} -E make_directory \"${CMAKE_BINARY_DIR}/release/osdmbr/payloads\"\n        COMMAND ${CMAKE_COMMAND} -E copy \"$<TARGET_FILE:osdmbr>\" \"${CMAKE_BINARY_DIR}/release/osdmbr/payloads/osdmbr.elf\"\n        DEPENDS osdmbr\n        COMMENT \"Copying osdmbr.elf to release package\"\n    )\n  add_custom_command(\n        OUTPUT \"${CMAKE_BINARY_DIR}/release/launcher/launcher.elf\"\n        COMMAND ${CMAKE_COMMAND} -E make_directory \"${CMAKE_BINARY_DIR}/release/launcher\"\n        COMMAND ${CMAKE_COMMAND} -E copy \"${launcher_binary_dir}/launcher.elf\" \"${CMAKE_BINARY_DIR}/release/launcher/launcher.elf\"\n        DEPENDS launcher\n        COMMENT \"Copying launcher.elf to release package\"\n    )\n  add_custom_command(\n        OUTPUT \"${CMAKE_BINARY_DIR}/release/osdmbr/osdmbr-installer.elf\"\n        COMMAND ${CMAKE_COMMAND} -E make_directory \"${CMAKE_BINARY_DIR}/release/osdmbr\"\n        COMMAND ${CMAKE_COMMAND} -E copy \"${installer_binary_dir}/osdmbr-installer.elf\" \"${CMAKE_BINARY_DIR}/release/osdmbr/osdmbr-installer.elf\"\n        DEPENDS osdmbr-installer\n        COMMENT \"Copying osdmbr-installer.elf to release package\"\n    )\n\n  add_custom_target(release ALL\n        # Create release directory structure\n        COMMAND ${CMAKE_COMMAND} -E make_directory \"${CMAKE_BINARY_DIR}/release\"\n        COMMAND ${CMAKE_COMMAND} -E make_directory \"${CMAKE_BINARY_DIR}/release/patcher/kelfbinder\"\n        COMMAND ${CMAKE_COMMAND} -E make_directory \"${CMAKE_BINARY_DIR}/release/osdmbr/payloads\"\n        COMMAND ${CMAKE_COMMAND} -E make_directory \"${CMAKE_BINARY_DIR}/release/launcher\"\n\n        # Copy examples\n        COMMAND ${CMAKE_COMMAND} -E copy_directory \"${CMAKE_SOURCE_DIR}/examples\" \"${CMAKE_BINARY_DIR}/release/examples\"\n\n        # Copy osdmenu.elf and generate PSU\n        COMMAND ${CMAKE_COMMAND} -E copy \"${CMAKE_BINARY_DIR}/osdmenu/osdmenu.elf\" \"${CMAKE_BINARY_DIR}/release/osdmenu.elf\"\n        COMMAND ${PYTHON3} \"${CMAKE_SOURCE_DIR}/utils/scripts/makepsu.py\" \"${CMAKE_BINARY_DIR}/release/SYS_OSDMENU.psu\" \"SYS_OSDMENU\" \"${CMAKE_SOURCE_DIR}/utils/res/psu\" \"${CMAKE_BINARY_DIR}/release/osdmenu.elf\"\n\n        # Copy hosdmenu.elf\n        COMMAND ${CMAKE_COMMAND} -E copy \"${CMAKE_BINARY_DIR}/hosdmenu/hosdmenu.elf\" \"${CMAKE_BINARY_DIR}/release/hosdmenu.elf\"\n\n        # Copy osdmenu KELF and related files\n        COMMAND ${CMAKE_COMMAND} -E copy \"${CMAKE_SOURCE_DIR}/patcher/README.md\" \"${CMAKE_BINARY_DIR}/release/patcher/README.md\"\n        COMMAND ${CMAKE_COMMAND} -E copy_directory \"${CMAKE_SOURCE_DIR}/utils/res/kelfbinder\" \"${CMAKE_BINARY_DIR}/release/patcher/kelfbinder\"\n        COMMAND ${CMAKE_COMMAND} -E copy \"${CMAKE_BINARY_DIR}/osdmenu/OSDMENU.XLF\" \"${CMAKE_BINARY_DIR}/release/patcher/kelfbinder/KELF/SYSTEM.XLF\"\n        COMMAND ${CMAKE_COMMAND} -E copy \"${CMAKE_SOURCE_DIR}/examples/OSDMENU.CNF\" \"${CMAKE_BINARY_DIR}/release/patcher/kelfbinder/ASSETS/SYS-CONF/OSDMENU.CNF\"\n\n        # Copy README.md\n        COMMAND ${CMAKE_COMMAND} -E copy \"${CMAKE_SOURCE_DIR}/README.md\" \"${CMAKE_BINARY_DIR}/release/README.md\"\n\n        # Copy osdmbr files\n        COMMAND ${CMAKE_COMMAND} -E copy \"${mbr_binary_dir}/OSDMBR.XLF\" \"${CMAKE_BINARY_DIR}/release/osdmbr/OSDMBR.XLF\"\n        COMMAND ${CMAKE_COMMAND} -E copy \"${mbr_binary_dir}/XOSDMBR.XLF\" \"${CMAKE_BINARY_DIR}/release/osdmbr/XOSDMBR.XLF\"\n        COMMAND ${CMAKE_COMMAND} -E copy \"${mbr_binary_dir}/osdmbr.bin\" \"${CMAKE_BINARY_DIR}/release/osdmbr/payloads/osdmbr.bin\"\n        COMMAND ${CMAKE_COMMAND} -E copy \"${CMAKE_SOURCE_DIR}/mbr/README.md\" \"${CMAKE_BINARY_DIR}/release/osdmbr/README.md\"\n\n        # Copy launcher files\n        COMMAND ${CMAKE_COMMAND} -E copy \"${CMAKE_SOURCE_DIR}/launcher/README.md\" \"${CMAKE_BINARY_DIR}/release/launcher/README.md\"\n\n        DEPENDS\n            osdmenu\n            hosdmenu\n            osdmbr\n            launcher\n            \"${CMAKE_BINARY_DIR}/release/osdmbr/osdmbr-installer.elf\"\n            \"${CMAKE_BINARY_DIR}/release/osdmbr/payloads/osdmbr.elf\"\n            \"${CMAKE_BINARY_DIR}/release/launcher/launcher.elf\"\n        COMMENT \"Creating release package\"\n    )\nendif()\n",
+      "byteSize": 6050
+    }
+  }
+}

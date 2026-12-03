@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "R_kgDOHBbeZQ",
+    "nameWithOwner": "meshtastic/Meshtastic-arduino",
+    "url": "https://github.com/meshtastic/Meshtastic-arduino",
+    "stargazerCount": 117,
+    "pushedAt": "2026-08-31T09:32:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "72b841285f8411c1ca9b945bd5b35cf344396eec",
+        "tree": {
+          "oid": "67d6b083d9acca045167665c36d0e9829a5f754e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".arduino-ci.yaml",
+          "type": "blob",
+          "oid": "83f5dda61d9a0a4afd4fa03cd6eec5ae58f70d8c"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b87878ebd2e9f3197b55a6ae3809c4b8047ca96e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3ce106441965949acefa408f1e1458ef39c4d4a9"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "52d7b6eece942430db3e57e73d4245c4e109def0"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f0e5bdd70e1398d95192a49f5282e218ce4c69e2"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "fb4efbc3d399c431a4f9339d613bd0bd6497a948"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "6fc416aca8d30d9b2ba7ba0c7402586e0222b9fe"
+        },
+        {
+          "name": "library.properties",
+          "type": "blob",
+          "oid": "679a449293aad75a43f2260377f87764f3e30a7d"
+        },
+        {
+          "name": "protobufs",
+          "type": "commit",
+          "oid": "7b2464c9b8c1521f93852261e4123826e5b25e11"
+        },
+        {
+          "name": "renovate.json",
+          "type": "blob",
+          "oid": "5db72dd6a94fc07d18b0e6c0cf76e67ce982f1f9"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "4261ab99bb8b8058f7b10a53d8f34492fdfd3d88"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "arduino-library-repository-lint.yml",
+          "type": "blob",
+          "oid": "33d0465d962f154a07ca5cc858e2bb17b37377f7",
+          "object": {
+            "text": "name: Check compliance with Arduino Repository rules\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n    branches: [ main ]\n  workflow_dispatch:\n\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v7\n      - name: Check for compliance\n        uses: arduino/arduino-lint-action@v3.0.0\n        with:\n            library-manager: update\n            project-type: library\n            compliance: strict\n",
+            "byteSize": 470
+          }
+        },
+        {
+          "name": "build_arduino.yml",
+          "type": "blob",
+          "oid": "a7f5e186943297876c133b581d318a920d668fbb",
+          "object": {
+            "text": "name: \"CI\"\non:\n  pull_request:\n  push:\njobs:\n  ci:\n    runs-on: ubuntu-latest\n    steps:\n    - name: Checkout this repository\n      uses: actions/checkout@v7\n    - name: Cache for arduino-ci\n      uses: actions/cache@v6\n      with:\n        path: |\n          ~/.arduino15\n        key: ${{ runner.os }}-arduino\n    - name: Install nix\n      uses: cachix/install-nix-action@v31\n    - run: |\n        sudo sysctl -w kernel.apparmor_restrict_unprivileged_unconfined=0\n        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\n        nix-shell -I nixpkgs=channel:nixpkgs-unstable -p arduino-ci --run \"arduino-ci\"\n",
+            "byteSize": 619
+          }
+        },
+        {
+          "name": "update_protobufs.yml",
+          "type": "blob",
+          "oid": "0f49aafc6efe94f3871ec0e6185aac70227f0ec6",
+          "object": {
+            "text": "name: \"Update protobufs and regenerate classes\"\non: workflow_dispatch\n\njobs:\n  update-protobufs:\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout code\n        uses: actions/checkout@v7\n        with:\n          submodules: true\n\n      - name: Update submodule\n        run: |\n          git submodule update --remote protobufs\n\n      - name: Download nanopb\n        run: |\n          wget https://jpa.kapsi.fi/nanopb/download/nanopb-0.4.9-linux-x86.tar.gz\n          tar xvzf nanopb-0.4.9-linux-x86.tar.gz\n          mv nanopb-0.4.9-linux-x86 nanopb-0.4.9\n          cp nanopb-0.4.9/pb* ./src/\n\n      - name: Re-generate protocol buffers\n        run: |\n          ./bin/regen-protos.sh\n\n      - name: Create pull request\n        uses: peter-evans/create-pull-request@v8\n        with:\n          title: Update protobufs and classes\n          add-paths: |\n            protobufs\n            src/\n",
+            "byteSize": 896
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

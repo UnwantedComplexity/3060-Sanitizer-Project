@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMDAxMzkxNQ==",
+    "nameWithOwner": "websockets/bufferutil",
+    "url": "https://github.com/websockets/bufferutil",
+    "stargazerCount": 171,
+    "pushedAt": "2026-11-07T19:40:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d8aa572cfd1f6308dc5947c2d1227930a175c040",
+        "tree": {
+          "oid": "7a090e9b8878ecdb3fbb33535e7e1073edd35e3c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9320b883d5006209933d1a4f924822e6be1780c5"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "df2e545de8b16e958b15f716e3db0ebfb75300a4"
+        },
+        {
+          "name": ".npmignore",
+          "type": "blob",
+          "oid": "8b6498f5cebc0ffa53afce599848bf4b7548a263"
+        },
+        {
+          "name": ".npmrc",
+          "type": "blob",
+          "oid": "43c97e719a5a824700932f72e6e7e6748ce45d01"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "1da5b96a11ac2c83160e3085188f04eba7e3dd7d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "feb6318a4322e4fee20125f5266721ba15cbacc9"
+        },
+        {
+          "name": "binding.gyp",
+          "type": "blob",
+          "oid": "41b8a24435423eadfab9d34d30a3a3c3328bfd43"
+        },
+        {
+          "name": "fallback.js",
+          "type": "blob",
+          "oid": "d28b9e3067f9c7c07651420bed64e6fa8ffa5253"
+        },
+        {
+          "name": "index.js",
+          "type": "blob",
+          "oid": "8c30561aeac3f5b453f715b38af850c45a69095f"
+        },
+        {
+          "name": "package.json",
+          "type": "blob",
+          "oid": "f8f5fd526446e763eef06d0ee8b0cc131e0b3548"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a43aac9f166b51058ace5a8513921664b63fa997"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "41bb97af79a5ed877e4ddbc097daf93c6f7cb763"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "a20bb8eec2528485a86b1854f01ab825688dac64",
+          "object": {
+            "text": "name: CI\n\non:\n  - push\n  - pull_request\n\npermissions: {}\n\njobs:\n  test:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        arch:\n          - x64\n          - arm64\n        node:\n          - 22\n          - 24\n          - 26\n        os:\n          - macos-latest\n          - macos-15-intel\n          - ubuntu-latest\n          - ubuntu-24.04-arm\n          - windows-latest\n        exclude:\n          - arch: arm64\n            os: macos-15-intel\n          - arch: arm64\n            os: ubuntu-latest\n          - arch: arm64\n            os: windows-latest\n          - arch: x64\n            os: macos-latest\n          - arch: x64\n            os: ubuntu-24.04-arm\n        include:\n          - arch: x86\n            node: 22\n            os: windows-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7\n        with:\n          node-version: ${{ matrix.node }}\n          architecture: ${{ matrix.arch }}\n      - run: npm install\n      - run: npm test\n  build:\n    if: startsWith(github.ref, 'refs/tags/')\n    needs: test\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        arch:\n          - x64\n        os:\n          - macos-15-intel\n          - ubuntu-22.04\n          - windows-latest\n        include:\n          - arch: x86\n            os: windows-latest\n          - arch: arm64\n            os: macos-latest\n          - arch: arm64\n            os: ubuntu-24.04-arm\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7\n        with:\n          node-version: 22\n          architecture: ${{ matrix.arch }}\n      - run: npm install\n      - run: npm run prebuild\n      - uses: actions/upload-artifact@v7\n        with:\n          name: ${{ matrix.os }}-${{ matrix.arch }}\n          path: prebuilds\n          retention-days: 1\n  release:\n    needs: build\n    permissions:\n      contents: write # Needed for softprops/action-gh-release.\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/download-artifact@v8\n        with:\n          path: prebuilds\n      - run: echo \"version=$(git describe --tags)\" >> $GITHUB_OUTPUT\n        id: get_version\n      - run:\n          tar -cvf \"${{ steps.get_version.outputs.version }}-darwin-x64.tar\" -C\n          \"prebuilds/macos-15-intel-x64\" darwin-x64\n      - run:\n          tar -cvf \"${{ steps.get_version.outputs.version }}-darwin-arm64.tar\"\n          -C \"prebuilds/macos-latest-arm64\" darwin-arm64\n      - run:\n          tar -cvf \"${{ steps.get_version.outputs.version }}-linux-x64.tar\" -C\n          \"prebuilds/ubuntu-22.04-x64\" linux-x64\n      - run:\n          tar -cvf \"${{ steps.get_version.outputs.version }}-linux-arm64.tar\"\n          -C \"prebuilds/ubuntu-24.04-arm-arm64\" linux-arm64\n      - run:\n          tar -cvf \"${{ steps.get_version.outputs.version }}-win32-ia32.tar\" -C\n          \"prebuilds/windows-latest-x86\" win32-ia32\n      - run:\n          tar -cvf \"${{ steps.get_version.outputs.version }}-win32-x64.tar\" -C\n          \"prebuilds/windows-latest-x64\" win32-x64\n      - uses: softprops/action-gh-release@v3\n        with:\n          files: ${{ steps.get_version.outputs.version }}-*.tar\n          token: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 3198
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

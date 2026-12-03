@@ -1,0 +1,143 @@
+{
+  "repository": {
+    "id": "R_kgDORIKADw",
+    "nameWithOwner": "memovai/mimiclaw",
+    "url": "https://github.com/memovai/mimiclaw",
+    "stargazerCount": 5823,
+    "pushedAt": "2026-10-04T06:40:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "dcc1c8c7bcccfc60bc336c76666b67d4bdb50648",
+        "tree": {
+          "oid": "985da4992e074aeb09948810f4653d525a6aac3e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3e2ef69b1a6db59f1e25a4941f02e94b30c3cd79"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e6140c112a11ec3fcc358755314dbd226ae33463"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "fcfc15b91a3d71420db21d9afe4c13f298302f9d"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "943f3e2a6ed373540864f3a428ae3da5edee0e8c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "b0884723b76a59f658a53524638e90ea8aa8dd60"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0c35c3b631da60afc6168a106837f4a91feec53a"
+        },
+        {
+          "name": "README_CN.md",
+          "type": "blob",
+          "oid": "36e8e6e3289ca31b77eebfc977ee288d0f21465c"
+        },
+        {
+          "name": "README_JA.md",
+          "type": "blob",
+          "oid": "c134391578b2119974b9bcb3621ef61eb93fe24c"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "68dbbb37ef3eb8582e3c370535a77f77883366d6"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "c7c03338649ccaaf90fa12ba3df49515506288d9"
+        },
+        {
+          "name": "main",
+          "type": "tree",
+          "oid": "3c73136ff7c223c85a063bd8f47a74fce9bbef8a"
+        },
+        {
+          "name": "partitions.csv",
+          "type": "blob",
+          "oid": "24c8778496a995ccb6e38fca0c08cbc839351143"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "e6d6f14c3ca03cdea363775c69ef955a9d0acad4"
+        },
+        {
+          "name": "sdkconfig.defaults",
+          "type": "blob",
+          "oid": "0f09fe48389028208dfc86c06bc4a4f3a039ce0a"
+        },
+        {
+          "name": "sdkconfig.defaults.esp32s3",
+          "type": "blob",
+          "oid": "f0a16b91eb503801f9d0fdc5da8bf2b9e9dd0299"
+        },
+        {
+          "name": "skills",
+          "type": "tree",
+          "oid": "e9a164e56db71f3e855f981ca82036edb234d29e"
+        },
+        {
+          "name": "spiffs_data",
+          "type": "tree",
+          "oid": "9293acd1cc1d4dc22f408616846255684d34073b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "3f55b2f87c1eb5eb5b5569f9448f120695108807",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches:\n      - '**'\n  pull_request:\n\njobs:\n  idf-build:\n    runs-on: ubuntu-latest\n    container:\n      image: espressif/idf:v5.5.2\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Build firmware (ESP32-S3)\n        shell: bash\n        run: |\n          . \"$IDF_PATH/export.sh\"\n          idf.py set-target esp32s3\n          idf.py fullclean\n          idf.py build\n",
+            "byteSize": 429
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "6ca5820b3ed09dc76f53329a51a89a30fa290cd4",
+          "object": {
+            "text": "name: Build & Release\n\non:\n  push:\n    tags:\n      - 'v*'\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container:\n      image: espressif/idf:v5.5.2\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Build firmware\n        shell: bash\n        run: |\n          . $IDF_PATH/export.sh\n          idf.py set-target esp32s3\n          idf.py build\n\n      - name: Prepare release artifacts\n        shell: bash\n        run: |\n          . $IDF_PATH/export.sh\n          VERSION=\"${GITHUB_REF_NAME}\"\n\n          # Generate merged firmware for single-command flashing (includes SPIFFS)\n          esptool.py --chip esp32s3 merge_bin \\\n            --flash_mode qio \\\n            --flash_size 16MB \\\n            --flash_freq 80m \\\n            -o \"mimiclaw-full-${VERSION}.bin\" \\\n            0x0      build/bootloader/bootloader.bin \\\n            0x8000   build/partition_table/partition-table.bin \\\n            0xf000   build/ota_data_initial.bin \\\n            0x20000  build/mimiclaw.bin \\\n            0x420000 build/spiffs.bin\n\n          # Copy individual binaries with version suffix\n          cp build/mimiclaw.bin              \"mimiclaw-${VERSION}.bin\"\n          cp build/bootloader/bootloader.bin \"bootloader-${VERSION}.bin\"\n          cp build/partition_table/partition-table.bin \"partition-table-${VERSION}.bin\"\n          cp build/ota_data_initial.bin      \"ota_data_initial-${VERSION}.bin\"\n          cp build/spiffs.bin                \"spiffs-${VERSION}.bin\"\n\n      - name: Create Release\n        uses: softprops/action-gh-release@v2\n        with:\n          generate_release_notes: true\n          body: |\n            ## Flashing Guide\n\n            ### 1. Merged firmware (easiest)\n\n            Download `mimiclaw-full-${{ github.ref_name }}.bin` and flash with a single command:\n\n            ```bash\n            esptool.py --chip esp32s3 -b 460800 write_flash 0x0 mimiclaw-full-${{ github.ref_name }}.bin\n            ```\n\n            ### 2. Individual binaries (advanced)\n\n            ```bash\n            esptool.py --chip esp32s3 -b 460800 write_flash \\\n              0x0      bootloader-${{ github.ref_name }}.bin \\\n              0x8000   partition-table-${{ github.ref_name }}.bin \\\n              0xf000   ota_data_initial-${{ github.ref_name }}.bin \\\n              0x20000  mimiclaw-${{ github.ref_name }}.bin \\\n              0x420000 spiffs-${{ github.ref_name }}.bin\n            ```\n\n            ### 3. OTA update (for devices already running MimiClaw)\n\n            Upload `mimiclaw-${{ github.ref_name }}.bin` via the OTA endpoint.\n\n            ### 4. First-time setup\n\n            After flashing, connect via serial (115200 baud) and configure:\n\n            ```\n            wifi <ssid> <password>\n            tg_token <your-telegram-bot-token>\n            api_key <your-anthropic-api-key>\n            reboot\n            ```\n          files: |\n            mimiclaw-full-${{ github.ref_name }}.bin\n            mimiclaw-${{ github.ref_name }}.bin\n            bootloader-${{ github.ref_name }}.bin\n            partition-table-${{ github.ref_name }}.bin\n            ota_data_initial-${{ github.ref_name }}.bin\n            spiffs-${{ github.ref_name }}.bin\n",
+            "byteSize": 3184
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# The following five lines of boilerplate have to be in your project's\n# CMakeLists in this exact order for cmake to work correctly\ncmake_minimum_required(VERSION 3.16)\n\ninclude($ENV{IDF_PATH}/tools/cmake/project.cmake)\nproject(mimiclaw)\n\n# Pre-flash a valid SPIFFS image so first boot does not need runtime formatting.\nspiffs_create_partition_image(spiffs spiffs_data FLASH_IN_PROJECT)\n",
+      "byteSize": 387
+    }
+  }
+}

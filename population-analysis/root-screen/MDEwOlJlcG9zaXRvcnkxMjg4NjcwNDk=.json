@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMjg4NjcwNDk=",
+    "nameWithOwner": "Interrupt/systemshock",
+    "url": "https://github.com/Interrupt/systemshock",
+    "stargazerCount": 913,
+    "pushedAt": "2026-10-18T08:55:30Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "f622c304f844d988782fb6029928ea97e5ef580f",
+        "tree": {
+          "oid": "cbe9153a78fce6b978b60ef9d9bbde8db0be86f7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "158756b27e6be4148e0e8760d9b82e70d17fe370"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "67dc52e428127fde4ffed0bdf3e5c8b831742891"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "03869ec238f7ee7e5faceaebc7909864bfa2b19d"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "45ee5990d91a6ca384ad562634619b830f5e7d57"
+        },
+        {
+          "name": "COMPILING.md",
+          "type": "blob",
+          "oid": "b41f7f31ac45260154266c7bc06c6a45d544051b"
+        },
+        {
+          "name": "COPYING.txt",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d4c249a24be015bfc22772b8fb52887c8e481280"
+        },
+        {
+          "name": "ShockMac.sit",
+          "type": "blob",
+          "oid": "4333189fbe32e50be2bdbb41a45403dabab49c8d"
+        },
+        {
+          "name": "build.zig",
+          "type": "blob",
+          "oid": "2c4d135cb85d2ee9f0252ae97429ff39602fd7a3"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "d9f56009de296b08229792ff602e8a88563b5502"
+        },
+        {
+          "name": "externals",
+          "type": "tree",
+          "oid": "19b4bff31d9e0f2e63686716088326ec13d07685"
+        },
+        {
+          "name": "shaders",
+          "type": "tree",
+          "oid": "430abc28f281362b950cf145b17df18b3beda17e"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0d0f2e6cd760b36add7acbfa8540cc33984eb1d0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main-build.yml",
+          "type": "blob",
+          "oid": "0b8d5be7fbd46365c5efdb72d30769890646e77a",
+          "object": {
+            "text": "name: Main Build\non:\n  push:\n  pull_request:\npermissions:\n  contents: read\njobs:\n  build:\n    name: ${{matrix.os}} - ${{matrix.arch}}\n    runs-on: ${{matrix.runner}}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # Linux builds\n          - os: linux\n            arch: x86-64\n            runner: ubuntu-22.04\n            toolchain_file: 'x86-64-gcc.cmake'\n            extra_packages: 'gcc g++ mesa-utils mesa-common-dev xorg-dev libxrandr-dev'\n\n          - os: linux\n            arch: i686\n            runner: ubuntu-22.04\n            toolchain_file: 'i686-gcc.cmake'\n            extra_packages: 'gcc-multilib g++-multilib mesa-utils mesa-common-dev:i386 xorg-dev libxrandr-dev'\n\n          # Windows builds\n          - os: mswin\n            arch: x86-64\n            runner: ubuntu-22.04\n            toolchain_file: 'x86-64-w64-mingw32.cmake'\n            extra_packages: 'gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64'\n\n          - os: mswin\n            arch: i686\n            runner: ubuntu-22.04\n            toolchain_file: 'i686-w64-mingw32.cmake'\n            extra_packages: 'gcc-mingw-w64-i686 g++-mingw-w64-i686'\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install build dependencies (Linux)\n        if: runner.os == 'linux'\n        run: |\n          sudo dpkg --add-architecture i386\n          sudo apt-get update\n          sudo apt-get install -y cmake ${{ matrix.extra_packages }}\n\n      - name: Install build dependencies (macOS)\n        if: runner.os == 'macos'\n        run: |\n          brew uninstall cmake\n          wget -q https://github.com/Kitware/CMake/releases/download/v3.31.12/cmake-3.31.12-macos-universal.tar.gz\n          tar -xzf cmake-3.31.12-macos-universal.tar.gz\n          sudo cp -r cmake-3.31.12-macos-universal/CMake.app /Applications/\n          echo \"/Applications/CMake.app/Contents/bin\" >> $GITHUB_PATH\n          brew install ninja\n\n      - name: Generate build files\n        run: >\n          cmake \n          -B build \n          -S . \n          -G Ninja\n          -DCMAKE_BUILD_TYPE=RelWithDebInfo \n          ${{ matrix.toolchain_file && format('-DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/{0}', matrix.toolchain_file) || '' }}\n\n      - name: Build\n        run: cmake --build build -j $(sysctl -n hw.logicalcpu || nproc)\n\n      - name: Prepare distribution package\n        run: cmake --install build --prefix dist\n\n      - name: Upload Build Artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: systemshock-${{ matrix.os }}-${{ matrix.arch }}\n          path: dist/\n          if-no-files-found: warn\n\n  # macOS arm64 is built with the Zig build system (build.zig) rather than CMake.\n  build-macos-zig:\n    name: macos - arm64 (zig)\n    runs-on: macos-14\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install build dependencies\n        run: brew install pkgconf sdl2 sdl2_mixer fluid-synth\n\n      - name: Set up Zig\n        uses: mlugg/setup-zig@v2\n        with:\n          version: 0.17.0\n\n      - name: Build\n        run: zig build -Drelease --summary all\n\n      - name: Upload Build Artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: systemshock-macos-arm64\n          path: zig-out/bin/\n          if-no-files-found: error\n",
+            "byteSize": 3264
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.28)\n\nproject(shockolate VERSION 0.7.8)\n\ncmake_policy(SET CMP0072 NEW) # Prefer new GLVND library interface\ncmake_policy(SET CMP0077 NEW) # Abort if variables are not clearly set\n\ninclude(FeatureSummary)\ninclude(FetchContent)\n\n# Required for stdbool.h\nset(CMAKE_C_STANDARD 99)\n# For nullptr in C++\nset(CMAKE_CXX_STANDARD 11)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -g \")\nset(CMAKE_CXX_FLAGS \"${CMAKE_CXX_FLAGS} -g -D__STDC_LIMIT_MACROS\")\n\noption(ENABLE_EXAMPLES \"Enable example applications\" OFF)\nadd_feature_info(ENABLE_EXAMPLES ENABLE_EXAMPLES \"Enable example application (can be broken!)\")\noption(ENABLE_DEBUG_BLIT \"Enable debugging blitter\" OFF)\nadd_feature_info(ENABLE_DEBUG_BLIT ENABLE_DEBUG_BLIT \"Enable debugging blitter\")\noption(ENABLE_OPENGL \"Enable OpenGL support\" ON)\nadd_feature_info(ENABLE_OPENGL ENABLE_OPENGL \"Enable OpenGL support\")\n\nset(ENABLE_SDL2 \"BUNDLED\" CACHE STRING \"Enable SDL2 (ON/BUNDLED, default BUNDLED)\")\nset_property(CACHE ENABLE_SDL2 PROPERTY STRINGS \"ON\" \"BUNDLED\")\nadd_feature_info(ENABLE_SDL2 ENABLE_SOUND \"Enable SDL2 support\")\n\nset(ENABLE_SOUND \"BUNDLED\" CACHE STRING \"Enable sound support (requires SDL2_mixer) (ON/BUNDLED/OFF, default BUNDLED)\")\nset_property(CACHE ENABLE_SOUND PROPERTY STRINGS \"ON\" \"BUNDLED\" \"OFF\")\nadd_feature_info(ENABLE_SOUND ENABLE_SOUND \"Enable sound support (requires SDL2_mixer)\")\n\nset(ENABLE_FLUIDSYNTH \"BUNDLED\" CACHE STRING \"Enable FluidSynth MIDI support (ON/BUNDLED/OFF, default BUNDLED)\")\nset_property(CACHE ENABLE_FLUIDSYNTH PROPERTY STRINGS \"ON\" \"BUNDLED\" \"OFF\")\nadd_feature_info(ENABLE_FLUIDSYNTH ENABLE_FLUIDSYNTH \"Enable FluidSynth MIDI support\")\n\n# To keep a minimum dependency list, any created library should be static, even third-party dependencies.\nset(BUILD_SHARED_LIBS FALSE CACHE BOOL \"Force creation of static libraries, globally\" FORCE)\n\n# HAAAAX!!\nadd_definitions(-DSVGA_SUPPORT)\n\nif(ENABLE_DEBUG_BLIT)\n\tadd_definitions(-DDEBUGGING_BLIT)\nendif()\n\nadd_compile_options(-fsigned-char -fno-strict-aliasing)\n\n# Find OpenGL\nif(ENABLE_OPENGL)\n\tfind_package(OpenGL REQUIRED)\n\tadd_definitions(-DUSE_OPENGL)\n\tif(WIN32)\n\t\tSET(GLEW_version 2.1.0)\n\t\tFetchContent_Declare(\n\t\t\tglew\n\t\t\tURL https://sourceforge.net/projects/glew/files/glew/${GLEW_version}/glew-${GLEW_version}.tgz\n\t\t\tSOURCE_SUBDIR build/cmake\n\t\t\tEXCLUDE_FROM_ALL\n\t\t)\n\t\tFetchContent_MakeAvailable(GLEW)\n\n\t\tmessage(\"GLEW src-dir '${glew_SOURCE_DIR}'\")\n\t\tmessage(\"GLEW bin-dir '${glew_BINARY_DIR}'\")\n\n\t\tlist(APPEND OPENGL_INCLUDE_DIRS ${glew_SOURCE_DIR}/include)\n\t\tlist(APPEND OPENGL_LIBRARIES glew_s winmm)\n\tendif(WIN32)\nendif(ENABLE_OPENGL)\n\nif(ENABLE_SDL2 MATCHES \"ON\")\n\tfind_package(SDL2 REQUIRED)\n\tif(SDL2_FOUND)\n\t\tmessage(STATUS \"SDL2 found: ${SDL2_INCLUDE_DIRS} ${SDL2_LIBRARIES}\")\n\tendif(SDL2_FOUND)\nendif(ENABLE_SDL2 MATCHES \"ON\")\nif(ENABLE_SDL2 MATCHES \"BUNDLED\")\n\tset(SDL_VERSION 2.32.10)\n\tFetchContent_Declare(\n\t\tSDL2\n\t\tGIT_REPOSITORY https://github.com/libsdl-org/SDL\n\t\tGIT_TAG \"release-${SDL_VERSION}\"\n\t\tEXCLUDE_FROM_ALL\n\t)\n\n\tset(SDL_SHARED OFF CACHE BOOL \"Disabled SDL shared lib\" FORCE)\n\tset(SDL_TEST OFF CACHE BOOL \"Disable SDL Test\" FORCE)\n\tset(SDL_INSTALL OFF CACHE BOOL \"Disable SDL installation\" FORCE)\n\n\tFetchContent_MakeAvailable(SDL2)\n\tset(SDL2_INCLUDE_DIRS ${SDL2_SOURCE_DIR}/include)\n\tset(SDL2_LIBRARIES SDL2::SDL2main SDL2::SDL2-static)\nendif(ENABLE_SDL2 MATCHES \"BUNDLED\")\n\nif(ENABLE_SOUND MATCHES \"ON\")\n\t# FIXME applies only for *nix systems\n\tfind_package(PkgConfig)\n\tpkg_check_modules(SDL2_MIXER REQUIRED SDL2_mixer>=2.0.4)\n\tadd_definitions(-DUSE_SDL_MIXER=1)\nendif(ENABLE_SOUND MATCHES \"ON\")\nif(ENABLE_SOUND MATCHES \"BUNDLED\")\n\tSET(SDL_MIXER_VERSION 2.8.2)\n\tFetchContent_Declare(\n\t\tSDL2_mixer\n\t\tGIT_REPOSITORY https://github.com/libsdl-org/SDL_mixer.git\n\t\tGIT_TAG release-${SDL_MIXER_VERSION}\n\t\tEXCLUDE_FROM_ALL\n\t)\n\n\tset(SDL2MIXER_OPUS OFF CACHE BOOL \"Disable Opus\" FORCE)\n\tset(SDL2MIXER_MOD OFF CACHE BOOL \"Disable MOD\" FORCE)\n\tset(SDL2MIXER_MP3 OFF CACHE BOOL \"Disable MP3\" FORCE)\n\tset(SDL2MIXER_MIDI_FLUIDSYNTH OFF CACHE BOOL \"Disable FluidSynth\" FORCE)\n\tset(SDL2MIXER_WAVPACK OFF CACHE BOOL \"Disable WavPack\" FORCE)\n\tset(SDL2MIXER_INSTALL OFF CACHE BOOL \"Disable SDL_mixer installation\" FORCE)\n\n\tFetchContent_MakeAvailable(SDL2_mixer)\n\tset(SDL2_MIXER_INCLUDE_DIRS ${SDL2_mixer_SOURCE_DIR}/include)\n\tset(SDL2_MIXER_LIBRARIES SDL2_mixer::SDL2_mixer-static)\n\n\tadd_definitions(-DUSE_SDL_MIXER=1)\nendif(ENABLE_SOUND MATCHES \"BUNDLED\")\n\nif(ENABLE_FLUIDSYNTH MATCHES \"ON\")\n\tfind_package(PkgConfig)\n\tpkg_check_modules(FLUIDSYNTH REQUIRED fluidsynth)\n\tadd_definitions(\"-DUSE_FLUIDSYNTH=1\")\nendif(ENABLE_FLUIDSYNTH MATCHES \"ON\")\nif(ENABLE_FLUIDSYNTH MATCHES \"BUNDLED\")\n\tSET(FLUIDSYNTH_REVISION c539a8d9270ba5a3f7d6e460606483fc2ab1eb61)\n\tFetchContent_Declare(\n\t\tFluidSynth\n\t\tGIT_REPOSITORY https://github.com/EtherTyper/fluidsynth-lite.git\n\t\tGIT_TAG ${FLUIDSYNTH_REVISION}\n\t\tEXCLUDE_FROM_ALL\n\t)\n\n\tif ( WIN32 )\n\t\t# Sadly, FluidSynth-Lite has its CMakeLists.txt hardcoded to make its functions as exports.\n\t\t# Idea: Modify CMakeLists.txt as part of this block here?\n\t\tset(BUILD_SHARED_LIBS TRUE CACHE BOOL \"Force shared libs for FluidSynth on Windows\" FORCE)\n\tendif ( WIN32 )\n\tFetchContent_MakeAvailable(FluidSynth)\n\tmessage(\"FluidSynth src-dir '${FluidSynth_SOURCE_DIR}'\")\n\tmessage(\"FluidSynth bin-dir '${FluidSynth_BINARY_DIR}'\")\n\tif(APPLE)\n\t\t# This is a necessary hack; compiler errors for various things.\n\t\ttarget_compile_options(libfluidsynth PRIVATE -Wno-error=single-bit-bitfield-constant-conversion -Wno-unused-but-set-variable)\n\tendif()\n\tif(CMAKE_C_COMPILER_ID STREQUAL \"GNU\" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 15)\n\t\t# This is a necessary hack; gcc-15 warns (errors) if a static array is initialized\n\t\t# with a string that exceeds its storage. This is the case for fluid_defsfont.c,\n\t\t# where it initializes idlist.\n\t\ttarget_compile_options(libfluidsynth PRIVATE -Wno-error=unterminated-string-initialization)\n\tendif()\n\tset(FLUIDSYNTH_INCLUDE_DIRS ${FLUIDSYNTH_INCLUDE_DIR})\n\n\tset(BUILD_SHARED_LIBS FALSE CACHE BOOL \"Restore creation of static libraries\" FORCE)\n\tadd_definitions(\"-DUSE_FLUIDSYNTH=1\")\nendif(ENABLE_FLUIDSYNTH MATCHES \"BUNDLED\")\n\ninclude_directories(\n\t${SDL2_INCLUDE_DIRS}\n\t${SDL2_MIXER_INCLUDE_DIRS}\n\t${FLUIDSYNTH_INCLUDE_DIRS}\n\t${OPENGL_INCLUDE_DIRS}\n)\n\nif(NOT WIN32)\n  # Find ALSA for Linux native MIDI\n  # NOTE: this seems to require having 64-bit dev pacakges installed when building\n  #  on 64-bit OS, even when building a 32-bit binary\n  find_package(ALSA)\n  if(ALSA_FOUND)\n      message(STATUS \"ALSA found\")\n      include_directories(${ALSA_INCLUDE_DIRS})\n      add_definitions(-DUSE_ALSA=1)\n  endif(ALSA_FOUND)\nendif(NOT WIN32)\n\n# Generate version based on project version\nset(PROJECT_REVERSION_STRING \"\")\nfind_package(Git)\nif(GIT_FOUND)\n\texecute_process(COMMAND ${GIT_EXECUTABLE} describe --dirty\n\t\tWORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n\t\tOUTPUT_VARIABLE git_describe_out\n\t\tERROR_VARIABLE git_describe_error\n\t\tRESULT_VARIABLE git_describe_result\n\t\t)\n\tstring(REGEX MATCH \"[a-z|0-9|.]*-[0-9]*-g([a-z|0-9]*)([-|a-z]*)\" git_commit \"${git_describe_out}\")\n\tset(git_commit ${CMAKE_MATCH_1})\n\tset(git_dirty ${CMAKE_MATCH_2})\n\tset(PROJECT_REVERSION_STRING \"-g${git_commit}${git_dirty}\")\nendif(GIT_FOUND)\n\nmessage(STATUS \"Version is ${PROJECT_VERSION}${PROJECT_REVERSION_STRING}\")\nconfigure_file(\"${CMAKE_SOURCE_DIR}/src/GameSrc/Headers/shockolate_version.h.in\"\n\t\"${CMAKE_BINARY_DIR}/src/GameSrc/Headers/shockolate_version.h\" )\n\n# Configuration done. Print features\nfeature_summary(WHAT ENABLED_FEATURES DESCRIPTION \"Enabled features:\")\nfeature_summary(WHAT DISABLED_FEATURES DESCRIPTION \"Disabled features:\")\n\n# Sources configuration\nadd_subdirectory(src/Libraries/)\n\ninclude_directories(\n\tBEFORE\n\tsrc/Libraries/2D/Source\n\tsrc/Libraries/3D/Source\n\tsrc/Libraries/AFILE/Source\n\tsrc/Libraries/DSTRUCT/Source\n\tsrc/Libraries/EDMS/Source\n\tsrc/Libraries/FIXPP/Source\n\tsrc/Libraries/INPUT/Source\n\tsrc/Libraries/PALETTE/Source\n\tsrc/Libraries/RES/Source\n\tsrc/Libraries/UI/Source\n\tsrc/Libraries/RND/Source\n\tsrc/Libraries/VOX/Source\n\tsrc/Libraries/FIX/Source\n\tsrc/Libraries/SND/Source\n\tsrc/Libraries/H\n\tsrc/Libraries/LG/Source\n\tsrc/Libraries/LG/Source/LOG/src\n\tsrc/Libraries/adlmidi/include\n\tsrc/GameSrc/Headers\n\tsrc/MacSrc\n\tsrc/MusicSrc\n\t${CMAKE_BINARY_DIR}/src/GameSrc/Headers\n)\n\nset(MAC_SRC\n\tsrc/MacSrc/ShockBitmap.c\n\tsrc/MacSrc/InitMac.c\n\tsrc/MacSrc/Shock.c\n\tsrc/MacSrc/Prefs.c\n\tsrc/MacSrc/MacTune.c\n\tsrc/MacSrc/SDLSound.c\n\tsrc/MacSrc/Modding.c\n\tsrc/MacSrc/OpenGL.cc\n\tsrc/MacSrc/Xmi.c\n\tsrc/MusicSrc/MusicDevice.c\n)\n\nset(GAME_SRC\n\tsrc/GameSrc/ai.c\n\tsrc/GameSrc/airupt.c\n\tsrc/GameSrc/amap.c\n\tsrc/GameSrc/amaploop.c\n\tsrc/GameSrc/ammomfd.c\n\tsrc/GameSrc/anim.c\n\tsrc/GameSrc/archiveformat.c\n\tsrc/GameSrc/audiolog.c\n\tsrc/GameSrc/automap.c\n\tsrc/GameSrc/bark.c\n\tsrc/GameSrc/biohelp.c\n\tsrc/GameSrc/cardmfd.c\n\tsrc/GameSrc/citres.c\n\tsrc/GameSrc/combat.c\n\tsrc/GameSrc/cone.c\n\tsrc/GameSrc/criterr.c\n\tsrc/GameSrc/cyber.c\n\tsrc/GameSrc/cybermfd.c\n\tsrc/GameSrc/cybmem.c\n\tsrc/GameSrc/cybrnd.c\n\tsrc/GameSrc/cutsloop.c\n\tsrc/GameSrc/damage.c\n\tsrc/GameSrc/digifx.c\n\tsrc/GameSrc/drugs.c\n\tsrc/GameSrc/effect.c\n\tsrc/GameSrc/email.c\n\tsrc/GameSrc/faceobj.c\n\tsrc/GameSrc/fixtrmfd.c\n\tsrc/GameSrc/frcamera.c\n\tsrc/GameSrc/frclip.c\n\tsrc/GameSrc/frcompil.c\n\tsrc/GameSrc/frmain.c\n\tsrc/GameSrc/frobj.c\n\tsrc/GameSrc/froslew.c\n\tsrc/GameSrc/frpipe.c\n\tsrc/GameSrc/frpts.c\n\tsrc/GameSrc/frsetup.c\n\tsrc/GameSrc/frtables.c\n\tsrc/GameSrc/frterr.c\n\tsrc/GameSrc/frutil.c\n\tsrc/GameSrc/FrUtils.c\n\tsrc/GameSrc/fullamap.c\n\tsrc/GameSrc/fullscrn.c\n\tsrc/GameSrc/gameloop.c\n\tsrc/GameSrc/gameobj.c\n\tsrc/GameSrc/gamesort.c\n\tsrc/GameSrc/gamestrn.c\n\tsrc/GameSrc/gamesys.c\n\tsrc/GameSrc/gametime.c\n\tsrc/GameSrc/gamewrap.c\n\tsrc/GameSrc/gearmfd.c\n\tsrc/GameSrc/gr2ss.c\n\tsrc/GameSrc/grenades.c\n\tsrc/GameSrc/hand.c\n\tsrc/GameSrc/hflip.c\n\tsrc/GameSrc/hkeyfunc.c\n\tsrc/GameSrc/hud.c\n\tsrc/GameSrc/hudobj.c\n\tsrc/GameSrc/init.c\n\tsrc/GameSrc/input.c\n\tsrc/GameSrc/invent.c\n\tsrc/GameSrc/leanmetr.c\n\tsrc/GameSrc/mainloop.c\n\tsrc/GameSrc/map.c\n\tsrc/GameSrc/mfdfunc.c\n\tsrc/GameSrc/mfdgadg.c\n\tsrc/GameSrc/mfdgames.c\n\tsrc/GameSrc/mfdgump.c\n\tsrc/GameSrc/mfdpanel.c\n\tsrc/GameSrc/minimax.c\n\tsrc/GameSrc/mlimbs.c\n\tsrc/GameSrc/movekeys.c\n\tsrc/GameSrc/musicai.c\n\tsrc/GameSrc/newai.c\n\tsrc/GameSrc/newmfd.c\n\tsrc/GameSrc/objapp.c\n\tsrc/GameSrc/objects.c\n\tsrc/GameSrc/objload.c\n\tsrc/GameSrc/objprop.c\n\tsrc/GameSrc/objsim.c\n\tsrc/GameSrc/objuse.c\n\tsrc/GameSrc/olh.c\n\tsrc/GameSrc/olhscan.c\n\tsrc/GameSrc/palfx.c\n\tsrc/GameSrc/pathfind.c\n\tsrc/GameSrc/physics.c\n\tsrc/GameSrc/player.c\n\tsrc/GameSrc/plotware.c\n\tsrc/GameSrc/popups.c\n\tsrc/GameSrc/render.c\n\tsrc/GameSrc/rendtool.c\n\tsrc/GameSrc/saveload.c\n\tsrc/GameSrc/schedule.c\n\tsrc/GameSrc/screen.c\n\tsrc/GameSrc/setup.c\n\tsrc/GameSrc/shodan.c\n\tsrc/GameSrc/sideicon.c\n\tsrc/GameSrc/sndcall.c\n\tsrc/GameSrc/star.c\n\tsrc/GameSrc/statics.c\n\tsrc/GameSrc/status.c\n\tsrc/GameSrc/target.c\n\tsrc/GameSrc/textmaps.c\n\tsrc/GameSrc/tickcount.c\n\tsrc/GameSrc/tfdirect.c\n\tsrc/GameSrc/tfutil.c\n\tsrc/GameSrc/tools.c\n\tsrc/GameSrc/trigger.c\n\tsrc/GameSrc/view360.c\n\tsrc/GameSrc/viewhelp.c\n\tsrc/GameSrc/vitals.c\n\tsrc/GameSrc/vmail.c\n\tsrc/GameSrc/wares.c\n\tsrc/GameSrc/weapons.c\n\tsrc/GameSrc/wrapper.c\n\tsrc/GameSrc/gamerend.c\n\tsrc/GameSrc/mouselook.c\n)\n\nif(ENABLE_EXAMPLES)\n\nadd_executable(playmov\n\tsrc/Libraries/AFILE/Tests/playmov.c\n)\nadd_executable(movinfo\n\tsrc/Libraries/AFILE/Tests/movinfo.c\n)\n\ntarget_link_libraries(playmov\n\tAFILE_LIB\n\tFIX_LIB\n\t${SDL2_LIBRARIES}\n\t${SDL2_MIXER_LIBRARIES}\n)\n\ntarget_link_libraries(movinfo\n\tAFILE_LIB\n\tFIX_LIB\n)\n\nadd_executable(TestSimpleMain\n\tsrc/Libraries/2D/TestSource/SimpleMain.c\n)\n\ntarget_link_libraries(TestSimpleMain\n\t2D_LIB\n\tGR_LIB\n\t3D_LIB\n\tRES_LIB\n\tFIX_LIB\n\tLG_LIB\n\t${SDL2_LIBRARIES}\n)\n\nadd_executable(BoxTest\n\tsrc/Libraries/3D/Tests/BoxTest.c\n)\n\ntarget_link_libraries(BoxTest\n\t2D_LIB\n\tGR_LIB\n\t3D_LIB\n\tRES_LIB\n\tFIX_LIB\n\tLG_LIB\n\t${SDL2_LIBRARIES}\n)\n\nadd_executable(BitmapTest\n\tsrc/Libraries/3D/Tests/BitmapTest.c\n)\n\ntarget_link_libraries(BitmapTest\n\t2D_LIB\n\tGR_LIB\n\t3D_LIB\n\tRES_LIB\n\tFIX_LIB\n\tLG_LIB\n\t${SDL2_LIBRARIES}\n)\n\nadd_executable(FixTest\n\tsrc/Libraries/FIX/Tests/FixTest/fixtest.c\n)\n\ntarget_link_libraries(FixTest\n\tFIX_LIB\n\tLG_LIB\n)\n\nendif()\n\nadd_executable(systemshock\n\t${MAC_SRC}\n)\ntarget_precompile_headers(systemshock PUBLIC src/GameSrc/Headers/precompiled.h)\n\nadd_library(GAME_LIB ${GAME_SRC})\n# Include magic header file, set struct packing size\ntarget_precompile_headers(GAME_LIB PUBLIC src/GameSrc/Headers/precompiled.h)\n\n# MINGW additional linker options\nif(MINGW)\n\tset(WINDOWS_LIBRARIES \"mingw32 -mwindows\")\nendif(MINGW)\n\ntarget_link_libraries(systemshock\n\t${WINDOWS_LIBRARIES} # Set it before any linker options! Beware WinMain@16 error!!\n\tGAME_LIB\n\tUI_LIB\n\t2D_LIB\n\tLG_LIB\n\tGR_LIB\n\t3D_LIB\n\tRND_LIB\n\tAFILE_LIB\n\tDSTRUCT_LIB\n\tFIX_LIB\n\tINPUT_LIB\n\tPALETTE_LIB\n\tRES_LIB\n#\tSND_LIB\n\tVOX_LIB\n\tEDMS_LIB\n\tFIXPP_LIB\n\tADLMIDI_LIB\n\t${SDL2_LIBRARIES}\n\t${SDL2_MIXER_LIBRARIES}\n\t${FLUIDSYNTH_LIBRARIES}\n\t${OPENGL_LIBRARIES}\n\t${ALSA_LIBRARIES}\n)\n\n# Turn on address sanitizing if wanted\nset(CMAKE_MODULE_PATH \"${CMAKE_SOURCE_DIR}/externals/sanitizers/cmake\" ${CMAKE_MODULE_PATH})\nfind_package(Sanitizers)\nadd_sanitizers(systemshock)\n\n# --- Installation Rules ---\n\ninstall(TARGETS systemshock\n\tRUNTIME DESTINATION .\n)\nif(WIN32)\n\tif(ENABLE_FLUIDSYNTH MATCHES \"BUNDLED\")\n\t\tinstall(FILES $<TARGET_FILE:libfluidsynth> DESTINATION .)\n\tendif()\nendif()\n\n# Toolchains may define extra libraries that should be included in the distribution.\n# This is primarily for MinGW, which needs some runtime libraries along with it.\nif(DEFINED TOOLCHAIN_DLL_DEPENDENCIES)\n\tforeach(DLL ${TOOLCHAIN_DLL_DEPENDENCIES})\n\t\texecute_process(\n\t\t\tCOMMAND ${CMAKE_C_COMPILER} -print-file-name=${DLL}\n\t\t\tOUTPUT_VARIABLE DLL_PATH\n\t\t\tOUTPUT_STRIP_TRAILING_WHITESPACE\n\t\t)\n\t\tif(EXISTS \"${DLL_PATH}\" AND NOT \"${DLL_PATH}\" STREQUAL \"${DLL}\")\n\t\t\tinstall(FILES \"${DLL_PATH}\" DESTINATION .)\n\t\telse()\n\t\t\tmessage(WARNING \"DLL '${DLL}' not resolved - it will be missing in the package\")\n\t\tendif()\n\tendforeach()\nendif()\n\ninstall(DIRECTORY ${CMAKE_SOURCE_DIR}/shaders DESTINATION .)\ninstall(FILES\n\t${CMAKE_SOURCE_DIR}/README.md\n\tDESTINATION .\n)\n",
+      "byteSize": 14112
+    }
+  }
+}

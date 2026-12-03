@@ -1,0 +1,77 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTQ3MjQ2Mjk=",
+    "nameWithOwner": "DanielMartensson/CControl",
+    "url": "https://github.com/DanielMartensson/CControl",
+    "stargazerCount": 288,
+    "pushedAt": "2026-06-15T16:09:08Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "2c74f9bc52706928a334243f16142b1cdeaa80a8",
+        "tree": {
+          "oid": "d2dd6f476d87bb9e51374b5b1574c4df8b98522e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "5c2d01a29b3831bbcf9f3b354c8a9e32a4c91ab3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a0676cf90ef5fca172353542a438a4015b7cf89c"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "d9a9b450bdb8c4274976e61cfe06276fa1b9a9f3"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "d56cf1bd9850812de7990279c29221556aae3ffe"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "dd638718f6986461034d3bcd254272d7e1fb40b6"
+        },
+        {
+          "name": "Projects",
+          "type": "tree",
+          "oid": "4d43ca97e3ed81f6e81dbcf775c2e68266401a68"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5be89a255eee9610e4726fdc5cf361e6648abf9b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "f8931bcb4b020ece165d421fec7865f6df921d9b"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.28.3)\nproject(CControl)\n\nset(CMAKE_C_STANDARD 17)\nset(CMAKE_C_STANDARD_REQUIRED ON)\n\n# MinGW \u00e4r inte kompatibel med Intel MKL!\nif(MINGW)\n    message(STATUS \"MinGW detected - MKL will be disabled.\")\nelse()\n    # Leta efter MKL (ej REQUIRED, vi hanterar fallback)\n    set(MKL_LINK \"static\")\n    set(MKL_THREADING \"sequential\")   # Viktigt om du vill ha sekventiell MKL\n    set(MKL_INTERFACE \"ilp64\")        # Vanligt standardval f\u00f6r 64-bitars indexering\n    set(MKL_MPI \"intelmpi\")           # Om du anv\u00e4nder MPI, annars kan du testa \"none\" eller ta bort\n    find_package(MKL CONFIG REQUIRED)\n    message(STATUS \"Imported oneMKL targets: ${MKL_IMPORTED_TARGETS}\")\nendif()\n\n# H\u00e4mta alla C filer\nfile(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS\n    \"${PROJECT_SOURCE_DIR}/src/*.c\"\n    \"${PROJECT_SOURCE_DIR}/src/*.cpp\"  # Om du har C++\n)\nfile(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS\n    \"${PROJECT_SOURCE_DIR}/src/*.h\"\n)\n\n# Filtrera bort CLapack-k\u00e4llor om MKL hittas\nif(MKL_FOUND)\n    message(STATUS \"MKL found. CLapack sources will be excluded.\")\n    list(FILTER SOURCES EXCLUDE REGEX \".*/CLapack/.*|.*\\\\\\\\CLapack\\\\\\\\.*\")\nelse()\n    message(STATUS \"MKL not found. CLapack sources will be used.\")\nendif()\n\n# Skapa exekverbart m\u00e5l\nadd_executable(${PROJECT_NAME} ${SOURCES})\n\n# L\u00e4gg till include paths automatiskt (baserat p\u00e5 .h-filer)\nfile(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS \"${PROJECT_SOURCE_DIR}/**/*.h\")\nforeach(header ${HEADERS})\n    get_filename_component(dir ${header} DIRECTORY)\n    list(APPEND INCLUDE_DIRS ${dir})\nendforeach()\nlist(REMOVE_DUPLICATES INCLUDE_DIRS)\ntarget_include_directories(${PROJECT_NAME} PRIVATE ${INCLUDE_DIRS})\n\n# L\u00e4nka MKL om det finns\nif(MKL_FOUND)\n    target_link_libraries(${PROJECT_NAME} PRIVATE MKL::MKL)\n    target_compile_options(${PROJECT_NAME} PUBLIC $<TARGET_PROPERTY:MKL::MKL,INTERFACE_COMPILE_OPTIONS>)\n    target_include_directories(${PROJECT_NAME} PUBLIC $<TARGET_PROPERTY:MKL::MKL,INTERFACE_INCLUDE_DIRECTORIES>)\n    target_link_libraries(${PROJECT_NAME} PUBLIC $<LINK_ONLY:MKL::MKL>)\n    target_compile_definitions(${PROJECT_NAME} PUBLIC MKL_LAPACK_USED)\n    target_compile_definitions(${PROJECT_NAME} PUBLIC MKL_FFT_USED)\nelse()\n    # Comment this line below if you want to use the lightweight algorithms\n    target_compile_definitions(${PROJECT_NAME} PUBLIC CLAPACK_USED)\nendif()\n\n# L\u00e4nka math.h\nif(UNIX)\n    target_link_libraries(${PROJECT_NAME} PUBLIC m)\nendif()\n",
+      "byteSize": 2450
+    }
+  }
+}

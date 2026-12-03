@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDOTVMAmg",
+    "nameWithOwner": "23rd/Scrib",
+    "url": "https://github.com/23rd/Scrib",
+    "stargazerCount": 101,
+    "pushedAt": "2026-11-09T06:32:53Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "860163e810570bca34c947a24835f3e7f17397a5",
+        "tree": {
+          "oid": "991dc1997d3bfbf2263416f1ab73e137de343ee0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "acd09025a8aa95636120951303550328014b9637"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "1209e04eac07c8452be0ea718fbebcb0f710f467"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "5adb8f2513a70ee738790abc72b14394a8f5c31d"
+        },
+        {
+          "name": "CONTRACT.md",
+          "type": "blob",
+          "oid": "a079e3b9193b4a007e516918c019360d142cbaa4"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a8e31bed5a3f9c1e72016eb3620e513e84bf2d0b"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "133fbfb3e3a3c64dad9a18fc6dca5d4b7d548e96"
+        },
+        {
+          "name": "build.gradle",
+          "type": "blob",
+          "oid": "1675e0079837d1233fac9c09d453305bba69d5d5"
+        },
+        {
+          "name": "fastlane",
+          "type": "tree",
+          "oid": "539297fda6925d3d426944ccc41eae1fd4bf3f1b"
+        },
+        {
+          "name": "gradle.properties",
+          "type": "blob",
+          "oid": "73e2c0caf2f6afc343221151f7d1f06c3f4dd0f8"
+        },
+        {
+          "name": "gradle",
+          "type": "tree",
+          "oid": "74769533d1b9a6658bd91352d97bde0bdf87f523"
+        },
+        {
+          "name": "gradlew",
+          "type": "blob",
+          "oid": "1b6c787337ffb79f0e3cf8b1e9f00f680a959de1"
+        },
+        {
+          "name": "gradlew.bat",
+          "type": "blob",
+          "oid": "107acd32c4e687021ef32db511e8a206129b88ec"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "f5aa2ece6abd85104972cc77608f59080c5399f5"
+        },
+        {
+          "name": "metadata",
+          "type": "tree",
+          "oid": "64ee289d33e7493f33f04e0c34f3ef58fe25009a"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "398683da91632ff187406ad740a67b3a34b46bc7"
+        },
+        {
+          "name": "settings.gradle",
+          "type": "blob",
+          "oid": "c8a4d521f187f839e3e1b9a92d697e6a610eae17"
+        },
+        {
+          "name": "transcribe.cpp",
+          "type": "commit",
+          "oid": "3f32fbcc7bb3246851a0234263438bc3c0fa1cac"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "04e1338234a1fb9db0c21cd5466fb176de2fde4b",
+          "object": {
+            "text": "name: Latest APK\n\non:\n  push:\n    tags: ['v*']\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: latest-apk\n  cancel-in-progress: true\n\nenv:\n  ALL_ABIS: arm64-v8a,armeabi-v7a,x86_64,x86\n\njobs:\n  build:\n    name: ${{ matrix.name }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 120\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - id: scrib\n            name: Scrib\n            flags: ''\n          - id: max\n            name: Scrib-Max\n            flags: '-PwithSherpa'\n          - id: remote\n            name: Scrib-Remote\n            flags: '-PwithRemote'\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          submodules: recursive\n\n      # Manual runs rebuild the same tag a push would have built.\n      - name: Switch to the newest release tag\n        if: github.event_name == 'workflow_dispatch'\n        run: |\n          git checkout \"$(git tag --list 'v*' --sort=-version:refname | head -n1)\"\n          git submodule update --init --recursive\n\n      - uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: '17'\n\n      - uses: gradle/actions/setup-gradle@v4\n\n      - name: Fetch the sherpa-onnx runtime\n        if: matrix.id == 'max'\n        run: scripts/download-sherpa-onnx.sh\n\n      # One build of the native code, five apks out of it: the four architectures and the\n      # universal one, so a phone on a metered connection downloads its own .so files rather than\n      # the other three alongside them. F-Droid keeps building the arm64-only default.\n      - name: Build\n        run: ./gradlew :app:assembleRelease -PabiSplits -Pabis=$ALL_ABIS ${{ matrix.flags }}\n\n      - name: Sign\n        env:\n          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}\n          KEYSTORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}\n          NAME: ${{ matrix.name }}\n        run: |\n          tools=\"$ANDROID_HOME/build-tools/35.0.0\"\n          printf '%s' \"$KEYSTORE_B64\" | base64 -d > release.jks\n          mkdir -p dist\n          for apk in app/build/outputs/apk/release/app-*-release-unsigned.apk; do\n            abi=\"$(basename \"$apk\" .apk)\"\n            abi=\"${abi#app-}\"\n            abi=\"${abi%-release-unsigned}\"\n            if [ \"$abi\" = universal ]; then\n              out=\"dist/$NAME.apk\"\n            else\n              out=\"dist/$NAME-$abi.apk\"\n            fi\n            \"$tools/zipalign\" -f -P 16 4 \"$apk\" \"$out.aligned\"\n            \"$tools/apksigner\" sign --ks release.jks --ks-key-alias scrib \\\n              --ks-pass env:KEYSTORE_PASS --out \"$out\" \"$out.aligned\"\n            \"$tools/apksigner\" verify \"$out\"\n            rm \"$out.aligned\"\n          done\n          rm release.jks\n          ls -l dist\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: apk-${{ matrix.id }}\n          path: dist/*.apk\n          if-no-files-found: error\n          retention-days: 1\n\n  release:\n    name: Publish\n    needs: build\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n\n      - name: Switch to the newest release tag\n        if: github.event_name == 'workflow_dispatch'\n        run: git checkout \"$(git tag --list 'v*' --sort=-version:refname | head -n1)\"\n\n      - name: Resolve the version\n        run: |\n          tag=\"$(git describe --tags --exact-match --match 'v*')\"\n          grep -qF \"versionName '${tag#v}'\" app/build.gradle\n          echo \"VERSION=${tag#v}\" >> \"$GITHUB_ENV\"\n\n      - uses: actions/download-artifact@v4\n        with:\n          pattern: apk-*\n          path: apks\n          merge-multiple: true\n\n      - name: Write the release notes\n        run: |\n          cat > notes.md <<EOF\n          Version $VERSION \u00b7 $(date -u +%Y-%m-%d)\n\n          Three separate apps with three separate application ids. They install side by side and none of them replaces another.\n\n          **Scrib** \u2014 the lean build, the same one F-Droid ships. Every ggml model family, from Whisper to Parakeet and SenseVoice; nothing leaves the phone.\n\n          **Scrib Max** \u2014 the extended build, and by far the largest download of the three. Whisper plus every model family sherpa-onnx adds on top \u2014 SenseVoice, Canary, streaming Zipformer, Parakeet, Moonshine \u2014 and custom OpenAI-compatible endpoints.\n\n          **Scrib Remote** \u2014 no models and no inference code; the same small apk on every phone. It uploads the audio to a server you control and shows what comes back.\n\n          Each app is attached twice over: a universal apk carrying all four architectures, and one apk per architecture \u2014 **arm64-v8a** (nearly every phone since 2016), **armeabi-v7a** (older 32-bit phones), **x86_64** and **x86** (emulators, Waydroid, Chromebooks). They all carry the same version code, so moving between them in either direction is a plain install, with no uninstall first.\n\n          All of them are signed with our own key, so none of them can update an F-Droid install.\n          EOF\n\n      - name: Update the latest release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          git push --force origin HEAD:refs/tags/latest\n          if gh release view latest >/dev/null 2>&1; then\n            gh release edit latest --title \"Scrib $VERSION\" --notes-file notes.md\n            # --clobber replaces what it is given and leaves the rest, so a renamed or dropped\n            # build would sit on the release page for ever.\n            fresh=\"$(cd apks && ls *.apk | tr '\\n' ' ')\"\n            for asset in $(gh release view latest --json assets --jq '.assets[].name'); do\n              case \" $fresh \" in\n                *\" $asset \"*) ;;\n                *) gh release delete-asset latest \"$asset\" -y ;;\n              esac\n            done\n            gh release upload latest apks/*.apk --clobber\n          else\n            gh release create latest apks/*.apk --title \"Scrib $VERSION\" --notes-file notes.md\n          fi\n",
+            "byteSize": 5994
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

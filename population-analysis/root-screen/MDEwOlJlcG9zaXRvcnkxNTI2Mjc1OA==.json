@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNTI2Mjc1OA==",
+    "nameWithOwner": "mupen64plus/mupen64plus-core",
+    "url": "https://github.com/mupen64plus/mupen64plus-core",
+    "stargazerCount": 1571,
+    "pushedAt": "2026-11-11T03:25:24Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "daae68e2cc871cef4ac76e162c173894d052a28d",
+        "tree": {
+          "oid": "0646a1c7676c4ce4aea85c03f65c4bacfade8af7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "ca512483c421ec06595c39ebd1f387dbb2c6d306"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "eae4efe416d01501d1b488ad46d1fb99e61e0c6c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "de358d03ce53f6b6e3d734ba7c32d558656eea2c"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "92786c87b2d9276ab88b930b51324e78f3357dd9"
+        },
+        {
+          "name": "CREDITS",
+          "type": "blob",
+          "oid": "befa0dba72bc8bd231496c957e514987f67321fd"
+        },
+        {
+          "name": "INSTALL",
+          "type": "blob",
+          "oid": "1101a6ea3499e8bd48f450def7ba382d7d89cd00"
+        },
+        {
+          "name": "LICENSES",
+          "type": "blob",
+          "oid": "108e327a001e233e9d5d5fa2cc15cbdb231bd1d2"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "1018501961ef328942f23c9b04f9bd3a7be05122"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "53e66a37241037ffc72ab67696fa96a297d8122d"
+        },
+        {
+          "name": "RELEASE",
+          "type": "blob",
+          "oid": "60f9f99378c7bca03f7b7ebd6d2a726acf39a565"
+        },
+        {
+          "name": "appveyor.yml",
+          "type": "blob",
+          "oid": "c56b5314dbe9df4d303672938a6f628bbf203f5c"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "0c64bbd08e9849cf6f14724da88cffc331adbf05"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "a32dd9bd2c77e06106e318cd2b60315cfd40a168"
+        },
+        {
+          "name": "projects",
+          "type": "tree",
+          "oid": "1d7914215360c3e6524eecd86dbb064079a5179c"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2b6afc5ef9149666c0075c8bd717524364e1ac4f"
+        },
+        {
+          "name": "subprojects",
+          "type": "tree",
+          "oid": "3998eee7be7d8edeecc713398793a184b61ea0f4"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "176edd74e45467adc05030c0e061a1a3765561dc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "53c4ea5f0eecc26cf65ac3ac221eb026d88347fd",
+          "object": {
+            "text": "name: Core\n\non:\n  push:\n    paths-ignore:\n      - '.{gitattributes,gitignore,travis.yml}'\n      - '*.md,appveyor.yml,README'\n  pull_request:\n    paths-ignore:\n      - '.{gitattributes,gitignore,travis.yml}'\n      - '*.md,appveyor.yml,README'\n  workflow_dispatch:\n\njobs:\n\n  Linux:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - cc: GCC\n            arch: x64\n          - cc: GCC\n            arch: x86\n          - cc: Clang\n            arch: x64\n          - cc: Clang\n            arch: x86\n    name: Linux / ${{ matrix.cc }} ${{ matrix.arch }}\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v7\n      - name: Get build dependencies and arrange the environment\n        run: |\n          export BUILD_DEPS=\"libfreetype6-dev libgl1-mesa-dev libglu1-mesa-dev libpng-dev libsdl2-dev libvulkan-dev zlib1g-dev\"\n          ./.github/workflows/scripts/ci_install_ubuntu_deps.sh ${{ matrix.arch }} ${{ matrix.cc }}\n      - name: Build and related stuff, backup binaries\n        run: |\n          export PATH=\"$(pwd)/.github/workflows/scripts:${PATH}\"\n          export CONFIG_OVERRIDE=\"ACCURATE_FPU=1 NEW_DYNAREC=1\"\n          ci_build.sh ${{ matrix.arch }} ${{ matrix.cc }}\n          export CONFIG_OVERRIDE=\"ACCURATE_FPU=0 NEW_DYNAREC=0 POSTFIX=\"-old\"\"\n          ci_build.sh ${{ matrix.arch }} ${{ matrix.cc }} makepkg\n      - name: Upload artifact\n        if: matrix.cc == 'GCC'\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ env.PKG_NAME }}\n          path: pkg/*.tar.gz\n\n  MSYS2:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - cc: GCC\n            arch: x64\n            cross: x86_64\n            env: MINGW64\n            gbc: 0\n          - cc: GCC\n            arch: x86\n            cross: i686\n            env: MINGW32\n            gbc: 0\n          - cc: GCC\n            arch: x64\n            cross: ucrt-x86_64\n            env: UCRT64\n            gbc: 1\n          - cc: Clang\n            arch: x64\n            cross: clang-x86_64\n            env: CLANG64\n            gbc: 1\n    name: Windows ${{ matrix.arch }} / MSYS2 ${{ matrix.env }} ${{ matrix.cc }}\n    runs-on: windows-latest\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n      - uses: actions/checkout@v7\n      - uses: msys2/setup-msys2@v2\n        with:\n          msystem: ${{ matrix.env }}\n          update: true\n          install: >-\n            git\n            libtool\n            make\n            mingw-w64-${{ matrix.cross }}-toolchain\n            mingw-w64-${{ matrix.cross }}-freetype\n            mingw-w64-${{ matrix.cross }}-libpng\n            mingw-w64-${{ matrix.cross }}-nasm\n            mingw-w64-${{ matrix.cross }}-ntldd\n            mingw-w64-${{ matrix.cross }}-SDL2\n            mingw-w64-${{ matrix.cross }}-vulkan-headers\n            mingw-w64-${{ matrix.cross }}-zlib\n      - name: Get and install special-case dependencies\n        if: matrix.gbc == '1'\n        run: |\n          pacman --noconfirm --needed -S mingw-w64-${{ matrix.cross }}-opencv\n      - name: Build and related stuff, backup binaries\n        run: |\n          export PATH=\"$(pwd)/.github/workflows/scripts:${PATH}\"\n          export CONFIG_OVERRIDE=\"ACCURATE_FPU=1 NEW_DYNAREC=1 OPENCV=${{ matrix.gbc }}\"\n          ci_build.sh ${{ matrix.arch }} ${{ matrix.cc }}\n          export CONFIG_OVERRIDE=\"ACCURATE_FPU=0 NEW_DYNAREC=0 OPENCV=${{ matrix.gbc }} POSTFIX=\"-old\"\"\n          ci_build.sh ${{ matrix.arch }} ${{ matrix.cc }}\n      - name: Backup dependencies, etc...\n        run: |\n          ./.github/workflows/scripts/ci_backup_mingw_deps.sh ${{ matrix.env }}\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ env.PKG_NAME }}\n          path: pkg/*\n\n  MSVC:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - toolset: v143\n            arch: x64\n            wim: windows-latest\n          - toolset: v141_xp\n            arch: x86\n            wim: windows-2022\n    name: Windows ${{ matrix.arch }} / MSVC with ${{ matrix.toolset }}\n    runs-on: ${{ matrix.wim }}\n    defaults:\n      run:\n        shell: cmd\n    steps:\n      - uses: actions/checkout@v7\n      - name: Pre-build arrangements for ${{ matrix.toolset }}\n        if: matrix.toolset == 'v141_xp'\n        run: |\n          \"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\setup.exe\" modify --quiet --productId Microsoft.VisualStudio.Product.Enterprise --channelId VisualStudio.17.Release --add Microsoft.VisualStudio.Component.WinXP\n      - name: Build and related stuff, backup binaries\n        run: |\n          set PATH=%CD%\\.github\\workflows\\scripts;%PATH%\n          set TOOLSET=${{ matrix.toolset }}\n          call ci_msvc_build.cmd ${{ matrix.arch }}\n          if errorlevel 1 exit %ERRORLEVEL%\n          ci_msvc_build.cmd ${{ matrix.arch }} newdyn\n      - name: Backup dependencies, etc...\n        run: |\n          .\\.github\\workflows\\scripts\\ci_backup_msvc_deps.cmd ${{ matrix.arch }} freetype.dll libpng16.dll SDL2.dll SDL2_net.dll zlib.dll\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ env.PKG_NAME }}\n          path: pkg/*\n\n  Nightly-build:\n    runs-on: ubuntu-latest\n    if: github.ref_name == 'master'\n    needs: [Linux, MSYS2, MSVC]\n    steps:\n      - uses: actions/checkout@v7\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          path: binaries\n      - name: Get some tools\n        run: |\n          sudo apt-get update\n          sudo apt-get -y install hashdeep\n      - name: Creating new artifacts and update nightly-build\n        run: |\n          ./.github/workflows/scripts/ci_nightly_artifacts.sh\n      - name: Nightly-build\n        if: ${{ env.WORKFLOW_REV == env.CURRENT_REV }}\n        uses: ncipollo/release-action@v1\n        with:\n          prerelease: true\n          allowUpdates: true\n          removeArtifacts: true\n          replacesArtifacts: false\n          tag: nightly-build\n          artifacts: pkg/*\n",
+            "byteSize": 6038
+          }
+        },
+        {
+          "name": "schedule.yml",
+          "type": "blob",
+          "oid": "557bb31d91833de25150840316b081344a1b561e",
+          "object": {
+            "text": "name: Core - Scheduled\n\non:\n  schedule:\n    - cron: '55 14 21 * *'\n\njobs:\n\n  Linux:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - cc: GCC\n            arch: x64\n          - cc: GCC\n            arch: x86\n          - cc: Clang\n            arch: x64\n          - cc: Clang\n            arch: x86\n    name: Linux / ${{ matrix.cc }} ${{ matrix.arch }}\n    runs-on: ubuntu-24.04\n    if: github.repository == 'mupen64plus/mupen64plus-core'\n    steps:\n      - uses: actions/checkout@v7\n      - name: Get build dependencies and arrange the environment\n        run: |\n          export BUILD_DEPS=\"libfreetype6-dev libgl1-mesa-dev libglu1-mesa-dev libpng-dev libsdl2-dev libvulkan-dev zlib1g-dev\"\n          ./.github/workflows/scripts/ci_install_ubuntu_deps.sh ${{ matrix.arch }} ${{ matrix.cc }}\n      - name: Build and related stuff, backup binaries\n        run: |\n          export PATH=\"$(pwd)/.github/workflows/scripts:${PATH}\"\n          export CONFIG_OVERRIDE=\"ACCURATE_FPU=1 NEW_DYNAREC=1\"\n          ci_build.sh ${{ matrix.arch }} ${{ matrix.cc }}\n          export CONFIG_OVERRIDE=\"ACCURATE_FPU=0 NEW_DYNAREC=0 POSTFIX=\"-old\"\"\n          ci_build.sh ${{ matrix.arch }} ${{ matrix.cc }} makepkg\n      - name: Upload artifact\n        if: matrix.cc == 'GCC'\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ env.PKG_NAME }}\n          path: pkg/*.tar.gz\n\n  MSYS2:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - cc: GCC\n            arch: x64\n            cross: x86_64\n            env: MINGW64\n            gbc: 0\n          - cc: GCC\n            arch: x86\n            cross: i686\n            env: MINGW32\n            gbc: 0\n          - cc: GCC\n            arch: x64\n            cross: ucrt-x86_64\n            env: UCRT64\n            gbc: 1\n          - cc: Clang\n            arch: x64\n            cross: clang-x86_64\n            env: CLANG64\n            gbc: 1\n    name: Windows ${{ matrix.arch }} / MSYS2 ${{ matrix.env }} ${{ matrix.cc }}\n    runs-on: windows-latest\n    if: github.repository == 'mupen64plus/mupen64plus-core'\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n      - uses: actions/checkout@v7\n      - uses: msys2/setup-msys2@v2\n        with:\n          msystem: ${{ matrix.env }}\n          update: true\n          install: >-\n            git\n            libtool\n            make\n            mingw-w64-${{ matrix.cross }}-toolchain\n            mingw-w64-${{ matrix.cross }}-freetype\n            mingw-w64-${{ matrix.cross }}-libpng\n            mingw-w64-${{ matrix.cross }}-nasm\n            mingw-w64-${{ matrix.cross }}-ntldd\n            mingw-w64-${{ matrix.cross }}-SDL2\n            mingw-w64-${{ matrix.cross }}-vulkan-headers\n            mingw-w64-${{ matrix.cross }}-zlib\n      - name: Get and install special-case dependencies\n        if: matrix.gbc == '1'\n        run: |\n          pacman --noconfirm --needed -S mingw-w64-${{ matrix.cross }}-opencv\n      - name: Build and related stuff, backup binaries\n        run: |\n          export PATH=\"$(pwd)/.github/workflows/scripts:${PATH}\"\n          export CONFIG_OVERRIDE=\"ACCURATE_FPU=1 NEW_DYNAREC=1 OPENCV=${{ matrix.gbc }}\"\n          ci_build.sh ${{ matrix.arch }} ${{ matrix.cc }}\n          export CONFIG_OVERRIDE=\"ACCURATE_FPU=0 NEW_DYNAREC=0 OPENCV=${{ matrix.gbc }} POSTFIX=\"-old\"\"\n          ci_build.sh ${{ matrix.arch }} ${{ matrix.cc }}\n      - name: Backup dependencies, etc...\n        run: |\n          ./.github/workflows/scripts/ci_backup_mingw_deps.sh ${{ matrix.env }}\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ env.PKG_NAME }}\n          path: pkg/*\n\n  MSVC:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - toolset: v143\n            arch: x64\n            wim: windows-latest\n          - toolset: v141_xp\n            arch: x86\n            wim: windows-2022\n    name: Windows ${{ matrix.arch }} / MSVC with ${{ matrix.toolset }}\n    runs-on: ${{ matrix.wim }}\n    if: github.repository == 'mupen64plus/mupen64plus-core'\n    defaults:\n      run:\n        shell: cmd\n    steps:\n      - uses: actions/checkout@v7\n      - name: Pre-build arrangements for ${{ matrix.toolset }}\n        if: matrix.toolset == 'v141_xp'\n        run: |\n          \"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\setup.exe\" modify --quiet --productId Microsoft.VisualStudio.Product.Enterprise --channelId VisualStudio.17.Release --add Microsoft.VisualStudio.Component.WinXP\n      - name: Build and related stuff, backup binaries\n        run: |\n          set PATH=%CD%\\.github\\workflows\\scripts;%PATH%\n          set TOOLSET=${{ matrix.toolset }}\n          call ci_msvc_build.cmd ${{ matrix.arch }}\n          if errorlevel 1 exit %ERRORLEVEL%\n          ci_msvc_build.cmd ${{ matrix.arch }} newdyn\n      - name: Backup dependencies, etc...\n        run: |\n          .\\.github\\workflows\\scripts\\ci_backup_msvc_deps.cmd ${{ matrix.arch }} freetype.dll libpng16.dll SDL2.dll SDL2_net.dll zlib.dll\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ env.PKG_NAME }}\n          path: pkg/*\n\n  Nightly-build:\n    runs-on: ubuntu-latest\n    if: github.ref_name == 'master'\n    needs: [Linux, MSYS2, MSVC]\n    steps:\n      - uses: actions/checkout@v7\n      - name: Download artifacts\n        uses: actions/download-artifact@v8\n        with:\n          path: binaries\n      - name: Get some tools\n        run: |\n          sudo apt-get update\n          sudo apt-get -y install hashdeep\n      - name: Creating new artifacts and update nightly-build\n        run: |\n          ./.github/workflows/scripts/ci_nightly_artifacts.sh\n      - name: Nightly-build\n        if: ${{ env.WORKFLOW_REV == env.CURRENT_REV }}\n        uses: ncipollo/release-action@v1\n        with:\n          prerelease: true\n          allowUpdates: true\n          removeArtifacts: true\n          replacesArtifacts: false\n          tag: nightly-build\n          artifacts: pkg/*\n",
+            "byteSize": 6022
+          }
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "bb0521cb1bb7691bb113616cc77053f90dd40c93",
+          "object": {}
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

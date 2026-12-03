@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "R_kgDOKnxTJA",
+    "nameWithOwner": "HyNetworks/tcp-brutal",
+    "url": "https://github.com/HyNetworks/tcp-brutal",
+    "stargazerCount": 1187,
+    "pushedAt": "2026-09-26T04:48:37Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d2397ff8bca04a29fd2de01cf7d2d4b825224de8",
+        "tree": {
+          "oid": "7be867e90cc14edeb347e1b76c8dbc7d7c3c2b53"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "e7c1ba8d65ba39a9ae9ba5dcb5ab6ef8a18619fd"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "015704d9f364e17c2e36324d237588fe9b5ffd36"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f1374466bbde0b25527c3840686f6e18e2f8694f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "27b42b015f5216ef3e65b5321e589b657048ab3b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b6e042815fce8d260a5b7bc0e9f890f878b22337"
+        },
+        {
+          "name": "README.zh.md",
+          "type": "blob",
+          "oid": "1e354dac44b6d6b23064e3c33e8654f73388308e"
+        },
+        {
+          "name": "brutal.h",
+          "type": "blob",
+          "oid": "63a71ca662ce17e362a44234221c150a1ed9ab6f"
+        },
+        {
+          "name": "brutal_cc.c",
+          "type": "blob",
+          "oid": "3f1efd0f43914bdedfa879953e9b5154d779c964"
+        },
+        {
+          "name": "brutal_rules.c",
+          "type": "blob",
+          "oid": "0820877989f0bc26689450939eaacc0f7dda2839"
+        },
+        {
+          "name": "brutal_sockopt.c",
+          "type": "blob",
+          "oid": "eeda724382002f087e5111643c1740dcd961b78f"
+        },
+        {
+          "name": "example",
+          "type": "tree",
+          "oid": "7a057d0eb4790feb912519bea36d8dc9a2a378ca"
+        },
+        {
+          "name": "flake.nix",
+          "type": "blob",
+          "oid": "39a947252d198129fd117fa1fc6b458c1e9ebff9"
+        },
+        {
+          "name": "logo.png",
+          "type": "blob",
+          "oid": "df7aa1446dddfe6490499a71d65f01db6dbaa0e4"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "2a8130cbf7686360cc19910bad394f877805ff1a"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "bb27b1fed2314f2f0d65504eb87243794a8aee2d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "format.yml",
+          "type": "blob",
+          "oid": "ebb4bef0b210ea239c1bb93a8b00c902163f6739",
+          "object": {
+            "text": "name: \"Check formatting\"\n\non: [push, pull_request]\n\npermissions:\n  contents: read\n\njobs:\n  format:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n\n      - name: Install clang-format 18\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y clang-format-18\n\n      - name: Check C formatting\n        run: make format-check\n",
+            "byteSize": 393
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "d976e6621a2fae7a1c49c05598b8512f0837fbdc",
+          "object": {
+            "text": "name: \"Build release\"\n\non:\n  push:\n    tags:\n      - v*.*.*\n\njobs:\n  build:\n    name: Build\n    runs-on: ubuntu-latest\n    env:\n      ACTIONS_ALLOW_UNSECURE_COMMANDS: true\n\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n\n      - name: Check that the tag matches the version in brutal.c\n        run: |\n          version=$(./scripts/mkdkmsconf.sh | sed -n 's/^PACKAGE_VERSION=\"\\(.*\\)\"$/\\1/p')\n          if [ \"v$version\" != \"$GITHUB_REF_NAME\" ]; then\n            echo \"brutal.c version is $version but the tag is $GITHUB_REF_NAME\"\n            exit 1\n          fi\n\n      - name: Run build script\n        run: |\n          make dkms-tarball\n          mkdir -p build/\n          mv dkms.tar.gz build/tcp-brutal.dkms.tar.gz\n\n      - name: Generate hashes\n        run: |\n          for file in build/*; do\n            sha256sum $file >> build/hashes.txt\n          done\n\n      - name: Upload GitHub\n        uses: softprops/action-gh-release@v1\n        with:\n          files: build/*\n\n      - name: Publish to API\n        env:\n          HY2_API_POST_KEY: ${{ secrets.HY2_API_POST_KEY }}\n        run: |\n          version=\"${GITHUB_REF_NAME#v}\"\n          code=$(echo \"$version\" | awk -F. '{ print $1 * 10000 + $2 * 100 + $3 }')\n          curl -fsS -X POST https://api.hy2.io/v1/update \\\n            -H \"Authorization: $HY2_API_POST_KEY\" \\\n            -H \"Content-Type: application/json\" \\\n            -d \"{\\\"code\\\": $code, \\\"ver\\\": \\\"$GITHUB_REF_NAME\\\", \\\"chan\\\": \\\"tcp-brutal\\\", \\\"url\\\": \\\"https://github.com/HyNetworks/tcp-brutal/releases\\\", \\\"urgent\\\": false}\"\n",
+            "byteSize": 1571
+          }
+        },
+        {
+          "name": "scripts.yml",
+          "type": "blob",
+          "oid": "b7393383ef5875f54ac4dcc670abd8cefcb45235",
+          "object": {
+            "text": "name: \"Publish scripts\"\n\non:\n  push:\n    branches:\n      - master\n    paths:\n      - scripts/**\n      - .github/workflows/scripts.yml\n\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      deployments: write\n    name: Publish scripts to Cloudflare Pages\n    steps:\n      - name: Check out\n        uses: actions/checkout@v4\n\n      - name: Publish to Cloudflare Pages\n        uses: cloudflare/wrangler-action@v4\n        with:\n          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}\n          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}\n          command: pages deploy scripts --project-name=tcpbrutalscripts --branch=main\n          gitHubToken: ${{ secrets.GITHUB_TOKEN }}",
+            "byteSize": 708
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

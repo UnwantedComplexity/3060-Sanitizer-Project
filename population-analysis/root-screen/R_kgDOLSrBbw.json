@@ -1,0 +1,94 @@
+{
+  "repository": {
+    "id": "R_kgDOLSrBbw",
+    "nameWithOwner": "carrotIndustries/usbkvm",
+    "url": "https://github.com/carrotIndustries/usbkvm",
+    "stargazerCount": 241,
+    "pushedAt": "2026-10-23T21:14:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b945d3ee934acf458bcd73fe680c7b1544b28714",
+        "tree": {
+          "oid": "e3d5d4605c4851631d8e328fb48ec62ac3f529c6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "af54ce87662940f3fc0cf05a5086e72f80e2a190"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d066527da1e438abb8a640c3535f8d4e6daec430"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "0db5f96ff2cef7bae7f459170ae0d63175871214"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "bc31e0c3c26cd2d1922ff335f9135437e080ccc8"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "4bda41d8c9ef18a478c6cc9b67116cb080349521"
+        },
+        {
+          "name": "fw",
+          "type": "tree",
+          "oid": "21582631012299375c4c8720c838bee98de3a9ac"
+        },
+        {
+          "name": "hw",
+          "type": "tree",
+          "oid": "4e843807bb139e208781bea8f1e1a0aa7b515d03"
+        },
+        {
+          "name": "mech",
+          "type": "tree",
+          "oid": "4158e8ff6e53ad44d077f43d1f118cd79693ef07"
+        },
+        {
+          "name": "media",
+          "type": "tree",
+          "oid": "11803212280413a258cc23a51b84479bc926b1d2"
+        },
+        {
+          "name": "progdata",
+          "type": "tree",
+          "oid": "2826063369e7f4894f860175449c4aac8c862dab"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "all.yml",
+          "type": "blob",
+          "oid": "4514b292383637a1ec60be6187ba6c3834c13d51",
+          "object": {
+            "text": "name: CI and tarball generation\n\non:\n  push:\n    branches:\n      - '*'\n    tags: [ '*' ]\n  pull_request:\n    branches: [ main ]\n\nenv:\n  LANG: en_US.UTF-8\n  DEBIAN_FRONTEND: noninteractive\n\njobs:\n  build-all:\n    runs-on: ubuntu-latest\n    container: debian:trixie\n    steps:\n    - name: Install build dependencies\n      run: apt-get update -y && apt-get install -y meson build-essential libgtkmm-3.0-dev golang gcc-arm-none-eabi libnewlib-arm-none-eabi python3 git gstreamer1.0-gtk3 gstreamer1.0-plugins-good libhidapi-dev libgstreamer1.0-dev\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n    - name: Build bootloader\n      working-directory: fw/boot\n      run: make -j $(nproc)\n    - name: Build firmware\n      working-directory: fw/usbkvm\n      run: make -j $(nproc)\n    - name: Build app\n      working-directory: app\n      run: |\n        git config --global --add safe.directory $(realpath ..)\n        mkdir ../build-app\n        meson setup ../build-app\n        ninja -C ../build-app\n    - name: create tarball\n      working-directory: app\n      run: |\n        ./make_tarball.sh\n        sha256sum *.tar.gz\n    - name: Upload tarball\n      uses: actions/upload-artifact@v7\n      with:\n        name: usbkvm-src\n        path: app/*.tar.gz\n        archive: false\n\n  test-tarball:\n    runs-on: ubuntu-latest\n    container: debian:trixie\n    needs: build-all\n    steps:\n    - name: Download tarball\n      uses: actions/download-artifact@v8\n      with:\n        name: usbkvm.tar.gz\n    - name: extract tarball\n      run: tar xf usbkvm.tar.gz\n    - name: Install build dependencies\n      run: apt-get update -y && apt-get install -y meson build-essential libgtkmm-3.0-dev golang python3 gstreamer1.0-gtk3 gstreamer1.0-plugins-good libhidapi-dev libgstreamer1.0-dev\n    - name: Build app\n      working-directory: usbkvm\n      run: |\n        mkdir ../build-app\n        meson setup ../build-app\n        ninja -C ../build-app\n        \n  build-win32:\n    runs-on: windows-latest\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n    - uses: msys2/setup-msys2@v2\n      with:\n        update: true\n        msystem: UCRT64\n        install: >-\n          mingw-w64-ucrt-x86_64-gcc\n          mingw-w64-ucrt-x86_64-pkgconf\n          mingw-w64-ucrt-x86_64-gtkmm3\n          mingw-w64-ucrt-x86_64-meson\n          mingw-w64-ucrt-x86_64-python\n          mingw-w64-ucrt-x86_64-gstreamer\n          mingw-w64-ucrt-x86_64-gst-plugin-gtk\n          mingw-w64-ucrt-x86_64-gst-plugins-bad\n          mingw-w64-ucrt-x86_64-gst-plugins-good\n          mingw-w64-ucrt-x86_64-hidapi\n          mingw-w64-ucrt-x86_64-go\n          mingw-w64-ucrt-x86_64-arm-none-eabi-gcc\n          make\n          git\n          zip\n          dos2unix\n    - name: Build bootloader\n      shell: msys2 {0}\n      working-directory: fw/boot\n      run: make -j $(nproc)\n    - name: Build firmware\n      shell: msys2 {0}\n      working-directory: fw/usbkvm\n      run: make -j $(nproc)\n    - name: Build app\n      shell: msys2 {0}\n      working-directory: app\n      run: |\n        meson setup build\n        meson compile -C build\n    - name: Make dist\n      shell: msys2 {0}\n      working-directory: app\n      run: |\n        ./make_bindist.sh\n        sha256sum dist/*.zip\n    - name: set artifact name\n      shell: msys2 {0}\n      run: echo \"artifact_name=usbkvm-win64-$(date +%Y-%m-%d-%H%M)-$(echo ${{ github.ref_name }} | tr / -)\" >> $GITHUB_ENV\n    - uses: actions/upload-artifact@v7\n      with:\n        name: ${{ env.artifact_name }}\n        path: app/dist/*.zip\n        archive: false\n\n  release:\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest\n    container: debian:trixie\n    if: startsWith(github.ref, 'refs/tags')\n    needs: \n      - test-tarball\n      - build-win32\n    steps:\n    - name: install\n      run: apt-get update -y && apt-get install -y curl jq\n    - name: Download artifacts\n      uses: actions/download-artifact@v8\n      with:\n        skip-decompress: true\n    - name: Create release\n      run: |\n        find\n        curl -f -L -X POST -H \"Accept: application/vnd.github+json\" -H \"Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}\" \\\n        https://api.github.com/repos/carrotIndustries/usbkvm/releases \\\n        -d '{\"tag_name\":\"${{github.ref_name}}\",\"generate_release_notes\":true}' | tee release.json\n        UPLOAD_URL=$(jq -r .upload_url < release.json | cut -d '{' -f1)\n        echo $UPLOAD_URL\n        curl -f -L -X POST -H \"Accept: application/vnd.github+json\" -H \"Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}\" \\\n        -H \"Content-Type: application/octet-stream\" \\\n        $UPLOAD_URL?name=usbkvm-${{github.ref_name}}.tar.gz --data-binary \"@usbkvm.tar.gz/usbkvm.tar.gz\"\n        curl -f -L -X POST -H \"Accept: application/vnd.github+json\" -H \"Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}\" \\\n        -H \"Content-Type: application/octet-stream\" \\\n        $UPLOAD_URL?name=usbkvm-win64-${{github.ref_name}}.zip --data-binary \"@$(echo usbkvm-*.zip/usbkvm-*.zip)\"\n",
+            "byteSize": 5005
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

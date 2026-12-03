@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxOTg3MDQ2NTY=",
+    "nameWithOwner": "BITERP/PinkRabbitMQ",
+    "url": "https://github.com/BITERP/PinkRabbitMQ",
+    "stargazerCount": 301,
+    "pushedAt": "2026-09-11T13:46:47Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "44581f36257ac5d6cc9f23410e92b6ee932252a6",
+        "tree": {
+          "oid": "eaa80a54a9d3db00283cd091a01402288696b0ee"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "430c7ae28f7d31260e12047a059f668a0aa40f64"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f9201376e696584cc10c738be199e51ca245a977"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "68ce79d3ff087ab3af9b0e78daad4c8e75521a59"
+        },
+        {
+          "name": "CONTRIBUTING.MD",
+          "type": "blob",
+          "oid": "57d4c3331b8013b7a0445de1c1566954017f66bd"
+        },
+        {
+          "name": "CONTRIBUTORS",
+          "type": "blob",
+          "oid": "96d097972afbc38f16ee07efbdf553ce6dab7100"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "7c41b7b31c3b611cd9a0bfb14a4ec77705898b6d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "621b49f4b567f5ab7ea7e8531e649c77075cacfb"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "1bbcf55451b5c7df8526bb0e7967c25cd6607520"
+        },
+        {
+          "name": "licenses",
+          "type": "tree",
+          "oid": "1153d89a988de2141a4800317d031f49cfc7b278"
+        },
+        {
+          "name": "linux",
+          "type": "tree",
+          "oid": "a83270372c9689391a29fcf8e8ef492186998a10"
+        },
+        {
+          "name": "package",
+          "type": "tree",
+          "oid": "8f5ed21e07cd8b30774c4633761af58c1e0dd87f"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "fff3acc7d952474836f91d8a4f06a75384238cc7"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "dbcf7c1660c4ffdb4300cb70ab151ebf3c588d07"
+        },
+        {
+          "name": "windows",
+          "type": "tree",
+          "oid": "0ecdcbc9e9dc116456913ae2e70a44ac6a348d20"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "813da817630d315f154cced3af09e8c8157c0c20",
+          "object": {
+            "text": "name: Build\n\n#on:\n#  push:\n#    paths:\n#      - '.github/**'\n#      - 'CI/config.yml'\n#      - 'src/**'\n#      - 'windows/**'\n#      - 'linux/**'\n#      - 'test/**'\n#  workflow_dispatch:\n\non:\n  workflow_call:\n    inputs:\n      postfix:\n        required: true\n        type: string\n\nenv:\n  VERSION: 2.2.0.${{github.run_number}}\n  LINUX_DIR: linux/build\n  LINUX_LIB: libPinkRabbitMQ64.so\n  PKG_DIR: package\n  WIN_DIR: windows\n\njobs:\n  buildLinux:\n    runs-on: ubuntu-22.04\n    name: Linux ${{inputs.postfix}}\n    services:\n      rabbitmq:\n        image: rabbitmq\n        ports:\n          - 5672:5672\n\n    steps:\n      - uses: actions/checkout@v4.1.5\n\n      - run: mkdir $LINUX_DIR\n\n      - name: Configure CMake.\n        working-directory: ${{env.LINUX_DIR}}\n        run: cmake -DCMAKE_BUILD_TYPE=Release -DVERSION=${{env.VERSION}} -DNAME_POSTFIX=${{inputs.postfix}} ..\n\n      - name: Build\n        working-directory: ${{env.LINUX_DIR}}\n        run: cmake --build .\n\n      - if: ${{ inputs.postfix == '' }}\n        run: python3 -m pip install pytest\n\n      - name: Test\n        if: ${{ inputs.postfix == '' }}\n        working-directory: ${{env.LINUX_DIR}}\n        run: ctest . -V\n\n      - name: Upload Linux Library\n        uses: actions/upload-artifact@v4.3.3\n        with:\n          name: ${{env.LINUX_LIB}}_${{inputs.postfix}}\n          path: ${{env.LINUX_DIR}}/${{env.LINUX_LIB}}\n          if-no-files-found: error\n          retention-days: 1\n\n\n  buildWindows:\n    runs-on: windows-latest\n    needs: [buildLinux]\n    name: Windows ${{inputs.postfix}}\n\n    steps:\n      - uses: actions/checkout@v4.1.5\n\n      - name: Download Linux Library\n        uses: actions/download-artifact@v4.1.7\n        with:\n          name: ${{env.LINUX_LIB}}_${{inputs.postfix}}\n          path: ${{env.PKG_DIR}}/\n\n      - name: Remove Linux Artifact\n        uses: GeekyEggo/delete-artifact@v5.0.0\n        with:\n          name: ${{env.LINUX_LIB}}_${{inputs.postfix}}\n\n      - name: Add MSBuild to PATH\n        uses: microsoft/setup-msbuild@v2\n    \n      - name: Build\n        working-directory: ${{env.WIN_DIR}}\n        run: msbuild msbuild.xml -t:makeRelease -p:VERSION=${{env.VERSION}} -p:NAME_POSTFIX=${{inputs.postfix}}\n\n      - name: Rename Build\n        run: ren PinkRabbitMQ_v${{env.VERSION}}.zip PinkRabbitMQ${{inputs.postfix}}_v${{env.VERSION}}.zip\n\n      - name: Release\n        id: release\n        uses: ncipollo/release-action@v1\n        with:\n          tag: prmq_${{github.run_number}}\n          allowUpdates: \"true\"\n          name: ${{ github.ref != 'refs/heads/master' && '[DEV] ' || '' }}PinkRabbitMQ v${{env.VERSION}}\n          prerelease: ${{ github.ref != 'refs/heads/master' }}\n          artifacts: '*.zip'\n          commit: ${{github.ref}}\n          token: ${{ secrets.GITHUB_TOKEN }}\n          body: |\n            [\u041d\u043e\u0432\u043e\u0435 \u0432 \u0432\u0435\u0440\u0441\u0438\u0438](https://github.com/BITERP/PinkRabbitMQ/blob/master/CHANGELOG.md)\n\n            ${{ github.event.head_commit.message }}\n\n            [\u041b\u043e\u0433 \u0441\u0431\u043e\u0440\u043a\u0438](https://github.com/${{github.repository}}/actions/runs/${{github.run_id}})\n\n",
+            "byteSize": 3070
+          }
+        },
+        {
+          "name": "entry.yml",
+          "type": "blob",
+          "oid": "83cbdc26759ccb83e7182c84b4069100704b5e35",
+          "object": {
+            "text": "name: Entry\n\non:\n  push:\n    paths:\n      - '.github/**'\n      - 'CI/config.yml'\n      - 'src/**'\n      - 'windows/**'\n      - 'linux/**'\n      - 'test/**'\n  workflow_dispatch:\n\njobs:\n  versions:\n    strategy:\n      matrix:\n        name: [\"\",\"_2\",\"_3\",\"_4\",\"_5\",\"_6\",\"_7\",\"_8\",\"_9\",\n            \"2\",\"2_2\",\"2_3\",\"2_4\",\"2_5\",\"2_6\",\"2_7\",\"2_8\",\"2_9\",\n            \"3\",\"3_2\",\"3_3\",\"3_4\",\"3_5\",\"3_6\",\"3_7\",\"3_8\",\"3_9\",\n          ]\n      fail-fast: true\n    uses: ./.github/workflows/build.yml\n    with:\n      postfix: ${{ matrix.name }}\n",
+            "byteSize": 531
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

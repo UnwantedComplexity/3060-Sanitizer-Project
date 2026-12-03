@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4OTYyMTM2",
+    "nameWithOwner": "galkahana/HummusJS",
+    "url": "https://github.com/galkahana/HummusJS",
+    "stargazerCount": 1179,
+    "pushedAt": "2026-10-30T11:50:25Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "f0332d47dbb6f0d0f564a540c56fa56c67441066",
+        "tree": {
+          "oid": "c80cbb1a12d3796c592d26a2e5fb26c13213ac24"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8d77f54f10e5fe2b6e219992ac593d9c2c42157f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "dc7c61ac81b25250d747be7185748fdae2fb2cd5"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "23c34db69683d220d8e0335db09a43310618cb75"
+        },
+        {
+          "name": "PDFRStreamForBuffer.js",
+          "type": "blob",
+          "oid": "aa56644051a144f7b5076de08c5a790b1c68ea52"
+        },
+        {
+          "name": "PDFRStreamForFile.js",
+          "type": "blob",
+          "oid": "340b73eb3841ccf7dd0f4b5974a04a1a72b39e83"
+        },
+        {
+          "name": "PDFStreamForResponse.js",
+          "type": "blob",
+          "oid": "1845dd8e3bdf4e1602cfa1387f6ff1918c6afda0"
+        },
+        {
+          "name": "PDFWStreamForBuffer.js",
+          "type": "blob",
+          "oid": "f3101b72a2f6038bef14b10652720ffa19918713"
+        },
+        {
+          "name": "PDFWStreamForFile.js",
+          "type": "blob",
+          "oid": "23eec40b34fe7e5ae552f835ef554f8ab3318f89"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9cd120a2947ddab03e0989b6c3c2b5bcbbe3269d"
+        },
+        {
+          "name": "binding.gyp",
+          "type": "blob",
+          "oid": "40563152e4ebbdd344086deec4933c33eb36b3e7"
+        },
+        {
+          "name": "hummus.d.ts",
+          "type": "blob",
+          "oid": "39d54eb68ffb9afa8055af6726bccbfac8bc71e0"
+        },
+        {
+          "name": "hummus.js",
+          "type": "blob",
+          "oid": "6970e51257d8e746a59f3383a09ad01f89a2aa58"
+        },
+        {
+          "name": "package-lock.json",
+          "type": "blob",
+          "oid": "3da961356eb88320f35af7c9f05a618fc79e24f4"
+        },
+        {
+          "name": "package.json",
+          "type": "blob",
+          "oid": "706ae5f5725584bec2ea7124b6660db889fd02ce"
+        },
+        {
+          "name": "samples",
+          "type": "tree",
+          "oid": "a477fdd78d50aae4a5b2300a354ad4f80385d7ad"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "68191cee82080334fad8924e9fc9c838ca5ab482"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "25923b045fa8085609b06537b67a96bb22c477a1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "1606e68ce9610e41f85d139acf19d6485353b6a9",
+          "object": {
+            "text": "name: Build\n\n\non:\n  push:\n    branches: [ \"*\" ]\n  pull_request:\n    branches: [ \"master\" ]\n\npermissions:\n  contents: read\n\n# this one's here to avoid duplicates when submitting PR to master and then fixin' stuff\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true\n\njobs:\n  dependency-review:\n    runs-on: ubuntu-latest\n    steps:\n      - name: 'Checkout Repository'\n        uses: actions/checkout@v4\n      - name: 'Dependency Review Push'\n        uses: actions/dependency-review-action@v4\n        if: ${{ github.event_name == 'push'}} \n        with:\n          fail-on-severity: moderate\n          base-ref: ${{ github.event.before }}\n          head-ref: ${{ github.sha }}  \n      - name: 'Dependency Review'\n        uses: actions/dependency-review-action@v4\n        if: ${{ github.event_name != 'push'}}                      \n        with:\n          fail-on-severity: moderate\n  build-node-publish:\n    needs: dependency-review\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-22.04, macos-15, windows-2022]\n        node: [18, 19, 20, 22, 24, 25]\n        architecture: [x64, arm64]\n        include:\n          - architecture: x64\n            architecture_node: x64\n            target_architecture: x64\n          - architecture: arm64\n            architecture_node: x64\n            target_architecture: arm64\n            extra_compile_flags: -arch arm64\n            EXTRA_NODE_PRE_GYP_FLAGS: --target_arch=arm64\n        exclude:\n          - os: ubuntu-22.04\n            architecture: arm64\n          - os: windows-2022\n            architecture: arm64\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: ${{ matrix.node }}\n          architecture: ${{ matrix.architecture_node }}\n      - run: node --version\n      - run: npm --version\n      - uses: actions/setup-python@v4\n        with:\n          python-version: '3.10'\n      - run: npm install --build-from-source\n        env:\n          npm_config_arch: ${{ matrix.architecture }}\n          npm_config_python: python3.10\n          npm_config_target_arch: ${{ matrix.target_architecture }}\n          CFLAGS: ${{ matrix.extra_compile_flags }}\n          CPPFLAGS: ${{ matrix.extra_compile_flags }}\n      - run: npm test\n        if: ${{ matrix.target_architecture != 'arm64' }}\n      - run: ./node_modules/.bin/node-pre-gyp package testpackage --target_arch=${{ matrix.target_architecture }}\n        if: ${{ matrix.target_architecture != 'arm64' }}\n      - run: ./node_modules/.bin/node-pre-gyp package --target_arch=${{ matrix.target_architecture }}\n        if: ${{ matrix.target_architecture == 'arm64' }}\n      - run: ./node_modules/.bin/node-pre-gyp unpublish publish --target_arch=${{ matrix.target_architecture }}\n        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && contains(github.event.head_commit.message, '[publish binary]')}}\n        env:\n          AWS_ACCESS_KEY_ID: ${{secrets.NODE_PRE_GYP_ACCESSKEYID}}\n          AWS_SECRET_ACCESS_KEY: ${{secrets.NODE_PRE_GYP_SECRETACCESSKEY}}\n",
+            "byteSize": 3160
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

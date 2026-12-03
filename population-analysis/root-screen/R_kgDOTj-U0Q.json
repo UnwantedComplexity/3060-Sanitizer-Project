@@ -1,0 +1,91 @@
+{
+  "repository": {
+    "id": "R_kgDOTj-U0Q",
+    "nameWithOwner": "woshimaniubi8/CVE-2026-43499-root-KernelSU",
+    "url": "https://github.com/woshimaniubi8/CVE-2026-43499-root-KernelSU",
+    "stargazerCount": 541,
+    "pushedAt": "2026-07-26T14:04:57Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "f2c26147aefbe4810ca13e516a1d6e1ef6906556",
+        "tree": {
+          "oid": "9e9f765d31f374571be91fc6c2ab50837eeb5462"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ea7021fdee06b7baa5b354f92457125c15059110"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "74f5989129c1cd39a7909fce12c610707c6679f9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "c075083b396b5779519cb843fcd72d4db4f8e182"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "a5733f91e9f7b679344d7f381624d5ae11c86352"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "64e38ce6e4cd2b60f9653db9f54a47e9b9e4031d"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "1855c115d1bd501176414e636c77301884ae109c"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "2b59cdeaa1fa7dcbfa0cd65281dc29e34d77078d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e722af194d98ea0b4214c4ff5838d383eed7717f"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "ecf00414ec642f447e9dc7e01c081ce4dc20f767"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "5205aa6a1c3d6b561dcb3e09a8ea418d4417f8f6",
+          "object": {
+            "text": "name: build\n\non:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      project:\n        description: \"Project to build\"\n        required: true\n        default: \"all\"\n        type: choice\n        options:\n          - all\n          - rodin\n          - beryl\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    name: build ${{ matrix.project }}\n    runs-on: ubuntu-latest\n\n    strategy:\n      fail-fast: false\n      matrix:\n        project: [rodin, beryl]\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Select project\n        id: select\n        shell: bash\n        run: |\n          requested=\"${{ github.event.inputs.project || 'all' }}\"\n          project=\"${{ matrix.project }}\"\n          if [[ \"$requested\" != \"all\" && \"$requested\" != \"$project\" ]]; then\n            echo \"skip=true\" >> \"$GITHUB_OUTPUT\"\n            echo \"Skipping $project; requested $requested\"\n          else\n            echo \"skip=false\" >> \"$GITHUB_OUTPUT\"\n          fi\n\n      - name: Cache Android NDK r29\n        if: steps.select.outputs.skip != 'true'\n        id: cache-ndk\n        uses: actions/cache@v4\n        with:\n          path: ${{ runner.temp }}/android-ndk-r29\n          key: android-ndk-r29-linux\n\n      - name: Install Android NDK r29\n        if: steps.select.outputs.skip != 'true' && steps.cache-ndk.outputs.cache-hit != 'true'\n        shell: bash\n        run: |\n          set -euxo pipefail\n          curl -L --fail --retry 3 -o \"$RUNNER_TEMP/ndk.zip\" \\\n            https://dl.google.com/android/repository/android-ndk-r29-linux.zip\n          unzip -q \"$RUNNER_TEMP/ndk.zip\" -d \"$RUNNER_TEMP\"\n          rm -f \"$RUNNER_TEMP/ndk.zip\"\n\n      - name: Show build info\n        if: steps.select.outputs.skip != 'true'\n        shell: bash\n        run: |\n          set -euxo pipefail\n          test -f build/embed/ksud\n          make info PROJECT=${{ matrix.project }} ANDROID_NDK_ROOT=\"$RUNNER_TEMP/android-ndk-r29\"\n          make list-projects | sort\n\n      - name: Build preload.so\n        if: steps.select.outputs.skip != 'true'\n        shell: bash\n        run: |\n          set -euxo pipefail\n          make PROJECT=${{ matrix.project }} ANDROID_NDK_ROOT=\"$RUNNER_TEMP/android-ndk-r29\" -j\"$(nproc)\"\n\n      - name: Package artifact\n        if: steps.select.outputs.skip != 'true'\n        shell: bash\n        run: |\n          set -euxo pipefail\n          mkdir -p dist\n          cp \"build/${{ matrix.project }}/bin/preload.so\" \"dist/preload-${{ matrix.project }}.so\"\n          file \"dist/preload-${{ matrix.project }}.so\"\n          sha256sum \"dist/preload-${{ matrix.project }}.so\" | tee \"dist/preload-${{ matrix.project }}.so.sha256\"\n\n      - name: Upload artifact\n        if: steps.select.outputs.skip != 'true'\n        uses: actions/upload-artifact@v4\n        with:\n          name: preload-${{ matrix.project }}-aarch64\n          path: |\n            dist/preload-${{ matrix.project }}.so\n            dist/preload-${{ matrix.project }}.so.sha256\n          if-no-files-found: error\n\n  release-assets:\n    name: attach release assets\n    if: github.event_name == 'release'\n    needs: build\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: artifacts\n          merge-multiple: true\n\n      - name: Prepare release assets\n        shell: bash\n        run: |\n          set -euxo pipefail\n          mkdir -p dist\n          find artifacts -type f -name 'preload-*.so' -exec cp -v {} dist/ \\;\n          cd dist\n          sha256sum preload-*.so | tee SHA256SUMS\n          ls -l\n\n      - name: Upload to GitHub Release\n        uses: softprops/action-gh-release@v2\n        with:\n          files: |\n            dist/preload-*.so\n            dist/SHA256SUMS\n",
+            "byteSize": 3971
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

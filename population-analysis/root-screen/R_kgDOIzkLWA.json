@@ -1,0 +1,154 @@
+{
+  "repository": {
+    "id": "R_kgDOIzkLWA",
+    "nameWithOwner": "SensoriumEmbedded/TeensyROM",
+    "url": "https://github.com/SensoriumEmbedded/TeensyROM",
+    "stargazerCount": 232,
+    "pushedAt": "2026-11-11T16:26:02Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "24bd3a14e78a086baaf1df1e80734099fe3a31f6",
+        "tree": {
+          "oid": "a70e47867a78927ac8bb607abbda2d4b5381229d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".claude",
+          "type": "tree",
+          "oid": "74ea4fd925f998666fd02b1b0ea8e5a4ab9d0f7b"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "84883f634d933d338be7c76801222687305e415a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "cf2a2337f6569408bc20f7ae2f8b03bbcc60e883"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ba77edb7916f34fd5651bb18a4fa95b4b0b61dc2"
+        },
+        {
+          "name": ".nvmrc",
+          "type": "blob",
+          "oid": "a45fd52cc5891570d6299fab38643103c3955474"
+        },
+        {
+          "name": "3D_Print_Case",
+          "type": "tree",
+          "oid": "f98c3c7fab03f805c90453b0b85d7b571cb329df"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "48a274a4e70c7d2ad86dcb081116e727628d66bb"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "cce35d48e9198f92e5208b0488ae54e2417b52ad"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "02f1ab24007739fdfe3eef8c0020bfa19eea5d9c"
+        },
+        {
+          "name": "PCB",
+          "type": "tree",
+          "oid": "4f6eb4c910aa7c417ddb85378566fa2b649fe53b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e495453120eb179aa7a92923f8c41795cebd6e88"
+        },
+        {
+          "name": "Source",
+          "type": "tree",
+          "oid": "ca64432fe9ca92f237f6d96dd21de9aa912cd731"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "61c17771e249865efa0b5ba7a1fa7f72a7e93e39"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "57b404038a02c0fb780ac09420971c4b425253bc"
+        },
+        {
+          "name": "media",
+          "type": "tree",
+          "oid": "8df9f25967d876de190ee91df33bf4d321fa72de"
+        },
+        {
+          "name": "package.json",
+          "type": "blob",
+          "oid": "09a6bf64a352f2612826fa3162adc5b2a7380e4c"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "0b6e9ae81cf05fbf5b2c012f9d482e7ba200d376"
+        },
+        {
+          "name": "vm",
+          "type": "tree",
+          "oid": "24f3e88506e5da4f80aba1404d34174dda35a5b7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "d1b8bb712a018111b5ac215f5e59c53420b4aeec",
+          "object": {
+            "text": "name: Build firmware\n\non:\n  push:\n    branches: ['**']\n    tags: ['Release_v*', 'Beta_v*']\n  pull_request:\n  workflow_dispatch:\n    inputs:\n      no_ccache:\n        description: 'Disable ccache (compile everything from scratch)'\n        type: boolean\n        default: false\n\npermissions:\n  contents: read\n\njobs:\n  # Everything that needs no Teensy toolchain. Independent of `build`, so a\n  # compile failure still reports the test results and vice versa.\n  tools:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: actions/setup-node@v7\n        with:\n          node-version-file: '.nvmrc'\n\n      # Unpinned on purpose: tools/check-pins.mjs tracks the ACME pin sites and\n      # reads this file for others, so a version named here would drift\n      # silently. build-c64.test.mjs byte-compares the headers, which is the\n      # check that a version string could not make.\n      - name: Install ACME\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y acme\n          acme --version\n\n      - name: Run tool tests\n        run: npm test\n\n      - name: Run extension loader conformance suite\n        run: npm run verify:extensions\n\n      - name: Run bench tests\n        run: python3 -m unittest discover -s tools/bench\n\n  # TR and TR+ build in parallel; `collect` gathers both hex files into one artifact.\n  build:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        target: [tr, tr-plus]\n    env:\n      # Release tags always build without ccache, so published hex files come from a clean\n      # compile, and so does a manual run with \"Disable ccache\" checked. Everything else\n      # reuses compiled objects from earlier runs. (inputs.no_ccache is null outside manual runs.)\n      USE_CCACHE: ${{ !startsWith(github.ref, 'refs/tags/') && !inputs.no_ccache }}\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Reject npm dependencies\n        run: |\n          if node -e \"const p=require('./package.json'); process.exit((p.dependencies||p.devDependencies)?1:0)\"; then\n            echo \"package.json has no dependencies field, as required\"\n          else\n            echo \"::error::package.json declares dependencies/devDependencies; this build path is zero-dependency Node only\"\n            exit 1\n          fi\n\n      - uses: actions/setup-node@v7\n        with:\n          node-version-file: '.nvmrc'\n\n      - name: Install arduino-cli\n        run: |\n          CLI=$(node tools/install-arduino-cli.mjs)\n          echo \"Resolved arduino-cli: $CLI\"\n          if [ \"$CLI\" != \"arduino-cli\" ]; then\n            dirname \"$CLI\" >> \"$GITHUB_PATH\"\n          fi\n\n      - name: Install Teensy core 1.61.0\n        run: |\n          arduino-cli config init --additional-urls https://www.pjrc.com/teensy/package_teensy_index.json\n          arduino-cli core update-index\n          arduino-cli core install teensy:avr@1.61.0\n          arduino-cli lib install CRC32@2.0.1\n\n      # Third-party action, so pinned to a full commit SHA rather than a movable tag.\n      - name: Set up ccache\n        if: env.USE_CCACHE == 'true'\n        uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d # v1.2.24\n        with:\n          # The action restores the newest cache whose key starts with \"ccache-<key>-\", so\n          # a bare \"tr\" would also match (and restore) tr-plus caches. The suffix keeps them apart.\n          key: ${{ matrix.target }}-firmware\n          # The action's own checksum-verified ccache build: faster than apt (8-16 s), and new\n          # enough (4.10+) for the job-summary stats.\n          install: binary\n          # Drop anything this run didn't use, so the cache tracks the current tree\n          # instead of growing with every past revision.\n          evict-old-files: job\n\n      - name: Build ${{ matrix.target }}\n        run: npm run build:${{ matrix.target }} -- ${{ env.USE_CCACHE == 'true' && '--ccache' || '' }}\n\n      # No firmware hex carries an extension host: a host is installed onto a board, never\n      # shipped inside its firmware. The hex is decoded and every byte in it must sit below\n      # the slot, rather than asking build-host-package.mjs to package one and reading its\n      # refusal as success -- that exits 1 for a slot holding a host it cannot package,\n      # too, which is exactly the hex this step exists to catch. The TR+ build packages the\n      # stock host beside its hex instead -- and builds it only when the loader is compiled\n      # in -- so exactly one .TRH there, and none beside the TR, is what a TR+ that lost\n      # the loader or a TR that gained it would break.\n      - name: Check the ${{ matrix.target }} hex carries no host, and what sits beside it\n        shell: bash\n        run: |\n          shopt -s nullglob\n          hexes=(build/firmware/*.hex)\n          packages=(build/firmware/*.TRH)\n          if [ ${#hexes[@]} -ne 1 ]; then\n            echo \"::error::expected one firmware hex, found ${#hexes[@]}: ${hexes[*]}\"\n            exit 1\n          fi\n          echo \"checking ${hexes[0]}\"\n          node --input-type=module -e '\n            import fs from \"node:fs\";\n            import { decodeHex, VM_BASE } from \"./tools/lib/hex.mjs\";\n            let top = 0;\n            for (const address of decodeHex(fs.readFileSync(process.argv[1], \"utf8\")).keys()) {\n              if (address > top) top = address;\n            }\n            if (top >= VM_BASE) {\n              console.log(`::error::the firmware hex reaches 0x${top.toString(16)}, into the extension slot at 0x${VM_BASE.toString(16)}; hosts ship as .TRH packages`);\n              process.exit(1);\n            }\n            console.log(`hex tops out at 0x${top.toString(16)}, below the slot`);\n          ' \"${hexes[0]}\"\n          expected=0\n          if [ \"${{ matrix.target }}\" = \"tr-plus\" ]; then expected=1; fi\n          if [ ${#packages[@]} -ne $expected ]; then\n            echo \"::error::expected $expected host package(s) beside the ${{ matrix.target }} hex, found ${#packages[@]}: ${packages[*]}\"\n            exit 1\n          fi\n          echo \"no host in the hex; ${#packages[@]} host package(s) beside it, as expected\"\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: firmware-${{ matrix.target }}\n          path: |\n            build/firmware/*.hex\n            build/firmware/*.TRH\n\n      # Source/Teensy/ExampleHost is the third-party host story, and nothing else in the\n      # build compiles it: docs/Architecture/Extension-Hosts.md promises a reader that it\n      # builds, and the globals it has to define come from sibling sources that are free\n      # to change. Build it here so that promise fails in CI rather than in someone's\n      # first attempt at a host. --ccache is passed under that step's condition so\n      # this compile can reuse the same cache; without it the extension image is a full\n      # cold compile on every run.\n      #\n      # After the upload rather than before, for two separate reasons. A stale doc should\n      # fail the run without also costing it the firmware it did build, which an earlier\n      # step would, since the upload never runs. And the example's .TRH is a host that\n      # does nothing on purpose: shipped in the artifact beside the stock host it is\n      # something a reader can copy to a card and install over a working extension slot.\n      # A --host-sketch build compiles the host alone, so this costs one image, not three;\n      # it keeps build/firmware as its --out so --ccache finds the same build root.\n      - name: Build the example third-party host\n        if: matrix.target == 'tr-plus'\n        # Named explicitly to get -o pipefail, which the default `bash -e` run shell does\n        # not set. Nothing below pipes, which is the point: this step used to package\n        # through `tee`, and a pipeline reports its last command's status, so a failed\n        # packaging could be stepped over. The pipe is gone and the guard stays, so the\n        # next one added here cannot hide a failure either.\n        shell: bash\n        run: |\n          built=$(npm run build:example-host -- \\\n            ${{ env.USE_CCACHE == 'true' && '--ccache' || '' }})\n          echo \"$built\"\n          # The descriptor is what the menu names the host by, and it is the one thing\n          # packaging cannot check for itself. A host that built but published someone\n          # else's identity would otherwise pass this step.\n          grep -q 'Host \"Example\"' <<<\"$built\"\n\n  collect:\n    needs: [build, tools]\n    runs-on: ubuntu-latest\n    # contents: write is needed only for the tag-push publish step below (release and beta\n    # tags; a manual run on a tag builds but never publishes); the repo's default workflow\n    # token is read-only, so this has to be requested explicitly here.\n    permissions:\n      contents: write\n    steps:\n      - name: Merge firmware artifacts\n        uses: actions/upload-artifact/merge@v7\n        with:\n          name: firmware\n          pattern: firmware-*\n          delete-merged: true\n\n      - uses: actions/download-artifact@v8\n        if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/Release_v') || startsWith(github.ref, 'refs/tags/Beta_v'))\n        with:\n          name: firmware\n          path: build/firmware\n\n      - name: Publish release\n        if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/Release_v') || startsWith(github.ref, 'refs/tags/Beta_v'))\n        uses: softprops/action-gh-release@v3\n        with:\n          # A release is a draft, so the notes can be added and the hex files checked before\n          # anyone sees it; it goes public only when published from the GitHub Releases page.\n          # A beta publishes at once as a pre-release with CI's hex files, which keeps it off\n          # /releases/latest.\n          draft: ${{ startsWith(github.ref, 'refs/tags/Release_v') }}\n          prerelease: ${{ startsWith(github.ref, 'refs/tags/Beta_v') }}\n          # The firmware only. The stock host's .TRH is in the build artifact for anyone\n          # testing modules, but a release does not offer an extension host until there is\n          # a module a user would install it for.\n          files: build/firmware/*.hex\n",
+            "byteSize": 10235
+          }
+        },
+        {
+          "name": "check-pins.yml",
+          "type": "blob",
+          "oid": "ea91ad74bee3da9332d50214a597a9975c11a45c",
+          "object": {
+            "text": "name: Check pinned build dependencies\n\n# Dependabot can't see the CRC32 / Teensy core / arduino-cli pins, so this checks them\n# weekly (see tools/check-pins.mjs). While any has a newer release, it keeps a single issue\n# open, closing it once they're all current again. If the repo has Issues turned off, the\n# run fails instead, with the report in its job summary.\non:\n  schedule:\n    - cron: '17 14 * * 1' # Mondays, 14:17 UTC\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  issues: write\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: actions/setup-node@v7\n        with:\n          node-version-file: '.nvmrc'\n\n      - name: Compare pins with the latest releases\n        id: pins\n        env:\n          GITHUB_TOKEN: ${{ github.token }}\n        run: node tools/check-pins.mjs --report \"$RUNNER_TEMP/pins.md\" >> \"$GITHUB_STEP_SUMMARY\"\n\n      - name: Report updates (tracking issue, or a failed run if Issues are off)\n        env:\n          GH_TOKEN: ${{ github.token }}\n          OUTDATED: ${{ steps.pins.outputs.outdated }}\n          TITLE: Pinned build dependencies have updates\n        run: |\n          if [ \"$(gh repo view \"$GITHUB_REPOSITORY\" --json hasIssuesEnabled --jq .hasIssuesEnabled)\" != true ]; then\n            if [ \"$OUTDATED\" != 0 ]; then\n              echo \"::error::$OUTDATED pinned build dependency update(s); see this run's summary\"\n              exit 1\n            fi\n            exit 0\n          fi\n          number=$(gh issue list --state open --search \"in:title \\\"$TITLE\\\"\" --json number,title \\\n            --jq \"map(select(.title == env.TITLE)) | .[0].number // empty\")\n          if [ \"$OUTDATED\" != 0 ]; then\n            if [ -n \"$number\" ]; then\n              gh issue edit \"$number\" --body-file \"$RUNNER_TEMP/pins.md\"\n            else\n              gh issue create --title \"$TITLE\" --body-file \"$RUNNER_TEMP/pins.md\"\n            fi\n          elif [ -n \"$number\" ]; then\n            gh issue close \"$number\" --comment \"All pinned build dependencies are up to date again.\"\n          fi\n",
+            "byteSize": 2075
+          }
+        },
+        {
+          "name": "experiment.yml",
+          "type": "blob",
+          "oid": "8bc65697e5ce567d00bf66aedfce6803479cc8a8",
+          "object": {
+            "text": "name: Experiment build (TR+, manual)\n\n# Manual only, and no `contents: write` permission: this can never publish a Release,\n# regardless of what changes in the build step below. TR+ always includes MPE once MPE is\n# on main; until then this builds the same image as the tr-plus target in build.yml. Once\n# MPE lands, give this workflow a way to build without it (e.g. a --no-mpe flag) so it keeps\n# doing what its name says.\non:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: actions/setup-node@v7\n        with:\n          node-version-file: '.nvmrc'\n\n      - name: Install arduino-cli\n        run: |\n          CLI=$(node tools/install-arduino-cli.mjs)\n          echo \"Resolved arduino-cli: $CLI\"\n          if [ \"$CLI\" != \"arduino-cli\" ]; then\n            dirname \"$CLI\" >> \"$GITHUB_PATH\"\n          fi\n\n      - name: Install Teensy core 1.61.0\n        shell: bash\n        run: |\n          arduino-cli config init --additional-urls https://www.pjrc.com/teensy/package_teensy_index.json\n          arduino-cli core update-index\n          arduino-cli core install teensy:avr@1.61.0\n          arduino-cli lib install CRC32@2.0.1\n\n      - name: Build TR+ (experimental)\n        run: npm run build:tr-plus\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: tr-plus-experiment\n          path: build/firmware/*.hex\n",
+            "byteSize": 1434
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

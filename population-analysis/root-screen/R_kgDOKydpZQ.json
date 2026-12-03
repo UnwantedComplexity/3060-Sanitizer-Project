@@ -1,0 +1,132 @@
+{
+  "repository": {
+    "id": "R_kgDOKydpZQ",
+    "nameWithOwner": "steineggerlab/foldmason",
+    "url": "https://github.com/steineggerlab/foldmason",
+    "stargazerCount": 284,
+    "pushedAt": "2026-05-11T05:41:38Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "b4fa29907f8b5197212507968874bf04c94945cc",
+        "tree": {
+          "oid": "607759578ade6de09c7686f59c92e7a0177cd56a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e8507c58cc1cb5097e802851318455239ad19938"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "8bb0ad35cc879205ee2980b689c8c362c39d9b33"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "d1a141399193ebefb32008f4a31ea835ecfc4360"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "128f0e12d7ff48a0c715bf57c721e398b581fbb5"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "733c072369ca77331f392c40da7404c85c36542c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4577a86966ad8eba38a57214168c286840132a45"
+        },
+        {
+          "name": "benchmark.sh",
+          "type": "blob",
+          "oid": "88bee0e8a52b43f7a7c0777bf1733d9b0d206d4b"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "d7a36e0250d62502da6ed509d0dd427eb17f0150"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "2813184f50ba69b2ca67e211ee1039b5c479ef78"
+        },
+        {
+          "name": "optimize.py",
+          "type": "blob",
+          "oid": "25a9d42ebd66fed71a08e83fb25c7bdd75fd0e61"
+        },
+        {
+          "name": "regression",
+          "type": "tree",
+          "oid": "d223477a1de1b6a6954647918e9c80e84e48f315"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "aef5ca0741e481e020142f4c199f38d99907a09d"
+        },
+        {
+          "name": "util",
+          "type": "tree",
+          "oid": "12a7020bce21d3db5826f8a98b6a1de51d1be7e8"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "e42e167b3cd79aaef462fc58ebaaae031b721c5c",
+          "object": {
+            "text": "name: Build & upload binaries\n\non:\n  push:\n    branches:\n      - main\n    paths-ignore:\n      - '**/README.md'\n  workflow_dispatch:\n\nenv:\n  regression: 1\n\njobs:\n  build_macos:\n    name: macOS\n    runs-on: macos-13\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: true\n            \n      - name: Install Rust Toolchain\n        run: |\n          rustup update\n          rustup target install x86_64-apple-darwin\n          rustup target install aarch64-apple-darwin\n\n      - name: Build\n        run: |\n          cd ${{ github.workspace }}\n          wget \"https://github.com/Kitware/CMake/releases/download/v3.31.9/cmake-3.31.9-macos-universal.tar.gz\"\n          tar xzvf cmake-3.31.9-macos-universal.tar.gz\n          PATH=$(cd ./cmake-3.31.9-macos-universal/CMake.app/Contents/bin/; pwd):$PATH\n          ./lib/foldseek/util/build_osx.sh . build foldmason\n\n      - name: Run Regression Suite\n        if: ${{ env.regression == 1 }}\n        run: |\n          ${{ github.workspace }}/regression/run_regression.sh ${{ github.workspace }}/build/foldmason ${{ github.workspace }}/scratch\n\n      - name: Upload MacOS Universal\n        uses: actions/upload-artifact@v4\n        with:\n          name: foldmason-darwin-universal\n          path: ${{ github.workspace }}/build/foldmason\n\n  build_ubuntu:\n    name: Build Ubuntu\n    runs-on: ubuntu-22.04\n    timeout-minutes: 120\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - SIMD: AVX2\n            STATIC: 1\n            MPI: 0\n            BUILD_TYPE: RelWithDebInfo\n          - SIMD: SSE4_1\n            STATIC: 1\n            MPI: 0\n            BUILD_TYPE: RelWithDebInfo\n          - SIMD: SSE2\n            STATIC: 1\n            MPI: 0\n            BUILD_TYPE: RelWithDebInfo\n          - SIMD: AVX2_MPI\n            STATIC: 0\n            MPI: 1\n            BUILD_TYPE: RelWithDebInfo\n          - SIMD: AVX2\n            STATIC: 0\n            MPI: 0\n            BUILD_TYPE: ASan\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: true\n\n      - name: Install G++\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y gcc-12 g++-12 rustc cargo libgcc-12-dev build-essential\n\n      - name: Install Dependencies\n        if: matrix.MPI == 1\n        run: |\n          sudo apt-get update\n          sudo apt-get -y install mpi-default-dev mpi-default-bin\n         \n      - name: Install cmake\n        run: |\n          wget https://github.com/Kitware/CMake/releases/download/v3.31.0/cmake-3.31.0-linux-x86_64.sh\n          chmod +x cmake-3.31.0-linux-x86_64.sh\n          sudo mkdir -p /opt/cmake-3.31.0\n          sudo ./cmake-3.31.0-linux-x86_64.sh --skip-license --prefix=/opt/cmake-3.31.0\n\n      - name: Build Foldmason\n        run: |\n          mkdir build\n          cd build\n          export CC=gcc-12\n          export CXX=g++-12\n          if [ \"${{ matrix.STATIC }}\" -eq \"1\" ]; then\n              LIBGOMP=/usr/lib/gcc/x86_64-linux-gnu/12\n              /opt/cmake-3.31.0/bin/cmake \\\n                -DHAVE_SANITIZER=1 -DCMAKE_BUILD_TYPE=${{ matrix.BUILD_TYPE }} -DHAVE_TESTS=1 \\\n                -DFORCE_STATIC_DEPS=1 \\\n                -DOpenMP_C_FLAGS=\"-fopenmp -I${LIBGOMP}\" -DOpenMP_C_LIB_NAMES=gomp -DOpenMP_CXX_FLAGS=\"-fopenmp -I${LIBGOMP}\" -DOpenMP_CXX_LIB_NAMES=gomp -DOpenMP_gomp_LIBRARY=${LIBGOMP}/libgomp.a \\\n                -DENABLE_WERROR=1 -DHAVE_${{ matrix.SIMD }}=1 -DHAVE_MPI=${{ matrix.MPI }} ..\n          else\n              /opt/cmake-3.31.0/bin/cmake \\\n                -DHAVE_SANITIZER=1 -DCMAKE_BUILD_TYPE=${{ matrix.BUILD_TYPE }} -DHAVE_TESTS=1 \\\n                -DENABLE_WERROR=1 -DHAVE_${{ matrix.SIMD }}=1 -DHAVE_MPI=${{ matrix.MPI }} ..\n          fi\n          make -j $(nproc --all)\n\n      - name: Run Regression Suite\n        if: ${{ env.regression == 1 }}\n        run: |\n          export TTY=0\n          ${{ github.workspace }}/regression/run_regression.sh ${{ github.workspace }}/build/src/foldmason ${{ github.workspace }}/regression\n\n      - name: Upload Linux\n        if: matrix.STATIC == 1\n        uses: actions/upload-artifact@v4\n        with:\n          name: foldmason-linux-${{ matrix.SIMD }}\n          path: build/src/foldmason\n            \n  build_ubuntu_cross:\n    name: Ubuntu Cross-Compile\n    runs-on: ubuntu-22.04\n    timeout-minutes: 120\n    strategy:\n      matrix:\n        include:\n          - SIMD: ARM8\n            ARCH: arm64\n            CPREF: aarch64\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: true\n\n      - name: Install Toolchain\n        run: |\n          sudo dpkg --add-architecture ${{ matrix.ARCH }}\n          cat << HEREDOC | sudo tee /etc/apt/sources.list\n          deb [arch=amd64,i386] http://archive.ubuntu.com/ubuntu/ jammy main universe multiverse\n          deb [arch=amd64,i386] http://archive.ubuntu.com/ubuntu/ jammy-updates main universe multiverse\n          deb [arch=amd64,i386] http://archive.ubuntu.com/ubuntu/ jammy-backports main universe multiverse\n          deb [arch=amd64,i386] http://security.ubuntu.com/ubuntu/ jammy-security main universe multiverse\n          deb [arch=${{ matrix.ARCH }}] http://ports.ubuntu.com/ubuntu-ports/ jammy main universe multiverse\n          deb [arch=${{ matrix.ARCH }}] http://ports.ubuntu.com/ubuntu-ports/ jammy-updates main universe multiverse\n          deb [arch=${{ matrix.ARCH }}] http://ports.ubuntu.com/ubuntu-ports/ jammy-backports main universe multiverse\n          deb [arch=${{ matrix.ARCH }}] http://ports.ubuntu.com/ubuntu-ports/ jammy-security main universe multiverse\n          HEREDOC\n          sudo apt-get update\n          sudo apt-get -y install -o APT::Immediate-Configure=false \\\n            crossbuild-essential-${{ matrix.ARCH }} zlib1g-dev:${{ matrix.ARCH }} libbz2-dev:${{ matrix.ARCH }} \\\n            gcc-12-${{ matrix.CPREF }}-linux-gnu g++-12-${{ matrix.CPREF }}-linux-gnu\n          rustup target add ${{ matrix.CPREF }}-unknown-linux-gnu\n\n      - name: Install cmake\n        run: |\n          wget https://github.com/Kitware/CMake/releases/download/v3.31.0/cmake-3.31.0-linux-x86_64.sh\n          chmod +x cmake-3.31.0-linux-x86_64.sh\n          sudo mkdir -p /opt/cmake-3.31.0\n          sudo ./cmake-3.31.0-linux-x86_64.sh --skip-license --prefix=/opt/cmake-3.31.0\n\n      - name: Build Cross\n        run: |\n          mkdir build && cd build\n          export CC=${{ matrix.CPREF }}-linux-gnu-gcc-12\n          export CXX=${{ matrix.CPREF }}-linux-gnu-g++-12\n          export LIBGOMP=/usr/lib/gcc-cross/${{ matrix.CPREF }}-linux-gnu/12\n          /opt/cmake-3.31.0/bin/cmake \\\n            -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHAVE_TESTS=1 \\\n            -DFORCE_STATIC_DEPS=1 \\\n            -DOpenMP_C_FLAGS=\"-fopenmp -I${LIBGOMP}\" -DOpenMP_C_LIB_NAMES=gomp -DOpenMP_CXX_FLAGS=\"-fopenmp -I${LIBGOMP}\" -DOpenMP_CXX_LIB_NAMES=gomp -DOpenMP_gomp_LIBRARY=${LIBGOMP}/libgomp.a \\\n            -DRust_CARGO_TARGET=${{ matrix.CPREF }}-unknown-linux-gnu \\\n            -DENABLE_WERROR=1 -DHAVE_${{ matrix.SIMD }}=1 ..\n          make -j $(nproc --all)\n\n      - name: Upload Linux Artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: foldmason-linux-${{ matrix.SIMD }}\n          path: build/src/foldmason\n\n  upload_artifacts:\n    name: Upload Artifacts\n    runs-on: ubuntu-latest\n    needs: [build_macos, build_ubuntu, build_ubuntu_cross]\n    if: github.event_name != 'pull_request'\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Prepare Artifacts Directory\n        run: |\n          mkdir foldmason\n          cp -f README.md LICENSE.md foldmason\n          mkdir foldmason/bin\n\n      # MacOS\n      - name: Download foldmason-darwin-universal Artifact\n        uses: actions/download-artifact@v4.1.7\n        with:\n          name: foldmason-darwin-universal\n          path: foldmason/bin\n\n      - name: Archive Mac Binary\n        run: |\n          chmod +x foldmason/bin/foldmason\n          tar -czvf foldmason-osx-universal.tar.gz foldmason\n\n      # Linux SSE41\n      - name: Download foldmason-linux-SSE4_1 Artifact\n        uses: actions/download-artifact@v4.1.7\n        with:\n          name: foldmason-linux-SSE4_1\n          path: foldmason/bin\n\n      - name: Archive SSE4_1 Binary\n        run: |\n          chmod +x foldmason/bin/foldmason\n          tar -czvf foldmason-linux-sse41.tar.gz foldmason\n\n      # Linux SSE2\n      - name: Download foldmason-linux-SSE2 Artifact\n        uses: actions/download-artifact@v4.1.7\n        with:\n          name: foldmason-linux-SSE2\n          path: foldmason/bin\n\n      - name: Archive SSE2 Binary\n        run: |\n          chmod +x foldmason/bin/foldmason\n          tar -czvf foldmason-linux-sse2.tar.gz foldmason\n\n      # Linux AVX2\n      - name: Download foldmason-linux-AVX2 Artifact\n        uses: actions/download-artifact@v4.1.7\n        with:\n          name: foldmason-linux-AVX2\n          path: foldmason/bin\n\n      - name: Archive AVX2 Binary\n        run: |\n          chmod +x foldmason/bin/foldmason\n          tar -czvf foldmason-linux-avx2.tar.gz foldmason\n\n      # Linux ARM64\n      - name: Download foldmason-linux-ARM8 Artifact\n        uses: actions/download-artifact@v4.1.7\n        with:\n          name: foldmason-linux-ARM8\n          path: foldmason/bin\n\n      - name: Archive ARM8 Binary\n        run: |\n          chmod +x foldmason/bin/foldmason\n          tar -czvf foldmason-linux-arm64.tar.gz foldmason\n\n      - name: Get Deployment Key \n        run: |\n            mkdir -p $HOME/.ssh\n            echo \"$PRIVATE_KEY\" > $HOME/.ssh/id_rsa \n            chmod 700 $HOME/.ssh && chmod 600 $HOME/.ssh/id_rsa\n            ssh-keygen -f $HOME/.ssh/id_rsa -y > $HOME/.ssh/id_rsa.pub\n        env:\n          PRIVATE_KEY : ${{ secrets.PRIVATE_KEY }}\n\n      - name: Sign and Upload Artifacts\n        run: |\n          ssh-keygen -Y sign -f $HOME/.ssh/id_rsa -n file foldmason-osx-universal.tar.gz foldmason-linux-sse2.tar.gz foldmason-linux-sse41.tar.gz foldmason-linux-avx2.tar.gz foldmason-linux-arm64.tar.gz\n          curl --retry 5 --retry-all-errors -X POST \\\n            -F file[]=@foldmason-osx-universal.tar.gz -F signature[]=@foldmason-osx-universal.tar.gz.sig \\\n            -F file[]=@foldmason-linux-sse2.tar.gz -F signature[]=@foldmason-linux-sse2.tar.gz.sig \\\n            -F file[]=@foldmason-linux-sse41.tar.gz -F signature[]=@foldmason-linux-sse41.tar.gz.sig \\\n            -F file[]=@foldmason-linux-avx2.tar.gz -F signature[]=@foldmason-linux-avx2.tar.gz.sig \\\n            -F file[]=@foldmason-linux-arm64.tar.gz -F signature[]=@foldmason-linux-arm64.tar.gz.sig \\\n            -F identifier=\"foldmason\" -F directory=\"${{ github.sha }}\" \\\n              https://mmseqs.com/upload\n",
+            "byteSize": 10662
+          }
+        },
+        {
+          "name": "docker.yml",
+          "type": "blob",
+          "oid": "c444999dae43ee51b6d5175d84167e5cb5957965",
+          "object": {
+            "text": "name: Create and publish a Docker image\n\non:\n  push:\n    branches:\n      - \"main\"\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      tag:\n        required: true\n        type: string\n      latest:\n        default: false\n        type: boolean\n\n\nenv:\n  REGISTRY: ghcr.io\n  IMAGE_NAME: ${{ github.repository }}\n\njobs:\n  build-and-push-image:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: write\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v3\n\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@v2\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v2\n\n      - name: Log in to the Container registry\n        uses: docker/login-action@f054a8b539a109f9f41c372932f1ae047eff08c9\n        with:\n          registry: ${{ env.REGISTRY }}\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Extract metadata (tags, labels) for Docker\n        id: meta\n        uses: docker/metadata-action@98669ae865ea3cffbcbaa878cf57c20bbf1c6c38\n        with:\n          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}\n\n      - name: Tag for workflow_dispatch\n        id: dispatch_tag\n        run: |\n          if [ x\"$TAG\" != x\"\" ];then\n            echo \"::set-output name=tag::${FULL_TAG}\"\n          fi\n          if [ x\"$LATEST\" = x\"true\" ]; then\n            echo \"::set-output name=latest::${LATEST_TAG}\"\n          fi\n        env:\n          FULL_TAG: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.event.inputs.tag }}\n          LATEST_TAG: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest\n          TAG: ${{ github.event.inputs.tag }}\n          LATEST: ${{ github.event.inputs.latest }}\n\n      - name: Build and push Docker image\n        uses: docker/build-push-action@ad44023a93711e3deb337508980b4b5e9bcdc5dc\n        with:\n          context: .\n          platforms: linux/amd64,linux/arm64\n          push: true\n          cache-from: type=gha\n          cache-to: type=gha,mode=max\n          tags: |\n            ${{ steps.meta.outputs.tags }}\n            ${{ steps.dispatch_tag.outputs.tag }}\n            ${{ steps.dispatch_tag.outputs.latest }}\n          labels: ${{ steps.meta.outputs.labels }}\n\n",
+            "byteSize": 2252
+          }
+        },
+        {
+          "name": "mac-arm64.yml",
+          "type": "blob",
+          "oid": "4c02e2608149b0ff71e7958c674e0e89ec360c91",
+          "object": {
+            "text": "name: Build macOS ARM64\n\non:\n  push:\n    branches:\n      - master\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: [self-hosted, macOS, ARM64]\n    steps:\n      - uses: actions/checkout@v3\n        with:\n          submodules: true\n\n      - name: Build\n        run: |\n          mkdir -p build\n          rustup update\n          cd build\n          LIBOMP=$(brew --prefix libomp)\n          cmake \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DOpenMP_C_FLAGS=\"-Xpreprocessor -fopenmp -I${LIBOMP}/include\" \\\n            -DOpenMP_C_LIB_NAMES=omp \\\n            -DOpenMP_CXX_FLAGS=\"-Xpreprocessor -fopenmp -I${LIBOMP}/include\" \\\n            -DOpenMP_CXX_LIB_NAMES=omp \\\n            -DOpenMP_omp_LIBRARY=${LIBOMP}/lib/libomp.a \\\n            ..\n          make -j$(sysctl -n hw.ncpu)\n\n      - name: Test\n        run: ./regression/run_regression.sh ./build/src/foldseek SCRATCH\n",
+            "byteSize": 874
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.15 FATAL_ERROR)\n# keep old policy for setting implicit link libraries\n# zlib causes issues in static builds otherwise\ncmake_policy(SET CMP0060 OLD)\nproject(foldseek C CXX)\nset(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} \"${CMAKE_CURRENT_SOURCE_DIR}/lib/foldseek/lib/mmseqs/cmake\")\n\nif(FORCE_STATIC_DEPS)\n    if(ENABLE_CUDA)\n        set(CMAKE_FIND_LIBRARY_SUFFIXES .a .so CACHE INTERNAL \"\" FORCE)\n        set(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} -static-libgcc -static-libstdc++\")\n    else()\n        set(CMAKE_FIND_LIBRARY_SUFFIXES .a CACHE INTERNAL \"\" FORCE)\n        set(CMAKE_LINK_SEARCH_START_STATIC ON CACHE INTERNAL \"\" FORCE)\n        set(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} -static -static-libgcc -static-libstdc++\")\n    endif()\n    set(BUILD_SHARED_LIBS OFF CACHE INTERNAL \"\" FORCE)\nendif()\n\nif(NOT XCODE AND NOT MSVC AND NOT CMAKE_BUILD_TYPE)\n    set(CMAKE_BUILD_TYPE Release CACHE STRING \"Build type\" FORCE)\n    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS \"Debug\" \"Release\" \"MinSizeRel\" \"RelWithDebInfo\")\nendif()\n\nset(FOLDSEEK_FRAMEWORK_ONLY 1 CACHE INTERNAL \"\" FORCE)\nif(NOT ENABLE_PROSTT5)\n    # force disable ProstT5 if its not manually specified by the user\n    set(ENABLE_PROSTT5 0 CACHE INTERNAL \"\" FORCE)\nendif()\nadd_subdirectory(lib/foldseek EXCLUDE_FROM_ALL)\n\nadd_subdirectory(data)\nadd_subdirectory(src)\n",
+      "byteSize": 1385
+    }
+  }
+}

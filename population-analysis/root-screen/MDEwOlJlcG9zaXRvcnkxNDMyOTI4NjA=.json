@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDMyOTI4NjA=",
+    "nameWithOwner": "troglobit/sysklogd",
+    "url": "https://github.com/troglobit/sysklogd",
+    "stargazerCount": 122,
+    "pushedAt": "2026-10-15T17:51:32Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "06df5e944d40694a1d17d8a25b82ba2f6e32c391",
+        "tree": {
+          "oid": "5b47ad6ce2e1dc37e47ce9d789c5567b2f42a069"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "df7bc905dd2aa8e96be3d381be203958f8dd6206"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "de264c534335138d66c2bf158bce43dea669318e"
+        },
+        {
+          "name": "ChangeLog.md",
+          "type": "blob",
+          "oid": "8d8bb434627dcc2403d52196032abe6171b5d073"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d8c23351ade6347b3d655ece3141b9bb2a7207da"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "06f24931000eea219df713e4974ad77bbf9fdd3f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "12ce92cd53b859dbc5d41e62a868fec819367ca5"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "dbbcad3b9f6b7a4b768692fdc4b23390ba98df4f"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "fe79595e723a731a413667053ad1ca7f9bf080e0"
+        },
+        {
+          "name": "example",
+          "type": "tree",
+          "oid": "f80660f6704d59967f44723565146c8759656a7a"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "7cdb0450bb3dd7f00ddf64f1f50e45b4ae23e163"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "722e4c06e4efee8887dc8dd70b0700e2923f3de8"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "7876d34eaabd46b5105604dd8275952060a25b0f"
+        },
+        {
+          "name": "syslog.conf",
+          "type": "blob",
+          "oid": "3426c25f65ac05558d8fc2c9fa141a904238ccc2"
+        },
+        {
+          "name": "syslogd.service.in",
+          "type": "blob",
+          "oid": "4f282861c70bd837c625b38f2069c2839554497f"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "d03dd59b4cfa87079cddd213509d5eeb15ee8f8e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "ded51fb5e20a3e37943cc85f99e7f26f18606927",
+          "object": {
+            "text": "name: Bob the Builder\n\n# Run on all branches, including all pull requests, except the 'dev'\n# branch since that's where we run Coverity Scan (limited tokens/day)\non:\n  push:\n    branches:\n      - '**'\n      - '!dev'\n  pull_request:\n    branches:\n      - '**'\n\njobs:\n  build:\n    # Verify we can build on latest Ubuntu with both gcc and clang\n    name: ${{ matrix.compiler }}\n    strategy:\n      matrix:\n        compiler: [gcc, clang]\n      fail-fast: false\n    runs-on: ubuntu-latest\n    env:\n      MAKEFLAGS: -j3\n      CC: ${{ matrix.compiler }}\n    steps:\n      - name: Install dependencies\n        run: |\n          sudo apt-get -y update\n          sudo apt-get -y install tree tshark valgrind\n      - uses: actions/checkout@v4\n      - name: Configure\n        run: |\n          set -x\n          ./autogen.sh\n          mkdir -p build/dir\n          cd build/dir\n          ../../configure --prefix=/tmp --with-systemd=/tmp/lib/systemd/system\n          chmod -R a+w .\n      - name: Build\n        run: |\n          cd build/dir\n          make\n      - name: Install Check\n        run: |\n          cd build/dir\n          make V=1 install-strip\n          tree /tmp || true\n          ldd /tmp/sbin/syslogd\n          size /tmp/sbin/syslogd\n          /tmp/sbin/syslogd -?\n      - name: Build Example\n        run: |\n          mkdir -p /tmp/example\n          cp -a example/example.* /tmp/example/\n          pushd /tmp/example/\n          PKG_CONFIG_LIBDIR=/tmp/lib/pkgconfig make -f example.mk\n          popd\n      - name: Enable unprivileged userns (unshare)\n        run: |\n          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0\n      - name: Run Tests\n        run: |\n          cd build/dir\n          make check || (cat test/test-suite.log; false)\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.compiler }}-test-logs\n          path: build/dir/test/*.log\n",
+            "byteSize": 1890
+          }
+        },
+        {
+          "name": "coverity.yml",
+          "type": "blob",
+          "oid": "efd3dcf89589e3f0a7cf2bb31664f70dfeb4e704",
+          "object": {
+            "text": "name: Coverity Scan\n\non:\n  push:\n    branches:\n      - 'dev'\n\nenv:\n  PROJECT_NAME: sysklogd\n  CONTACT_EMAIL: troglobit@gmail.com\n  COVERITY_NAME: troglobit-sysklogd\n  COVERITY_PROJ: troglobit%2Fsysklogd\n\njobs:\n  coverity:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/cache@v4\n        id: coverity-toolchain-cache\n        with:\n          path: cov-analysis-linux64\n          key: ${{ runner.os }}-coverity\n      - name: Download Coverity Scan\n        if: steps.coverity-toolchain-cache.outputs.cache-hit != 'true'\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          wget -q https://scan.coverity.com/download/cxx/linux64 \\\n               --post-data \"token=$TOKEN&project=${COVERITY_PROJ}\" \\\n               -O cov-analysis-linux64.tar.gz\n          mkdir cov-analysis-linux64\n          tar xzf cov-analysis-linux64.tar.gz --strip 1 -C cov-analysis-linux64\n      - name: Configure\n        run: |\n          ./autogen.sh\n          ./configure --prefix=\n      - name: Build\n        run: |\n          export PATH=`pwd`/cov-analysis-linux64/bin:$PATH\n          cov-build --dir cov-int make\n      - name: Submit results to Coverity Scan\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          tar czvf ${PROJECT_NAME}.tgz cov-int\n          curl \\\n            --form project=${COVERITY_NAME} \\\n            --form token=$TOKEN \\\n            --form email=${CONTACT_EMAIL} \\\n            --form file=@${PROJECT_NAME}.tgz \\\n            --form version=trunk \\\n            --form description=\"${PROJECT_NAME} $(git rev-parse HEAD)\" \\\n            https://scan.coverity.com/builds?project=${COVERITY_PROJ}\n      - name: Upload build.log\n        uses: actions/upload-artifact@v4\n        with:\n          name: coverity-build.log\n          path: cov-int/build-log.txt\n",
+            "byteSize": 1866
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "dce466af8f482ba100e42aea55cf5911b0f9c963",
+          "object": {
+            "text": "name: Release General\n\non:\n  push:\n    tags:\n      - 'v*'\n\njobs:\n  release:\n    name: Build and upload release tarball\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Installing dependencies ...\n        run: |\n          sudo apt-get -y update\n          sudo apt-get -y install tree tshark valgrind\n      - name: Creating Makefiles ...\n        run: |\n          ./autogen.sh\n          ./configure --prefix=/tmp --with-systemd=/tmp/lib/systemd/system\n      - name: Enable unprivileged userns (unshare)\n        run: |\n          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0\n      - name: Build release ...\n        run: |\n          make release\n          mkdir -p artifacts/\n          mv ../*.tar.* artifacts/\n      - name: Extract ChangeLog entry ...\n        run: |\n          awk '/-----*/{if (x == 1) exit; x=1;next}x' ChangeLog.md \\\n              |head -n -1 > release.md\n          cat release.md\n      - uses: ncipollo/release-action@v1\n        with:\n          name: sysklogd ${{ github.ref_name }}\n          bodyFile: \"release.md\"\n          artifacts: \"artifacts/*\"\n",
+            "byteSize": 1162
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "repository": {
+    "id": "R_kgDOPdf11w",
+    "nameWithOwner": "ScaleRF/QuadRF",
+    "url": "https://github.com/ScaleRF/QuadRF",
+    "stargazerCount": 513,
+    "pushedAt": "2026-10-22T18:03:13Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "544f8de13b9735dc9700adfaa8d3974a9216dab5",
+        "tree": {
+          "oid": "669a0ab6914d9de9c61e8233a71f9ca201f3014a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "aebb432e73a08e96f46c17cbfbef5dcb3e8461f6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "eebbbd7943e9e233159fa463030e65e7a8fead34"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "d2372b7b64ed8c1878b214136781c8b6b96f9d6c"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "47dc3e3d863cfb5727b87d785d09abf9743c0a72"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "3ebf7b65c6a2352f8a031d7427354340bfaf1bee"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "fee8842b3a591b07e254623f60d9538037967ade"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "266ef00274ce65c6e3a4867082a2d935c934d9bf"
+        },
+        {
+          "name": "agent",
+          "type": "tree",
+          "oid": "bed38ca40cc29770ec3c8a62adb89d6b15d9c869"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "b6e0da5df0ba0aa0ce1a18e2bdbb44e724bd5562"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "c3072cea3e46858317ea2776df96e3425d5ed760"
+        },
+        {
+          "name": "hardware",
+          "type": "tree",
+          "oid": "668ff987e18f4ad792e0ea3df0eb63f7dcb20891"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "a63ea3adbf32e3f5456eed0f9810f169935d770e"
+        },
+        {
+          "name": "install",
+          "type": "tree",
+          "oid": "498884116530696611cb3ecd312c4574c1765bda"
+        },
+        {
+          "name": "licenses",
+          "type": "tree",
+          "oid": "33b7f20838acd9e37e77b03971d3fc8de12993f7"
+        },
+        {
+          "name": "packaging",
+          "type": "tree",
+          "oid": "4d0c3b3096e76538a4baebf901230d0d8374ff83"
+        },
+        {
+          "name": "quadrfConfig.cmake.in",
+          "type": "blob",
+          "oid": "22e40a52a95c421b06965a160b9d94e42ad78616"
+        },
+        {
+          "name": "sources",
+          "type": "tree",
+          "oid": "d6dcc0840a571f5c8d91fec7526c46aa04f7c572"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "5cbc8f1f374872ef029c5c2b6c03cbade4635f30",
+          "object": {
+            "text": "name: CI\n\non:\n  pull_request:\n  push:\n    branches: [main]\n\npermissions:\n  contents: read\n  packages: write\n\njobs:\n  build:\n    name: Build packages\n    runs-on: ubuntu-24.04-arm\n    timeout-minutes: 90\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Log in to GHCR\n        if: github.event_name != 'pull_request'\n        uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Builder image name\n        id: image\n        run: |\n          owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')\n          hash=$(cat packaging/Dockerfile.builder debian/control | sha256sum | awk '{print substr($1, 1, 12)}')\n          echo \"name=ghcr.io/${owner}/quadrf-builder:trixie-${hash}\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Pull cached builder\n        run: docker pull \"${{ steps.image.outputs.name }}\" || true\n\n      - name: Build QuadRF packages\n        env:\n          QUADRF_BUILD_IMAGE: ${{ steps.image.outputs.name }}\n        run: ./packaging/build-in-container.sh quadrf\n\n      - name: Push builder image\n        if: github.event_name != 'pull_request'\n        run: docker push \"${{ steps.image.outputs.name }}\" || true\n\n      - name: Upload .deb artefacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: quadrf-debs\n          path: packaging/out/*.deb\n          if-no-files-found: error\n",
+            "byteSize": 1478
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "8cdecc2ebce91019fbb54b341eec9d9a7cc3df31",
+          "object": {
+            "text": "name: Release packages\n\non:\n  push:\n    tags:\n      - 'v*'\n  workflow_dispatch:\n\npermissions:\n  contents: write\n  packages: write\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: false\n\njobs:\n  build:\n    name: Build and sign\n    runs-on: ubuntu-24.04-arm\n    timeout-minutes: 180\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Require packaging key\n        env:\n          QUADRF_GPG_PRIVATE_KEY: ${{ secrets.QUADRF_GPG_PRIVATE_KEY }}\n        run: |\n          if [ -z \"${QUADRF_GPG_PRIVATE_KEY}\" ]; then\n            echo \"Set repository secret QUADRF_GPG_PRIVATE_KEY (armored private key).\"\n            echo \"See packaging/README.md\"\n            exit 1\n          fi\n\n      - name: Log in to GHCR\n        uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Builder image name\n        id: image\n        run: |\n          owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')\n          hash=$(cat packaging/Dockerfile.builder debian/control | sha256sum | awk '{print substr($1, 1, 12)}')\n          echo \"name=ghcr.io/${owner}/quadrf-builder:trixie-${hash}\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Pull cached builder\n        run: docker pull \"${{ steps.image.outputs.name }}\" || true\n\n      - name: Build packages and apt repository\n        env:\n          QUADRF_BUILD_IMAGE: ${{ steps.image.outputs.name }}\n          QUADRF_GPG_PRIVATE_KEY: ${{ secrets.QUADRF_GPG_PRIVATE_KEY }}\n          QUADRF_GPG_PASSPHRASE: ${{ secrets.QUADRF_GPG_PASSPHRASE }}\n        run: ./packaging/build-in-container.sh quadrf thirdparty repo\n\n      - name: Push builder image\n        run: docker push \"${{ steps.image.outputs.name }}\" || true\n\n      - name: Upload .deb artefacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: quadrf-debs\n          path: packaging/out/*.deb\n          if-no-files-found: error\n\n      - name: Stage GitHub Pages apt tree\n        run: |\n          mkdir pages\n          cp -a packaging/repo/dists packaging/repo/pool packaging/repo/quadrf.gpg pages/\n          touch pages/.nojekyll\n          cat > pages/index.html <<'EOF'\n          <!DOCTYPE html>\n          <html lang=\"en\">\n          <head>\n            <meta charset=\"utf-8\">\n            <title>QuadRF apt repository</title>\n          </head>\n          <body>\n            <h1>QuadRF apt repository</h1>\n            <p>Debian trixie / arm64 packages for the Raspberry Pi 5.</p>\n            <p>Install instructions:\n              <a href=\"https://github.com/ScaleRF/QuadRF/blob/main/install/README.md\">install/README.md</a>\n            </p>\n          </body>\n          </html>\n          EOF\n\n      - name: Upload Pages artefact\n        uses: actions/upload-pages-artifact@v3\n        with:\n          path: pages\n\n      - name: Attach packages to GitHub Release\n        if: startsWith(github.ref, 'refs/tags/')\n        uses: softprops/action-gh-release@v2\n        with:\n          files: packaging/out/*.deb\n          generate_release_notes: true\n\n  deploy:\n    name: Deploy apt repository\n    needs: build\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 3422
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.12)\nproject(QuadRF)\n\nif(NOT CMAKE_BUILD_TYPE)\n    set(CMAKE_BUILD_TYPE Release)\nendif()\n\ninclude(GNUInstallDirs)\nset(bindir bin)\nset(sbindir sbin)\nset(libdir lib/quadrf)\nset(datadir share/quadrf)\nset(icondir share/icons/hicolor/scalable/apps)\nset(appdir share/applications)\nset(metainfodir share/metainfo)\nset(SOAPY_MODULEDIR lib/${CMAKE_LIBRARY_ARCHITECTURE}/SoapySDR/modules0.8)\nset(unitdir /lib/systemd/system)\nset(mandir share/man)\nset(includedir include/quadrf)\nset(srcdir /usr/src)\nset(sysconfdir /etc)\nset(statedir /var/lib/quadrf)\n\n# debian/rules: -DVERSION=$(DEB_VERSION_UPSTREAM). Bare cmake falls back to 1.0.0.\nif(NOT VERSION)\n    if(DEFINED ENV{QUADRF_VERSION} AND NOT \"$ENV{QUADRF_VERSION}\" STREQUAL \"\")\n        set(VERSION \"$ENV{QUADRF_VERSION}\")\n    else()\n        set(VERSION \"1.0.0\")\n    endif()\nendif()\n\nadd_subdirectory(sources/soapy)\nadd_subdirectory(sources/demos)\n\nadd_executable(quadrf-jtag sources/fpga/jtag_src/jtag.c sources/fpga/jtag_src/max285x.c)\ntarget_link_libraries(quadrf-jtag m)\ninstall(TARGETS quadrf-jtag DESTINATION ${bindir})\n\nadd_executable(bist sources/fpga/bist/bist.c)\ntarget_include_directories(bist PRIVATE sources/fpga/drivers/csi)\ntarget_link_libraries(bist m pthread)\ninstall(TARGETS bist DESTINATION ${bindir})\n\nadd_library(pcmanfm_starfield SHARED sources/desktop/pcmanfm_starfield.c)\nset_target_properties(pcmanfm_starfield PROPERTIES PREFIX \"\")\ntarget_link_libraries(pcmanfm_starfield m dl)\ninstall(TARGETS pcmanfm_starfield LIBRARY DESTINATION ${libdir})\n\nadd_custom_command(OUTPUT fpga-csi.dtbo COMMAND dtc -@ -I dts -O dtb -o fpga-csi.dtbo ${CMAKE_CURRENT_SOURCE_DIR}/sources/fpga/drivers/csi/fpga-csi.dts DEPENDS sources/fpga/drivers/csi/fpga-csi.dts)\nadd_custom_command(OUTPUT fpga-dsi.dtbo COMMAND dtc -@ -I dts -O dtb -o fpga-dsi.dtbo ${CMAKE_CURRENT_SOURCE_DIR}/sources/fpga/drivers/dsi/fpga-dsi.dts DEPENDS sources/fpga/drivers/dsi/fpga-dsi.dts)\nadd_custom_target(overlays ALL DEPENDS fpga-csi.dtbo fpga-dsi.dtbo)\ninstall(FILES ${CMAKE_CURRENT_BINARY_DIR}/fpga-csi.dtbo DESTINATION ${libdir}/overlays)\ninstall(FILES ${CMAKE_CURRENT_BINARY_DIR}/fpga-dsi.dtbo DESTINATION ${libdir}/overlays)\n\ninstall(PROGRAMS sources/cli/quadrf DESTINATION ${bindir})\ninstall(PROGRAMS sources/cli/quadrf-update DESTINATION ${sbindir})\ninstall(FILES sources/common/functions.sh DESTINATION ${datadir})\ninstall(FILES AGENTS.md CLAUDE.md DESTINATION ${datadir}/agent)\ninstall(DIRECTORY agent/docs DESTINATION ${datadir}/agent)\ninstall(FILES sources/common/quadrf.conf DESTINATION ${sysconfdir}/quadrf)\ninstall(FILES sources/man/quadrf.1 DESTINATION ${mandir}/man1)\ninstall(FILES sources/man/quadrf.conf.5 DESTINATION ${mandir}/man5)\ninstall(FILES sources/systemd/journald.conf.d/50-quadrf.conf DESTINATION ${sysconfdir}/systemd/journald.conf.d)\ninstall(FILES sources/systemd/logind.conf.d/50-quadrf.conf DESTINATION ${sysconfdir}/systemd/logind.conf.d)\ninstall(FILES sources/systemd/quadrf-journal.service DESTINATION ${unitdir})\ninstall(DIRECTORY DESTINATION ${libdir}/apply.d)\ninstall(PROGRAMS sources/common/05-logind DESTINATION ${libdir}/apply.d)\ninstall(DIRECTORY DESTINATION ${statedir})\ninstall(PROGRAMS sources/boot/10-boot DESTINATION ${libdir}/apply.d)\ninstall(PROGRAMS sources/boot/quadrf-startup DESTINATION ${sbindir})\ninstall(FILES sources/boot/apt/quadrf-kernel DESTINATION ${sysconfdir}/apt/preferences.d)\ninstall(FILES sources/systemd/quadrf-reboot-clear.service DESTINATION ${unitdir})\ninstall(FILES sources/systemd/quadrf-startup.service DESTINATION ${unitdir})\ninstall(PROGRAMS sources/fpga/quadrf-load DESTINATION ${sbindir})\ninstall(FILES sources/fpga/quadrf-25.svf\n              sources/fpga/quadrf-45.svf\n        DESTINATION ${datadir}/fpga)\ninstall(FILES sources/fpga/board/rpi5_lfe5u25f.cfg DESTINATION ${datadir}/openocd/board)\ninstall(FILES sources/fpga/board/rpi5_lfe5u45f.cfg DESTINATION ${datadir}/openocd/board)\ninstall(FILES sources/fpga/interface/rpi5_ecp5_gpio.cfg DESTINATION ${datadir}/openocd/interface)\ninstall(FILES sources/fpga/drivers/csi/fpga_csi.h DESTINATION ${includedir})\ninstall(FILES sources/systemd/load-quadrf.service DESTINATION ${unitdir})\ninstall(FILES sources/man/quadrf-jtag.1 DESTINATION ${mandir}/man1)\ninstall(FILES sources/man/quadrf-load.8 DESTINATION ${mandir}/man8)\ninstall(FILES sources/fpga/drivers/csi/fpga-csi.c\n              sources/fpga/drivers/csi/fpga_csi.h\n              sources/fpga/drivers/csi/fpga-csi.dts\n              sources/fpga/drivers/csi/Makefile\n        DESTINATION ${srcdir}/quadrf-fpga-${VERSION}/csi)\ninstall(FILES sources/fpga/drivers/dsi/fpga-dsi.c\n              sources/fpga/drivers/dsi/fpga-dsi.dts\n              sources/fpga/drivers/dsi/Makefile\n        DESTINATION ${srcdir}/quadrf-fpga-${VERSION}/dsi)\nconfigure_file(sources/fpga/drivers/dkms.conf.in ${CMAKE_CURRENT_BINARY_DIR}/dkms.conf @ONLY)\ninstall(FILES ${CMAKE_CURRENT_BINARY_DIR}/dkms.conf DESTINATION ${srcdir}/quadrf-fpga-${VERSION})\ninstall(FILES sources/soapy/sysctl/60-quadrf-soapy-server.conf DESTINATION lib/sysctl.d)\ninstall(FILES sources/systemd/quadrf-soapy-server.service DESTINATION ${unitdir})\ninstall(FILES sources/flask/app.py DESTINATION ${datadir}/gui)\ninstall(FILES sources/flask/app_icons.py DESTINATION ${datadir}/gui)\ninstall(DIRECTORY sources/flask/templates/ DESTINATION ${datadir}/gui/templates)\ninstall(DIRECTORY sources/flask/static/ DESTINATION ${datadir}/gui/static)\ninstall(PROGRAMS sources/flask/quadrf-app DESTINATION ${sbindir})\ninstall(PROGRAMS sources/flask/quadrf-tx-unlock DESTINATION ${sbindir})\ninstall(FILES sources/flask/apps.json DESTINATION ${datadir})\ninstall(FILES sources/systemd/quadrf-gui.service DESTINATION ${unitdir})\ninstall(FILES sources/systemd/quadrf-terminal.service DESTINATION ${unitdir})\ninstall(PROGRAMS sources/flask/30-gui DESTINATION ${libdir}/apply.d)\ninstall(FILES sources/man/quadrf-app.8 DESTINATION ${mandir}/man8)\ninstall(FILES sources/man/quadrf-tx-unlock.8 DESTINATION ${mandir}/man8)\ninstall(PROGRAMS sources/network/bin/quadrf-hotspot DESTINATION ${sbindir})\ninstall(PROGRAMS sources/network/bin/quadrf-ethernet DESTINATION ${sbindir})\ninstall(PROGRAMS sources/network/bin/quadrf-usb DESTINATION ${sbindir})\ninstall(PROGRAMS sources/network/bin/quadrf-apply-wifi DESTINATION ${sbindir})\ninstall(PROGRAMS sources/network/bin/quadrf-apply-ap DESTINATION ${sbindir})\ninstall(PROGRAMS sources/network/bin/quadrf-apply-hostname DESTINATION ${sbindir})\ninstall(PROGRAMS sources/network/bin/quadrf-apply-callsign DESTINATION ${sbindir})\ninstall(PROGRAMS sources/network/bin/quadrf-dns-update DESTINATION ${sbindir})\ninstall(PROGRAMS sources/network/bin/quadrf-mdns-alias DESTINATION ${sbindir})\ninstall(PROGRAMS sources/network/bin/quadrf-tls-setup DESTINATION ${libdir} RENAME tls-setup)\ninstall(PROGRAMS sources/network/if-up.d/quadrf-dns DESTINATION ${sysconfdir}/network/if-up.d)\ninstall(FILES sources/network/dnsmasq/quadrf.conf DESTINATION ${sysconfdir}/dnsmasq.d)\ninstall(FILES sources/network/modprobe.d/quadrf-g-ether.conf DESTINATION ${sysconfdir}/modprobe.d)\ninstall(FILES sources/network/nginx/quadrf-locations.conf DESTINATION ${sysconfdir}/nginx/snippets)\ninstall(FILES sources/network/nginx/quadrf-kasm-proxy.conf DESTINATION ${sysconfdir}/nginx/snippets)\ninstall(FILES sources/network/nginx/quadrf-vnc.conf DESTINATION ${sysconfdir}/nginx/snippets)\ninstall(FILES sources/network/nginx/quadrf.in DESTINATION ${datadir}/network RENAME nginx-site.in)\ninstall(FILES sources/network/nginx/quadrf-locations.conf DESTINATION ${datadir}/network RENAME nginx-locations.conf)\ninstall(FILES sources/network/nginx/quadrf-kasm-proxy.conf DESTINATION ${datadir}/network RENAME nginx-kasm-proxy.conf)\ninstall(FILES sources/network/nginx/quadrf-vnc.conf DESTINATION ${datadir}/network RENAME nginx-vnc.conf)\ninstall(FILES sources/network/security/index.html.in DESTINATION ${datadir}/network RENAME security.in)\ninstall(FILES sources/network/nginx/captive.html.in DESTINATION ${datadir}/network RENAME captive.in)\ninstall(FILES sources/network/hostapd/quadrf.conf.in DESTINATION ${datadir}/network RENAME hostapd.conf.in)\ninstall(FILES sources/network/dhcp/dhcpd.conf.in DESTINATION ${datadir}/network)\ninstall(FILES sources/network/sudoers.in DESTINATION ${datadir}/network)\nfile(GLOB files \"sources/network/dnsmasq/*.in\")\ninstall(FILES ${files} DESTINATION ${datadir}/network/dnsmasq)\nfile(GLOB files \"sources/network/interfaces.d/*.cfg\")\ninstall(FILES ${files} DESTINATION ${datadir}/network/interfaces.d)\ninstall(FILES sources/systemd/quadrf-hotspot.service DESTINATION ${unitdir})\ninstall(FILES sources/systemd/quadrf-ethernet.service DESTINATION ${unitdir})\ninstall(FILES sources/systemd/quadrf-usb.service DESTINATION ${unitdir})\ninstall(FILES sources/systemd/quadrf-mdns.service DESTINATION ${unitdir})\ninstall(FILES sources/network/systemd/hostapd.service.d/quadrf.conf DESTINATION ${unitdir}/hostapd.service.d)\ninstall(FILES sources/network/systemd/nginx.service.d/quadrf.conf DESTINATION ${unitdir}/nginx.service.d)\ninstall(PROGRAMS sources/network/40-network DESTINATION ${libdir}/apply.d)\ninstall(FILES sources/man/quadrf-hotspot.8 DESTINATION ${mandir}/man8)\ninstall(FILES sources/man/quadrf-ethernet.8 DESTINATION ${mandir}/man8)\ninstall(FILES sources/man/quadrf-usb.8 DESTINATION ${mandir}/man8)\ninstall(FILES sources/man/quadrf-dns-update.8 DESTINATION ${mandir}/man8)\ninstall(FILES sources/man/quadrf-apply-wifi.8 DESTINATION ${mandir}/man8)\ninstall(FILES sources/man/quadrf-apply-ap.8 DESTINATION ${mandir}/man8)\ninstall(FILES sources/man/quadrf-apply-hostname.8 DESTINATION ${mandir}/man8)\ninstall(FILES sources/man/quadrf-apply-callsign.8 DESTINATION ${mandir}/man8)\ninstall(PROGRAMS sources/demos/ntsc.sh DESTINATION ${bindir} RENAME quadrf-ntsc)\ninstall(PROGRAMS sources/demos/ntsc_tx.sh DESTINATION ${bindir} RENAME quadrf-ntsc-tx)\ninstall(FILES sources/demos/ntsc_ch.lua DESTINATION ${datadir})\ninstall(FILES sources/demos/index.html DESTINATION ${datadir}/ar)\ninstall(FILES sources/demos/manifest.json DESTINATION ${datadir}/ar)\ninstall(FILES sources/demos/icon-192.png DESTINATION ${datadir}/ar)\ninstall(FILES sources/demos/icon-512.png DESTINATION ${datadir}/ar)\ninstall(FILES sources/demos/apps/quadrf-demos.json DESTINATION ${datadir}/apps.d)\ninstall(FILES sources/desktop/applications/com.scalerf.QuadRF.SpatialRFVision.desktop DESTINATION ${appdir})\ninstall(FILES sources/desktop/applications/com.scalerf.QuadRF.CameraDecoder.desktop DESTINATION ${appdir})\ninstall(FILES sources/desktop/applications/com.scalerf.QuadRF.CameraEncoder.desktop DESTINATION ${appdir})\ninstall(FILES sources/desktop/applications/com.scalerf.QuadRF.PSDPlot.desktop DESTINATION ${appdir})\ninstall(FILES sources/desktop/applications/com.scalerf.QuadRF.NearField.desktop DESTINATION ${appdir})\ninstall(FILES sources/desktop/applications/com.scalerf.QuadRF.DataLink.desktop DESTINATION ${appdir})\nfile(GLOB files \"sources/demos/metainfo/*.metainfo.xml\")\ninstall(FILES ${files} DESTINATION ${metainfodir})\ninstall(FILES sources/icons/spatial_vision.svg DESTINATION ${icondir} RENAME quadrf-spatial-vision.svg)\ninstall(FILES sources/icons/psd_switchable.svg DESTINATION ${icondir} RENAME quadrf-psd.svg)\ninstall(FILES sources/icons/video_decoder.svg DESTINATION ${icondir} RENAME quadrf-video-decoder.svg)\ninstall(FILES sources/icons/video_encoder.svg DESTINATION ${icondir} RENAME quadrf-video-encoder.svg)\ninstall(FILES sources/icons/nearfield.svg DESTINATION ${icondir} RENAME quadrf-nearfield.svg)\ninstall(FILES sources/icons/quadrf-data-link.svg DESTINATION ${icondir})\ninstall(PROGRAMS sources/demos/45-demos DESTINATION ${libdir}/apply.d)\ninstall(FILES sources/systemd/quadrf-rf-vision.service DESTINATION ${unitdir})\ninstall(FILES sources/systemd/quadrf-ntsc.service DESTINATION ${unitdir})\ninstall(FILES sources/systemd/quadrf-ntsc-tx.service DESTINATION ${unitdir})\ninstall(FILES sources/systemd/quadrf-psd.service DESTINATION ${unitdir})\ninstall(FILES sources/systemd/quadrf-nearfield.service DESTINATION ${unitdir})\ninstall(FILES sources/systemd/quadrf-data.service DESTINATION ${unitdir})\ninstall(FILES sources/desktop/apps.d/quadrf-data.json DESTINATION ${datadir}/apps.d)\ninstall(FILES sources/man/quadrf-rf-vision.1 DESTINATION ${mandir}/man1)\ninstall(FILES sources/man/quadrf-psd.1 DESTINATION ${mandir}/man1)\ninstall(FILES sources/man/quadrf-ntsc.1 DESTINATION ${mandir}/man1)\ninstall(FILES sources/man/quadrf-ntsc-tx.1 DESTINATION ${mandir}/man1)\ninstall(FILES sources/man/quadrf-nearfield.1 DESTINATION ${mandir}/man1)\ninstall(FILES sources/man/quadrf-data.1 DESTINATION ${mandir}/man1)\ninstall(FILES sources/desktop/applications/quadrf-agent.desktop DESTINATION ${appdir})\ninstall(FILES sources/desktop/applications/quadrf-editor.desktop DESTINATION ${appdir})\ninstall(FILES sources/desktop/applications/quadrf-files.desktop DESTINATION ${appdir})\ninstall(FILES sources/desktop/applications/quadrf-qradiolink.desktop DESTINATION ${appdir})\ninstall(FILES sources/desktop/applications/quadrf-software.desktop DESTINATION ${appdir})\ninstall(FILES sources/desktop/applications/quadrf-terminal.desktop DESTINATION ${appdir})\ninstall(PROGRAMS sources/desktop/kasm-xstartup.sh DESTINATION ${datadir}/desktop RENAME xstartup)\ninstall(PROGRAMS sources/desktop/kasm-wrangle.sh DESTINATION ${libdir} RENAME kasm-wrangle)\ninstall(FILES sources/kasmvnc/kasmvnc_defaults.yaml DESTINATION ${datadir}/desktop RENAME kasmvnc.yaml)\ninstall(PROGRAMS sources/desktop/openbox-autostart DESTINATION ${datadir}/desktop/config/openbox RENAME autostart)\ninstall(FILES sources/desktop/openbox-rc.xml DESTINATION ${datadir}/desktop/config/openbox RENAME rc.xml)\ninstall(FILES sources/desktop/tint2rc DESTINATION ${datadir}/desktop/config/tint2)\ninstall(FILES sources/desktop/pcmanfm-LXDE.conf DESTINATION ${datadir}/desktop/config/pcmanfm/LXDE RENAME pcmanfm.conf)\ninstall(FILES sources/desktop/libfm.conf DESTINATION ${datadir}/desktop/config/libfm)\ninstall(FILES sources/desktop/mimeapps.list DESTINATION ${datadir}/desktop/config)\ninstall(FILES sources/desktop/qradiolink.cfg DESTINATION ${datadir}/desktop/config/qradiolink)\ninstall(FILES sources/desktop/pulse-daemon.conf DESTINATION ${datadir}/desktop/config/pulse RENAME daemon.conf)\ninstall(DIRECTORY sources/kasmvnc/www/ DESTINATION ${datadir}/desktop/www)\ninstall(PROGRAMS sources/desktop/50-desktop DESTINATION ${libdir}/apply.d)\ninstall(FILES sources/desktop/fftw_wisdom DESTINATION ${datadir}/desktop)\ninstall(PROGRAMS sources/desktop/sync-desktop-apps DESTINATION ${libdir})\ninstall(FILES sources/systemd/quadrf-desktop.service DESTINATION ${unitdir})\ninstall(FILES sources/icons/qradiolink.svg DESTINATION ${icondir} RENAME quadrf-qradiolink.svg)\ninstall(FILES sources/icons/dietpi_software.svg DESTINATION ${icondir} RENAME quadrf-software.svg)\ninstall(FILES sources/icons/agentic_radio.svg DESTINATION ${icondir} RENAME quadrf-agent.svg)\ninstall(FILES sources/icons/files.svg DESTINATION ${icondir} RENAME quadrf-files.svg)\ninstall(FILES sources/gptme/config/env.example DESTINATION ${datadir}/agent)\ninstall(FILES sources/desktop/applications/quadrf-gnuradio.desktop DESTINATION ${appdir})\nfile(GLOB files \"sources/grc_projects/*.grc\")\ninstall(FILES ${files} DESTINATION ${datadir}/grc)\ninstall(DIRECTORY DESTINATION share/gnuradio/grc/blocks)\ninstall(DIRECTORY sources/grc_blocks/ DESTINATION share/gnuradio/grc/blocks)\ninstall(FILES sources/gnuradio/quadrf-grc.conf DESTINATION ${sysconfdir}/gnuradio/conf.d)\ninstall(PROGRAMS sources/ups_hat/ups_daemon.py DESTINATION ${libdir} RENAME ups-daemon)\ninstall(DIRECTORY sources/ups_hat/images/ DESTINATION ${datadir}/ups/images)\ninstall(FILES sources/systemd/quadrf-ups.service DESTINATION ${unitdir})\ninstall(PROGRAMS sources/ups_hat/60-ups DESTINATION ${libdir}/apply.d)\n\n# quadrf-dev\nconfigure_file(quadrfConfig.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/QuadRFConfig.cmake @ONLY)\ninstall(FILES ${CMAKE_CURRENT_BINARY_DIR}/QuadRFConfig.cmake DESTINATION lib/cmake/quadrf)\ninstall(FILES ${CMAKE_CURRENT_BINARY_DIR}/QuadRFConfig.cmake DESTINATION lib/cmake/quadrf RENAME quadrf-config.cmake)\ninstall(FILES sources/soapy/Farrow.hpp sources/soapy/FpgaJtag.hpp DESTINATION ${includedir})\ninstall(FILES sources/fpga/jtag_src/jtag.c\n              sources/fpga/jtag_src/max285x.c\n              sources/fpga/jtag_src/max285x.h\n              sources/fpga/jtag_src/Makefile\n        DESTINATION ${srcdir}/quadrf-jtag)\ninstall(FILES sources/soapy/Registration.cpp\n              sources/soapy/MipiDevice.cpp\n              sources/soapy/NEON.cpp\n              sources/soapy/MipiDevice.hpp\n              sources/soapy/Farrow.hpp\n              sources/soapy/FpgaJtag.hpp\n              sources/soapy/Makefile\n        DESTINATION ${srcdir}/quadrf-soapy)\n\n# CPack\nset(CPACK_GENERATOR \"DEB\")\nset(CPACK_DEB_COMPONENT_INSTALL ON)\ninclude(CPack)\n\n# Examples Source Distribution\ninstall(FILES sources/demos/CMakeLists.txt.standalone DESTINATION share/quadrf/examples RENAME CMakeLists.txt)\ninstall(FILES sources/demos/Makefile.standalone DESTINATION share/quadrf/examples RENAME Makefile)\ninstall(FILES sources/demos/hello.cpp sources/demos/csi_sweep.c sources/demos/mongoose.c sources/demos/mongoose.h sources/demos/psd_switchable.c sources/demos/ntsc_demod.cpp sources/demos/ntsc_mod.cpp sources/demos/nearfield.c sources/demos/delay_cal.h DESTINATION share/quadrf/examples)\n",
+      "byteSize": 17351
+    }
+  }
+}

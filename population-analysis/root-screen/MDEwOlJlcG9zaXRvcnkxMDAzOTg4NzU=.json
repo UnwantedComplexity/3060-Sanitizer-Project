@@ -1,0 +1,122 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDAzOTg4NzU=",
+    "nameWithOwner": "zpl-c/enet",
+    "url": "https://github.com/zpl-c/enet",
+    "stargazerCount": 1123,
+    "pushedAt": "2026-06-16T19:06:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8b43b92591fa9458662262a598b092ecc5132865",
+        "tree": {
+          "oid": "54120f515b0ef57247a4db489effc6df70f5a995"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "89f760d2cc1c668e8201ea2474f6a93c8f236c3d"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "61c18604de30390d72195939ee833d52ff982464"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "edc5287252536969846c642b3f53dd3347cba5ef"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0c4def6122622c7e4a1900214960092c51ebda13"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "d60317bdb2da1e29b33cc866f19f93099240b230"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "a899c82607e589f6147cdb820779335d0c3f04cb"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "55f364478c782bac9fd1f5d93173fe8a93f39eaa"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "15ebf41886ab99e86fb5594bbeccca334699e157"
+        },
+        {
+          "name": "misc",
+          "type": "tree",
+          "oid": "4a3890916fffdda69e6fd2e16a954f5ec2f83adf"
+        },
+        {
+          "name": "package.json",
+          "type": "blob",
+          "oid": "a7bf8c5883ca3d7ebbddd393cc26b98f42077c1c"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "efbef4031508479ca74fb0b04a68a9a74c88252a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "codeql-analysis.yml",
+          "type": "blob",
+          "oid": "e1ee50e2d70a918a5ae72ef5119bf351e19d4b03",
+          "object": {
+            "text": "name: \"CodeQL\"\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n  schedule:\n    - cron: '20 22 * * 0'\n\njobs:\n  analyze:\n    name: Analyze\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v2\n\n    - name: Initialize CodeQL\n      uses: github/codeql-action/init@v2\n      with:\n        languages: 'cpp'\n        config-file: ./.github/codeql/config.yml\n    - run: cmake -B build && cmake --build build\n\n    - name: Perform CodeQL Analysis\n      uses: github/codeql-action/analyze@v2\n",
+            "byteSize": 559
+          }
+        },
+        {
+          "name": "notify-release.yml",
+          "type": "blob",
+          "oid": "344da0e5c480d56d98073a2b3248259a14733a55",
+          "object": {
+            "text": "name: notify-release\non:\n  release:\n    types:\n      - published\n  workflow_dispatch:\n\njobs:\n  notify:\n    name: Show a changelog\n    runs-on: ubuntu-latest\n    steps:\n      - uses: sarisia/actions-status-discord@v1\n        if: always()\n        env:\n          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}\n        with:\n          description:  \"**${{ github.repository }}: [${{ github.event.release.name }}](${{ github.event.release.html_url }})**\\n\\n**Changelog:**\\n${{ github.event.release.body }}\"\n          nodetail: true\n          nofail: true\n          color: \"0x9999ff\"\n\n  build-win:\n    name: Test Windows\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v1\n      - name: Run cmake generator\n        run: cmake -B build -DENET_TEST=1 -DENET_SHARED=1\n      - name: Run Windows build\n        run: cmake --build build --config Release\n      - name: Run unit tests\n        run: cd build ; .\\Release\\enet_test.exe\n      - name: Release\n        uses: softprops/action-gh-release@v1\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          files: build/Release/enet_shared.dll\n\n  build-lin:\n    name: Test Linux\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v1\n      - name: Run cmake generator\n        run: cmake -B build -DENET_TEST=1 -DENET_SHARED=1 -DCMAKE_BUILD_TYPE=Release\n      - name: Run build on Linux\n        run: cmake --build build\n      - name: Test build on Linux\n        run: build/enet_test\n      - name: Release\n        uses: softprops/action-gh-release@v1\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          files: build/libenet_shared.so\n\n  build-mac:\n    name: Test macOS\n    runs-on: macOS-latest\n    steps:\n      - uses: actions/checkout@v1\n      - name: Run cmake generator\n        run: cmake -B build -DENET_TEST=1 -DENET_SHARED=1 -DCMAKE_BUILD_TYPE=Release\n      - name: Run build on macOS\n        run: cmake --build build\n      - name: Test build on macOS\n        run: build/enet_test\n      - name: Release\n        uses: softprops/action-gh-release@v1\n        if: startsWith(github.ref, 'refs/tags/')\n        with:\n          files: build/libenet_shared.dylib\n",
+            "byteSize": 2171
+          }
+        },
+        {
+          "name": "tests.yml",
+          "type": "blob",
+          "oid": "53515dba36a1f2fa8955f79cc526467af8b2916f",
+          "object": {
+            "text": "name: tests\non:\n  push:\n    tags-ignore:\n      - 'v[0-9]+.[0-9]+.[0-9]+'\n    branches:\n      - master\n      - review/**\n    paths:\n      - 'include/**'\n      - 'CMakeLists.txt'\n  pull_request:\n    branches:\n      - master\n    paths:\n      - 'include/**'\n      - 'CMakeLists.txt'\n\njobs:\n  prep:\n    name: Notify about testing\n    runs-on: ubuntu-latest\n    steps:\n      - uses: inlife/actiord-action@v1\n        with:\n          url: ${{ secrets.ACTIORD_URL }}\n          discord_token: ${{ secrets.DISCORD_TOKEN }}\n          discord_channel: ${{ secrets.DISCORD_CHANNEL }}\n          icon: https://avatars1.githubusercontent.com/u/26773913?s=200&v=4\n          state: started\n\n  build-win:\n    name: Test Windows\n    runs-on: windows-latest\n    needs: [prep]\n    steps:\n      - uses: actions/checkout@v1\n      - name: Run cmake generator\n        run: cmake -B build -DENET_TEST=1\n      - name: Run Windows build\n        run: cmake --build build\n      - name: Run unit tests\n        run: cd build ; .\\Debug\\enet_test.exe\n      - name: Run unit tests with extra peers\n        run: cd build ; .\\Debug\\enet_test_extra_peers.exe\n      - name: Run unit tests with IPv4-only mode\n        run: cd build ; .\\Debug\\enet_test_ipv4_only.exe\n\n  build-win-ipv4:\n    name: Test Windows (IPv4-only)\n    runs-on: windows-latest\n    needs: [prep]\n    steps:\n      - uses: actions/checkout@v1\n      - name: Run cmake generator with IPv4-only\n        run: cmake -B build_ipv4 -DENET_TEST=1 -DENET_IPV4_ONLY=ON\n      - name: Run Windows build (IPv4-only)\n        run: cmake --build build_ipv4\n      - name: Run unit tests (IPv4-only)\n        run: cd build_ipv4 ; .\\Debug\\enet_test.exe\n\n  build-lin:\n    name: Test Linux\n    runs-on: ubuntu-latest\n    needs: [prep]\n    steps:\n      - uses: actions/checkout@v1\n      - name: Run cmake generator\n        run: cmake -B build -DENET_TEST=1\n      - name: Run build on Linux\n        run: cmake --build build\n      - name: Test build on Linux\n        run: build/enet_test\n      - name: Test build on Linux with extra peers\n        run: build/enet_test_extra_peers\n      - name: Test build on Linux with IPv4-only mode\n        run: build/enet_test_ipv4_only\n\n  build-lin-ipv4:\n    name: Test Linux (IPv4-only)\n    runs-on: ubuntu-latest\n    needs: [prep]\n    steps:\n      - uses: actions/checkout@v1\n      - name: Run cmake generator with IPv4-only\n        run: cmake -B build_ipv4 -DENET_TEST=1 -DENET_IPV4_ONLY=ON\n      - name: Run build on Linux (IPv4-only)\n        run: cmake --build build_ipv4\n      - name: Test build on Linux (IPv4-only)\n        run: build_ipv4/enet_test\n\n  build-mac:\n    name: Test macOS\n    runs-on: macOS-latest\n    needs: [prep]\n    steps:\n      - uses: actions/checkout@v1\n      - name: Run cmake generator\n        run: cmake -B build -DENET_TEST=1\n      - name: Run build on macOS\n        run: cmake --build build\n      - name: Test build on macOS\n        run: build/enet_test\n      - name: Test build on macOS with extra peers\n        run: build/enet_test_extra_peers\n\n  done:\n    name: Notify about status\n    runs-on: ubuntu-latest\n    needs: [build-mac, build-lin, build-win, build-lin-ipv4, build-win-ipv4]\n    if: \"always()\"\n    steps:\n      - uses: inlife/actiord-action@v1\n        if: ${{ contains(needs.build-mac.result, 'success') && contains(needs.build-lin.result, 'success') && contains(needs.build-win.result, 'success') && contains(needs.build-lin-ipv4.result, 'success') && contains(needs.build-win-ipv4.result, 'success') }}\n        with:\n          url: ${{ secrets.ACTIORD_URL }}\n          icon: https://avatars1.githubusercontent.com/u/26773913?s=200&v=4\n          state: succeeded\n\n      - uses: inlife/actiord-action@v1\n        if: ${{ !(contains(needs.build-mac.result, 'success') && contains(needs.build-lin.result, 'success') && contains(needs.build-win.result, 'success') && contains(needs.build-lin-ipv4.result, 'success') && contains(needs.build-win-ipv4.result, 'success')) }}\n        with:\n          url: ${{ secrets.ACTIORD_URL }}\n          discord_token: ${{ secrets.DISCORD_TOKEN }}\n          discord_channel: ${{ secrets.DISCORD_CHANNEL }}\n          icon: https://avatars1.githubusercontent.com/u/26773913?s=200&v=4\n          state: failed\n",
+            "byteSize": 4220
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.13)\nproject(enet C)\n\n# -----------------------------\n# 1) Build options\n# -----------------------------\noption(ENET_STATIC \"Build enet as a static library\" ON)\noption(ENET_SHARED \"Build enet as a shared library\" OFF)\noption(ENET_TEST  \"Build enet tests\" ON)\noption(ENET_USE_MORE_PEERS  \"Build enet with up to 65k peers support\" OFF)\noption(ENET_IPV4_ONLY \"Build enet with IPv4-only support (no IPv6)\" OFF)\n\nif (ENET_USE_MORE_PEERS)\n    add_definitions(-DENET_USE_MORE_PEERS)\nendif()\n\nif (ENET_IPV4_ONLY)\n    add_definitions(-DENET_IPV4_ONLY)\nendif()\n\n# -----------------------------\n# 2) Static library\n# -----------------------------\nif(ENET_STATIC)\n    add_library(enet_static STATIC test/library.c)\n\n    if(WIN32)\n        target_link_libraries(enet_static PUBLIC winmm ws2_32)\n        if(MSVC)\n            target_compile_options(enet_static PRIVATE /W3)\n        endif()\n    else()\n        target_compile_options(enet_static PRIVATE -Wno-error)\n    endif()\n\n    target_include_directories(enet_static PUBLIC\n        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>\n        $<INSTALL_INTERFACE:include>\n    )\n\n    add_library(enet::enet_static ALIAS enet_static)\nendif()\n\n# -----------------------------\n# 3) Shared library\n# -----------------------------\nif(ENET_SHARED)\n    add_library(enet_shared SHARED test/library.c)\n    target_compile_definitions(enet_shared PUBLIC -DENET_DLL)\n\n    if(WIN32)\n        target_link_libraries(enet_shared PUBLIC winmm ws2_32)\n        if(MSVC)\n            target_compile_options(enet_shared PRIVATE /W3)\n        endif()\n    else()\n        target_compile_options(enet_shared PRIVATE -Wno-error)\n    endif()\n\n    target_include_directories(enet_shared PUBLIC\n        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>\n        $<INSTALL_INTERFACE:include>\n    )\n\n    add_library(enet::enet_shared ALIAS enet_shared)\nendif()\n\n# -----------------------------\n# 4) Tests (optional)\n# -----------------------------\nif(ENET_TEST)\n    add_library(enet_test_interface INTERFACE)\n\n    target_include_directories(enet_test_interface INTERFACE \n        ${CMAKE_CURRENT_SOURCE_DIR}/include\n    )\n\n    if(TARGET enet_static)\n        target_link_libraries(enet_test_interface INTERFACE enet_static)\n    elseif(TARGET enet_shared)\n        target_link_libraries(enet_test_interface INTERFACE enet_shared)\n    endif()\n\n    if(WIN32)\n        target_link_libraries(enet_test_interface INTERFACE winmm ws2_32)\n    endif()\n\n    # Default test\n    add_executable(enet_test test/build.c)\n    target_link_libraries(enet_test PRIVATE enet_test_interface)\n    \n    # Test with more peers\n    add_executable(enet_test_extra_peers test/build.c)\n    target_link_libraries(enet_test_extra_peers PRIVATE enet_test_interface)\n    target_compile_definitions(enet_test_extra_peers PRIVATE ENET_USE_MORE_PEERS)\n\n    # Test unit\n    add_executable(enet_test_unit test/units/test_main.c)\n    target_link_libraries(enet_test_unit PRIVATE enet_test_interface)\n    target_include_directories(enet_test_unit INTERFACE\n        ${CMAKE_CURRENT_SOURCE_DIR}/include\n        ${CMAKE_CURRENT_SOURCE_DIR}/test/units/include\n    )\n\n    # Test with IPv4-only mode\n    add_executable(enet_test_ipv4_only test/build.c)\n    target_link_libraries(enet_test_ipv4_only PRIVATE enet_test_interface)\n    target_compile_definitions(enet_test_ipv4_only PRIVATE ENET_IPV4_ONLY)\nendif()\n\n# -----------------------------\n# 5) Installation\n# -----------------------------\nset(_enet_targets_to_install \"\")\n\nif(TARGET enet_static)\n    list(APPEND _enet_targets_to_install enet_static)\n    set_target_properties(enet_static PROPERTIES OUTPUT_NAME \"enet\")\nendif()\n\nif(TARGET enet_shared)\n    list(APPEND _enet_targets_to_install enet_shared)\n    set_target_properties(enet_shared PROPERTIES OUTPUT_NAME \"enet\")\nendif()\n\nif(_enet_targets_to_install)\n    install(\n        TARGETS ${_enet_targets_to_install}\n        EXPORT enetTargets\n        RUNTIME DESTINATION bin\n        LIBRARY DESTINATION lib\n        ARCHIVE DESTINATION lib\n        INCLUDES DESTINATION include\n    )\n\n    install(\n        DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/\n        DESTINATION include\n        FILES_MATCHING\n        PATTERN \"*.h\"\n    )\n\n    install(\n        EXPORT enetTargets\n        FILE enetConfig.cmake\n        NAMESPACE enet::\n        DESTINATION lib/cmake/enet\n    )\nendif()\n\n",
+      "byteSize": 4376
+    }
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNjQ3MzE2NQ==",
+    "nameWithOwner": "free-audio/clap",
+    "url": "https://github.com/free-audio/clap",
+    "stargazerCount": 2373,
+    "pushedAt": "2026-09-14T09:14:43Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a47f6badb49d948fd009998f28309cdab78979c9",
+        "tree": {
+          "oid": "c8d31273ac73d17e6ad29a4e441e48ea6b64134f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "601da5b89771f208dfbde891df2c5e92ac7a744a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b1e698a8cab2df347da4a60d674a15d7cf06aa28"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d0923e55dd65f9f75d2da18036742ef600635d5f"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "4b97429785dcf8ff0fbe3d9c584d4fd362c18be6"
+        },
+        {
+          "name": "CMakePresets.json",
+          "type": "blob",
+          "oid": "8144fdd293371b33fada0863a47eb4bac8ebd208"
+        },
+        {
+          "name": "ChangeLog.md",
+          "type": "blob",
+          "oid": "ae4abf389ec26af091a48dfc9cecdc36ede28dd2"
+        },
+        {
+          "name": "Contributors.md",
+          "type": "blob",
+          "oid": "1b6beffe26ed62e5e4ed75c6f552adad1c4296a5"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "428a3e5b22018cb0bf2342609936c4c36b12085e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "39438e92d9880945070e199ce49931d8e331e8ec"
+        },
+        {
+          "name": "artwork",
+          "type": "tree",
+          "oid": "b74b839cdedb22a3febcd9e5337a7d6642bf91f9"
+        },
+        {
+          "name": "clap.pc.in",
+          "type": "blob",
+          "oid": "dbe3901c869c1ab92a7eb5a76169e654582a632b"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "cab6971f95fa232e69d8ebc321692d9ad247b60a"
+        },
+        {
+          "name": "conventions",
+          "type": "tree",
+          "oid": "8cbaccdc0be372a8c643f1bff485eaa9a69d3e79"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "fa4e9ace2a394c16834359f7bd6e4cbebc536a81"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "770f6d7e28a5975f50a07e49e157d1dcc88d63f0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cmake.yml",
+          "type": "blob",
+          "oid": "c96d76c93c6b77ff1312999b496e42d3f626d1ad",
+          "object": {
+            "text": "# Copyright (c) 2021 Luca Cappa\n# Released under the term specified in file LICENSE.txt\n# SPDX short identifier: MIT\n#\n# The peculiarity of this workflow is that assumes vcpkg stored as a submodule of this repository.\n# This workflow does the following:\n# - Restores vcpkg artifacts from cache.\n# - Sets up vcpkg if needed, then run CMake with CMakePreset.json using a configuration\n#   that leverages the vcpkg's toolchain file. This will automatically run vcpkg to install dependencies\n#   described by the vcpkg.json manifest file. It will be a no-op if those are restored from cache.\n# - Finally builds the sources with Ninja.\nname: build\non: [push, pull_request, workflow_dispatch]\n\njobs:\n  VCPKG:\n    name: ${{ matrix.os }}-${{ github.workflow }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-latest]\n\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          submodules: true\n\n      - uses: lukka/get-cmake@latest\n        if: startsWith(matrix.os, 'win')\n\n      - name: Setup MacOS\n        if: startsWith(matrix.os, 'macOS')\n        run: |\n          brew upgrade\n          brew install automake autoconf ninja cmake emscripten wasi-libc wasi-runtimes llvm lld\n          echo \"$(brew --prefix llvm@18)/bin\" >> \"$GITHUB_PATH\"\n\n      - name: Setup Ubuntu\n        if: startsWith(matrix.os, 'ubuntu')\n        run: sudo apt install ninja-build cmake\n\n      - name: Run CMake+Ninja+CTest to generate/build/test.\n        uses: lukka/run-cmake@v10\n        id: runcmake-ninja\n        with:\n          configurePreset: \"ninja\"\n          buildPreset: \"ninja-release\"\n          testPreset: \"ninja-release\"\n\n      - name: Run CMake+MSVC+CTest to generate/build/test.\n        uses: lukka/run-cmake@v10\n        if: startsWith(matrix.os, 'win')\n        id: runcmake-msvc\n        with:\n          configurePreset: \"msvc\"\n          buildPreset: \"msvc-release\"\n          testPreset: \"msvc-release\"\n\n      - name: Build emscripten plugin template.\n        uses: lukka/run-cmake@v10\n        if: startsWith(matrix.os, 'macOS')\n        id: runcmake-emscripten\n        with:\n          configurePreset: \"emscripten\"\n          buildPreset: \"emscripten-release\"\n\n      # Disable the wasi step for now as it fails on github workflows.\n      # The issue isn't reproducible locally for me (abique):\n      #       wasm-ld: error: /opt/homebrew/share/wasi-sysroot/lib/wasm32-wasip1-threads/libc.a(dlmalloc.c.obj): undefined symbol: __wasm_first_page_end\n      - name: Build wasi plugin template.\n        uses: lukka/run-cmake@v10\n        if: false && startsWith(matrix.os, 'macOS')\n        id: runcmake-wasi\n        with:\n          configurePreset: \"wasi\"\n          buildPreset: \"wasi-release\"\n",
+            "byteSize": 2762
+          }
+        },
+        {
+          "name": "properties",
+          "type": "tree",
+          "oid": "098eae3b99ba56b8244f39b37d1a0bbdbb7e1ee2",
+          "object": {}
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.17)\nenable_testing()\n\n# Extract the version from header file\nfile(READ \"include/clap/version.h\" clap_version_header)\nstring(REGEX MATCH \"CLAP_VERSION_MAJOR ([0-9]+)\" _ ${clap_version_header})\nset(CLAP_VERSION_MAJOR ${CMAKE_MATCH_1})\nstring(REGEX MATCH \"CLAP_VERSION_MINOR ([0-9]+)\" _ ${clap_version_header})\nset(CLAP_VERSION_MINOR ${CMAKE_MATCH_1})\nstring(REGEX MATCH \"CLAP_VERSION_REVISION ([0-9]+)\" _ ${clap_version_header})\nset(CLAP_VERSION_REVISION ${CMAKE_MATCH_1})\n\nmessage(STATUS \"CLAP version: ${CLAP_VERSION_MAJOR}.${CLAP_VERSION_MINOR}.${CLAP_VERSION_REVISION}\")\n\nproject(CLAP LANGUAGES C CXX VERSION ${CLAP_VERSION_MAJOR}.${CLAP_VERSION_MINOR}.${CLAP_VERSION_REVISION})\n\noption(CLAP_BUILD_TESTS \"Should CLAP build tests and the like?\" OFF)\n\n# If you use clap as a submodule of your plugin you need some interface projects\n# to allow you to link\nadd_library(clap INTERFACE)\ntarget_include_directories(clap INTERFACE\n    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>\n    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)\n\n# `clap-core` is deprecated, please `clap` instead.\nadd_library(clap-core ALIAS clap)\n\ninclude(GNUInstallDirs)\ninstall(DIRECTORY \"include/clap\" DESTINATION \"${CMAKE_INSTALL_INCLUDEDIR}\")\ninstall(TARGETS clap EXPORT clap INCLUDES DESTINATION \"${CMAKE_INSTALL_INCLUDEDIR}\")\ninstall(EXPORT clap DESTINATION \"${CMAKE_INSTALL_LIBDIR}/cmake/clap\" FILE \"clap-config.cmake\")\n\ninclude(CMakePackageConfigHelpers)\nwrite_basic_package_version_file(\n    \"${CMAKE_CURRENT_BINARY_DIR}/clap-config-version.cmake\"\n    VERSION \"${PROJECT_VERSION}\"\n    COMPATIBILITY AnyNewerVersion)\ninstall(FILES \"${CMAKE_CURRENT_BINARY_DIR}/clap-config-version.cmake\" DESTINATION \"${CMAKE_INSTALL_LIBDIR}/cmake/clap\")\n\n# In addition to the above generated `clap-config.cmake` file, we'll also\n# provide a pkg-config file to make it easier to consume this library in a\n# portable way\nconfigure_file(clap.pc.in \"${CMAKE_CURRENT_BINARY_DIR}/clap.pc\" @ONLY)\ninstall(FILES \"${CMAKE_CURRENT_BINARY_DIR}/clap.pc\" DESTINATION \"${CMAKE_INSTALL_LIBDIR}/pkgconfig\")\n\n# clap-tests should always be available, to avoid build failing here and there\n# because the target doesn't exists\nadd_custom_target(clap-tests)\n\nif (${CLAP_BUILD_TESTS})\n    message(STATUS \"Including CLAP tests, compile tests, and versions\")\n    include(CheckSourceCompiles)\n\n    macro(clap_compile_cpp SUFFIX EXT STDC STDCPP)\n        add_executable(clap-compile-${SUFFIX} EXCLUDE_FROM_ALL src/main.${EXT})\n        target_link_libraries(clap-compile-${SUFFIX} clap)\n        set_target_properties(clap-compile-${SUFFIX} PROPERTIES\n            C_STANDARD ${STDC}\n            CXX_STANDARD ${STDCPP})\n        add_test(NAME test-clap-compile-${SUFFIX} COMMAND clap-compile-${SUFFIX})\n        add_dependencies(clap-tests clap-compile-${SUFFIX})\n\n        if (${EXT} STREQUAL \"cc\")\n            target_compile_definitions(clap-compile-${SUFFIX} PRIVATE CLAP_COMPILE_TEST_CXX_VERSION=${STDCPP})\n        endif()\n\n        if (${CMAKE_C_COMPILER_ID} STREQUAL \"GNU\" OR ${CMAKE_C_COMPILER_ID} STREQUAL \"Clang\")\n            target_compile_options(clap-compile-${SUFFIX} PRIVATE -Wall -Wextra -pedantic)\n        endif()\n\n        if (${CMAKE_C_COMPILER_ID} STREQUAL \"Clang\")\n            target_compile_options(clap-compile-${SUFFIX} PRIVATE -Werror=pragma-pack)\n        endif()\n    endmacro()\n\n    clap_compile_cpp(c11    c 11 11)\n    clap_compile_cpp(cpp11 cc 11 11)\n    clap_compile_cpp(cpp14 cc 11 14)\n    if(${CMAKE_VERSION} VERSION_LESS \"3.21\")\n        message(STATUS \"Skipping C17 tests due to older CMAKE_VERSION ${CMAKE_VERSION}\")\n    else()\n        clap_compile_cpp(c17    c 17 17)\n    endif()\n    clap_compile_cpp(cpp17 cc 17 17)\n    clap_compile_cpp(cpp20 cc 17 20)\n\n    set(CMAKE_C_STANDARD 11)\n    check_source_compiles(C [[\n#include <threads.h>\nstatic void dummy(void) {}\nint main(void) {\n    mtx_t lock;\n    once_flag once = ONCE_FLAG_INIT;\n\n    mtx_init(&lock, mtx_plain);\n    mtx_lock(&lock);\n    mtx_unlock(&lock);\n    mtx_destroy(&lock);\n    call_once(&once, dummy);\n    return 0;\n}\n]] CLAP_HAS_THREADS_H)\n\n    if(CMAKE_SYSTEM_NAME STREQUAL \"WASI\")\n        set(CLAP_PLUGIN_TEMPLATE_LIBRARY_TYPE STATIC)\n    else()\n        set(CLAP_PLUGIN_TEMPLATE_LIBRARY_TYPE MODULE)\n    endif()\n\n    add_library(clap-plugin-template ${CLAP_PLUGIN_TEMPLATE_LIBRARY_TYPE} EXCLUDE_FROM_ALL src/plugin-template.c)\n    target_link_libraries(clap-plugin-template PRIVATE clap)\n    set_target_properties(clap-plugin-template PROPERTIES C_STANDARD 11)\n    add_dependencies(clap-tests clap-plugin-template)\n\n    if(CLAP_HAS_THREADS_H)\n        target_compile_definitions(clap-plugin-template PRIVATE CLAP_HAS_THREADS_H)\n    endif()\n\n    if(CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n        target_link_libraries(clap-plugin-template PRIVATE -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/src/linux-my_plug.version)\n        target_link_libraries(clap-plugin-template PRIVATE -Wl,-z,defs)\n        set_target_properties(clap-plugin-template PROPERTIES SUFFIX \".clap\" PREFIX \"\")\n    elseif(CMAKE_SYSTEM_NAME STREQUAL \"Darwin\")\n        target_link_options(clap-plugin-template PRIVATE -exported_symbols_list ${CMAKE_CURRENT_SOURCE_DIR}/src/macos-symbols.txt)\n\n        set_target_properties(clap-plugin-template PROPERTIES\n                    BUNDLE True\n                    BUNDLE_EXTENSION clap\n                    MACOSX_BUNDLE_GUI_IDENTIFIER com.my_company.my_plug\n                    MACOSX_BUNDLE_BUNDLE_NAME my_plug\n                    MACOSX_BUNDLE_BUNDLE_VERSION \"1\"\n                    MACOSX_BUNDLE_SHORT_VERSION_STRING \"1\"\n                    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins.plist.in\n                    )\n    elseif(CMAKE_SYSTEM_NAME STREQUAL \"Windows\")\n        set_target_properties(clap-plugin-template PROPERTIES SUFFIX \".clap\" PREFIX \"\")\n    elseif(CMAKE_SYSTEM_NAME STREQUAL \"WASI\" OR CMAKE_SYSTEM_NAME STREQUAL \"Emscripten\")\n        target_link_options(clap-plugin-template PRIVATE --no-entry)\n    endif()\n\nendif()\n",
+      "byteSize": 6030
+    }
+  }
+}

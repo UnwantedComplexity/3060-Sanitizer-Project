@@ -1,0 +1,82 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNzMxODg4",
+    "nameWithOwner": "IlyaGrebnov/libbsc",
+    "url": "https://github.com/IlyaGrebnov/libbsc",
+    "stargazerCount": 353,
+    "pushedAt": "2026-11-09T23:53:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "131f4403c54c66083a8e465a3a3179bd09dc871d",
+        "tree": {
+          "oid": "e9264790eb01004e7beab581453ad928e6ef238d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "796b96d1c402326528b4ba3c12ee9d92d0e212e9"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "73f6758542c4be0f68e984e3a9e8aa06495ea355"
+        },
+        {
+          "name": "CHANGES",
+          "type": "blob",
+          "oid": "4ad9cb7548939d67005fe9aee4d30818ca765f63"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "396860aedba7479e90b1449897cd7fe8584b2856"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "35f1c7d9464a11fbe0dd84d1c7ff0fa7264c225a"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "fbcbf7380658d02bca7addb53878f58b4c5d89db"
+        },
+        {
+          "name": "bsc.cpp",
+          "type": "blob",
+          "oid": "cf8c284ac442cde3555a7e3f361fe47d6d97ce6c"
+        },
+        {
+          "name": "libbsc",
+          "type": "tree",
+          "oid": "0be92c748af03534e77a5ce819a9c31f15c973c5"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.24)\n\n#-------------------------------------------------------------------------------\n# Prefer Clang over GCC if available\n#-------------------------------------------------------------------------------\nif(UNIX AND NOT CMAKE_GENERATOR MATCHES \"Visual Studio\")\n  find_program(CLANG_CC clang)\n  find_program(CLANG_CXX clang++)\n  if(CLANG_CC AND CLANG_CXX)\n    if(NOT DEFINED CMAKE_C_COMPILER)\n      set(CMAKE_C_COMPILER ${CLANG_CC} CACHE PATH \"C compiler\")\n    endif()\n    if(NOT DEFINED CMAKE_CXX_COMPILER)\n      set(CMAKE_CXX_COMPILER ${CLANG_CXX} CACHE PATH \"C++ compiler\")\n    endif()\n  endif()\nendif()\n\nproject(bsc VERSION 3.4.0 LANGUAGES C CXX)\n\n#-------------------------------------------------------------------------------\n# Options\n#-------------------------------------------------------------------------------\noption(BSC_ENABLE_NATIVE_COMPILATION \"Enable platform-native optimizations\" ON)\noption(BSC_ENABLE_OPENMP \"Enable OpenMP support\" ON)\noption(BSC_ENABLE_CUDA \"Enable CUDA support (requires OpenMP)\" ON)\noption(BSC_BUILD_SHARED_LIB \"Build libbsc as a shared library\" OFF)\n\n#-------------------------------------------------------------------------------\n# Language standards\n#-------------------------------------------------------------------------------\nset(CMAKE_C_STANDARD 99)\nset(CMAKE_C_STANDARD_REQUIRED ON)\n\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nset(CMAKE_CXX_EXTENSIONS OFF)\n\n#-------------------------------------------------------------------------------\n# Default build type\n#-------------------------------------------------------------------------------\nif(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n  message(STATUS \"Setting build type to 'Release' as none was specified.\")\n  set(CMAKE_BUILD_TYPE Release CACHE STRING \"Choose the type of build.\" FORCE)\nendif()\n\n#-------------------------------------------------------------------------------\n# Detect architecture specific optimizations support\n#-------------------------------------------------------------------------------\nif(BSC_ENABLE_NATIVE_COMPILATION)\n  include(CheckCCompilerFlag)\n  include(CheckCXXCompilerFlag)\n  include(CheckCSourceRuns)\n\n  check_c_compiler_flag(-march=native COMPILER_SUPPORTS_MARCH_NATIVE_C)\n  check_cxx_compiler_flag(-march=native COMPILER_SUPPORTS_MARCH_NATIVE_CXX)\n\n  if(MSVC AND NOT (COMPILER_SUPPORTS_MARCH_NATIVE_C AND COMPILER_SUPPORTS_MARCH_NATIVE_CXX))\n    check_c_source_runs(\n      \"#include<intrin.h>\\\\nint main() { int r[4]; __cpuid(r, 7); return (r[1] & (1 << 30)) && ((_xgetbv(0) & 0xe0) == 0xe0) ? 0 : 1; }\"\n      COMPILER_SUPPORTS_MSVC_ARCH_AVX512\n    )\n    check_c_source_runs(\n      \"#include<intrin.h>\\\\nint main() { int r[4]; __cpuid(r, 7); return (r[1] & (1 <<  5)) && ((_xgetbv(0) & 0x06) == 0x06) ? 0 : 1; }\"\n      COMPILER_SUPPORTS_MSVC_ARCH_AVX2\n    )\n    check_c_source_runs(\n      \"#include<intrin.h>\\\\nint main() { int r[4]; __cpuid(r, 1); return (r[2] & (1 << 20)) ? 0 : 1; }\"\n      COMPILER_SUPPORTS_MSVC_ARCH_SSE42\n    )\n  else()\n    set(COMPILER_SUPPORTS_MSVC_ARCH_AVX512 OFF)\n    set(COMPILER_SUPPORTS_MSVC_ARCH_AVX2 OFF)\n    set(COMPILER_SUPPORTS_MSVC_ARCH_SSE42 OFF)\n  endif()\n\n  set(COMPILER_CUDA_ARCHITECTURES \"native\")\nelse()\n  set(COMPILER_SUPPORTS_MARCH_NATIVE_C OFF)\n  set(COMPILER_SUPPORTS_MARCH_NATIVE_CXX OFF)\n  set(COMPILER_SUPPORTS_MSVC_ARCH_AVX512 OFF)\n  set(COMPILER_SUPPORTS_MSVC_ARCH_AVX2 OFF)\n  set(COMPILER_SUPPORTS_MSVC_ARCH_SSE42 OFF)\n  set(COMPILER_CUDA_ARCHITECTURES \"all\")\nendif()\n\n#-------------------------------------------------------------------------------\n# Detect OpenMP support\n#-------------------------------------------------------------------------------\nif(BSC_ENABLE_OPENMP)\n  find_package(OpenMP)\n  if(OpenMP_FOUND)\n    message(STATUS \"OpenMP found; enabling OpenMP support.\")\n  else()\n    message(WARNING \"OpenMP not found; disabling OpenMP support.\")\n    set(BSC_ENABLE_OPENMP OFF)\n  endif()\nendif()\n\n#-------------------------------------------------------------------------------\n# Detect CUDA support\n#-------------------------------------------------------------------------------\nif(BSC_ENABLE_CUDA)\n  if(NOT BSC_ENABLE_OPENMP)\n    message(WARNING \"OpenMP is required for CUDA; disabling CUDA support.\")\n    set(BSC_ENABLE_CUDA OFF)\n  elseif(MSVC AND NOT (CMAKE_CXX_COMPILER_ID MATCHES \"MSVC\"))\n    message(WARNING \"${CMAKE_CXX_COMPILER_ID} is not supported by nvcc on Windows; disabling CUDA support.\")\n    set(BSC_ENABLE_CUDA OFF)\n  else()\n    find_package(CUDAToolkit)\n    if(CUDAToolkit_FOUND)\n      include(CheckLanguage)\n      check_language(CUDA)\n      if (CMAKE_CUDA_COMPILER)\n        message(STATUS \"CUDA Toolkit and CUDA Compiler found; enabling CUDA support.\")\n        set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})\n        enable_language(CUDA)\n      else()\n        message(WARNING \"CUDA Compiler not found; disabling CUDA support.\")\n        set(BSC_ENABLE_CUDA OFF)\n      endif()\n    else()\n      message(WARNING \"CUDA Toolkit not found; disabling CUDA support.\")\n      set(BSC_ENABLE_CUDA OFF)\n    endif()\n  endif()\nendif()\n\n#-------------------------------------------------------------------------------\n# libbsc library target\n#-------------------------------------------------------------------------------\nif(BSC_BUILD_SHARED_LIB)\n    set(BSC_LIBRARY_TYPE SHARED)\nelse()\n    set(BSC_LIBRARY_TYPE STATIC)\nendif()\n \nadd_library(libbsc ${BSC_LIBRARY_TYPE})\n\nset_target_properties(libbsc PROPERTIES PREFIX \"\" IMPORT_PREFIX \"\")\nadd_library(bsc::libbsc ALIAS libbsc)\n\ntarget_sources(libbsc PRIVATE\n  libbsc/adler32/adler32.cpp\n  libbsc/bwt/bwt.cpp\n  libbsc/bwt/libsais/libsais.c\n  libbsc/coder/coder.cpp\n  libbsc/coder/qlfc/qlfc.cpp\n  libbsc/coder/qlfc/qlfc_model.cpp\n  libbsc/filters/detectors.cpp\n  libbsc/filters/preprocessing.cpp\n  libbsc/libbsc/libbsc.cpp\n  libbsc/lzp/lzp.cpp\n  libbsc/platform/platform.cpp\n  libbsc/st/st.cpp\n)\n\nif(BSC_BUILD_SHARED_LIB)\n  target_compile_definitions(libbsc PUBLIC LIBBSC_SHARED)\n  target_compile_definitions(libbsc PRIVATE LIBBSC_EXPORTS)\nendif()\n\n#-------------------------------------------------------------------------------\n# Enable architecture specific optimizations\n#-------------------------------------------------------------------------------\nif(COMPILER_SUPPORTS_MARCH_NATIVE_C)\n  target_compile_options(libbsc PRIVATE $<$<COMPILE_LANGUAGE:C>:-march=native>)\nelseif(COMPILER_SUPPORTS_MSVC_ARCH_AVX512)\n  target_compile_options(libbsc PRIVATE $<$<COMPILE_LANGUAGE:C>:/arch:AVX512>)\nelseif(COMPILER_SUPPORTS_MSVC_ARCH_AVX2)\n  target_compile_options(libbsc PRIVATE $<$<COMPILE_LANGUAGE:C>:/arch:AVX2>)\nelseif(COMPILER_SUPPORTS_MSVC_ARCH_SSE42)\n  target_compile_options(libbsc PRIVATE $<$<COMPILE_LANGUAGE:C>:/arch:SSE4.2>)\nendif()\n\nif(COMPILER_SUPPORTS_MARCH_NATIVE_CXX)\n  target_compile_options(libbsc PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-march=native>)\nelseif(COMPILER_SUPPORTS_MSVC_ARCH_AVX512)\n  target_compile_options(libbsc PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/arch:AVX512>)\nelseif(COMPILER_SUPPORTS_MSVC_ARCH_AVX2)\n  target_compile_options(libbsc PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/arch:AVX2>)\nelseif(COMPILER_SUPPORTS_MSVC_ARCH_SSE42)\n  target_compile_options(libbsc PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/arch:SSE4.2>)\nendif()\n\n#-------------------------------------------------------------------------------\n# Enable OpenMP support\n#-------------------------------------------------------------------------------\nif(BSC_ENABLE_OPENMP)\n  target_compile_definitions(libbsc PRIVATE LIBSAIS_OPENMP)\n  target_compile_definitions(libbsc PUBLIC LIBBSC_OPENMP_SUPPORT)\n  target_link_libraries(libbsc PUBLIC OpenMP::OpenMP_C OpenMP::OpenMP_CXX)\nendif()\n\n#-------------------------------------------------------------------------------\n# Enable CUDA support\n#-------------------------------------------------------------------------------\nif(BSC_ENABLE_CUDA)\n  set_target_properties(libbsc PROPERTIES CUDA_ARCHITECTURES ${COMPILER_CUDA_ARCHITECTURES})\n  target_sources(libbsc PRIVATE\n    libbsc/st/st.cu\n    libbsc/bwt/libcubwt/libcubwt.cu\n  )\n  target_compile_options(libbsc PRIVATE\n    $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=${OpenMP_CXX_FLAGS};-Wno-deprecated-gpu-targets>\n  )\n  target_compile_definitions(libbsc PUBLIC LIBBSC_CUDA_SUPPORT)\n  target_link_libraries(libbsc PUBLIC CUDA::cudart)\nendif()\n\n#-------------------------------------------------------------------------------\n# bsc executable target\n#-------------------------------------------------------------------------------\nadd_executable(bsc bsc.cpp)\n\ntarget_link_libraries(bsc PUBLIC bsc::libbsc)\n\n#-------------------------------------------------------------------------------\n# Installation directives\n#-------------------------------------------------------------------------------\ninclude(GNUInstallDirs)\n\ninstall(FILES\n  libbsc/filters.h\n  libbsc/libbsc.h\n  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/libbsc\n)\n\ninstall(TARGETS libbsc\n  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}\n  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}\n  INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/libbsc\n)\n\ninstall(TARGETS bsc\n  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}\n)",
+      "byteSize": 9152
+    }
+  }
+}

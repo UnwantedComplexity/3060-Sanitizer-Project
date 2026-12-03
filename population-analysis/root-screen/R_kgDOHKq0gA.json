@@ -1,0 +1,130 @@
+{
+  "repository": {
+    "id": "R_kgDOHKq0gA",
+    "nameWithOwner": "riscv-non-isa/riscv-iommu",
+    "url": "https://github.com/riscv-non-isa/riscv-iommu",
+    "stargazerCount": 172,
+    "pushedAt": "2026-11-05T23:58:35Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "CC-BY-4.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "ac1589c79d72ff109b8df6cb24803390c5021c4b",
+        "tree": {
+          "oid": "b545174b7f58d27522fd7c7d2a0ba34c5fcbf6ba"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b6958c4577f685aac7f3fa5e9e0565c07d06bdd2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f7fffe0e92b48f3697fb5806bb1648305ad26191"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "cde1eb5823681b948b405cb75c6aa22827217649"
+        },
+        {
+          "name": ".pre-commit-config.yaml",
+          "type": "blob",
+          "oid": "7c1246e826811bec790f6af5ff7141851fa9c171"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "e9f5ea0f541f7ccef4e44e2c1bca406c0964943a"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "16c8645021dfcd2ca471fda6469949014704ee01"
+        },
+        {
+          "name": "GOVERNANCE.md",
+          "type": "blob",
+          "oid": "df8ca25e888f14b226bf8c26b2b79e6f65b7fd24"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "2f244ac814036ecd9ba9f69782e89ce6b1dca9eb"
+        },
+        {
+          "name": "MAINTAINERS.md",
+          "type": "blob",
+          "oid": "85f513dcc5b8e872b3604ae016664c15e2fa32e6"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "1993b7a8e079e084cd6e0f8095c4201a26587bd9"
+        },
+        {
+          "name": "README.adoc",
+          "type": "blob",
+          "oid": "a537662a716e3a4deae210ce2fb6f192d5ba15c0"
+        },
+        {
+          "name": "dependencies",
+          "type": "tree",
+          "oid": "94f468a1f8c973de10ce1cd1317740a3374068d2"
+        },
+        {
+          "name": "docs-resources",
+          "type": "commit",
+          "oid": "1ba53de90df827246ac771e3cb8cc3cc124b0b1c"
+        },
+        {
+          "name": "iommu_ref_model",
+          "type": "tree",
+          "oid": "84b6f867d99424cd2729a52f360e29da90e5691b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "8a78cd65529d97cbd7398b36ed15cf696f0ff7cf"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-pdf.yml",
+          "type": "blob",
+          "oid": "c6b0d6206066998b5ad555ec4485e304b85bf225",
+          "object": {
+            "text": "---\nname: Create Specification Document\n\n# The workflow is triggered by pull request, push to main, and manual dispatch.\non:\n  workflow_dispatch:\n    inputs:\n      revision_mark:\n        description: \"Set revision mark as Draft, Release or Stable:\"\n        required: true\n        type: choice\n        options:\n          - Development\n          - Stable\n          - Frozen\n          - Ratified\n        default: Development\n      prerelease:\n        description: Tag as a pre-release?\n        required: false\n        type: boolean\n        default: true\n      draft:\n        description: Create release as a draft?\n        required: false\n        type: boolean\n        default: false\n  pull_request:\n  push:\n    branches:\n      - main\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      # Checkout the repository\n      - name: Checkout repository\n        uses: actions/checkout@v6\n        with:\n          submodules: recursive\n\n      - name: Get next version\n        uses: reecetech/version-increment@2024.4.4\n        id: version\n        with:\n          scheme: semver\n          increment: patch\n\n      # Pull the latest RISC-V Docs container image\n      - name: Pull Container\n        run: docker pull riscvintl/riscv-docs-base-container-image:latest\n\n      # Override VERSION and REVMARK for manual workflow dispatch\n      # echo \"VERSION=v${{ steps.version.outputs.version }}\" >> \"$GITHUB_ENV\"\n      - name: Update environment variables\n        run: |\n          echo \"VERSION=v1.0.1\" >> \"$GITHUB_ENV\"\n          echo \"REVMARK=${{ github.event.inputs.revision_mark }}\" >> \"$GITHUB_ENV\"\n        if: github.event_name == 'workflow_dispatch'\n\n      # Build Files\n      - name: Build Files\n        run: make\n\n      # Upload the built PDF files as a single artifact\n      - name: Upload Build Artifacts\n        uses: actions/upload-artifact@v6\n        with:\n          name: Build Artifacts\n          path: ${{ github.workspace }}/build/*.pdf\n          retention-days: 30\n\n      # Create Release\n      - name: Create Release\n        uses: softprops/action-gh-release@v2\n        with:\n          files: ${{ github.workspace }}/build/*.pdf\n          tag_name: v${{ steps.version.outputs.version }}\n          name: Release ${{ steps.version.outputs.version }}\n          draft: ${{ github.event.inputs.draft }}\n          prerelease: ${{ github.event.inputs.prerelease }}\n        env:\n          GITHUB_TOKEN: ${{ secrets.GHTOKEN }}\n        if: github.event_name == 'workflow_dispatch'\n        # This condition ensures this step only runs for workflow_dispatch events.\n",
+            "byteSize": 2563
+          }
+        },
+        {
+          "name": "pre-commit.yml",
+          "type": "blob",
+          "oid": "cbbb4d63c9a8dd45d441615e1b85c674243745f9",
+          "object": {
+            "text": "---\nname: pre-commit\n\non:\n  pull_request:\n  push:\n    branches: [main]\n\njobs:\n  pre-commit:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - uses: actions/setup-python@v5\n      - uses: pre-commit/action@v3.0.0\n",
+            "byteSize": 241
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

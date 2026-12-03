@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2NTI5MzM2OA==",
+    "nameWithOwner": "ThirteenAG/III.VC.SA.WindowedMode",
+    "url": "https://github.com/ThirteenAG/III.VC.SA.WindowedMode",
+    "stargazerCount": 215,
+    "pushedAt": "2026-11-09T22:45:02Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "ae226d41efc987f377a2e4371d2a4d1353cff0ee",
+        "tree": {
+          "oid": "084396dfecbc906cbf9be689f72159b4687f0ebb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "412eeda78dc9de1186c2e0e1526764af82ab3431"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4246280d88895b012ffcea130538178fe400b510"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "739b05c2668a7f0ed648dddd9236d93f54df0495"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "420a1229383d40eb72415feb030900c48468a933"
+        },
+        {
+          "name": "changelog.md",
+          "type": "blob",
+          "oid": "24b506b24f84faa2befe93ba8a07f852f401c9ca"
+        },
+        {
+          "name": "contributing.md",
+          "type": "blob",
+          "oid": "b53ff78638b35737da73a302cf204e467ee648e4"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "9f905ca14df2f16115e130b183a4e8ad0419bffb"
+        },
+        {
+          "name": "external",
+          "type": "tree",
+          "oid": "dedb8a77d03b2d3a7cb3403c1d175582989c3824"
+        },
+        {
+          "name": "license",
+          "type": "blob",
+          "oid": "53d1f3d01864c35841739c55aeba9700657627b7"
+        },
+        {
+          "name": "premake5.bat",
+          "type": "blob",
+          "oid": "bef3341b82ccd4efe71cdc9ed23b1a820d05a2db"
+        },
+        {
+          "name": "premake5.exe",
+          "type": "blob",
+          "oid": "32f354f95b3d7c57248eb8b003141e189bcf81e5"
+        },
+        {
+          "name": "premake5.lua",
+          "type": "blob",
+          "oid": "a83812b072aafbd4bbe39816702c325435987584"
+        },
+        {
+          "name": "readme.md",
+          "type": "blob",
+          "oid": "91d9ffbff8b7799d711a12989733b7b4fbd970f6"
+        },
+        {
+          "name": "sign.ps1",
+          "type": "blob",
+          "oid": "944ea9dcff1e6413a39bd386b1d948df420bb5ba"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "6058b4fd6c3c6513cdc97a460efb04cf3c47ffa6"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "ec4eb469ff317824a954eebafc76e99f67aee81e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "msvc_x86.yml",
+          "type": "blob",
+          "oid": "deaf15c325916fd214ef40c58d7fbb76fbd3364c",
+          "object": {
+            "text": "name: GitHub Actions Build\n\non:\n  push:\n    paths-ignore:\n      - \"**/*.md\"\n      - '**/*.txt'\n    branches:\n      - '**'\n  pull_request:\n    paths-ignore:\n      - \"**/*.md\"\n      - '**/*.txt'\n  workflow_dispatch:\n    inputs:\n      release:\n        description: \"Create a release\"\n        type: choice\n        required: false\n        default: 'false'\n        options:\n          - 'true'\n          - 'false'\n      version_increment:\n        description: \"Default semantic version release type\"\n        type: choice\n        required: false\n        default: 'minor'\n        options:\n          - 'major'\n          - 'minor'\n          - 'patch'\n\nenv:\n  VERINC: ${{ github.event.inputs.version_increment || 'patch' }}\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    runs-on: windows-2025-vs2026\n\n    steps:\n    - name: Checkout Repository\n      uses: actions/checkout@v7\n      with:\n        submodules: recursive\n\n    - name: Add msbuild to PATH\n      uses: microsoft/setup-msbuild@main\n\n    - name: Auto Increment Version\n      uses: MCKanpolat/auto-semver-action@1.0.12\n      id: versioning\n      with:\n        releaseType: ${{ env.VERINC }}\n        incrementPerCommit: false\n        github_token: ${{ secrets.GITHUB_TOKEN }}\n\n    - name: Configure build\n      run: ./premake5 vs2026 --with-version=${{ steps.versioning.outputs.version }}\n\n    - name: Build settings validator\n      run: |\n        msbuild -m build/Tools.slnx /property:Configuration=Release /property:Platform=Win32\n\n    - name: Build\n      run: |\n        msbuild -m build/III.VC.SA.WindowedMode.slnx /property:Configuration=Release /property:Platform=Win32\n\n    - name: Pack binaries\n      run: |\n        ./data/release.bat\n      env:\n        CODE_SIGNING_PFX: ${{ github.repository == 'ThirteenAG/III.VC.SA.WindowedMode' && github.ref_name == 'master' && (github.event_name == 'push' || github.event.inputs.release == 'true') && secrets.CODE_SIGNING_PFX || '' }}\n        CODE_SIGNING_PASSWORD: ${{ github.repository == 'ThirteenAG/III.VC.SA.WindowedMode' && github.ref_name == 'master' && (github.event_name == 'push' || github.event.inputs.release == 'true') && secrets.CODE_SIGNING_PASSWORD || '' }}\n\n    - name: Upload artifact\n      uses: actions/upload-artifact@v7\n      with:\n        archive: false\n        path: data/III.VC.SA.WindowedMode.zip\n\n    - name: Upload artifact (asi)\n      uses: actions/upload-artifact@v7\n      with:\n        archive: false\n        path: data/III.VC.SA.WindowedMode.asi\n\n\n    - name: Upload Release\n      if: |\n        github.event.inputs.release == 'true' &&\n        github.ref_name == 'master' &&\n        (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&\n        github.repository == 'ThirteenAG/III.VC.SA.WindowedMode'\n      uses: ncipollo/release-action@main\n      with:\n        token: ${{ secrets.GITHUB_TOKEN }}\n        allowUpdates: false\n        name: III.VC.SA.WindowedMode v${{ steps.versioning.outputs.version }}\n        body: \"[README](https://github.com/ThirteenAG/III.VC.SA.WindowedMode#readme)\"\n        tag: v${{ steps.versioning.outputs.version }}\n        artifacts: data/III.VC.SA.WindowedMode.zip\n",
+            "byteSize": 3281
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

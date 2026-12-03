@@ -1,0 +1,141 @@
+{
+  "repository": {
+    "id": "R_kgDOTWbvuw",
+    "nameWithOwner": "Yokimitsuro/khdays-port",
+    "url": "https://github.com/Yokimitsuro/khdays-port",
+    "stargazerCount": 239,
+    "pushedAt": "2026-11-11T17:49:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "2037f79a171524eafcf40a1d641b16da14667a64",
+        "tree": {
+          "oid": "ae171f6f08762bcca0049de49a9c99e72b564b0b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "b06ef69b65afa5fefd851cf199c47da03fbb9344"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "ec0d510d5ddcb69b6e8ce5556e3c27775a54c54e"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8eb01362452eba5ff6bc35e096746933b46a23cc"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "688ebd183e6bb77d31505999a226665b57a7d38f"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "1ae0bb21d58e9528c1522e55ad10c4aae4b11996"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "adfa12d59a36e466e1181847a16dc4971ee8f15b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d90ed3a8919f4fa729ccd4fd8ea1ed035022b621"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f2098e73e12b45d298f4067a292aedc4e4ed9e59"
+        },
+        {
+          "name": "THIRD_PARTY_NOTICES.md",
+          "type": "blob",
+          "oid": "063c4917edce49dd7653d2a9320430265dd9b620"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "9faa1b7a7339db85692f91ad4b922554624a3ef7"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "24f412ce325dcca1f550ec78f4daa73f6793d81d"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "be8d258b094aeed45123354ee977028f0fec5eb4"
+        },
+        {
+          "name": "external",
+          "type": "tree",
+          "oid": "220f4c9179c1a57fc4d7a058e08939221e12d3cd"
+        },
+        {
+          "name": "installer",
+          "type": "tree",
+          "oid": "715c98acee3c3293c39dafec66be51b95e387559"
+        },
+        {
+          "name": "port",
+          "type": "tree",
+          "oid": "b695246f8b97b1b8f7f7a2828d3544fa6312c993"
+        },
+        {
+          "name": "ruff.toml",
+          "type": "blob",
+          "oid": "074103765b8083f03b06d563d808acb2947613c1"
+        },
+        {
+          "name": "sdk",
+          "type": "tree",
+          "oid": "3b21a3073f8c0398620550fe5394c5e6d143ab39"
+        },
+        {
+          "name": "studio",
+          "type": "tree",
+          "oid": "2c4921774cd9947d02d1a90244c966155ed03df6"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "01e605923eeb62f2205a0e861af15aa1412c3841"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "9cdad05ca5085be2fe8407c01748b09917d4f5eb",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches:\n      - main\n      - development\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: build-${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  # The data-format library, the mod layer and the filesystem, with their\n  # tests, on each platform. (The native game build, port/build.py, needs\n  # the user's game data and is not built here.)\n  build:\n    name: ${{ matrix.name }}\n    runs-on: ${{ matrix.os }}\n\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: Windows x64\n            os: windows-2025\n          - name: Linux x64\n            os: ubuntu-24.04\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Set up Python\n        uses: actions/setup-python@v5\n        with:\n          python-version: \"3.x\"\n\n      - name: Install build tools\n        if: runner.os == 'Linux'\n        shell: bash\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y build-essential ninja-build\n\n      - name: Configure Windows\n        if: runner.os == 'Windows'\n        shell: pwsh\n        run: |\n          cmake -S assets -B build `\n            -G \"Visual Studio 18 2026\" `\n            -A x64 `\n            -DBUILD_TESTING=ON\n\n      - name: Configure Linux\n        if: runner.os == 'Linux'\n        shell: bash\n        run: |\n          cmake -S assets -B build \\\n            -G Ninja \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DBUILD_TESTING=ON\n\n      - name: Build\n        run: cmake --build build --config Release --parallel\n\n      - name: Run CTest\n        run: ctest --test-dir build -C Release --output-on-failure\n\n      - name: Run Python tool tests\n        run: python -m unittest discover -s tools/tests -p \"test_*.py\"\n\n  sanitizers:\n    name: Sanitizers (Linux x64)\n    runs-on: ubuntu-24.04\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Install build tools\n        shell: bash\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y build-essential ninja-build\n\n      - name: Configure with sanitizers\n        shell: bash\n        run: |\n          cmake -S assets -B build-san \\\n            -G Ninja \\\n            -DCMAKE_BUILD_TYPE=Debug \\\n            -DBUILD_TESTING=ON \\\n            -DKHDAYS_ENABLE_SANITIZERS=ON\n\n      - name: Build sanitized tests\n        # One aggregate target defined in assets/CMakeLists.txt next to the tests, so a\n        # new test never needs a matching edit here.\n        run: cmake --build build-san --target khdays-asset-tests\n\n      - name: Run tests under ASan and UBSan\n        env:\n          ASAN_OPTIONS: abort_on_error=1:halt_on_error=1:detect_leaks=1\n          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1\n        run: ctest --test-dir build-san --output-on-failure\n",
+            "byteSize": 2986
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

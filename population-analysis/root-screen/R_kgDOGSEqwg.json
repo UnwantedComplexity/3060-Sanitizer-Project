@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "R_kgDOGSEqwg",
+    "nameWithOwner": "burrito-elixir/burrito",
+    "url": "https://github.com/burrito-elixir/burrito",
+    "stargazerCount": 1450,
+    "pushedAt": "2026-10-24T20:09:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "de5c03b3aad84e8df6cb32fb57be806d859cd335",
+        "tree": {
+          "oid": "18f69dc5c2dd2fcbcb1ee239c294424ef5ff208a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".formatter.exs",
+          "type": "blob",
+          "oid": "376fc8690977f7814c756c50c1603232413ba637"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4703be41b93dc72b875ffde05fb20783c4da0e92"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ba1d729faaa3c470ed6ccade7422584c33662d36"
+        },
+        {
+          "name": ".tool-versions",
+          "type": "blob",
+          "oid": "bf427971f8704fb5716db7dd32feeba0386e9639"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "5a9f0a07e0fd1da729f5a0d9ed3d72456e350146"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8eb1344185e895eb3e903feca3b1e1634c5a7c18"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fe35ea631f613e4376a008bdb772c4552723c0ef"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "dc1e644a1014338ad0ca67b5c0bfbd2402e761ee"
+        },
+        {
+          "name": "_dummy_plugin.zig",
+          "type": "blob",
+          "oid": "8c531ff08ed2021ffd681198324b195a262959aa"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "5ca51a8601e7c3d64ef8d72d7163e8fce2da5904"
+        },
+        {
+          "name": "build.zig",
+          "type": "blob",
+          "oid": "e4a6890c3d9eac227b20434c0af35655e176b033"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "76fcc310f7596ae227499e2cef3dcca4bdfe8c06"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "434db12cfb63c9b5b8426eda2f61d215f50cd59d"
+        },
+        {
+          "name": "mix.exs",
+          "type": "blob",
+          "oid": "8518cb9652586dd57a9cc10a7630d93c9bb56376"
+        },
+        {
+          "name": "mix.lock",
+          "type": "blob",
+          "oid": "29b3288024cd69dc3a4fd48e97c19c572ed5e376"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "eb04a956170d1c2944483dfc5de685bf32935dc9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "burrito-xcomp-check.yaml",
+          "type": "blob",
+          "oid": "c89eed8ed900c18ee76d62f6f6a157d2062e43f9",
+          "object": {
+            "text": "name: \"Burrito Cross Build Build Tests\"\n\non:\n  pull_request:\n  push:\n    branches: [main]\n\njobs:\n  build_examples:\n    name: build_examples_${{ matrix.host }}_${{ matrix.zig }}\n    runs-on: ${{ matrix.host }}\n    strategy:\n      fail-fast: false\n      matrix:\n        host: [ubuntu-latest, macos-latest]\n        zig: [\"0.16.0\"]\n    steps:\n      # Deps\n      - uses: actions/checkout@v4\n\n      - uses: erlef/setup-beam@v1\n        if: matrix.host == 'ubuntu-latest'\n        with:\n          otp-version: \"27.3\"\n          elixir-version: \"1.18.3\"\n\n      - uses: erlef/setup-beam@v1\n        if: matrix.host == 'macos-latest'\n        with:\n          otp-version: \"27.3\"\n          elixir-version: \"1.18.3\"\n\n      - uses: goto-bus-stop/setup-zig@v2\n        with:\n          version: ${{ matrix.zig }}\n\n      - name: Set up Homebrew\n        if: matrix.host == 'macos-latest'\n        id: set-up-homebrew\n        uses: Homebrew/actions/setup-homebrew@master\n\n      - run: sudo apt-get -y install xz-utils\n        if: matrix.host == 'ubuntu-latest'\n\n      - run: brew install xz\n        if: matrix.host == 'macos-latest'\n\n      # Restore Cache\n      - uses: actions/cache/restore@v3\n        if: matrix.host == 'ubuntu-latest'\n        id: cache-restore-linux\n        with:\n          path: /home/runner/.cache/burrito_file_cache/\n          key: burrito-download-cache_${{ matrix.host }}_${{ matrix.zig }}\n      - uses: actions/cache/restore@v3\n        if: matrix.host == 'macos-latest'\n        id: cache-restore-macos\n        with:\n          path: /Users/runner/Library/Caches/burrito_file_cache/\n          key: burrito-download-cache_${{ matrix.host }}_${{ matrix.zig }}\n\n      # Build Example CLI App\n      - name: cli_example\n        working-directory: \"./examples/cli_example\"\n        run: \"mix deps.get && mix release\"\n\n      # Save Cache (Linux)\n      - uses: actions/cache/save@v3\n        if: matrix.host == 'ubuntu-latest'\n        id: cache-save-linux\n        with:\n          path: /home/runner/.cache/burrito_file_cache/\n          key: burrito-download-cache_${{ matrix.host }}_${{ matrix.zig }}\n\n      # Save Cache (macOS)\n      - uses: actions/cache/save@v3\n        if: matrix.host == 'macos-latest'\n        id: cache-save-macos\n        with:\n          path: /Users/runner/Library/Caches/burrito_file_cache/\n          key: burrito-download-cache_${{ matrix.host }}_${{ matrix.zig }}\n\n      # Upload Wrapped Binaries\n      - name: Upload Binaries\n        uses: actions/upload-artifact@v4\n        with:\n          name: burrito_${{ matrix.host }}_${{ matrix.zig }}_host_bins\n          path: ./examples/**/burrito_out/*\n          retention-days: 1\n\n  #### Run example binaries ####\n  # Windows binaries: built on Linux/macOS hosts, run on windows-latest\n  run_examples_windows:\n    needs: build_examples\n    strategy:\n      fail-fast: false\n      matrix:\n        host: [ubuntu-latest, macos-latest]\n        zig: [\"0.16.0\"]\n    runs-on: windows-latest\n    steps:\n      - name: Download a single artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: burrito_${{ matrix.host }}_${{ matrix.zig }}_host_bins\n      - run: cli_example/burrito_out/example_cli_app_windows.exe\n\n  run_examples_linux:\n    needs: build_examples\n    strategy:\n      fail-fast: false\n      matrix:\n        host: [ubuntu-latest, macos-latest]\n        zig: [\"0.16.0\"]\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download a single artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: burrito_${{ matrix.host }}_${{ matrix.zig }}_host_bins\n      - run: chmod +x cli_example/burrito_out/example_cli_app_linux\n      - run: cli_example/burrito_out/example_cli_app_linux\n\n  run_examples_macos:\n    needs: build_examples\n    strategy:\n      fail-fast: false\n      matrix:\n        host: [ubuntu-latest, macos-latest]\n        zig: [\"0.16.0\"]\n    runs-on: macos-latest\n    steps:\n      - name: Download a single artifact\n        uses: actions/download-artifact@v4\n        with:\n          name: burrito_${{ matrix.host }}_${{ matrix.zig }}_host_bins\n      - run: chmod +x cli_example/burrito_out/example_cli_app_macos\n      - run: cli_example/burrito_out/example_cli_app_macos\n",
+            "byteSize": 4191
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

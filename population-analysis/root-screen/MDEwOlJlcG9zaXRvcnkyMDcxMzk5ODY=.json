@@ -1,0 +1,94 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMDcxMzk5ODY=",
+    "nameWithOwner": "nihui/ncnn-android-styletransfer",
+    "url": "https://github.com/nihui/ncnn-android-styletransfer",
+    "stargazerCount": 110,
+    "pushedAt": "2026-10-27T04:50:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "d9fec0cacd399115e6064bed2a564a3b132f8baa",
+        "tree": {
+          "oid": "121b9d0d8f3e7de510a103551c5d5d0bc81d9123"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c6380d8c8311d34aeb9094ad3fa7fc2de76f044d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "80a9b875271a2c9d5affab0101985cd961f81c2c"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "e10f875f5280c934ea421d786a1f898a19f15ded"
+        },
+        {
+          "name": "build.gradle",
+          "type": "blob",
+          "oid": "09aa02d96c2cf529a1326a8328ef7318ccd88fdb"
+        },
+        {
+          "name": "gradle.properties",
+          "type": "blob",
+          "oid": "8fe20ee35b092b03751cdd2f9c4e1422c5685598"
+        },
+        {
+          "name": "gradle",
+          "type": "tree",
+          "oid": "1f599a533b5e5883322d746532f3290ff31014e4"
+        },
+        {
+          "name": "gradlew",
+          "type": "blob",
+          "oid": "4f906e0c811fc9e230eb44819f509cd0627f2600"
+        },
+        {
+          "name": "gradlew.bat",
+          "type": "blob",
+          "oid": "ac1b06f93825db68fb0c0b5150917f340eaa5d02"
+        },
+        {
+          "name": "screenshot.png",
+          "type": "blob",
+          "oid": "418edb13de9031243cee5220e2a7c9ed6a051045"
+        },
+        {
+          "name": "settings.gradle",
+          "type": "blob",
+          "oid": "108c0176a5b6befda9f0aeb5eba49873acd95f29"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release-apk.yml",
+          "type": "blob",
+          "oid": "8f5cc08d87524918e43921d9775a658af354c634",
+          "object": {
+            "text": "name: release-apk\non: workflow_dispatch\n\nenv:\n  NCNN_VERSION: 20261020\n  MESA_TURNIP_VERSION: 26.2.5\n  MOMOTEN_VERSION: 20261023\n  BUILD_TOOLS_VERSION: 36.0.0\n\njobs:\n  release-apk:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n    - uses: actions/setup-java@v4\n      with:\n        distribution: 'temurin'\n        java-version: '21'\n\n    - name: ncnn\n      run: |\n        wget -q https://github.com/Tencent/ncnn/releases/download/${NCNN_VERSION}/ncnn-${NCNN_VERSION}-android-vulkan.zip\n        unzip -q ncnn-${NCNN_VERSION}-android-vulkan.zip -d app/src/main/jni\n\n    - name: vulkan-turnip-driver\n      run: |\n        wget -q https://github.com/nihui/mesa-turnip-android-driver/releases/download/${MESA_TURNIP_VERSION}/mesa-turnip-android-${MESA_TURNIP_VERSION}.zip\n        mkdir -p app/src/main/jniLibs/arm64-v8a\n        unzip -q mesa-turnip-android-${MESA_TURNIP_VERSION}.zip -d app/src/main/jniLibs/arm64-v8a\n\n    - name: vulkan-momoten-driver\n      run: |\n        for target in arm64-v8a-api21 armeabi-v7a-api14 x86-api14 x86_64-api21; do\n          abi=${target%-api*}\n          archive=\"momoten-${MOMOTEN_VERSION}-android-${target}.zip\"\n          wget -q \"https://github.com/nihui/momoten/releases/download/${MOMOTEN_VERSION}/${archive}\"\n          mkdir -p \"app/src/main/jniLibs/${abi}\"\n          unzip -q -j \"$archive\" lib/libmomoten.so -d \"app/src/main/jniLibs/${abi}\"\n        done\n\n    - name: modify-jni-cmakelists\n      run: |\n        sed -i \"s@ncnn-[^-]*-android-vulkan@ncnn-${NCNN_VERSION}-android-vulkan@g\" app/src/main/jni/CMakeLists.txt\n\n    - name: build-apk\n      run: |\n        bash ./gradlew assembleRelease --stacktrace\n\n    - name: sign-apk\n      id: signapk\n      run: |\n        DATE=`date +'%Y%m%d'`\n        SHA_SHORT=`git rev-parse --short HEAD`\n        UNSIGNED_APK=`find app/build/outputs/apk/release -type f -name \"*-release-unsigned.apk\" | head -n 1`\n        ALIGNED_APK=${UNSIGNED_APK//-release-unsigned.apk/-release-unsigned-aligned.apk}\n        SIGNED_APK=${{ github.event.repository.name }}-${DATE}.${SHA_SHORT}.apk\n        keytool -genkey -noprompt -alias ncnn \\\n            -dname \"CN=mqttserver.ibm.com, OU=ID, O=IBM, L=Hursley, S=Hants, C=GB\"\\\n            -keystore ncnn.keystore -storepass 7767517 -keypass 7767517 \\\n            -keyalg RSA -keysize 2048 -validity 10000\n        ${ANDROID_HOME}/build-tools/${BUILD_TOOLS_VERSION}/zipalign -f -v 4 ${UNSIGNED_APK} ${SIGNED_APK}\n        ${ANDROID_HOME}/build-tools/${BUILD_TOOLS_VERSION}/apksigner sign --ks ncnn.keystore --ks-key-alias ncnn \\\n            --ks-pass pass:7767517 --key-pass pass:7767517 --out ${SIGNED_APK} ${SIGNED_APK}\n        ${ANDROID_HOME}/build-tools/${BUILD_TOOLS_VERSION}/apksigner verify ${SIGNED_APK}\n        echo \"SIGNED_APK=${SIGNED_APK}\" >> $GITHUB_OUTPUT\n        echo \"APK_VERSION=${DATE}.${SHA_SHORT}\" >> $GITHUB_OUTPUT\n\n    - name: create-release\n      uses: softprops/action-gh-release@v1\n      with:\n        token: ${{ secrets.GITHUB_TOKEN }}\n        tag_name: ${{ steps.signapk.outputs.APK_VERSION }}\n        name: Release ${{ steps.signapk.outputs.APK_VERSION }}\n        files: ${{ steps.signapk.outputs.SIGNED_APK }}\n",
+            "byteSize": 3162
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

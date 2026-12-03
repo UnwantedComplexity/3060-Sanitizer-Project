@@ -1,0 +1,128 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNzA2NTIzOA==",
+    "nameWithOwner": "3cky/mbusd",
+    "url": "https://github.com/3cky/mbusd",
+    "stargazerCount": 686,
+    "pushedAt": "2026-10-08T11:04:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "55a9f7876175fe3f198ee68a0a7347e4b186e499",
+        "tree": {
+          "oid": "580c5aecffe497ebe92efd3f8ae266c261293ee7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "020b8dc1f2a10b317e30ef6038ddffcb06e14ba9"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "800e00240483c17231a656ad8780988e625ab6f1"
+        },
+        {
+          "name": ".gitlab-ci.yml",
+          "type": "blob",
+          "oid": "2a985d6d8d2d3e71e70e5f754b53e117af815b44"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "9f5f28ffb6b7563f71ae198d7c07c45bee3d0daa"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "1066006412b1f691ac079d697ebd7700ae86686c"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "8579f6c8d94810bd8230187af1a49a8b39cd7643"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "a2ee03430b71f6fe162163bd810f6ff0ad773c0d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ee19f923e98957841307a4a45e4289c9b304be86"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "e086ce30baa2fa48cd95b68691a6cc687c148e28"
+        },
+        {
+          "name": "conf",
+          "type": "tree",
+          "oid": "d4ce3e63263afe2c8105b654440250326e93ad56"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "1292b0aa577d9facd354dfaf86055b5071ccb53d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "c64ab2b8835084eb71de89e05ddabe68fc82ad73"
+        },
+        {
+          "name": "systemd-units",
+          "type": "tree",
+          "oid": "432f2dbea0befe46db835c306be9a3aaa2ac7063"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "8d6c8f33bbba64e51e3e8e416a0f18991e2c1e3d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "452528a1feacae0b5ee0d5d3caa2403468b87f38",
+          "object": {
+            "text": "name: build\n\non:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n  workflow_dispatch:\n\nenv:\n  BUILD_TYPE: Release\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v2\n      - name: Set up Python\n        uses: actions/setup-python@v2\n        with:\n          python-version: \"3.x\"\n\n      - name: Configure CMake\n        # Configure CMake in a 'build' subdirectory. `CMAKE_BUILD_TYPE` is only required if you are using a single-configuration generator such as make.\n        # See https://cmake.org/cmake/help/latest/variable/CMAKE_BUILD_TYPE.html?highlight=cmake_build_type\n        run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}}\n\n      - name: Build\n        # Build your program with the given configuration\n        run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}\n\n      - name: Install test dependencies\n        run: |\n          python -m pip install --upgrade pip\n          pip install setuptools wheel twisted pyserial pymodbus==3.6.9\n          sudo apt-get install -y socat\n\n      - name: Run tests\n        working-directory: ${{github.workspace}}/build\n        run: make test\n\n      - name: Show failed test log\n        if: ${{ failure() }}\n        run: cat ${{github.workspace}}/build/Testing/Temporary/LastTest.log\n",
+            "byteSize": 1339
+          }
+        },
+        {
+          "name": "docker-publish.yml",
+          "type": "blob",
+          "oid": "040024e8805cb52f1e8ccfb5a4959d062848416d",
+          "object": {
+            "text": "name: docker publish\n\non:\n  push:\n    tags: [ 'v[0-9].[0-9]+.[0-9]+' ]\n  workflow_run:\n    workflows: [ 'build' ]\n    types: [ completed ]\n    branches: [ 'master' ]\n\nenv:\n  PLATFORMS: linux/amd64,linux/arm64,linux/arm/v7\n  # github.repository as <account>/<repo>\n  IMAGE_NAME: ${{ github.repository }}\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    if: ${{ github.event.workflow_run.conclusion == 'success' }}\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@v3\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v3\n\n      - name: Login to Docker Hub\n        if: github.event_name != 'pull_request'\n        uses: docker/login-action@v3\n        with:\n          username: ${{ secrets.DOCKERHUB_USERNAME }}\n          password: ${{ secrets.DOCKERHUB_TOKEN }}\n\n      # Extract metadata (tags, labels) for Docker\n      # https://github.com/docker/metadata-action\n      - name: Extract Docker metadata\n        id: meta\n        uses: docker/metadata-action@v5\n        with:\n          images: ${{ env.IMAGE_NAME }}\n          tags: |\n            type=raw,value=latest,enable={{is_default_branch}}\n            type=ref,event=branch\n            type=semver,pattern={{version}}\n            type=semver,pattern={{major}}.{{minor}}\n            type=sha\n\n      # Build and push Docker image with Buildx (don't push on PR)\n      # https://github.com/docker/build-push-action\n      - name: Build and push Docker image\n        id: build-and-push\n        uses: docker/build-push-action@v5\n        with:\n          context: .\n          platforms: ${{ env.PLATFORMS }}\n          push: ${{ github.event_name != 'pull_request' }}\n          tags: ${{ steps.meta.outputs.tags }}\n          labels: ${{ steps.meta.outputs.labels }}\n          cache-from: type=gha,scope=${{ env.IMAGE_NAME }}\n          cache-to: type=gha,mode=max,scope=${{ env.IMAGE_NAME }}\n",
+            "byteSize": 1951
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\n\nproject(mbusd VERSION 0.5.3 LANGUAGES C)\n\nlist(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake/extern_GPL)\ninclude(CheckFunctionExists)\ninclude(CheckLibraryExists)\ninclude(CheckSymbolExists)\ninclude(GNUInstallDirs)\ninclude(FindUnixCommands)\ninclude(FindSystemd)\n\n#TODO  ISC_Posix,  prog_libtool\n# single-configuration generator setup\nSET(BASIC_C_FLAGS \"-W -pedantic -fno-builtin-log -Wall\")\nSET(CMAKE_C_FLAGS_RELEASE   \"${BASIC_C_FLAGS} -O2\")\nSET(CMAKE_C_FLAGS_DEBUG     \"${BASIC_C_FLAGS} -g\")\n\nadd_definitions(-DPACKAGE=\"${PROJECT_NAME}\" -DVERSION=\"${PROJECT_VERSION}\")\n\n# user options\noption (TRXCTL \"Support RS-232 to RS-485 converter data direction control\" ON)\nif(TRXCTL)\n    add_definitions(-DTRXCTL)\nendif()\noption (LOG \"enabling logging facility\" ON)\nif(LOG)\n    add_definitions(-DLOG)\nendif()\noption(DEBUG_LOG \"extra debug log info\" ON)\nif(DEBUG_LOG)\n    add_definitions(-DDEBUG)\nendif()\n\n## check for and pass preprocessor flags\ncheck_function_exists(cfmakeraw  HAVE_CFMAKERAW)\nif(HAVE_CFMAKERAW)\n    add_definitions(-DHAVE_CFMAKERAW)\nendif()\ncheck_function_exists(cfsetspeed  HAVE_CFSETSPEED)\ncheck_function_exists(cfsetispeed HAVE_CFSETISPEED)\nif(HAVE_CFSETSPEED AND HAVE_CFSETISPEED)\n    add_definitions(-DHAVE_CFSETSPEED)\nendif()\ncheck_symbol_exists(TIOCSRS485 sys/ioctl.h HAVE_TIOCRS485)\nif(HAVE_TIOCRS485)\n    add_definitions(-DHAVE_TIOCRS485)\nendif()\ncheck_function_exists(time HAVE_TIME)\ncheck_function_exists(localtime HAVE_LOCALTIME)\nif(HAVE_TIME AND HAVE_LOCALTIME)\n    message(STATUS \"Passing HRDATE to compiler space\")\n    add_definitions(-DHRDATE)\nendif()\n\nfind_library(LIB_UTIL NAMES libutil util)\ncheck_library_exists(util tty_get_name LIB_UTIL HAVE_TTY_GET_NAME)\ncheck_library_exists(util uu_lock LIB_UTIL HAVE_UU_LOCK)\nif(LIB_UTIL AND HAVE_TTY_GET_NAME AND HAVE_UU_LOCK)\n    message(STATUS \"Passing HAVE_LIBUTIL to compiler space\")\n    add_definitions(-DHAVE_LIBUTIL)\nendif()\n\n# add the main application\nset(mbusd_SOURCES\n        src/main.c\n        src/tty.c\n        src/log.c\n        src/cfg.c\n        src/conn.c\n        src/queue.c\n        src/modbus.c\n        src/state.c\n        src/sig.c\n        src/sock.c\n        src/util.c\n        )\nadd_executable(mbusd ${mbusd_SOURCES})\ninstall(TARGETS mbusd DESTINATION bin)\n\n# aggregate the man page template\nconfigure_file(${CMAKE_CURRENT_SOURCE_DIR}/doc/mbusd.8.in mbusd.8)\ninstall(FILES ${CMAKE_CURRENT_BINARY_DIR}/mbusd.8 DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/man/man8)\n\n# install example configuration file\ninstall(\n        FILES ${CMAKE_CURRENT_SOURCE_DIR}/conf/mbusd.conf.example\n        DESTINATION ${CMAKE_INSTALL_FULL_SYSCONFDIR}/${CMAKE_PROJECT_NAME}\n)\n\nif(SYSTEMD_SERVICES_INSTALL_DIR)\n    message(STATUS \"Systemd service file will be installed to ${SYSTEMD_SERVICES_INSTALL_DIR}\")\n    # aggregate mbusd@.service from its template\n    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/systemd-units/mbusd@.service.in mbusd@.service)\n    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/mbusd@.service DESTINATION ${SYSTEMD_SERVICES_INSTALL_DIR})\nendif()\n\n# uninstall target\nconfigure_file(\n    ${CMAKE_SOURCE_DIR}/cmake/cmake_uninstall.cmake.in\n    ${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake\n@ONLY)\nadd_custom_target(uninstall\n    ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake\n)\n\n# integration tests target\nenable_testing()\nadd_test(\n\tNAME itests\n\tCOMMAND ${BASH} -c \"cd ${CMAKE_CURRENT_SOURCE_DIR}/tests && ./run_itests.sh $<TARGET_FILE:mbusd>\"\n)\n\n# Hardware-free echo regression tests (Python 3 standard library only).\nadd_test(\n    NAME local_echo\n    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_local_echo.py $<TARGET_FILE:mbusd>\n)\nset_tests_properties(local_echo PROPERTIES TIMEOUT 30)\n\n## Please find Packaging stuff following\n#@source http://xit0.org/2013/04/cmake-use-git-branch-and-commit-details-in-project/\n# Get the current working branch\nexecute_process(\n        COMMAND git rev-parse --abbrev-ref HEAD\n        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n        OUTPUT_VARIABLE GIT_BRANCH\n        OUTPUT_STRIP_TRAILING_WHITESPACE\n)\n# Get the latest abbreviated commit hash of the working branch\nexecute_process(\n        COMMAND git log -1 --format=%h\n        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}\n        OUTPUT_VARIABLE GIT_COMMIT_HASH\n        OUTPUT_STRIP_TRAILING_WHITESPACE\n)\n\n## issue the package creation with $make package\n# which infrastructure do we want\nset(CPACK_GENERATOR \"DEB\")\nfind_program(rpmBuilder rpmbuild)\nif(rpmBuilder)\n    # @see https://schneide.wordpress.com/2013/02/11/build-a-rpm-package-using-cmake/\n    # @see http://www.g-loaded.eu/2006/04/05/how-to-build-rpm-packages-on-fedora/\n    set(CPACK_GENERATOR \"RPM\")\nendif()\n\nset(CPACK_PACKAGE_NAME \"mbusd\")\nset(CPACK_DEBIAN_PACKAGE_MAINTAINER \"Victor Antonovich\") #required\nset(CPACK_PACKAGE_CONTACT           \"Victor Antonovich <v.antonovich@gmail.com>\")\nset(CPACK_PACKAGE_VERSION   ${PROJECT_VERSION}-${GIT_BRANCH}-g${GIT_COMMIT_HASH})\nset(CPACK_PACKAGE_FILE_NAME ${PROJECT_NAME}-${CMAKE_SYSTEM_NAME}_${CMAKE_SYSTEM_PROCESSOR}-v${PROJECT_VERSION})\nset(CPACK_PACKAGE_DESCRIPTION_FILE \"${CMAKE_CURRENT_SOURCE_DIR}/README.md\")\nset(CPACK_PACKAGE_DESCRIPTION_SUMMARY \"Modbus TCP to Modbus RTU gateway\")\nset(CPACK_RESOURCE_FILE_LICENSE \"${CMAKE_CURRENT_SOURCE_DIR}/LICENSE\")\n\nset(CPACK_SOURCE_STRIP_FILES TRUE)\nset(CPACK_STRIP_FILES TRUE)\n#the include must be after all the cpack concerning set's\ninclude(CPack)\n\nmessage(STATUS \"Install prefix      ${CMAKE_INSTALL_PREFIX}\")\nmessage(STATUS \"Install bindir:     ${CMAKE_INSTALL_FULL_BINDIR}\")\nmessage(STATUS \"Install sysconfdir: ${CMAKE_INSTALL_FULL_SYSCONFDIR}\")\nmessage(STATUS \"Install datadir:    ${CMAKE_INSTALL_FULL_DATADIR}\")\n",
+      "byteSize": 5724
+    }
+  }
+}

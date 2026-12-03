@@ -1,0 +1,138 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNzk3MjU1MzM=",
+    "nameWithOwner": "elesiuta/picosnitch",
+    "url": "https://github.com/elesiuta/picosnitch",
+    "stargazerCount": 1023,
+    "pushedAt": "2026-10-24T01:29:20Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "5e0876f0129cff86b2aa61bd20edc2cca7fca71c",
+        "tree": {
+          "oid": "479c69069859b3a4e6e631176feffbbeb17f40a8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "95a4f373b64d81ecd8516f9b77e25e8f08c64ff0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ff2686c3633acf86850f3c1ee360a027e0510d1f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e1a3f5d7db46a7f6efc91651335253cad4db0f45"
+        },
+        {
+          "name": "bench",
+          "type": "tree",
+          "oid": "4a29fab89de338677b07d0a1be68d0ff083ec604"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "7e29998c194e994d8cf2a7764adeea344d8a65e0"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "65fe9be0e3053889655e43f833f8343a60d8a9ef"
+        },
+        {
+          "name": "hatch_build.py",
+          "type": "blob",
+          "oid": "eff23995268243ba6a16318dd64a7d30d58e764d"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "4d7f4b8f1faeb10c01a53d44e8f5958869ddf673"
+        },
+        {
+          "name": "rpm",
+          "type": "tree",
+          "oid": "b28136f6f86bd6e652535b464ce6763a78aed6f6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "3e64d8951d3b4144035d885bc3ec210cab8be573"
+        },
+        {
+          "name": "tach.toml",
+          "type": "blob",
+          "oid": "9b0a7aa443105f308b9591a18dab8e019bc9a40e"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "233cd5610f33f3b4a64f57b3954788e69a603e32"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "4d96c8833d82dbbae3b629d0e48752047251a8b1",
+          "object": {
+            "text": "name: Build (reusable)\n\n# Reusable workflow that builds the sdist and one wheel per supported\n# architecture (x86_64, aarch64) and uploads them as artifacts:\n#   sdist                        -> dist/*.tar.gz\n#   wheel-manylinux_2_34_x86_64  -> dist/*.whl\n#   wheel-manylinux_2_34_aarch64 -> dist/*.whl\n# Callers (ci.yml, pypi.yml) consume these via actions/download-artifact.\n\non:\n  workflow_call:\n\npermissions:\n  contents: read\n\njobs:\n  sdist:\n    name: Build sdist\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          persist-credentials: false\n      - name: Install uv\n        uses: astral-sh/setup-uv@v8.1.0\n        with:\n          enable-cache: false\n          version: \"0.11.26\"\n          python-version: \"3.13\"\n      - run: uv build --sdist\n      - uses: actions/upload-artifact@v7\n        with:\n          name: sdist\n          path: dist/*.tar.gz\n\n  wheel:\n    name: Build wheel (${{ matrix.platform }})\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - runner: ubuntu-24.04\n            platform: manylinux_2_34_x86_64\n          - runner: ubuntu-24.04-arm\n            platform: manylinux_2_34_aarch64\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          persist-credentials: false\n      - name: Install uv\n        uses: astral-sh/setup-uv@v8.1.0\n        with:\n          enable-cache: false\n          version: \"0.11.26\"\n          python-version: \"3.13\"\n      - name: Install BPF build dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y clang llvm libbpf-dev\n      ### vmlinux.h is now vendored, no longer need to fetch it ###\n      # - name: Fetch upstream vmlinux.h (CO-RE)\n      #   # The runner kernel's BTF is too stripped to produce a usable vmlinux.h.\n      #   # CO-RE means a BPF object compiled against any complete vmlinux.h works\n      #   # at runtime against any kernel, so use the header from libbpf-bootstrap.\n      #   run: |\n      #     arch=$(uname -m)\n      #     case \"$arch\" in\n      #       x86_64) bpf_target_arch=x86 ;;\n      #       aarch64) bpf_target_arch=arm64 ;;\n      #       *) echo \"unsupported arch: $arch\"; exit 1 ;;\n      #     esac\n      #     git clone --depth 1 --filter=blob:none https://github.com/libbpf/libbpf-bootstrap.git /tmp/libbpf-bootstrap\n      #     git -C /tmp/libbpf-bootstrap submodule update --init --depth 1 vmlinux.h\n      #     mkdir -p src/picosnitch/bpf\n      #     cp \"/tmp/libbpf-bootstrap/vmlinux.h/include/${bpf_target_arch}/vmlinux.h\" src/picosnitch/bpf/vmlinux.h\n      - name: Build wheel\n        run: uv build --wheel\n      - run: ls -l dist/\n      - uses: actions/upload-artifact@v7\n        with:\n          name: wheel-${{ matrix.platform }}\n          path: dist/*.whl\n",
+            "byteSize": 2806
+          }
+        },
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "186c1a89a60680488314eb84724a3884eb3caad3",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n  pull_request:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  lint:\n    name: Lint (ruff)\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          persist-credentials: false\n      - name: Install uv\n        uses: astral-sh/setup-uv@v8.1.0\n        with:\n          enable-cache: true\n          version: \"0.11.26\"\n      # run linters via uv run, not uv tool run, so they use the pinned dev group\n      # instead of the latest release; uv sync also gives ty the env for tests/\n      - run: uv sync\n      - run: uv run ruff check\n      - run: uv run ruff format --diff\n      - run: uv run tach check\n      - run: uv run ty check\n\n  build:\n    name: Build\n    uses: ./.github/workflows/build.yml\n\n  test:\n    name: Tests (${{ matrix.platform.name }}, py${{ matrix.python-version }}, requires root/BPF)\n    needs: build\n    runs-on: ${{ matrix.platform.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        python-version: [\"3.12\", \"3.13\", \"3.14\"]\n        platform:\n          - runner: ubuntu-24.04\n            name: manylinux_2_34_x86_64\n          - runner: ubuntu-24.04-arm\n            name: manylinux_2_34_aarch64\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          persist-credentials: false\n          # Only need the tests/ directory; install picosnitch from the wheel\n          # that the build job produced rather than from the working tree.\n          sparse-checkout: |\n            tests\n            pyproject.toml\n          sparse-checkout-cone-mode: false\n      - uses: actions/download-artifact@v8\n        with:\n          name: wheel-${{ matrix.platform.name }}\n          path: dist\n      - name: Install uv\n        uses: astral-sh/setup-uv@v8.1.0\n        with:\n          enable-cache: true\n          version: \"0.11.26\"\n          python-version: ${{ matrix.python-version }}\n      - name: Install runtime dependencies\n        # libbpf1 provides libbpf.so for picosnitch's ctypes wrapper.\n        # curl/wget are exercised by the tests as short-lived processes.\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libbpf1 curl wget\n      - name: Install picosnitch wheel + pytest into venv\n        run: |\n          uv venv\n          uv pip install dist/*.whl pytest==9.1.1\n      - name: Run tests\n        run: sudo -E env \"PATH=$PATH\" .venv/bin/pytest tests/ -v\n",
+            "byteSize": 2472
+          }
+        },
+        {
+          "name": "pages.yml",
+          "type": "blob",
+          "oid": "e1f2719eefae527d42346345737a8ff14e97a650",
+          "object": {
+            "text": "name: Pages\n\n# Regenerates the UI screenshots + videos and deploys the docs site with them\n# bundled in. Generation is slow (vhs + headless chromium), so this runs only\n# on a release or manual dispatch, not on every docs push.\n\non:\n  workflow_dispatch:\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\n# One deploy at a time; never cancel an in-progress publish.\nconcurrency:\n  group: pages\n  cancel-in-progress: false\n\njobs:\n  build:\n    name: Generate media and build site\n    runs-on: ubuntu-24.04\n    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@v6\n        with:\n          persist-credentials: false\n\n      - name: Install system packages (ttyd, ffmpeg, chromium deps)\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends \\\n            ttyd ffmpeg \\\n            libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 \\\n            libcups2t64 libdrm2 libxkbcommon0 libatspi2.0-0t64 \\\n            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \\\n            libgbm1 libpango-1.0-0 libcairo2 libasound2t64\n\n      - name: Allow unprivileged user namespaces (chromium sandbox)\n        # VHS and Playwright launch chromium; on Ubuntu 24.04 the AppArmor\n        # restriction on unprivileged user namespaces breaks the sandbox.\n        run: |\n          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true\n          sudo sysctl -w kernel.unprivileged_userns_clone=1 || true\n\n      - name: Set up uv\n        uses: astral-sh/setup-uv@v8.1.0\n        with:\n          enable-cache: false\n          version: \"0.11.26\"\n\n      - name: Generate screenshots and videos\n        run: bash docs/generate_screenshots.sh\n\n      - name: List generated media\n        run: ls -la docs/screenshots/out/\n\n      - name: Build MkDocs site\n        # Media generated above under docs/screenshots/out/ is bundled into the\n        # site; --strict fails the build if any doc references a missing file.\n        run: uvx --with mkdocs-material --with mkdocs-glightbox mkdocs build --strict -f docs/mkdocs.yml\n\n      - name: Upload Pages artifact\n        uses: actions/upload-pages-artifact@v5\n        with:\n          path: site\n\n  deploy:\n    name: Deploy to GitHub Pages\n    needs: build\n    runs-on: ubuntu-24.04\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    permissions:\n      pages: write # deploy Pages\n      id-token: write # authenticate the deployment\n    steps:\n      - id: deployment\n        uses: actions/deploy-pages@v5\n",
+            "byteSize": 2557
+          }
+        },
+        {
+          "name": "pypi.yml",
+          "type": "blob",
+          "oid": "06944e0eaf86072d25addeb814b3d40705dc77c9",
+          "object": {
+            "text": "name: Publish to PyPI\n\non:\n  release:\n    types: [published]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: pypi\n  cancel-in-progress: false\n\njobs:\n  build:\n    name: Build\n    uses: ./.github/workflows/build.yml\n\n  publish:\n    name: Publish to PyPI\n    needs: build\n    runs-on: ubuntu-24.04\n    environment:\n      name: pypi\n      url: https://pypi.org/project/picosnitch/\n    permissions:\n      id-token: write # PyPI trusted publishing\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          path: dist\n          merge-multiple: true\n      - run: ls -l dist/\n      - uses: pypa/gh-action-pypi-publish@release/v1\n",
+            "byteSize": 646
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

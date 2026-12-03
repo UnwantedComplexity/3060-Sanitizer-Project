@@ -1,0 +1,120 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNzM0NDk2Nzg=",
+    "nameWithOwner": "brutal-org/brutal",
+    "url": "https://github.com/brutal-org/brutal",
+    "stargazerCount": 1113,
+    "pushedAt": "2026-08-26T15:04:29Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "7715b039e8a9840006040a07574701cd326b453f",
+        "tree": {
+          "oid": "12c35e6d626d6bd876a2f84e3dd221436b0c2987"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "5bde3fb04da20ff7873db342914160aa8760bec2"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "61a3c930ef370fc29928ac08b7de627cfb0b5b78"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "076a2d352b876341dbe9890a601b679c2445eda6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4695775bc626161a4a06e204dabe144dc501b868"
+        },
+        {
+          "name": "brutal.sh",
+          "type": "blob",
+          "oid": "2223283ed40edfa6b2ca1cc49575410ee441b431"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "5c4f97c3f3055aa41adf96feb53e78340a8878b0"
+        },
+        {
+          "name": "compile_flags.txt",
+          "type": "blob",
+          "oid": "12d93f4dc4c1f461c960ae1a8413b6ddab119857"
+        },
+        {
+          "name": "license",
+          "type": "blob",
+          "oid": "099b8c096d9d7038a88fd55c2b4946c8cedf26c2"
+        },
+        {
+          "name": "makefile",
+          "type": "blob",
+          "oid": "ac22d331ffabb873adfb226f436cd74d1d56d116"
+        },
+        {
+          "name": "meta",
+          "type": "tree",
+          "oid": "69e3d4c0bf92e0e68a91ba244cd9b467529e83d2"
+        },
+        {
+          "name": "readme.md",
+          "type": "blob",
+          "oid": "45a7624ba9e50d1b244094f8f8da49cf2161b327"
+        },
+        {
+          "name": "sources",
+          "type": "tree",
+          "oid": "98024ba83e0b273e86eeee82b9f2d7f6756da02e"
+        },
+        {
+          "name": "sysroot",
+          "type": "tree",
+          "oid": "f3e5cc8982a3477982fd088803b1f9ded07f6d32"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "darwin.yml",
+          "type": "blob",
+          "oid": "9e3a4b7bd68bfdbe6ea311f6b62a0cea4325c556",
+          "object": {
+            "text": "name: Build and Test (Darwin)\n\non:\n    push:\n        branches: [main]\n    pull_request:\n        branches: [main]\n\njobs:\n    build-all:\n        runs-on: macos-11\n\n        steps:\n            - uses: actions/checkout@v3\n              with:\n                  submodules: true\n\n            - name: Install dependencies\n              run: sources/build/scripts/setup-darwin.sh\n\n            - name: Build All\n              run: |\n                  sources/build/scripts/env-darwin.sh make all\n\n            - name: Run Tests\n              run: |\n                  sources/build/scripts/env-darwin.sh ./brutal.sh test\n",
+            "byteSize": 609
+          }
+        },
+        {
+          "name": "ubuntu.yml",
+          "type": "blob",
+          "oid": "6e00a91eac2bd13c825d4bd7f70b285ea3702255",
+          "object": {
+            "text": "name: Build and Test (Ubuntu)\n\non:\n    push:\n        branches: [main]\n    pull_request:\n        branches: [main]\n\njobs:\n    dump-toolchain:\n        runs-on: ubuntu-latest\n        steps:\n            - uses: actions/checkout@v3\n              with:\n                  submodules: true\n\n            - name: Install dependencies\n              run: sources/build/scripts/setup-ubuntu.sh\n\n            - name: Dump dependencies\n              run: sources/build/scripts/dump.sh\n\n    build-toolchain:\n        runs-on: ubuntu-latest\n        strategy:\n            fail-fast: false\n            matrix:\n                toolchain: [gnu, llvm]\n        steps:\n            - uses: actions/checkout@v3\n              with:\n                  submodules: true\n\n            - name: Install dependencies\n              run: sources/build/scripts/setup-ubuntu.sh\n\n            - name: Cache Toolchain (${{matrix.toolchain}})\n              uses: actions/cache@v6\n              env:\n                  cache-name: cached-user-compiler\n              with:\n                  path: |\n                      **/build/toolchain/${{matrix.toolchain}}/local\n                  key: |\n                      ${{ runner.os }}-${{matrix.toolchain}}-${{hashFiles(format('build/toolchain/{0}/build.sh', matrix.toolchain)) }}\n                  restore-keys: |\n                      ${{ runner.os }}-${{matrix.toolchain}}-${{hashFiles(format('build/toolchain/{0}/build.sh', matrix.toolchain)) }}\n\n            - name: Build Toolchain\n              run: |\n                  build/toolchain/${{matrix.toolchain}}/build.sh x86_64\n\n    build-all:\n        needs: build-toolchain\n        runs-on: ubuntu-latest\n        strategy:\n            fail-fast: false\n            matrix:\n                toolchain: [gnu, llvm]\n        steps:\n            - uses: actions/checkout@v3\n              with:\n                  submodules: true\n\n            - name: Install dependencies\n              run: sources/build/scripts/setup-ubuntu.sh\n\n            - name: Cache Toolchain (${{matrix.toolchain}})\n              uses: actions/cache@v6\n              env:\n                  cache-name: cached-user-compiler\n              with:\n                  path: |\n                      **/build/toolchain/${{matrix.toolchain}}/local\n                  key: |\n                      ${{ runner.os }}-${{matrix.toolchain}}-${{hashFiles(format('build/toolchain/{0}/build.sh', matrix.toolchain)) }}\n                  restore-keys: |\n                      ${{ runner.os }}-${{matrix.toolchain}}-${{hashFiles(format('build/toolchain/{0}/build.sh', matrix.toolchain)) }}\n\n            - name: Build All\n              run: |\n                  TOOLCHAIN=${{matrix.toolchain}} make all\n\n            - name: Run Tests\n              run: |\n                  TOOLCHAIN=${{matrix.toolchain}} ./brutal.sh test\n",
+            "byteSize": 2813
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

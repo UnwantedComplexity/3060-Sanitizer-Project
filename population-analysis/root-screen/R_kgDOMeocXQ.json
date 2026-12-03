@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "R_kgDOMeocXQ",
+    "nameWithOwner": "FriskTheFallenHuman/Prey2006",
+    "url": "https://github.com/FriskTheFallenHuman/Prey2006",
+    "stargazerCount": 134,
+    "pushedAt": "2026-09-04T03:28:21Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "983b171cfb76793c9842a1071472e94c1a808164",
+        "tree": {
+          "oid": "bf7f125c9680ad45397ad700c9692fccd3511ca0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "87ae9ee0e7db8052eb382c81b4f88e499ed957b7"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ca3021c0120b44cf57be555e502813c3d728fe86"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "73888ee46bf2ce6c2cda3e42ff2701f14f83ace4"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "c30795d93935c4aaafde4b76057bcee03435af58"
+        },
+        {
+          "name": "base",
+          "type": "tree",
+          "oid": "4c88c3f2aaa0ce5965bec92ec4222a43da1d4f59"
+        },
+        {
+          "name": "cmake_linux.sh",
+          "type": "blob",
+          "oid": "45f964cd53cbac5930fe68b812e2b464d6f56ca5"
+        },
+        {
+          "name": "cmake_msvc2019.cmd",
+          "type": "blob",
+          "oid": "6618492cc1bd6e4e99c08751d80d3d095a267b54"
+        },
+        {
+          "name": "cmake_msvc2022.cmd",
+          "type": "blob",
+          "oid": "9e0f2eaa320000df0137ebb674a0bea902e9773b"
+        },
+        {
+          "name": "cmake_msvc2026.cmd",
+          "type": "blob",
+          "oid": "c9e17ddc922ef9a36d01fe737e939f1a260b02a8"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "1829256b2fe0b68ad4eeb4ab0787b182dc263566"
+        },
+        {
+          "name": "neo",
+          "type": "tree",
+          "oid": "d06ad3d1bf14a499c982a970a60d1e5d7593a29d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "FreeBSD.yml",
+          "type": "blob",
+          "oid": "f0e4277fb830c2d6103df4b80fe9c96401748bf7",
+          "object": {
+            "text": "name: FreeBSD Auto-Builds\n\non:\n  push:\n    branches:\n      - \"main\"\n    paths-ignore:\n      - .github/workflows/Linux.yml\n      - .github/workflows/Windows.yml\n  pull_request:\n    types: [edited, opened, synchronize]\n    paths-ignore:\n      - .github/workflows/Linux.yml\n      - .github/workflows/Windows.yml\n  workflow_dispatch:\n  workflow_call:\n\njobs:\n  build:\n    name: FreeBSD Auto-Build\n    runs-on: ubuntu-latest\n\n    strategy:\n      fail-fast: false\n      matrix:\n        arch: [x86_64]\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 1\n\n      - name: Run build in FreeBSD VM\n        uses: vmactions/freebsd-vm@v1.4.2\n        with:\n          release: \"15.0\"\n          prepare: |\n            export IGNORE_OSVERSION=yes\n            # Prefer pkg-static (statically linked) to avoid dynamic lib upgrade failures.\n            if [ -x /usr/sbin/pkg-static ]; then\n              /usr/sbin/pkg-static bootstrap -f || true\n              attempt=0\n              until [ \"$attempt\" -ge 3 ]\n              do\n                /usr/sbin/pkg-static update -f && /usr/sbin/pkg-static install -y cmake ccache pkgconf ninja openal-soft sdl2 tree zip git && break\n                attempt=$((attempt+1))\n                echo \"pkg-static install failed, retrying ($attempt/3)\" >&2\n                sleep $((attempt * 5))\n              done\n            else\n              attempt=0\n              until [ \"$attempt\" -ge 3 ]\n              do\n                pkg update -f && pkg install -y cmake ccache pkgconf ninja openal-soft sdl2 tree zip git && break\n                attempt=$((attempt+1))\n                echo \"pkg install failed, retrying ($attempt/3)\" >&2\n                sleep $((attempt * 5))\n              done\n            fi\n          run: |\n            echo \"::group::Configure\"\n            mkdir -p build\n            cd build\n            cmake -G Ninja -DDEDICATED=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ../neo/\n            echo \"::endgroup::\"\n            echo \"::group::Build\"\n            ninja\n            echo \"::endgroup::\"\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: prey2006-freebsd\n          path: output/freebsd/\n          compression-level: 6\n",
+            "byteSize": 2278
+          }
+        },
+        {
+          "name": "Linux.yml",
+          "type": "blob",
+          "oid": "3e4f75ffcf33a377d947cb04cd0ed15b168f633e",
+          "object": {
+            "text": "name: Linux Builds (x86_64 & x86)\n\non:\n  push:\n    branches:\n      - \"main\"\n    paths-ignore:\n      - .github/workflows/FreeBSD.yml\n      - .github/workflows/Windows.yml\n  pull_request:\n    types: [edited, opened, synchronize]\n    paths-ignore:\n      - .github/workflows/FreeBSD.yml\n      - .github/workflows/Windows.yml\n  workflow_dispatch:\n  workflow_call:\n\njobs:\n  build:\n    name: Linux (${{ matrix.arch }})\n    runs-on: ubuntu-latest\n\n    strategy:\n      fail-fast: false\n      matrix:\n        arch: [x86_64, x86]\n\n    env:\n      CHROOT_REL_PATH: ubuntu-i386\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 1\n\n      - name: Install build deps\n        run: |\n          set -eux\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends \\\n            libgl1-mesa-dev libsdl2-dev libopenal-dev libcurl4-openssl-dev \\\n            libfreetype6-dev cmake ninja-build ccache zip gcc-multilib \\\n            g++-multilib debootstrap rsync util-linux file\n\n      - name: Ensure ccache dir exists and init\n        run: |\n          mkdir -p ~/.ccache\n          ccache --max-size=10G || true\n\n      - name: Restore ccache\n        uses: actions/cache@v4\n        with:\n          path: ~/.ccache\n          key: ${{ runner.os }}-ccache-${{ matrix.arch }}-${{ github.sha }}\n          restore-keys: |\n            ${{ runner.os }}-ccache-${{ matrix.arch }}-\n            ${{ runner.os }}-ccache-\n\n      - name: Build the engine (x86_64)\n        if: matrix.arch == 'x86_64'\n        run: |\n          rm -rf build\n          mkdir -p build\n          cd build\n          cmake -G Ninja \\\n            -DDEDICATED=ON \\\n            -DCMAKE_C_COMPILER_LAUNCHER=ccache \\\n            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ../neo/\n          ninja\n\n      - name: Restore chroot cache (x86)\n        if: matrix.arch == 'x86'\n        id: restore-chroot\n        uses: actions/cache@v4\n        with:\n          path: ${{ runner.temp }}/chroot/${{ env.CHROOT_REL_PATH }}\n          key: chroot-ubuntu-i386-${{ runner.os }}-${{ github.sha }}\n          restore-keys: |\n            chroot-ubuntu-i386-${{ runner.os }}-\n\n      - name: Bootstrap chroot if cache miss (x86)\n        if: matrix.arch == 'x86' && steps.restore-chroot.outputs.cache-hit != 'true'\n        run: |\n          set -eux\n          CHROOT_DIR=\"${RUNNER_TEMP}/chroot/${CHROOT_REL_PATH}\"\n          sudo rm -rf \"$CHROOT_DIR\"\n          sudo mkdir -p \"$CHROOT_DIR\"\n          # bootstrap minimal i386 Debian bookworm\n          sudo debootstrap --arch=i386 --variant=minbase bookworm \"$CHROOT_DIR\" http://deb.debian.org/debian\n          # make runner user owner of chroot workspace so rsync can write\n          sudo chown -R $USER:$USER \"$CHROOT_DIR\"\n\n      - name: Ensure chroot exists and perms (x86)\n        if: matrix.arch == 'x86'\n        run: |\n          set -eux\n          CHROOT_DIR=\"${RUNNER_TEMP}/chroot/${CHROOT_REL_PATH}\"\n          if [ ! -d \"$CHROOT_DIR\" ]; then\n            echo \"Chroot missing after bootstrap step; aborting\"\n            exit 1\n          fi\n          sudo chown -R $USER:$USER \"$CHROOT_DIR\"\n          ls -la \"$CHROOT_DIR\" | sed -n '1,20p'\n\n      - name: Save chroot to cache (x86)\n        if: matrix.arch == 'x86' && steps.restore-chroot.outputs.cache-hit != 'true'\n        uses: actions/cache@v4\n        with:\n          path: |\n            ${{ runner.temp }}/chroot/${{ env.CHROOT_REL_PATH }}\n            !${{ runner.temp }}/chroot/${{ env.CHROOT_REL_PATH }}/var/lib/apt/lists/lock\n            !${{ runner.temp }}/chroot/${{ env.CHROOT_REL_PATH }}/var/lib/apt/lists/partial\n            !${{ runner.temp }}/chroot/${{ env.CHROOT_REL_PATH }}/var/cache/apt/archives/lock\n            !${{ runner.temp }}/chroot/${{ env.CHROOT_REL_PATH }}/var/cache/apt/archives/partial\n            !${{ runner.temp }}/chroot/${{ env.CHROOT_REL_PATH }}/var/cache/ldconfig/aux-cache\n          key: chroot-ubuntu-i386-${{ runner.os }}-${{ github.sha }}\n\n      - name: Prepare chroot mounts and sync repo (x86)\n        if: matrix.arch == 'x86'\n        run: |\n          set -eux\n          CHROOT_DIR=\"${RUNNER_TEMP}/chroot/${CHROOT_REL_PATH}\"\n          # bind mount required pseudo-filesystems\n          sudo mount --bind /dev  \"$CHROOT_DIR/dev\"\n          sudo mount --bind /dev/pts \"$CHROOT_DIR/dev/pts\"\n          sudo mount -t proc proc \"$CHROOT_DIR/proc\"\n          sudo mount -t sysfs sys \"$CHROOT_DIR/sys\"\n          # copy DNS so apt works inside chroot\n          sudo cp /etc/resolv.conf \"$CHROOT_DIR/etc/resolv.conf\"\n          # sync repo into chroot workspace\n          sudo mkdir -p \"$CHROOT_DIR/work\"\n          sudo rsync -a --delete \"${GITHUB_WORKSPACE}/\" \"$CHROOT_DIR/work/\"\n          sudo chown -R $USER:$USER \"$CHROOT_DIR/work\"\n\n      - name: Build inside chroot (x86)\n        if: matrix.arch == 'x86'\n        run: |\n          CHROOT_DIR=\"${RUNNER_TEMP}/chroot/${CHROOT_REL_PATH}\"\n          # run the build inside the chroot under linux32\n          sudo linux32 chroot \"$CHROOT_DIR\" /bin/bash -lc \"\n            export DEBIAN_FRONTEND=noninteractive\n            apt-get update\n            # clang for the compiler; keep gcc-multilib for 32-bit runtime libs (libc, crt1.o, libgcc_s)\n            apt-get install -y --no-install-recommends git cmake ninja-build ccache zip gcc-multilib g++-multilib libgl1-mesa-dev libsdl2-dev libopenal-dev libcurl4-openssl-dev libfreetype6-dev file\n            mkdir -p /root/.ccache\n            ccache --max-size=10G || true\n            \n            cd /work\n            rm -rf build\n            mkdir -p build\n            cd build\n            cmake -G Ninja -DDEDICATED=ON \\\\\n              -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 \\\\\n              -DCMAKE_SYSTEM_PROCESSOR=i686 ../neo/\n            ninja\n\n            mkdir -p /work/output/linux\n            # copy the produced .so\n            find . -type f -name '${{ matrix.dll_name }}' -exec cp -v {} /work/output/linux/ \\\\; || true\n          \"\n\n      - name: Copy artifacts out of chroot to workspace (x86)\n        if: matrix.arch == 'x86'\n        run: |\n          CHROOT_DIR=\"${RUNNER_TEMP}/chroot/${CHROOT_REL_PATH}\"\n          mkdir -p \"${GITHUB_WORKSPACE}/output/linux\"\n          # copy files from chroot -> workspace\n          rsync -a \"$CHROOT_DIR/work/output/linux/\" \"${GITHUB_WORKSPACE}/output/linux/\" || true\n          ls -la \"${GITHUB_WORKSPACE}/output/linux\" || true\n\n      - name: Cleanup chroot mounts (x86)\n        if: matrix.arch == 'x86' && always()\n        run: |\n          set -eux\n          CHROOT_DIR=\"${RUNNER_TEMP}/chroot/${CHROOT_REL_PATH}\"\n          sudo umount -l \"$CHROOT_DIR/dev/pts\" || true\n          sudo umount -l \"$CHROOT_DIR/dev\" || true\n          sudo umount -l \"$CHROOT_DIR/proc\" || true\n          sudo umount -l \"$CHROOT_DIR/sys\" || true\n\n      - name: Chmod game executables\n        run: |\n          chmod +x \"${{ github.workspace }}/output/linux/prey06\"\n          chmod +x \"${{ github.workspace }}/output/linux/prey06ded\"\n\n      - name: Artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: prey2006-linux-${{ matrix.arch }}\n          path: output/linux/\n          compression-level: 6\n",
+            "byteSize": 7143
+          }
+        },
+        {
+          "name": "LinuxARM64.yml",
+          "type": "blob",
+          "oid": "62400d24d907660ae2c88b9caa83a7f496f702cb",
+          "object": {
+            "text": "name: Linux Builds (arm64)\n\non:\n  push:\n    branches:\n      - \"main\"\n    paths-ignore:\n      - .github/workflows/FreeBSD.yml\n      - .github/workflows/macOS.yml\n      - .github/workflows/Windows.yml\n  pull_request:\n    types: [edited, opened, synchronize]\n    paths-ignore:\n      - .github/workflows/FreeBSD.yml\n      - .github/workflows/macOS.yml\n      - .github/workflows/Windows.yml\n  workflow_dispatch:\n  workflow_call:\n\njobs:\n  build:\n    name: Linux (arm64)\n    runs-on: ubuntu-24.04-arm\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 1\n\n      - name: Install build deps\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends \\\n            libgl1-mesa-dev libsdl2-dev libopenal-dev libcurl4-openssl-dev \\\n            libfreetype6-dev cmake ninja-build ccache zip\n\n      - name: Ensure ccache dir exists and init\n        run: |\n          mkdir -p ~/.ccache\n          ccache --max-size=10G || true\n\n      - name: Restore ccache\n        uses: actions/cache@v4\n        with:\n          path: ~/.ccache\n          key: ${{ runner.os }}-ccache-arm64-${{ github.sha }}\n          restore-keys: |\n            ${{ runner.os }}-ccache-arm64-\n            ${{ runner.os }}-ccache-\n\n      - name: Build the engine\n        run: |\n          rm -rf build\n          mkdir -p build\n          cd build\n          cmake -G Ninja \\\n            -DDEDICATED=ON \\\n            -DCMAKE_C_COMPILER_LAUNCHER=ccache \\\n            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ../neo/\n          ninja\n\n      - name: Chmod game executables\n        run: |\n          chmod +x \"${{ github.workspace }}/output/linux/prey06\"\n          chmod +x \"${{ github.workspace }}/output/linux/prey06ded\"\n\n      - name: Artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: prey2006-linux-arm64\n          path: output/linux/\n          compression-level: 6\n",
+            "byteSize": 1912
+          }
+        },
+        {
+          "name": "Releases.yml",
+          "type": "blob",
+          "oid": "8a383af955dab951c2f6b6752b61e46d494b9638",
+          "object": {
+            "text": "name: Create Release\n\non:\n  push:\n    tags:\n      - 'v*'\n\npermissions:\n  contents: write\n\njobs:\n  linux:\n    uses: ./.github/workflows/Linux.yml\n\n  linux-arm64:\n    uses: ./.github/workflows/LinuxARM64.yml\n\n  windows:\n    uses: ./.github/workflows/Windows.yml\n\n  freebsd:\n    uses: ./.github/workflows/FreeBSD.yml\n\n  macos:\n    uses: ./.github/workflows/macOS.yml\n\n  release:\n    name: Draft release\n    needs: [linux, linux-arm64, windows, freebsd, macos]\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Download all artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: artifacts/\n\n      - name: Package artifacts\n        run: |\n          cd artifacts\n\n          # Linux tarballs\n          tar czf prey2006-linux-x86.tar.gz -C prey2006-linux-x86 .\n          tar czf prey2006-linux-x86_64.tar.gz -C prey2006-linux-x86_64 .\n          tar czf prey2006-linux-arm64.tar.gz -C prey2006-linux-arm64 .\n\n          # macOS tarball\n          tar czf prey2006-macos-arm64.tar.gz -C prey2006-macos-arm64 .\n\n          # Windows zips\n          cd prey2006-windows-x86\n          zip -r ../prey2006-windows-x86.zip .\n          cd ..\n          cd prey2006-windows-x86_64\n          zip -r ../prey2006-windows-x86_64.zip .\n          cd ..\n\n      - name: Create Pre Release\n        uses: softprops/action-gh-release@v2\n        with:\n          prerelease: true\n          generate_release_notes: true\n          files: |\n            artifacts/prey2006-windows-x86.zip\n            artifacts/prey2006-windows-x86_64.zip\n            artifacts/prey2006-linux-x86.tar.gz\n            artifacts/prey2006-linux-x86_64.tar.gz\n            artifacts/prey2006-linux-arm64.tar.gz\n            artifacts/prey2006-macos-arm64.tar.gz\n            artifacts/prey2006-freebsd.zip\n",
+            "byteSize": 1772
+          }
+        },
+        {
+          "name": "Windows.yml",
+          "type": "blob",
+          "oid": "4b251a71e169b6fef1e21f5a2d3d0fc024f05eb1",
+          "object": {
+            "text": "name: Windows Build (x86_64 & x86)\n\non:\n  push:\n    branches:\n      - \"main\"\n    paths-ignore:\n      - .github/workflows/FreeBSD.yml\n      - .github/workflows/Linux.yml\n  pull_request:\n    types: [edited, opened, synchronize]\n    paths-ignore:\n      - .github/workflows/FreeBSD.yml\n      - .github/workflows/Linux.yml\n  workflow_dispatch:\n  workflow_call:\n\njobs:\n  build:\n    name: Windows (${{ matrix.arch }})\n    runs-on: windows-2022\n\n    strategy:\n      fail-fast: false\n      matrix:\n        arch: [x86_64, x86]\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 1\n\n      - name: Restore CMake cache\n        uses: actions/cache@v4\n        with:\n          path: |\n            build/.cmake\n            build/CMakeFiles\n          key: ${{ runner.os }}-cmake-${{ matrix.arch }}-${{ hashFiles('neo/CMakeLists.txt') }}\n          restore-keys: ${{ runner.os }}-cmake-${{ matrix.arch }}-\n\n      - name: Get latest CMake\n        uses: lukka/get-cmake@latest\n\n      - name: Build the engine (x86_64)\n        if: matrix.arch == 'x86_64'\n        shell: cmd\n        run: |\n          if not exist build mkdir build\n          cd build\n          cmake -G \"Visual Studio 17\" -A x64 -DDEDICATED=ON ../neo/\n          cmake --build . --config Release\n\n      - name: Build the engine (x86)\n        if: matrix.arch == 'x86'\n        shell: cmd\n        run: |\n          if not exist build mkdir build\n          cd build\n          cmake -G \"Visual Studio 17\" -A Win32 -DDEDICATED=ON ../neo/\n          cmake --build . --config Release\n\n      - name: Artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: prey2006-windows-${{ matrix.arch }}\n          path: output/windows/\n          compression-level: 6\n",
+            "byteSize": 1741
+          }
+        },
+        {
+          "name": "macOS.yml",
+          "type": "blob",
+          "oid": "80c6bd0c33e41fa1367e1006818548929b3c9572",
+          "object": {
+            "text": "name: macOS Builds (arm64)\n\non:\n  push:\n    branches:\n      - \"main\"\n    paths-ignore:\n      - .github/workflows/FreeBSD.yml\n      - .github/workflows/Linux.yml\n      - .github/workflows/LinuxARM64.yml\n      - .github/workflows/Windows.yml\n  pull_request:\n    types: [edited, opened, synchronize]\n    paths-ignore:\n      - .github/workflows/FreeBSD.yml\n      - .github/workflows/Linux.yml\n      - .github/workflows/LinuxARM64.yml\n      - .github/workflows/Windows.yml\n  workflow_dispatch:\n  workflow_call:\n\njobs:\n  build:\n    name: macOS (arm64)\n    runs-on: macos-latest\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 1\n\n      - name: Install dependencies\n        run: |\n          brew install sdl2 openal-soft ninja ccache pkg-config\n\n      - name: Ensure ccache dir exists and init\n        run: |\n          mkdir -p ~/.ccache\n          ccache --max-size=10G || true\n\n      - name: Restore ccache\n        uses: actions/cache@v4\n        with:\n          path: ~/.ccache\n          key: ${{ runner.os }}-ccache-arm64-${{ github.sha }}\n          restore-keys: |\n            ${{ runner.os }}-ccache-arm64-\n            ${{ runner.os }}-ccache-\n\n      - name: Build the engine\n        run: |\n          set -eux\n          rm -rf build\n          mkdir -p build\n          cd build\n          OPENAL_PREFIX=\"$(brew --prefix openal-soft)\"\n          cmake -G Ninja \\\n            -DDEDICATED=ON \\\n            -DOPENAL_INCLUDE_DIR=\"${OPENAL_PREFIX}/include\" \\\n            -DOPENAL_LIBRARY=\"${OPENAL_PREFIX}/lib/libopenal.dylib\" \\\n            -DCMAKE_PREFIX_PATH=\"$(brew --prefix)\" \\\n            -DCMAKE_C_COMPILER_LAUNCHER=ccache \\\n            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ../neo/\n          ninja\n\n      - name: Chmod game executables\n        run: |\n          chmod +x \"${{ github.workspace }}/output/macosx/prey06\"\n          chmod +x \"${{ github.workspace }}/output/macosx/prey06ded\"\n\n      - name: Artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: prey2006-macos-arm64\n          path: output/macosx/\n          compression-level: 6\n",
+            "byteSize": 2093
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMzAzMzYy",
+    "nameWithOwner": "redis/hiredis-py",
+    "url": "https://github.com/redis/hiredis-py",
+    "stargazerCount": 526,
+    "pushedAt": "2026-10-28T11:44:34Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "35b54382c4e1ff009a50a9330422d4aeb52deb3e",
+        "tree": {
+          "oid": "61655caa27180620a18307cf954df64127c3fafa"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "daff04f2976c96ed9ff097556659bbc88a852044"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "de2d4862208b469662ecb9ba08d040018ee8b06c"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "5194e610722a8ad8032cb27347e6f516c503291d"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "6a12f117e4b25ff970f11455643e3c47d56849a5"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0cd4acde1645f91d5f9c36f31dbec341acedfd7a"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "fb645d00dd7b8b980506c3752f6113547c640ba5"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5dcbaacb9e8efe96204f8c940dadb833b6a7b60e"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "7bafec017a3b2b86b5a127c1789db745466d3844"
+        },
+        {
+          "name": "benchmark",
+          "type": "tree",
+          "oid": "9f01b31667c82fecfe3f8bba1534c8ad2cdb2f1a"
+        },
+        {
+          "name": "dev_requirements.txt",
+          "type": "blob",
+          "oid": "2179a93fda3f0e05b05bc8fc822b74f974ce49e7"
+        },
+        {
+          "name": "hiredis",
+          "type": "tree",
+          "oid": "e6e6d0fdcfbb260e96a60d9f837940ef9f1e99a3"
+        },
+        {
+          "name": "setup.cfg",
+          "type": "blob",
+          "oid": "08aedd7e61b9921f0a7844c3826bda5c611bc5e2"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "a1a693f29336b1de19946ad870e75d060c59a527"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "5484037f5b591c4bd6ce296c565fe0b2d4992ba5"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "c6bdb79e116eede62a1648564ce6254697c07422"
+        },
+        {
+          "name": "tox.ini",
+          "type": "blob",
+          "oid": "8c587d53f282dd913eab2cf598291a205c6cdde3"
+        },
+        {
+          "name": "vendor",
+          "type": "tree",
+          "oid": "86ef1e21fa5f057095aacd963c12f30804d40440"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "REUSABLE-wheeler.yaml",
+          "type": "blob",
+          "oid": "6d0c8d59454ec7293a3bf64cb35151e645d37d3a",
+          "object": {
+            "text": "name: Wheel builder\n\non:\n\n  workflow_call:\n\n    inputs:\n      release:\n        required: false\n        type: boolean\n        default: false\n\n\npermissions:\n  contents: read  #  to fetch code (actions/checkout)\n\njobs:\n\n    build_wheels:\n     name: Build wheels on ${{ matrix.os }}\n     runs-on: ${{ matrix.os }}\n     strategy:\n       matrix:\n         os: [ubuntu-latest, windows-latest, windows-11-arm, macos-latest]\n     env:\n       CIBW_ARCHS_MACOS: \"x86_64 universal2 arm64\"\n       MACOSX_DEPLOYMENT_TARGET: \"10.15\"\n     steps:\n       - uses: actions/checkout@v6\n         with:\n           submodules: recursive\n\n       - name: Set up QEMU\n         if: runner.os == 'Linux'\n         uses: docker/setup-qemu-action@v3\n         with:\n           platforms: all\n\n       - name: Build wheels\n         if: matrix.os != 'windows-11-arm'\n         uses: pypa/cibuildwheel@v4.2.1\n         env:\n           # configure cibuildwheel to build native archs ('auto'), and some\n           # emulated ones\n           CIBW_ARCHS_LINUX: auto aarch64 ppc64le s390x\n\n       - name: Build wheels on Windows ARM64\n         if: matrix.os == 'windows-11-arm'\n         uses: pypa/cibuildwheel@v4.2.1\n         env:\n           CIBW_ARCHS_WINDOWS: ARM64\n\n       - uses: actions/upload-artifact@v6\n         with:\n           name: ${{matrix.os}}-wheels\n           path: ./wheelhouse/*.whl\n\n    build_sdist:\n     name: Build source dist\n     runs-on: ubuntu-latest\n     steps:\n       - uses: actions/setup-python@v6\n         with:\n           python-version: '3.10'\n       - uses: actions/checkout@v6\n         with:\n           submodules: recursive\n       - name: Build sdist\n         run: |\n           python3 setup.py sdist\n       - uses: actions/upload-artifact@v6\n         with:\n           name: source-dist\n           path: ./dist/*.tar.gz\n\n    publish:\n     name: Pypi publish\n     if: ${{inputs.release == true}}\n     needs: ['build_wheels', 'build_sdist']\n     runs-on: ubuntu-latest\n     steps:\n       - uses: actions/setup-python@v6\n         with:\n           python-version: '3.10'\n       - name: Install tools\n         run: |\n           pip install twine wheel\n       - uses: actions/download-artifact@v6\n         with:\n           name: ubuntu-latest-wheels\n           path: artifacts/linux\n       - uses: actions/download-artifact@v6\n         with:\n           name: windows-latest-wheels\n           path: artifacts/windows\n       - uses: actions/download-artifact@v6\n         with:\n           name: windows-11-arm-wheels\n           path: artifacts/windows-arm64\n       - uses: actions/download-artifact@v6\n         with:\n           name: macos-latest-wheels\n           path: artifacts/macos\n       - uses: actions/download-artifact@v6\n         with:\n           name: source-dist\n           path: artifacts/sdist\n       - name: Unify wheel structure\n         run: |\n          mkdir dist\n          cp -R artifacts/windows/* dist\n          cp -R artifacts/windows-arm64/* dist\n          cp -R artifacts/linux/* dist\n          cp -R artifacts/macos/* dist\n          cp -R artifacts/sdist/* dist\n       - name: Publish to Pypi\n         uses: pypa/gh-action-pypi-publish@release/v1\n         with:\n           user: __token__\n           password: ${{ secrets.PYPI_API_TOKEN }}\n",
+            "byteSize": 3247
+          }
+        },
+        {
+          "name": "freebsd.yaml",
+          "type": "blob",
+          "oid": "d75cad32886453bb879c499a3e7482b2adb931d4",
+          "object": {
+            "text": "name: FreeBSD\n\non:\n  push:\n    paths-ignore:\n      - 'docs/**'\n      - '**/*.rst'\n      - '**/*.md'\n    branches:\n      - master\n      - '[0-9].[0-9]'\n  pull_request:\n    branches:\n      - master\n      - '[0-9].[0-9]'\n\npermissions:\n  contents: read  #  to fetch code (actions/checkout)\n\njobs:\n\n   run-tests:\n     runs-on: ubuntu-latest\n     timeout-minutes: 30\n     env:\n       ACTIONS_ALLOW_UNSECURE_COMMANDS: true\n     name: Python ${{ matrix.python-version }} FreeBSD\n     steps:\n       - uses: actions/checkout@v6\n         with:\n           submodules: recursive\n       - name: build and test\n         uses: vmactions/freebsd-vm@v1\n         with:\n           envs: 'ACTIONS_ALLOW_UNSECURE_COMMANDS'\n           usesh: true\n           sync: rsync\n           copyback: false\n           prepare: pkg install -y bash curl python311\n           run: |\n             curl -s https://bootstrap.pypa.io/get-pip.py -o get-pip.py\n             python3.11 get-pip.py\n             /usr/local/bin/pip install -U pip setuptools wheel\n             sed '5,6d' dev_requirements.txt > dev_requirements_without_memray.txt\n             /usr/local/bin/pip install -r dev_requirements_without_memray.txt\n             /usr/local/bin/python3.11 setup.py build_ext --inplace\n             /usr/local/bin/python3.11 -m pytest\n             /usr/local/bin/python3.11 setup.py bdist_wheel\n",
+            "byteSize": 1357
+          }
+        },
+        {
+          "name": "installtest.sh",
+          "type": "blob",
+          "oid": "209b6b73795ab371b6126de3b7a3c379f9a8d6c6",
+          "object": {
+            "text": "#!/bin/bash\n\nset -e\n\nSUFFIX=$1\nif [ -z ${SUFFIX} ]; then\n    echo \"Supply valid python package extension such as whl or tar.gz. Exiting.\"\n    exit 3\nfi\n\nscript=`pwd`/${BASH_SOURCE[0]}\nHERE=`dirname ${script}`\nROOT=`realpath ${HERE}/../..`\n\ncd ${ROOT}\nDESTENV=${ROOT}/.venvforinstall\nif [ -d ${DESTENV} ]; then\n    rm -rf ${DESTENV}\nfi\npython -m venv ${DESTENV}\nsource ${DESTENV}/bin/activate\npip install --upgrade --quiet pip\npip install --quiet -r dev_requirements.txt\npython setup.py sdist bdist_wheel\n\nPKG=`ls ${ROOT}/dist/*.${SUFFIX}`\nls -l ${PKG}\n\n# install, run tests\npip install ${PKG}",
+            "byteSize": 592
+          }
+        },
+        {
+          "name": "integration.yaml",
+          "type": "blob",
+          "oid": "89d0c5e1b78ae75b730992af49fb3f8859d1a633",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    paths-ignore:\n      - 'docs/**'\n      - '**/*.rst'\n      - '**/*.md'\n    branches:\n      - master\n      - 'v[0-9].[0-9]'\n  pull_request:\n    branches:\n      - master\n      - 'v[0-9].[0-9]'\n\npermissions:\n  contents: read  #  to fetch code (actions/checkout)\n\njobs:\n\n   run-tests:\n     runs-on: ${{matrix.os}}\n     timeout-minutes: 30\n     strategy:\n       max-parallel: 15\n       matrix:\n         python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15', 'pypy-3.9', 'pypy-3.10', 'pypy-3.11']\n         os: ['ubuntu-latest', 'windows-latest', 'macos-latest']\n         include:\n           - os: 'windows-11-arm'\n             python-version: '3.11'\n           - os: 'windows-11-arm'\n             python-version: '3.14'\n       fail-fast: false\n     env:\n       ACTIONS_ALLOW_UNSECURE_COMMANDS: true\n     name: Python ${{ matrix.python-version }} ${{matrix.os}}\n     steps:\n       - uses: actions/checkout@v6\n         with:\n           submodules: recursive\n       - uses: actions/setup-python@v6\n         with:\n           python-version: ${{ matrix.python-version }}\n           cache: 'pip'\n           cache-dependency-path: dev_requirements.txt\n       - name: Install memray deps\n         if: ${{ matrix.os == 'ubuntu-latest' }}\n         run: |\n           sudo apt-get update -qq\n           sudo apt-get install build-essential python3-dev libdebuginfod-dev libunwind-dev liblz4-dev -y -qq\n       - name: run tests\n         env:\n           MACOSX_DEPLOYMENT_TARGET: 10.14\n         run: |\n           pip install -U pip setuptools wheel\n           pip install -r dev_requirements.txt\n           python setup.py build_ext --inplace\n           python -m pytest\n       - name: run tests with assertions enabled\n         if: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' }}\n         run: |\n           python setup.py build_ext -UNDEBUG --inplace --force\n           python -m pytest\n       - name: build and install the wheel\n         run: |\n           python setup.py bdist_wheel\n",
+            "byteSize": 2031
+          }
+        },
+        {
+          "name": "pypi-publish.yaml",
+          "type": "blob",
+          "oid": "d072021dfcf41d2252fa9c2eb723ecbd7d6e2e9b",
+          "object": {
+            "text": "name: Publish tag to Pypi\non:\n  workflow_dispatch:\n  push:\n    tags:\n      - 'v[0-9]+.[0-9]+.[0-9]+'\npermissions:\n  contents: read  #  to fetch code (actions/checkout)\n\n\njobs:\n\n  release:\n    uses: ./.github/workflows/REUSABLE-wheeler.yaml\n    with:\n      release: true\n    secrets: inherit\n",
+            "byteSize": 291
+          }
+        },
+        {
+          "name": "release-drafter.yml",
+          "type": "blob",
+          "oid": "3637b4b2bf18c2cc287612dd5a8c87c50757d5a9",
+          "object": {
+            "text": "name: Release Drafter\n\non:\n  push:\n    # branches to consider in the event; optional, defaults to all\n    branches:\n      - master\n\njobs:\n  update_release_draft:\n    permissions:\n      pull-requests: write  #  to add label to PR (release-drafter/release-drafter)\n      contents: write  #  to create a github release (release-drafter/release-drafter)\n\n    runs-on: ubuntu-latest\n    steps:\n      # Drafts your next Release notes as Pull Requests are merged into \"master\"\n      - uses: release-drafter/release-drafter@v7\n        with:\n          # (Optional) specify config name to use, relative to .github/. Default: release-drafter.yml\n           config-name: release-drafter-config.yml\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 751
+          }
+        },
+        {
+          "name": "wheelbuild-labeled.yaml",
+          "type": "blob",
+          "oid": "b22748ebd28cde808ac2bf2f7f912436d3016e72",
+          "object": {
+            "text": "name: Wheel builder\n\non:\n  pull_request:\n    types:\n      - labeled\n\npermissions:\n  contents: read  #  to fetch code (actions/checkout)\n\njobs:\n\n  wheelbuilder:\n    uses: ./.github/workflows/REUSABLE-wheeler.yaml\n    if: github.event.label.name == 'test-wheels'\n    with:\n      release: false\n    secrets: inherit\n",
+            "byteSize": 313
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

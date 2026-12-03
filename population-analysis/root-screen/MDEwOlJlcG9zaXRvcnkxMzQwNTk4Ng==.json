@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMzQwNTk4Ng==",
+    "nameWithOwner": "LongSoft/UEFITool",
+    "url": "https://github.com/LongSoft/UEFITool",
+    "stargazerCount": 5795,
+    "pushedAt": "2026-10-27T14:01:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "new_engine",
+      "target": {
+        "oid": "de73942df908b9466c055e15108ac4e4c0b1688c",
+        "tree": {
+          "oid": "31b3f30cf3113386f30549a1ca9ea22cf89e7333"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "412eeda78dc9de1186c2e0e1526764af82ab3431"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3b2f4f0161a6c65fb79f8be5aece185d6fa5e548"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5fa200ecf53a66e9cd7d95ac25a3942d5c625dec"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "eae7c2d7b5e4f6d7433702bd4090d04ed1995ff5"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "3f164599db1d0f1b6d60baf201adbc05ecb5d65a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a57908392fe0e3e42a95f883f2196bd764672ec2"
+        },
+        {
+          "name": "UEFIExtract",
+          "type": "tree",
+          "oid": "41bf34af69bacddcb71e19a054e89786b0795a58"
+        },
+        {
+          "name": "UEFIFind",
+          "type": "tree",
+          "oid": "aa079b77660522d28d1d2fc46d72396bbb58e878"
+        },
+        {
+          "name": "UEFITool",
+          "type": "tree",
+          "oid": "c031618c21de9a8c3ca895c11b1989ed818005eb"
+        },
+        {
+          "name": "appstream",
+          "type": "tree",
+          "oid": "f0cfb770011e6d72be0927f9b05a33ebfb2d27d8"
+        },
+        {
+          "name": "common",
+          "type": "tree",
+          "oid": "5b443cf5094b3e05271397d47822d13f1b3198db"
+        },
+        {
+          "name": "fuzzing",
+          "type": "tree",
+          "oid": "29d5221719df0411f62b21dd9e7e10aa1206b95b"
+        },
+        {
+          "name": "kaitai_regenerate.sh",
+          "type": "blob",
+          "oid": "c97e003367ecaa07d0391de016730907bc80299b"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "aded4a423c64ca9c78f8667b52c401f8f362c260"
+        },
+        {
+          "name": "sonar-project.properties",
+          "type": "blob",
+          "oid": "13934f3ca8687ff063d1c58b6ace6fc913d8a2e2"
+        },
+        {
+          "name": "version.h",
+          "type": "blob",
+          "oid": "99306f149979b3b328c86324dee3a0c9ea210cff"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "dde13905c55e291eac1b40da10bf9000725cd087",
+          "object": {
+            "text": "name: CI/CD\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n  release:\n    types: [published]\n\njobs:\n# Release builds\n  build_release_macos:\n    name: Release build (macOS universal, static Qt 6.5.0)\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v6\n      - name: Get Qt\n        uses: actions/checkout@v6\n        with:\n          repository: LongSoft/qt-6-static-universal-macos\n          path: qt\n          lfs: true\n      - name: Unpack Qt\n        shell: bash\n        working-directory: qt\n        run: sudo 7z x qt-6.5.0-static-universal-macos.7z -o/opt\n      - name: Create build directory\n        run: cmake -E make_directory ${{runner.workspace}}/build\n      - name: Configure everything\n        working-directory: ${{runner.workspace}}/build\n        run: cmake -DCMAKE_PREFIX_PATH=\"/opt/qt-6.5.0-static-universal-macos\" -DCMAKE_OSX_ARCHITECTURES=\"x86_64;arm64\" -DCMAKE_OSX_DEPLOYMENT_TARGET=\"11.0\" ../UEFITool\n      - name: Build everything\n        working-directory: ${{runner.workspace}}/build\n        shell: bash\n        run: cmake --build . --config Release\n      - name: Create dist directory\n        run: cmake -E make_directory ${{runner.workspace}}/UEFITool/dist\n      - name: Signed archive everything\n        if: github.repository_owner == 'LongSoft'\n        working-directory: ${{runner.workspace}}/build\n        env:\n          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}\n          MAC_ACCOUNT_NAME: ${{ secrets.MAC_ACCOUNT_NAME }}\n          MAC_ACCOUNT_PASSWORD: ${{ secrets.MAC_ACCOUNT_PASSWORD }}\n        shell: bash\n        run: |\n          UEFITOOL_VER=$(cat ../UEFITool/version.h | grep PROGRAM_VERSION | cut -d'\"' -f2 | sed 's/NE alpha /A/') ; \\\n          codesign -fs - UEFIExtract/UEFIExtract\n          codesign -fs - UEFIFind/UEFIFind\n          zip -qryj ../UEFITool/dist/UEFIExtract_NE_${UEFITOOL_VER}_universal_mac.zip ./UEFIExtract/UEFIExtract\n          zip -qryj ../UEFITool/dist/UEFIFind_NE_${UEFITOOL_VER}_universal_mac.zip ./UEFIFind/UEFIFind\n          brew install create-dmg || exit 1\n          curl -OL \"https://github.com/acidanthera/ocbuild/raw/master/codesign/appsign.sh\" || exit 1\n          chmod a+x appsign.sh || exit 1\n          \"$(pwd)/appsign.sh\" ./UEFITool/UEFITool.app ../UEFITool/dist/UEFITool_NE_${UEFITOOL_VER}_universal_mac.dmg\n      - name: Archive everything\n        if: github.repository_owner != 'LongSoft'\n        working-directory: ${{runner.workspace}}/build\n        shell: bash\n        run: |\n          UEFITOOL_VER=$(cat ../UEFITool/version.h | grep PROGRAM_VERSION | cut -d'\"' -f2 | sed 's/NE alpha /A/') ; \\\n          codesign -fs - UEFIExtract/UEFIExtract\n          codesign -fs - UEFIFind/UEFIFind\n          zip -qryj ../UEFITool/dist/UEFIExtract_NE_${UEFITOOL_VER}_universal_mac.zip ./UEFIExtract/UEFIExtract\n          zip -qryj ../UEFITool/dist/UEFIFind_NE_${UEFITOOL_VER}_universal_mac.zip ./UEFIFind/UEFIFind\n          cd UEFITool\n          codesign -fs - --deep UEFITool.app\n          zip -qry ../../UEFITool/dist/UEFITool_NE_${UEFITOOL_VER}_universal_mac.zip ./UEFITool.app\n      - name: Upload to artifacts\n        uses: actions/upload-artifact@v6\n        with:\n          name: macOS builds\n          path: dist/*\n      - name: Upload to releases\n        if: github.event_name == 'release'\n        uses: svenstaro/upload-release-action@v2\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          file: dist/*\n          tag: ${{ github.ref }}\n          file_glob: true\n\n  build_release_linux:\n    name: Release build (Linux x64, shared Qt 6)\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v6\n      - name: Get Qt\n        run: | \n          sudo apt update\n          sudo apt-get install -qq zip cmake libgl1-mesa-dev qt6-base-dev\n      - name: Create build directory\n        run: cmake -E make_directory ${{runner.workspace}}/build\n      - name: Configure everything\n        working-directory: ${{runner.workspace}}/build\n        run: cmake ../UEFITool\n      - name: Build everything\n        working-directory: ${{runner.workspace}}/build\n        shell: bash\n        run: cmake --build . --config Release\n      - name: Create dist directory\n        run: cmake -E make_directory ${{runner.workspace}}/UEFITool/dist\n      - name: Archive everything\n        working-directory: ${{runner.workspace}}/build\n        shell: bash\n        run: |\n          UEFITOOL_VER=$(cat ../UEFITool/version.h | grep PROGRAM_VERSION | cut -d'\"' -f2 | sed 's/NE alpha /A/') ; \\\n          zip -qryj ../UEFITool/dist/UEFIExtract_NE_${UEFITOOL_VER}_x64_linux.zip ./UEFIExtract/uefiextract\n          zip -qryj ../UEFITool/dist/UEFIFind_NE_${UEFITOOL_VER}_x64_linux.zip ./UEFIFind/uefifind\n          zip -qryj ../UEFITool/dist/UEFITool_NE_${UEFITOOL_VER}_x64_linux.zip ./UEFITool/uefitool\n      - name: Upload to artifacts\n        uses: actions/upload-artifact@v6\n        with:\n          name: Linux builds\n          path: dist/*.zip\n      - name: Upload to releases\n        if: github.event_name == 'release'\n        uses: svenstaro/upload-release-action@v2\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          file: dist/*.zip\n          tag: ${{ github.ref }}\n          file_glob: true\n\n  build_release_freebsd:\n    name: Release build (FreeBSD x64, shared Qt 6)\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - name: Setup VM\n        id: test\n        uses: cross-platform-actions/action@v1.6.0\n        with:\n          operating_system: freebsd\n          version: '14.5'\n      - name: Build\n        shell: cpa.sh {0}\n        run: |\n            sh << 'EOF'\n            set -e\n            sudo pkg install -y zip cmake qt6-base\n            mkdir dist\n            mkdir build\n            cd build\n            cmake ..\n            cmake --build . --config Release\n            UEFITOOL_VER=$(cat ../version.h | grep PROGRAM_VERSION | cut -d'\"' -f2 | sed 's/NE alpha /A/') ; \\\n            zip -qryj ../dist/UEFIExtract_NE_${UEFITOOL_VER}_x64_freebsd.zip ./UEFIExtract/uefiextract\n            zip -qryj ../dist/UEFIFind_NE_${UEFITOOL_VER}_x64_freebsd.zip ./UEFIFind/uefifind\n            zip -qryj ../dist/UEFITool_NE_${UEFITOOL_VER}_x64_freebsd.zip ./UEFITool/uefitool\n      - name: Upload to artifacts\n        uses: actions/upload-artifact@v6\n        with:\n          name: FreeBSD builds\n          path: dist/*.zip\n      - name: Upload to releases\n        if: github.event_name == 'release'\n        uses: svenstaro/upload-release-action@v2\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          file: dist/*.zip\n          tag: ${{ github.ref }}\n          file_glob: true\n\n  build_release_windows_32:\n    name: Release build (Win32, static Qt 5.6.3)\n    runs-on: windows-2022\n    steps:\n      - uses: actions/checkout@v6 \n      - name: Get Qt 5.6.3\n        uses: actions/checkout@v6\n        with:\n          repository: LongSoft/qt-5.6.3-static-x86-msvc2017\n          path: qt5\n          lfs: true\n      - name: Unpack Qt 5.6.3\n        shell: bash\n        working-directory: qt5\n        run: 7z x qt-5.6.3-static-x86-msvc2017.7z -o../..\n      - name: Install v141_xp Toolset\n        shell: powershell\n        run: |\n          Set-Location \"C:\\Program Files (x86)\\Microsoft Visual Studio\\Installer\\\"\n          $InstallPath = \"C:\\Program Files\\Microsoft Visual Studio\\2022\\Enterprise\"\n          $WorkLoads = '--add Microsoft.VisualStudio.Component.WinXP'\n          $Arguments = ('/c', \"vs_installer.exe\", 'modify', '--installPath', \"`\"$InstallPath`\"\", $WorkLoads, '--quiet', '--norestart', '--nocache')\n          $process = Start-Process -FilePath cmd.exe -ArgumentList $Arguments -Wait -PassThru -WindowStyle Hidden\n          if ($process.ExitCode -eq 0) {\n              Write-Host \"components have been successfully added\"\n          } else {\n              Write-Host \"components were not installed\"\n          }\n      - name: Create dist directory\n        shell: bash\n        run: mkdir dist\n      - name: Create UEFIExtract build directory\n        run: cmake -E make_directory ${{runner.workspace}}/build/UEFIExtract\n      - name: Configure UEFIExtract\n        shell: bash\n        working-directory: ${{runner.workspace}}/build/UEFIExtract\n        run: cmake -G \"Visual Studio 17 2022\" -A Win32 -T \"v141_xp\" -DCMAKE_MSVC_RUNTIME_LIBRARY=\"MultiThreaded\" ../../UEFITool/UEFIExtract/\n      - name: Build UEFIExtract\n        working-directory: ${{runner.workspace}}/build/UEFIExtract\n        shell: bash\n        run: cmake --build . --config Release\n      - name: Archive UEFIExtract\n        working-directory: ${{runner.workspace}}/build/UEFIExtract/Release\n        shell: bash\n        run: |\n          UEFITOOL_VER=$(cat ../../../UEFITool/version.h | grep PROGRAM_VERSION | cut -d'\"' -f2 | sed 's/NE alpha /A/') ; \\\n          7z a ../../../UEFITool/dist/UEFIExtract_NE_${UEFITOOL_VER}_win32.zip UEFIExtract.exe\n      - name: Create UEFIFind build directory\n        run: cmake -E make_directory ${{runner.workspace}}/build/UEFIFind\n      - name: Configure UEFIFind\n        working-directory: ${{runner.workspace}}/build/UEFIFind\n        shell: bash\n        run: cmake -G \"Visual Studio 17 2022\" -A Win32 -T \"v141_xp\" -DCMAKE_MSVC_RUNTIME_LIBRARY=\"MultiThreaded\" ../../UEFITool/UEFIFind/\n      - name: Build UEFIFind\n        working-directory: ${{runner.workspace}}/build/UEFIFind\n        shell: bash\n        run: cmake --build . --config Release\n      - name: Archive UEFIFind\n        working-directory: ${{runner.workspace}}/build/UEFIFind/Release\n        shell: bash\n        run: |\n          UEFITOOL_VER=$(cat ../../../UEFITool/version.h | grep PROGRAM_VERSION | cut -d'\"' -f2 | sed 's/NE alpha /A/') ; \\\n          7z a ../../../UEFITool/dist/UEFIFind_NE_${UEFITOOL_VER}_win32.zip UEFIFind.exe\n      - name: Create UEFITool build directory\n        run: cmake -E make_directory ${{runner.workspace}}/build/UEFITool\n      - name: Configure UEFITool\n        shell: bash\n        working-directory: ${{runner.workspace}}/build/UEFITool\n        run: ../../qt-5.6.3-static-x86-msvc2017/bin/qmake.exe -tp vc ../../UEFITool/UEFITool/\n      - name: Build UEFITool\n        working-directory: ${{runner.workspace}}/build/UEFITool\n        shell: cmd\n        run: |\n            call \"C:\\Program Files\\Microsoft Visual Studio\\2022\\Enterprise\\VC\\Auxiliary\\Build\\vcvars32.bat\"\n            msbuild -t:Rebuild -p:PlatformToolset=v141_xp;Configuration=Release\n      - name: Archive UEFITool\n        working-directory: ${{runner.workspace}}/build/UEFITool/release\n        shell: bash\n        run: |\n          UEFITOOL_VER=$(cat ../../../UEFITool/version.h | grep PROGRAM_VERSION | cut -d'\"' -f2 | sed 's/NE alpha /A/') ; \\\n          7z a ../../../UEFITool/dist/UEFITool_NE_${UEFITOOL_VER}_win32.zip UEFITool.exe\n      - name: Upload to artifacts\n        uses: actions/upload-artifact@v6\n        with:\n          name: Windows 32-bit builds\n          path: dist/*.zip\n      - name: Upload to releases\n        if: github.event_name == 'release'\n        uses: svenstaro/upload-release-action@v2\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          file: dist/*.zip\n          tag: ${{ github.ref }}\n          file_glob: true\n\n  build_release_windows_64:\n    name: Release build (Win64, static Qt 6.5.0)\n    runs-on: windows-2022\n    steps:\n      - uses: actions/checkout@v6 \n      - name: Get Qt 6.5.0\n        uses: actions/checkout@v6\n        with:\n          repository: LongSoft/qt-6-static-x64-msvc2022\n          path: qt6\n          lfs: true\n      - name: Unpack Qt 6.5.0\n        shell: bash\n        working-directory: qt6\n        run: 7z x qt-6.5.0-static-x64-msvc2022.7z -o../..\n      - name: Create build directory\n        run: cmake -E make_directory ${{runner.workspace}}/build\n      - name: Configure everything\n        working-directory: ${{runner.workspace}}/build\n        shell: cmd\n        run: cmake -DCMAKE_PREFIX_PATH=\"D:\\a\\UEFITool\\qt-6.5.0-static-x64-msvc2022\" -DCMAKE_MSVC_RUNTIME_LIBRARY=\"MultiThreaded\" -A x64 ../UEFITool\n      - name: Build everything\n        working-directory: ${{runner.workspace}}/build\n        shell: bash\n        run: cmake --build . --config Release\n      - name: Create dist directory\n        run: cmake -E make_directory ${{runner.workspace}}/UEFITool/dist\n      - name: Archive everything\n        working-directory: ${{runner.workspace}}/build\n        shell: bash\n        run: |\n          UEFITOOL_VER=$(cat ../UEFITool/version.h | grep PROGRAM_VERSION | cut -d'\"' -f2 | sed 's/NE alpha /A/') ; \\\n          7z a ../UEFITool/dist/UEFIExtract_NE_${UEFITOOL_VER}_win64.zip ./UEFIExtract/Release/UEFIExtract.exe\n          7z a ../UEFITool/dist/UEFIFind_NE_${UEFITOOL_VER}_win64.zip ./UEFIFind/Release/UEFIFind.exe\n          7z a ../UEFITool/dist/UEFITool_NE_${UEFITOOL_VER}_win64.zip ./UEFITool/Release/UEFITool.exe\n      - name: Upload to artifacts\n        uses: actions/upload-artifact@v6\n        with:\n          name: Windows 64-bit builds\n          path: dist/*.zip\n      - name: Upload to releases\n        if: github.event_name == 'release'\n        uses: svenstaro/upload-release-action@v2\n        with:\n          repo_token: ${{ secrets.GITHUB_TOKEN }}\n          file: dist/*.zip\n          tag: ${{ github.ref }}\n          file_glob: true\n\n# Build Tests\n  build_test_linux_meson:\n    name: Meson build system test (shared Qt 5)\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v6\n      - name: Get Deps\n        run: | \n          sudo apt update\n          sudo apt-get install -qq cmake meson zlib1g-dev qtbase5-dev\n      - name: Configure build\n        run: mkdir build-meson && meson ./build-meson\n      - name: Build everything\n        run: ninja -C build-meson\n\n  build_test_windows_mingw:\n    name: MinGW compiler test (shared Qt 6.5.0)\n    runs-on: windows-2022\n    steps:\n      - uses: actions/checkout@v6\n      - name: Install Qt\n        uses: jurplel/install-qt-action@v4.3.1\n        with:\n          version: '6.5.0'\n          host: 'windows'\n          target: 'desktop'\n          arch: 'win64_mingw'\n      - name: Build everything\n        run: |\n          cmake -G \"MinGW Makefiles\" -B build .\n          cmake --build build --parallel\n\n  build_test_linux_fuzzer:\n    name: Fuzzer build test (Clang, Linux x64)\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v6\n      - name: Create build directory\n        run: cmake -E make_directory ${{runner.workspace}}/build\n      - name: Configure everything\n        working-directory: ${{runner.workspace}}/build\n        run: CC=/usr/bin/clang CXX=/usr/bin/clang++ cmake ../UEFITool/fuzzing\n      - name: Build everything\n        working-directory: ${{runner.workspace}}/build\n        shell: bash\n        run: cmake --build .\n      - name: Create dist directory\n        run: cmake -E make_directory ${{runner.workspace}}/dist\n      - name: Archive everything\n        working-directory: ${{runner.workspace}}/build\n        shell: bash\n        run: |\n          UEFITOOL_VER=$(cat ../UEFITool/version.h | grep PROGRAM_VERSION | cut -d'\"' -f2 | sed 's/NE alpha /A/') ; \\\n          zip -qryj ../dist/ffsparser_fuzzer_NE_${UEFITOOL_VER}_x64_linux.zip ./ffsparser_fuzzer\n      - name: Upload to artifacts\n        uses: actions/upload-artifact@v6\n        with:\n          name: Fuzzer\n          path: ${{runner.workspace}}/dist/*.zip\n\n# Static Analysis\n# Coverity is currently broken, stub it out for now\n#  build_analyze_linux_coverity:\n#    env:\n#      PROJECT_TYPE: TOOL\n#      JOB_TYPE: COVERITY\n#    if: github.repository_owner == 'LongSoft' && github.event_name != 'pull_request'\n#    name: Coverity Static Analysis (shared Qt 6.5.0)\n#    runs-on: ubuntu-latest\n#    steps:\n#      - uses: actions/checkout@v6\n#      - name: Install Qt\n#        uses: jurplel/install-qt-action@v3\n#        with:\n#          version: '6.5.0'\n#          host: 'linux'\n#          target: 'desktop'\n#      - name: Create build directory\n#        run: cmake -E make_directory ${{runner.workspace}}/build\n#      - name: Configure everything\n#        working-directory: ${{runner.workspace}}/build\n#        run: cmake ../UEFITool\n#      - name: Run Coverity\n#        working-directory: ${{runner.workspace}}/build\n#        run: |\n#          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/coverity/covstrap-linux.sh) && eval \"$src\" || exit 1\n#        env:\n#          COVERITY_SCAN_TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n#          COVERITY_SCAN_EMAIL: ${{ secrets.COVERITY_SCAN_EMAIL }}\n#          COVERITY_BUILD_COMMAND: cmake --build .\n",
+            "byteSize": 16574
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "CMAKE_MINIMUM_REQUIRED(VERSION 3.22)\n\nPROJECT(UEFITool_everything)\n\nADD_SUBDIRECTORY(UEFIExtract)\nADD_SUBDIRECTORY(UEFIFind)\nADD_SUBDIRECTORY(UEFITool)\n",
+      "byteSize": 152
+    }
+  }
+}

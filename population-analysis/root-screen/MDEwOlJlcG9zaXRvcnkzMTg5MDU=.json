@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMTg5MDU=",
+    "nameWithOwner": "openresty/echo-nginx-module",
+    "url": "https://github.com/openresty/echo-nginx-module",
+    "stargazerCount": 1195,
+    "pushedAt": "2026-10-24T12:32:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "1df63d9fb1922efa78661dcd571566dca668c9e4",
+        "tree": {
+          "oid": "ea1afce7f181ce4efe994310f046029e04ff2aea"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "6fe6f35cece4a77f8574092f4ece93c441c38404"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "25270a03a914ca196ac67bc4ca2325054e6abb73"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a9948e48a035e7b48d3fb8821a8999f60601211c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "6feffbf82afd7eab151b942c101265b1be08e327"
+        },
+        {
+          "name": "README.markdown",
+          "type": "blob",
+          "oid": "7c63d59f77c5cb0b3a6f3f30c41bb08f3272d53a"
+        },
+        {
+          "name": "config",
+          "type": "blob",
+          "oid": "4bf0f007944c75267f25f6d408d09a9b22ba9bbf"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "5cc5cf734446c1e69ba07b4d9e51ef259067e7c2"
+        },
+        {
+          "name": "t",
+          "type": "tree",
+          "oid": "ff95762e0d68a5f000969e1256193d9e6a2c5332"
+        },
+        {
+          "name": "util",
+          "type": "tree",
+          "oid": "3104ca46a6e2c244b2cad4ed6d4ef80a52eedcf4"
+        },
+        {
+          "name": "valgrind.suppress",
+          "type": "blob",
+          "oid": "975415ec6e8fbec365d0d4f1cde3cb3ef42d286b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "7a0e84f669a95239cf663efd6b63e025f9b2cb4d",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n\npermissions:\n  contents: read\n\njobs:\n  test:\n    name: nginx 1.31.8\n    runs-on: ubuntu-22.04\n    timeout-minutes: 45\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0\n\n      - name: Install system dependencies\n        run: |\n          sudo apt-get update\n          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\\n            build-essential \\\n            ca-certificates \\\n            cpanminus \\\n            git \\\n            wget\n\n      - name: Build and test\n        env:\n          CC: gcc\n          NGINX_VERSION: 1.31.8\n        run: |\n          set -e\n          mkdir -p download-cache\n          export JOBS=3\n          export LUAJIT_PREFIX=/opt/luajit21\n          export LUAJIT_LIB=$LUAJIT_PREFIX/lib\n          export LUAJIT_INC=$LUAJIT_PREFIX/include/luajit-2.1\n          export LD_LIBRARY_PATH=$LUAJIT_LIB:$LD_LIBRARY_PATH\n          sudo apt-get install -qq -y cpanminus libgd-dev ca-certificates\n          sudo cpanm -v --notest Test::Nginx > build.log 2>&1 || (cat build.log && exit 1)\n          wget http://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz && tar -xzf nginx-${NGINX_VERSION}.tar.gz\n          git clone https://github.com/simpl/ngx_devel_kit.git ../ngx_devel_kit\n          git clone https://github.com/openresty/set-misc-nginx-module.git ../set-misc-nginx-module\n          git clone https://github.com/openresty/xss-nginx-module.git ../xss-nginx-module\n          git clone https://github.com/openresty/rds-json-nginx-module.git ../rds-json-nginx-module\n          git clone https://github.com/openresty/headers-more-nginx-module.git ../headers-more-nginx-module\n          git clone https://github.com/openresty/lua-nginx-module.git ../lua-nginx-module\n          git clone https://github.com/openresty/openresty.git ../openresty\n          git clone https://github.com/openresty/lua-resty-core.git ../lua-resty-core\n          git clone https://github.com/openresty/lua-resty-lrucache.git ../lua-resty-lrucache\n          git clone https://github.com/openresty/nginx-eval-module.git ../nginx-eval-module\n          git clone -b v2.1-agentzh https://github.com/openresty/luajit2.git ../luajit2\n          cd ../luajit2/\n          make -j$JOBS CCDEBUG=-g Q= PREFIX=$LUAJIT_PREFIX CC=$CC XCFLAGS='-DLUA_USE_APICHECK -DLUA_USE_ASSERT -msse4.2' > build.log 2>&1 || (cat build.log && exit 1)\n          sudo make install PREFIX=$LUAJIT_PREFIX > build.log 2>&1 || (cat build.log && exit 1)\n          cd ../echo-nginx-module\n          cd nginx-${NGINX_VERSION}/\n          ./configure --without-pcre2 --without-http_ssi_module --with-debug --with-select_module --with-poll_module --with-http_stub_status_module --with-http_image_filter_module --add-module=../../ngx_devel_kit --add-module=../../set-misc-nginx-module --add-module=../../nginx-eval-module --add-module=../../xss-nginx-module --add-module=../../rds-json-nginx-module --add-module=../../headers-more-nginx-module --add-module=../../lua-nginx-module  --add-module=.. > build.log 2>&1 || (cat build.log && exit 1)\n          make -j2 > build.log 2>&1 || (cat build.log && exit 1)\n          export PATH=`pwd`/objs:$PATH\n          cd ..\n          prove -I. -r t\n",
+            "byteSize": 3314
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

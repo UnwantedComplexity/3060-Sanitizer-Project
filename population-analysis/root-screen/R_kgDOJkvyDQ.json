@@ -1,0 +1,185 @@
+{
+  "repository": {
+    "id": "R_kgDOJkvyDQ",
+    "nameWithOwner": "ncroxon/gnu-efi",
+    "url": "https://github.com/ncroxon/gnu-efi",
+    "stargazerCount": 172,
+    "pushedAt": "2026-10-28T12:58:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "aeee48d838d40e8ef787748d5dc066ea2fb99dbe",
+        "tree": {
+          "oid": "e1d0a9adc5111f276582f5b1c26ce4b620583864"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5eee3cfef15ee763f5ca020c85706e2cfd072481"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d10ba3eb4ea050aabaccf0c53d0b279a6fb513ca"
+        },
+        {
+          "name": ".vs",
+          "type": "tree",
+          "oid": "8598bee20b99795703b314d3a1e1c1f967b99cb9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0becb9ad3f23854e9e7d4e98e67abbd8797106e2"
+        },
+        {
+          "name": "Make.defaults",
+          "type": "blob",
+          "oid": "1ae4fdb7434732cbe823bd640ce3dcb9e685b038"
+        },
+        {
+          "name": "Make.rules",
+          "type": "blob",
+          "oid": "e4eccf53e460994b8fa2ec181671ac0534f2dfb7"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "57ba6f540fb4bea3aa39f10256686ad54fae6794"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fa9b6bacc3f56f332bcc7593d42ba8e7faebf8b0"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "263a91e6c5815be7c24ef7c6b320bc5cef3d2e8d"
+        },
+        {
+          "name": "apps",
+          "type": "tree",
+          "oid": "8dfaf11f437d851d9e172e2c49d19d6448cc989e"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "c5ea3aa7b3a6aafa4c8952e615694fba793ff1e3"
+        },
+        {
+          "name": "gnu-efi.sln",
+          "type": "blob",
+          "oid": "c9d7bd1da113f82e2dff72595ecc818f14fe8c0b"
+        },
+        {
+          "name": "gnuefi",
+          "type": "tree",
+          "oid": "02701434bdc8dcb24dc6af3aeb1e5e09988f5c63"
+        },
+        {
+          "name": "inc",
+          "type": "tree",
+          "oid": "7ab4b5c2b924dceeff489eaa49f5ed026d0e30eb"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "f67d29183db665572901b32030f79705f721abab"
+        },
+        {
+          "name": "licenses",
+          "type": "tree",
+          "oid": "0473bd74287ebf1f3cae0c22f6189ff5b7da5af2"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "7085853f3f400ead0742f81d4659753c823056fc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "linux-gcc-musl.yml",
+          "type": "blob",
+          "oid": "67220b48c0999db65c94b0af89e8349b5ca71465",
+          "object": {
+            "text": "name: Linux, gcc+musl\n\non: [push, pull_request]\n\njobs:\n  build:\n    runs-on: ubuntu-26.04\n\n    strategy:\n      matrix:\n        arch: [x64]\n        include:\n          - arch: x64\n            dir: x86_64\n            musl: musl-dev\n            cross_compile: x86_64-linux-musl-\n\n    steps:\n    - name: Install toolchain\n      run: |\n        sudo apt-get update\n        sudo apt-get install ${{ matrix.musl }}\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Build\n      run: |\n        mkdir -p $HOME/.local/bin\n        for i in ld as ar ranlib objcopy; do\n          ln -s /usr/bin/${i} $HOME/.local/bin/${{ matrix.cross_compile }}${i};\n        done\n        make ARCH=${{ matrix.arch }} CROSS_COMPILE=${{ matrix.cross_compile }}\n    \n    - name: Generate binary information\n      run: readelf -a ./${{ matrix.dir }}/apps/ctors_dtors_priority_test.so > ./${{ matrix.dir }}/apps/readelf.txt\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ matrix.arch }}\n        path: |\n          ./${{ matrix.dir }}/apps/*\n\n  tests:\n    runs-on: ubuntu-26.04\n    needs: build\n\n    strategy:\n      matrix:\n        arch: [x64]\n        include:\n        - arch: x64\n          pkg: qemu-system-x86-hwe\n          qemu_arch: x86_64\n          qemu_opts: -M q35\n          fw_base: OVMF\n\n    steps:\n    - name: Set up Linux environment\n      run: |\n        sudo apt-get update\n        sudo apt-get -y --no-install-recommends install ${{ matrix.pkg }}\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Download artifacts\n      uses: actions/download-artifact@v8\n      with:\n        name: ${{ matrix.arch }}\n\n    - name: Download UEFI firmware\n      run: |\n        fw_arch=$(echo ${{ matrix.arch }} | tr a-z A-Z)\n        fw_zip=${{ matrix.fw_base }}-${fw_arch}.zip\n        curl -O https://efi.akeo.ie/${{ matrix.fw_base }}/${fw_zip}\n        7z x ${fw_zip}\n        rm ${fw_zip}\n\n    - name: Download UEFI Shell\n      run: |\n        mkdir -p ./image/efi/boot\n        curl -L https://github.com/pbatard/UEFI-Shell/releases/download/24H2/shell${{ matrix.arch }}.efi -o ./image/efi/boot/boot${{ matrix.arch }}.efi\n\n    - name: Run tests\n      run: |\n        export UEFI_ARCH=${{ matrix.arch }}\n        export UEFI_DIR=./image\n        export QEMU_CMD=\"qemu-system-${{ matrix.qemu_arch }} ${{ matrix.qemu_opts }} -nodefaults -nographic -serial stdio -net none -L . -drive if=pflash,format=raw,unit=0,file=${{ matrix.fw_base }}.fd,readonly=on -drive format=raw,file=fat:rw:image\"\n        ./tests/gen_tests.sh ./tests/test_list.txt\n        ./tests/run_tests.sh\n",
+            "byteSize": 2696
+          }
+        },
+        {
+          "name": "linux-gcc.yml",
+          "type": "blob",
+          "oid": "ac3ca189eb557cbd4610f98ce07924e347c63d0e",
+          "object": {
+            "text": "name: Linux, gcc\n\non: [push, pull_request]\n\njobs:\n  build:\n    runs-on: ubuntu-26.04\n\n    strategy:\n      matrix:\n        arch: [ia32, x64, aa64, arm, riscv64, loongarch64]\n        include:\n          - arch: ia32\n            dir: ia32\n            gcc: multilib\n            cross_compile:\n          - arch: x64\n            dir: x86_64\n            gcc: multilib\n            cross_compile:\n          - arch: aa64\n            dir: aarch64\n            gcc: aarch64-linux-gnu\n            cross_compile: aarch64-linux-gnu-\n          - arch: arm\n            dir: arm\n            gcc: arm-linux-gnueabihf\n            cross_compile: arm-linux-gnueabihf-\n          - arch: riscv64\n            dir: riscv64\n            gcc: riscv64-linux-gnu\n            cross_compile: riscv64-linux-gnu-\n# See https://github.com/ncroxon/gnu-efi/issues/29\n#          - arch: mips64\n#            dir: mips64el\n#            gcc: mips64el-linux-gnuabi64\n#            cross_compile: mips64el-linux-gnuabi64-\n          - arch: loongarch64\n            dir: loongarch64\n            gcc: multilib\n            cross_compile: loongarch64-unknown-linux-gnu-\n\n    steps:\n      # Must happens first or else the LoongArch toolchain gets deleted\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Install toolchain\n      run: |\n        sudo apt-get update\n        sudo apt-get install gcc-${{ matrix.gcc }}\n        if [[ \"${{ matrix.arch }}\" == \"loongarch64\" ]]; then\n          curl -L -O https://github.com/loongson/build-tools/releases/download/2024.11.01/x86_64-cross-tools-loongarch64-binutils_2.43.1-gcc_14.2.0-glibc_2.40.tar.xz\n          tar -xJf x86_64-cross-tools-loongarch64-binutils_2.43.1-gcc_14.2.0-glibc_2.40.tar.xz\n          echo \"$PWD/cross-tools/bin\" >> \"$GITHUB_PATH\"\n        fi\n\n    - name: Build\n      run: make ARCH=${{ matrix.arch }} CROSS_COMPILE=${{ matrix.cross_compile }}\n\n    - name: Generate binary information\n      run: readelf -a ./${{ matrix.dir }}/apps/ctors_dtors_priority_test.so > ./${{ matrix.dir }}/apps/readelf.txt\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ matrix.arch }}\n        path: |\n          ./${{ matrix.dir }}/apps/*\n  tests:\n    runs-on: ubuntu-26.04\n    needs: build\n\n    strategy:\n      matrix:\n        arch: [x64, ia32, aa64, arm, riscv64, loongarch64]\n        include:\n        - arch: x64\n          pkg: qemu-system-x86-hwe\n          qemu_arch: x86_64\n          qemu_opts: -M q35\n          fw_base: OVMF\n        - arch: ia32\n          pkg: qemu-system-x86-hwe\n          qemu_arch: i386\n          qemu_opts: -M pc\n          fw_base: OVMF\n        - arch: aa64\n          pkg: qemu-system-arm-hwe\n          qemu_arch: aarch64\n          qemu_opts: -M virt -cpu cortex-a57\n          fw_base: AAVMF\n        - arch: arm\n          pkg: qemu-system-arm-hwe\n          qemu_arch: arm\n          qemu_opts: -M virt -cpu cortex-a15\n          fw_base: AAVMF\n        - arch: riscv64\n          pkg: qemu-system-riscv-hwe\n          qemu_arch: riscv64\n          qemu_opts: -M virt,pflash0=pflash0 -cpu rva23s64\n          fw_base: QEMU_EFI\n        - arch: loongarch64\n          pkg: qemu-system-misc-hwe\n          qemu_arch: loongarch64\n          qemu_opts: -M virt -cpu la464\n          fw_base: QEMU_EFI\n\n    steps:\n    - name: Set up Linux environment\n      run: |\n        sudo apt-get update\n        sudo apt-get -y --no-install-recommends install ${{ matrix.pkg }}\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Download artifacts\n      uses: actions/download-artifact@v8\n      with:\n        name: ${{ matrix.arch }}\n\n    - name: Download UEFI firmware\n      run: |\n        fw_arch=$(echo ${{ matrix.arch }} | tr a-z A-Z)\n        fw_zip=${{ matrix.fw_base }}-${fw_arch}.zip\n        curl -O https://efi.akeo.ie/${{ matrix.fw_base }}/${fw_zip}\n        7z x ${fw_zip}\n        rm ${fw_zip}\n\n    - name: Download UEFI Shell\n      run: |\n        mkdir -p ./image/efi/boot\n        curl -L https://github.com/pbatard/UEFI-Shell/releases/download/24H2/shell${{ matrix.arch }}.efi -o ./image/efi/boot/boot${{ matrix.arch }}.efi\n\n    - name: Run tests\n      run: |\n        export UEFI_ARCH=${{ matrix.arch }}\n        export UEFI_DIR=./image\n        if [ \"$UEFI_ARCH\" = \"riscv64\" ]; then\n          export QEMU_CMD=\"qemu-system-${{ matrix.qemu_arch }} ${{ matrix.qemu_opts }} -nodefaults -nographic -serial stdio -net none -L . -blockdev node-name=pflash0,driver=file,read-only=on,filename=${{ matrix.fw_base }}.fd -drive format=raw,file=fat:rw:image,id=drv1,if=none -device virtio-blk-device,drive=drv1\"\n        elif [ \"$UEFI_ARCH\" = \"loongarch64\" ]; then\n          export QEMU_CMD=\"qemu-system-${{ matrix.qemu_arch }} ${{ matrix.qemu_opts }} -nodefaults -nographic -serial stdio -net none -L . -bios ${{ matrix.fw_base }}.fd -drive format=raw,file=fat:rw:image\"\n        else\n          export QEMU_CMD=\"qemu-system-${{ matrix.qemu_arch }} ${{ matrix.qemu_opts }} -nodefaults -nographic -serial stdio -net none -L . -drive if=pflash,format=raw,unit=0,file=${{ matrix.fw_base }}.fd,readonly=on -drive format=raw,file=fat:rw:image\"\n        fi\n        ./tests/gen_tests.sh ./tests/test_list.txt\n        ./tests/run_tests.sh\n",
+            "byteSize": 5282
+          }
+        },
+        {
+          "name": "linux-llvm.yml",
+          "type": "blob",
+          "oid": "60a9f78641b4971e5e18a09af29576bab65eb10f",
+          "object": {
+            "text": "name: Linux, LLVM\n\non: [push, pull_request]\n\njobs:\n  build:\n    runs-on: ubuntu-26.04\n\n    strategy:\n      matrix:\n        arch: [x64]\n        include:\n          - arch: x64\n            dir: x86_64\n            gcc: multilib\n            cross_compile:\n\n    steps:\n    - name: Install toolchain\n      run: |\n        sudo apt-get update\n        sudo apt-get install gcc-${{ matrix.gcc }} clang lld\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Build\n      run: make ARCH=${{ matrix.arch }} CROSS_COMPILE=${{ matrix.cross_compile }} CC=clang LD=ld.lld\n\n    - name: Generate binary information\n      run: readelf -a ./${{ matrix.dir }}/apps/ctors_dtors_priority_test.so > ./${{ matrix.dir }}/apps/readelf.txt\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ matrix.arch }}\n        path: |\n          ./${{ matrix.dir }}/apps/*\n  tests:\n    runs-on: ubuntu-26.04\n    needs: build\n\n    strategy:\n      matrix:\n        arch: [x64]\n        include:\n        - arch: x64\n          pkg: qemu-system-x86-hwe\n          qemu_arch: x86_64\n          qemu_opts: -M q35\n          fw_base: OVMF\n\n    steps:\n    - name: Set up Linux environment\n      run: |\n        sudo apt-get update\n        sudo apt-get -y --no-install-recommends install ${{ matrix.pkg }}\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Download artifacts\n      uses: actions/download-artifact@v8\n      with:\n        name: ${{ matrix.arch }}\n\n    - name: Download UEFI firmware\n      run: |\n        fw_arch=$(echo ${{ matrix.arch }} | tr a-z A-Z)\n        fw_zip=${{ matrix.fw_base }}-${fw_arch}.zip\n        curl -O https://efi.akeo.ie/${{ matrix.fw_base }}/${fw_zip}\n        7z x ${fw_zip}\n        rm ${fw_zip}\n\n    - name: Download UEFI Shell\n      run: |\n        mkdir -p ./image/efi/boot\n        curl -L https://github.com/pbatard/UEFI-Shell/releases/download/24H2/shell${{ matrix.arch }}.efi -o ./image/efi/boot/boot${{ matrix.arch }}.efi\n\n    - name: Run tests\n      run: |\n        export UEFI_ARCH=${{ matrix.arch }}\n        export UEFI_DIR=./image\n        export QEMU_CMD=\"qemu-system-${{ matrix.qemu_arch }} ${{ matrix.qemu_opts }} -nodefaults -nographic -serial stdio -net none -L . -drive if=pflash,format=raw,unit=0,file=${{ matrix.fw_base }}.fd,readonly=on -drive format=raw,file=fat:rw:image\"\n        ./tests/gen_tests.sh ./tests/test_list.txt\n        ./tests/run_tests.sh\n",
+            "byteSize": 2517
+          }
+        },
+        {
+          "name": "linux-mingw.yml",
+          "type": "blob",
+          "oid": "ca9cbc14cd29405994d1af272fcdc2998775cd53",
+          "object": {
+            "text": "name: Linux, MinGW\n\non: [push, pull_request]\n\njobs:\n  build:\n    runs-on: ubuntu-26.04\n    \n    strategy:\n      matrix:\n        arch: [x64, ia32]\n        include:\n        - arch: x64\n          dir: x86_64\n          pkg: gcc-mingw-w64-x86-64\n          tuple: x86_64-w64-mingw32-\n        - arch: ia32\n          dir: ia32\n          pkg: gcc-mingw-w64-i686\n          tuple: i686-w64-mingw32-\n\n    steps:\n    - name: Checkout repository and submodules\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Install gcc toolchain\n      run: sudo apt install ${{ matrix.pkg }}\n\n    - name: Build\n      run: make ARCH=${{ matrix.arch }} CROSS_COMPILE=${{ matrix.tuple }}\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ matrix.arch }}\n        path: ./${{ matrix.dir }}/apps/*.efi\n\n  tests:\n    runs-on: ubuntu-26.04\n    needs: build\n\n    strategy:\n      matrix:\n        arch: [x64, ia32]\n        include:\n        - arch: x64\n          pkg: qemu-system-x86-hwe\n          qemu_arch: x86_64\n          qemu_opts: -M q35\n          fw_base: OVMF\n        - arch: ia32\n          pkg: qemu-system-x86-hwe\n          qemu_arch: i386\n          qemu_opts: -M pc\n          fw_base: OVMF\n\n    steps:\n    - name: Set up Linux environment\n      run: |\n        sudo apt-get update\n        sudo apt-get -y --no-install-recommends install ${{ matrix.pkg }}\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Download artifacts\n      uses: actions/download-artifact@v8\n      with:\n        name: ${{ matrix.arch }}\n\n    - name: Download UEFI firmware\n      run: |\n        fw_arch=$(echo ${{ matrix.arch }} | tr a-z A-Z)\n        fw_zip=${{ matrix.fw_base }}-${fw_arch}.zip\n        curl -O https://efi.akeo.ie/${{ matrix.fw_base }}/${fw_zip}\n        7z x ${fw_zip}\n        rm ${fw_zip}\n\n    - name: Download UEFI Shell\n      run: |\n        mkdir -p ./image/efi/boot\n        curl -L https://github.com/pbatard/UEFI-Shell/releases/download/24H2/shell${{ matrix.arch }}.efi -o ./image/efi/boot/boot${{ matrix.arch }}.efi\n\n    - name: Run tests\n      run: |\n         export UEFI_ARCH=${{ matrix.arch }}\n         export UEFI_DIR=./image\n         export QEMU_CMD=\"qemu-system-${{ matrix.qemu_arch }} ${{ matrix.qemu_opts }} -L . -drive if=pflash,format=raw,unit=0,file=${{ matrix.fw_base }}.fd,readonly=on -drive format=raw,file=fat:rw:image -nodefaults -nographic -serial stdio -net none\"\n         ./tests/gen_tests.sh ./tests/test_list.txt\n         ./tests/run_tests.sh\n",
+            "byteSize": 2571
+          }
+        },
+        {
+          "name": "macos-gcc.yml",
+          "type": "blob",
+          "oid": "ae09de0281418ad469989d7d01f098c3c7a6691a",
+          "object": {
+            "text": "name: macOS, gcc\n\non: [push, pull_request]\n\njobs:\n  build:\n    runs-on: macos-latest\n\n    strategy:\n      matrix:\n        arch: [ia32, x64, aa64, arm]\n        include:\n          - arch: ia32\n            dir: ia32\n            cross_compile: i686-elf-\n            toolchain: i686-elf-gcc\n          - arch: x64\n            dir: x86_64\n            cross_compile: x86_64-elf-\n            toolchain: x86_64-elf-gcc\n          - arch: aa64\n            dir: aarch64\n            cross_compile: aarch64-elf-\n            toolchain: aarch64-elf-gcc\n          - arch: arm\n            dir: arm\n            cross_compile: arm-none-eabi-\n            toolchain: arm-none-eabi-gcc\n\n\n    steps:\n    - name: Install toolchain\n      run: |\n        brew install ${{ matrix.toolchain }}\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Build\n      run: |\n        make ARCH=${{ matrix.arch }} CROSS_COMPILE=${{ matrix.cross_compile }}\n    \n    - name: Generate binary information\n      run: ${{ matrix.cross_compile }}readelf -a ./${{ matrix.dir }}/apps/ctors_dtors_priority_test.so > ./${{ matrix.dir }}/apps/readelf.txt\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ matrix.arch }}\n        path: |\n          ./${{ matrix.dir }}/apps/*\n\n  tests:\n    runs-on: ubuntu-26.04\n    needs: build\n\n    strategy:\n      matrix:\n        arch: [ia32, x64, aa64, arm]\n        include:\n        - arch: x64\n          pkg: qemu-system-x86-hwe\n          qemu_arch: x86_64\n          qemu_opts: -M q35\n          fw_base: OVMF\n        - arch: ia32\n          pkg: qemu-system-x86-hwe\n          qemu_arch: i386\n          qemu_opts: -M pc\n          fw_base: OVMF\n        - arch: aa64\n          pkg: qemu-system-arm-hwe\n          qemu_arch: aarch64\n          qemu_opts: -M virt -cpu cortex-a57\n          fw_base: AAVMF\n        - arch: arm\n          pkg: qemu-system-arm-hwe\n          qemu_arch: arm\n          qemu_opts: -M virt -cpu cortex-a15\n          fw_base: AAVMF\n\n    steps:\n    - name: Set up Linux environment\n      run: |\n        sudo apt-get update\n        sudo apt-get -y --no-install-recommends install ${{ matrix.pkg }}\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Download artifacts\n      uses: actions/download-artifact@v8\n      with:\n        name: ${{ matrix.arch }}\n\n    - name: Download UEFI firmware\n      run: |\n        fw_arch=$(echo ${{ matrix.arch }} | tr a-z A-Z)\n        fw_zip=${{ matrix.fw_base }}-${fw_arch}.zip\n        curl -O https://efi.akeo.ie/${{ matrix.fw_base }}/${fw_zip}\n        7z x ${fw_zip}\n        rm ${fw_zip}\n\n    - name: Download UEFI Shell\n      run: |\n        mkdir -p ./image/efi/boot\n        curl -L https://github.com/pbatard/UEFI-Shell/releases/download/24H2/shell${{ matrix.arch }}.efi -o ./image/efi/boot/boot${{ matrix.arch }}.efi\n\n    - name: Run tests\n      run: |\n        export UEFI_ARCH=${{ matrix.arch }}\n        export UEFI_DIR=./image\n        export QEMU_CMD=\"qemu-system-${{ matrix.qemu_arch }} ${{ matrix.qemu_opts }} -nodefaults -nographic -serial stdio -net none -L . -drive if=pflash,format=raw,unit=0,file=${{ matrix.fw_base }}.fd,readonly=on -drive format=raw,file=fat:rw:image\"\n        ./tests/gen_tests.sh ./tests/test_list.txt\n        ./tests/run_tests.sh\n",
+            "byteSize": 3363
+          }
+        },
+        {
+          "name": "windows-mingw.yml",
+          "type": "blob",
+          "oid": "5d00798549c718d82b612b63c9aa3fa1b228f8c0",
+          "object": {
+            "text": "name: Windows, MinGW\n\non: [push, pull_request]\n\njobs:\n  build:\n    runs-on: windows-latest\n\n    strategy:\n      matrix:\n        arch: [x64, ia32]\n        include:\n          - arch: x64\n            dir: x86_64 \n            sys: mingw64\n            env: x86_64\n          - arch: ia32\n            dir: ia32\n            sys: mingw32\n            env: i686\n\n    defaults:\n      run:\n        shell: msys2 {0}\n\n    steps:\n    - name: Install MinGW\n      uses: msys2/setup-msys2@v2\n      with:\n        msystem: ${{ matrix.sys }}\n        update: true\n        install: >-\n          mingw-w64-${{ matrix.env }}-toolchain\n          base-devel\n          git\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Build\n      run: make\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ matrix.arch }}\n        path: ./${{ matrix.dir }}/apps/*.efi\n\n  tests:\n    runs-on: ubuntu-26.04\n    needs: build\n\n    strategy:\n      matrix:\n        arch: [x64, ia32]\n        include:\n        - arch: x64\n          pkg: qemu-system-x86-hwe\n          qemu_arch: x86_64\n          qemu_opts: -M q35\n          fw_base: OVMF\n        - arch: ia32\n          pkg: qemu-system-x86-hwe\n          qemu_arch: i386\n          qemu_opts: -M pc\n          fw_base: OVMF\n\n    steps:\n    - name: Set up Linux environment\n      run: |\n        sudo apt-get update\n        sudo apt-get -y --no-install-recommends install ${{ matrix.pkg }}\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Download artifacts\n      uses: actions/download-artifact@v8\n      with:\n        name: ${{ matrix.arch }}\n\n    - name: Download UEFI firmware\n      run: |\n        fw_arch=$(echo ${{ matrix.arch }} | tr a-z A-Z)\n        fw_zip=${{ matrix.fw_base }}-${fw_arch}.zip\n        curl -O https://efi.akeo.ie/${{ matrix.fw_base }}/${fw_zip}\n        7z x ${fw_zip}\n        rm ${fw_zip}\n\n    - name: Download UEFI Shell\n      run: |\n        mkdir -p ./image/efi/boot\n        curl -L https://github.com/pbatard/UEFI-Shell/releases/download/24H2/shell${{ matrix.arch }}.efi -o ./image/efi/boot/boot${{ matrix.arch }}.efi\n\n    - name: Run tests\n      run: |\n         export UEFI_ARCH=${{ matrix.arch }}\n         export UEFI_DIR=./image\n         export QEMU_CMD=\"qemu-system-${{ matrix.qemu_arch }} ${{ matrix.qemu_opts }} -L . -drive if=pflash,format=raw,unit=0,file=${{ matrix.fw_base }}.fd,readonly=on -drive format=raw,file=fat:rw:image -nodefaults -nographic -serial stdio -net none\"\n         ./tests/gen_tests.sh ./tests/test_list.txt\n         ./tests/run_tests.sh\n",
+            "byteSize": 2662
+          }
+        },
+        {
+          "name": "windows-vs2026.yml",
+          "type": "blob",
+          "oid": "77197971f05893952d617e6b808cd0df7f9505ce",
+          "object": {
+            "text": "name: Windows, VS2026\n\non: [push, pull_request]\n\njobs:\n  build:\n    runs-on: windows-latest\n\n    strategy:\n      matrix:\n        arch: [x64, ia32, aa64]\n        conf: [Debug, Release]\n\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Add MSBuild to PATH\n      uses: microsoft/setup-msbuild@v3\n      with:\n        msbuild-architecture: x64\n\n    - name: Build\n      shell: cmd\n      run: msbuild ./gnu-efi.sln /m /p:Configuration=${{ matrix.conf }},Platform=${{ matrix.arch }}\n\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v7\n      if: ${{ matrix.conf == 'Release' }}\n      with:\n        name: ${{ matrix.arch }}\n        path: ./${{ matrix.arch }}/${{ matrix.conf }}/*.efi\n\n  tests:\n    runs-on: ubuntu-26.04\n    needs: build\n\n    strategy:\n      matrix:\n        arch: [x64, ia32, aa64]\n        include:\n        - arch: x64\n          pkg: qemu-system-x86-hwe\n          qemu_arch: x86_64\n          qemu_opts: -M q35\n          fw_base: OVMF\n        - arch: ia32\n          pkg: qemu-system-x86-hwe\n          qemu_arch: i386\n          qemu_opts: -M pc\n          fw_base: OVMF\n        - arch: aa64\n          pkg: qemu-system-arm-hwe\n          qemu_arch: aarch64\n          qemu_opts: -M virt -cpu cortex-a57\n          fw_base: AAVMF\n\n    steps:\n    - name: Set up Linux environment\n      run: |\n        sudo apt-get update\n        sudo apt-get -y --no-install-recommends install ${{ matrix.pkg }}\n\n    - name: Checkout repository\n      uses: actions/checkout@v7\n      with:\n        fetch-depth: 0\n\n    - name: Download artifacts\n      uses: actions/download-artifact@v8\n      with:\n        name: ${{ matrix.arch }}\n\n    - name: Download UEFI firmware\n      run: |\n        fw_arch=$(echo ${{ matrix.arch }} | tr a-z A-Z)\n        fw_zip=${{ matrix.fw_base }}-${fw_arch}.zip\n        curl -O https://efi.akeo.ie/${{ matrix.fw_base }}/${fw_zip}\n        7z x ${fw_zip}\n        rm ${fw_zip}\n\n    - name: Download UEFI Shell\n      run: |\n        mkdir -p ./image/efi/boot\n        curl -L https://github.com/pbatard/UEFI-Shell/releases/download/24H2/shell${{ matrix.arch }}.efi -o ./image/efi/boot/boot${{ matrix.arch }}.efi\n\n    - name: Run tests\n      run: |\n         export UEFI_ARCH=${{ matrix.arch }}\n         export UEFI_DIR=./image\n         export QEMU_CMD=\"qemu-system-${{ matrix.qemu_arch }} ${{ matrix.qemu_opts }} -L . -drive if=pflash,format=raw,unit=0,file=${{ matrix.fw_base }}.fd,readonly=on -drive format=raw,file=fat:rw:image -nodefaults -nographic -serial stdio -net none\"\n         ./tests/gen_tests.sh ./tests/test_list.txt\n         ./tests/run_tests.sh\n",
+            "byteSize": 2650
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

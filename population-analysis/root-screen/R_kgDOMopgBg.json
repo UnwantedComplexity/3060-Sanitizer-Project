@@ -1,0 +1,134 @@
+{
+  "repository": {
+    "id": "R_kgDOMopgBg",
+    "nameWithOwner": "ZG089/Re-Malwack",
+    "url": "https://github.com/ZG089/Re-Malwack",
+    "stargazerCount": 499,
+    "pushedAt": "2026-11-11T12:25:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "17064868c9c19685e9727303288a673947be9fa2",
+        "tree": {
+          "oid": "2d059241411559b88455267efdb506037383c117"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "05ae55b93371daf46d0ea6fe88259f742533e68a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4e7b7a7eec6b3b06b8f216cdf92e1d0435ef5a2c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5d8f2fce2c0127e043c729e673534c66bece0d5d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0e2ba69d9fbe42356ebf718f0f0973d529da1889"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4f7dfb7c10d3a8e6a689609b6250b512afd247d7"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "09f2514d3a7cf2a5c95cbc32f3c177eb2fa998b3"
+        },
+        {
+          "name": "changelog.md",
+          "type": "blob",
+          "oid": "b54a1574e87d4846c5e8c3b20335db4f39c2758f"
+        },
+        {
+          "name": "common",
+          "type": "tree",
+          "oid": "b01a87889c1579905640d1e5cdcee314a7910f7e"
+        },
+        {
+          "name": "module",
+          "type": "tree",
+          "oid": "2103fd1caabd2aa0397bc5d0582ff51248314e72"
+        },
+        {
+          "name": "social_whitelist.txt",
+          "type": "blob",
+          "oid": "2c20e34c16766c287f83c77338fd7a6b1fcb3866"
+        },
+        {
+          "name": "update.json",
+          "type": "blob",
+          "oid": "a2b89398a5f88e2c5307c68682209811f2f8e1d8"
+        },
+        {
+          "name": "webui",
+          "type": "tree",
+          "oid": "cc003df94113243f215ed1494081deae364eeb32"
+        },
+        {
+          "name": "whitelist.txt",
+          "type": "blob",
+          "oid": "b9cedf6af69e276efe8cccb61cdc2a559d4a2137"
+        },
+        {
+          "name": "zygisk",
+          "type": "tree",
+          "oid": "b3ce6612cd1d9f7d5340997375bf7149850bc856"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "17efac75f887e5dd9aab6fcce961ec9a3cc45ee3",
+          "object": {
+            "text": "name: CI Pipeline\n\non:\n  push:\n  workflow_dispatch:\n\njobs:\n  commit-notifications:\n    name: Commit Notifications\n    runs-on: ubuntu-latest\n    steps:\n      - name: Send Telegram notification\n        env:\n          BOT_TOKEN: ${{ secrets.TELEGRAM_COMMITS_BOT }}\n          CHAT_ID: -1002271023118\n          THREAD_ID: 215\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          REPO: ${{ github.repository }}\n          PUSHER: ${{ github.actor }}\n          BRANCH: ${{ github.ref_name }}\n          COMMITS_JSON: ${{ toJson(github.event.commits) }}\n        run: |\n          REPO_URL=\"https://github.com/${REPO}\"\n          PUSHER_URL=\"https://github.com/${PUSHER}\"\n          BRANCH_URL=\"${REPO_URL}/tree/${BRANCH}\"\n          COMMITS=\"$COMMITS_JSON\"\n          COUNT=$(echo \"$COMMITS\" | jq length)\n          NL=$'\\n'\n\n          MESSAGE=\"\ud83d\ude80 <b><a href=\\\"${PUSHER_URL}\\\">${PUSHER}</a></b> pushed <b>${COUNT} commit(s)</b> to <b><a href=\\\"${REPO_URL}\\\">$(basename ${REPO})</a></b> on <b><a href=\\\"${BRANCH_URL}\\\">${BRANCH}</a></b>${NL}${NL}\"\n\n          while read -r commit; do\n            SHA_FULL=$(echo \"$commit\" | jq -r '.id')\n            SHA_SHORT=${SHA_FULL:0:7}\n            URL=$(echo \"$commit\" | jq -r '.url')\n            MSG=$(echo \"$commit\" | jq -r '.message')\n            ESC_MSG=$(printf '%s' \"$MSG\" | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g')\n            TITLE=$(printf '%s' \"$ESC_MSG\" | head -n1)\n            BODY=$(printf '%s' \"$ESC_MSG\" | tail -n +2 | sed '/^[[:space:]]*$/d')\n\n            COAUTHORS=\"\"\n            while IFS= read -r line; do\n              if echo \"$line\" | grep -iqE '^Co-authored-by:'; then\n                CA_NAME=$(echo \"$line\" | sed -E 's/^Co-authored-by:[[:space:]]*//' | sed -E 's/[[:space:]]*<.*>//')\n                COAUTHORS=\"${COAUTHORS}  \ud83d\udc65 Co-author: <a href=\\\"https://github.com/${CA_NAME}\\\">${CA_NAME}</a>${NL}\"\n              fi\n            done <<< \"$MSG\"\n\n            MESSAGE=\"${MESSAGE}<blockquote>\u2022 <code>${SHA_SHORT}</code> \u2014 <a href=\\\"${URL}\\\"><b>${TITLE}</b></a>${NL}</blockquote>\"\n\n            if [ -n \"$BODY\" ]; then\n              BODY_LINES=()\n              while IFS= read -r line; do\n                echo \"$line\" | grep -iqE '^Co-authored-by:' && continue\n                [ -n \"$line\" ] && BODY_LINES+=(\"$line\")\n              done <<< \"$BODY\"\n              TOTAL=${#BODY_LINES[@]}\n              for i in \"${!BODY_LINES[@]}\"; do\n                if [ $((i + 1)) -eq \"$TOTAL\" ]; then\n                  MESSAGE=\"${MESSAGE}  \u2514 ${BODY_LINES[$i]}${NL}\"\n                else\n                  MESSAGE=\"${MESSAGE}  | ${BODY_LINES[$i]}${NL}\"\n                fi\n              done\n            fi\n\n            [ -n \"$COAUTHORS\" ] && MESSAGE=\"${MESSAGE}${COAUTHORS}\"\n            MESSAGE=\"${MESSAGE}${NL}\"\n          done <<< \"$(echo \"$COMMITS\" | jq -c '.[]')\"\n\n          curl -s -X POST \"https://api.telegram.org/bot${BOT_TOKEN}/sendMessage\" \\\n            --data-urlencode \"text=${MESSAGE}\" \\\n            -d chat_id=\"${CHAT_ID}\" \\\n            -d message_thread_id=\"${THREAD_ID}\" \\\n            -d parse_mode=\"HTML\" \\\n            -d disable_web_page_preview=true\n\n      - name: Send Discord notification\n        env:\n          DISCORD_WEBHOOK: ${{ secrets.DISCORD_COMMIT_NOTIFICATION }}\n        run: |\n          sudo apt-get install -y jq\n          COMMITS=$(jq -r '.commits[].message' \"$GITHUB_EVENT_PATH\" | sed 's/^/- /')\n          if [ -z \"${COMMITS}\" ]; then\n            echo \"Seems like the commit message is empty or whatever, skipping this call...\"\n            exit 0;\n          fi\n          # Build content string with real newlines, then pass to jq for safe JSON encoding\n          DISCORD_CONTENT=$(printf '**New push** to %s\\nRepository: %s\\nPusher: %s\\nCommits:\\n%s' \\\n            \"${GITHUB_REF#refs/heads/}\" \\\n            \"${GITHUB_REPOSITORY}\" \\\n            \"${GITHUB_ACTOR}\" \\\n            \"$COMMITS\")\n          PAYLOAD=$(jq -n --arg content \"$DISCORD_CONTENT\" '{content: $content}')\n          curl -H \"Content-Type: application/json\" \\\n               -X POST \\\n               -d \"$PAYLOAD\" \\\n               $DISCORD_WEBHOOK\n\n  build:\n    name: Build Test Release\n    if: \"!contains(github.event.head_commit.message, '[skip build]') && !contains(github.event.head_commit.message, '[skip ci]')\"\n    runs-on: ubuntu-latest\n    outputs:\n      zip_name: ${{ steps.setup.outputs.zip_name }}\n      version: ${{ steps.setup.outputs.version }}\n      test_build_id: ${{ steps.setup.outputs.test_build_id }}\n      commit_username: ${{ steps.setup.outputs.commit_username }}\n      commit_author_url: ${{ steps.setup.outputs.commit_author_url }}\n      commit_url: ${{ steps.setup.outputs.commit_url }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n\n      - name: Set variables\n        id: setup\n        run: |\n          COMMIT_HASH=$(git rev-parse --short HEAD)\n          BRANCH_NAME=\"${GITHUB_REF_NAME}\"\n          VERSION=$(jq -r .version update.json)\n          TEST_BUILD_ID=\"${COMMIT_HASH}@${BRANCH_NAME}\"\n          ZIP_NAME=\"Re-Malwack_${VERSION}-${TEST_BUILD_ID}\"\n          \n          COMMIT_USERNAME=\"${{ github.event.head_commit.author.username }}\"\n          [ -z \"$COMMIT_USERNAME\" ] && COMMIT_USERNAME=\"${{ github.actor }}\"\n          \n          COMMIT_AUTHOR_URL=\"https://github.com/$COMMIT_USERNAME\"\n          COMMIT_URL=\"${{ github.server_url }}/${{ github.repository }}/commit/$(git rev-parse HEAD)\"\n          \n          echo \"zip_name=$ZIP_NAME\" >> $GITHUB_OUTPUT\n          echo \"version=$VERSION\" >> $GITHUB_OUTPUT\n          echo \"test_build_id=$TEST_BUILD_ID\" >> $GITHUB_OUTPUT\n          echo \"commit_username=$COMMIT_USERNAME\" >> $GITHUB_OUTPUT\n          echo \"commit_author_url=$COMMIT_AUTHOR_URL\" >> $GITHUB_OUTPUT\n          echo \"commit_url=$COMMIT_URL\" >> $GITHUB_OUTPUT\n          \n          echo \"ZIP_NAME=$ZIP_NAME\" >> $GITHUB_ENV\n          echo \"VERSION=$VERSION\" >> $GITHUB_ENV\n          echo \"TEST_BUILD_ID=$TEST_BUILD_ID\" >> $GITHUB_ENV\n\n      - name: Setup pnpm\n        uses: pnpm/action-setup@v5\n        with:\n          version: 'latest'\n\n      - name: Setup Node\n        uses: actions/setup-node@v6\n        with:\n          node-version: 'latest'\n          cache: 'pnpm'\n          cache-dependency-path: webui/pnpm-lock.yaml\n\n      - name: build webui\n        run: |\n          cd webui\n          pnpm install --frozen-lockfile\n          pnpm run build\n\n      - name: Update module.prop version\n        run: |\n          sed -i \"s/^version=.*/version=${VERSION}-test (${TEST_BUILD_ID})/\" module/module.prop\n          echo \"Updated module.prop:\"\n          grep \"^version=\" module/module.prop\n      \n      - name: Setup Android NDK\n        uses: nttld/setup-ndk@v1\n        with:\n          ndk-version: r26d\n          add-to-path: true\n\n      - name: Build Zygisk Logger\n        run: |\n          ndk-build -C zygisk/jni\n          mkdir -p module/zygisk_opt\n          cp zygisk/libs/arm64-v8a/libzygisk_logger.so module/zygisk_opt/arm64-v8a.so\n          cp zygisk/libs/armeabi-v7a/libzygisk_logger.so module/zygisk_opt/armeabi-v7a.so\n          cp zygisk/libs/x86/libzygisk_logger.so module/zygisk_opt/x86.so\n          cp zygisk/libs/x86_64/libzygisk_logger.so module/zygisk_opt/x86_64.so\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: ${{ env.ZIP_NAME }}\n          path: module/\n\n  send-release:\n    name: Send Test Release\n    needs: build\n    if: \"!contains(github.event.head_commit.message, '[skip send]')\"\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n\n      - name: Download artifact\n        uses: actions/download-artifact@v7\n        with:\n          name: ${{ needs.build.outputs.zip_name }}\n          path: module/\n          \n      - name: Create ZIP\n        env:\n          ZIP_NAME: ${{ needs.build.outputs.zip_name }}\n        run: |\n          cd module\n          zip -r \"../$ZIP_NAME.zip\" ./*\n          cd ..\n\n      - name: Send Release\n        env:\n          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}\n          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\n          THUMB: ${{ github.workspace }}/assets/dl.jpg\n          COMMIT_HASH: ${{ github.sha }}\n          DISCORD_RELEASES: ${{ secrets.DISCORD_RELEASES }}\n          VERSION: ${{ needs.build.outputs.version }}\n          TEST_BUILD_ID: ${{ needs.build.outputs.test_build_id }}\n          ZIP_NAME: ${{ needs.build.outputs.zip_name }}\n          COMMIT_USERNAME: ${{ needs.build.outputs.commit_username }}\n          COMMIT_AUTHOR_URL: ${{ needs.build.outputs.commit_author_url }}\n          COMMIT_URL: ${{ needs.build.outputs.commit_url }}\n        run: |\n          COMMIT_MSG_RAW=$(git log -1 --pretty=format:'%B')\n          COMMIT_AUTHOR=\"$COMMIT_USERNAME\"\n          \n          # Escape for Telegram HTML\n          COMMIT_MSG_TG=\"${COMMIT_MSG_RAW//&/\\&amp;}\"\n          COMMIT_MSG_TG=\"${COMMIT_MSG_TG//</\\&lt;}\"\n          COMMIT_MSG_TG=\"${COMMIT_MSG_TG//>/\\&gt;}\"\n          \n          # Generate Discord payload using jq to safely handle quotes and newlines\n          PAYLOAD=$(jq -n \\\n            --arg msg \"$COMMIT_MSG_RAW\" \\\n            --arg ver \"$VERSION\" \\\n            --arg tid \"$TEST_BUILD_ID\" \\\n            --arg author \"$COMMIT_AUTHOR\" \\\n            --arg authorUrl \"$COMMIT_AUTHOR_URL\" \\\n            --arg commitUrl \"$COMMIT_URL\" \\\n            --arg runUrl \"$RUN_URL\" \\\n            '{content: \"\u2699\ufe0f **New test release**\\n\\n\\($msg)\\n\\n`Base Version: \\($ver)`\\n`Test Build ID: \\($tid)`\\n\\nAuthor: *[\\($author)](\\($authorUrl))*\\n\\n[View Commit](\\($commitUrl))\\n[Workflow Run](\\($runUrl))\"}')\n\n          cat <<EOF > tg_caption.txt\n          \u2699\ufe0f <b>New test release!</b>\n          <pre>${COMMIT_MSG_TG}</pre>\n          \ud83d\udc64 Author: <b><a href=\"${COMMIT_AUTHOR_URL}\">${COMMIT_AUTHOR}</a></b>\n          \u2699 Base Version: <code>${VERSION}</code>\n          \ud83e\uddea Test Build ID: <code>${TEST_BUILD_ID}</code>\n          =================================\n          <a href=\"${COMMIT_URL}\">- View Commit -</a>\n          <a href=\"${RUN_URL}\">- Workflow Run -</a>\n          EOF\n\n          curl -sS \"https://api.telegram.org/bot$BOT_TOKEN/sendDocument\" \\\n              -F chat_id=\"-1002271023118\" \\\n              -F message_thread_id=\"1314\" \\\n              -F document=@\"${ZIP_NAME}.zip\" \\\n              -F thumb=@\"$THUMB\" \\\n              -F caption=\"<tg_caption.txt\" \\\n              -F parse_mode=\"HTML\"\n          curl -X POST -H \"Content-Type: multipart/form-data\" -F \\\n            \"payload_json=$PAYLOAD\" -F \"file=@$ZIP_NAME.zip\" \"$DISCORD_RELEASES\"\n",
+            "byteSize": 10650
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "5d2719daed73bd0ab2b74a8fdd3bd17990515670",
+          "object": {
+            "text": "name: release\n\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"Release tag (e.g., v7.0)\"\n        required: true\n      versionCode:\n        description: \"Numeric versionCode (must increase each release)\"\n        required: true\n      releaseName:\n        description: \"Release name (optional)\"\n        required: false\n        default: \"\"\npermissions:\n  contents: write\n\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n\n      - name: Set variables\n        id: setup\n        run: |\n          VERSION=\"${{ github.event.inputs.tag }}\"\n          VERSIONCODE=\"${{ github.event.inputs.versionCode }}\"\n          ZIP_NAME=\"Re-Malwack_${VERSION}\"\n          REPO=\"${{ github.repository }}\"\n          DL_URL=\"https://github.com/${REPO}/releases/download/${VERSION}/${ZIP_NAME}.zip\"\n          echo \"ZIP_NAME=$ZIP_NAME\" >> $GITHUB_ENV\n          echo \"VERSION=$VERSION\" >> $GITHUB_ENV\n          echo \"VERSIONCODE=$VERSIONCODE\" >> $GITHUB_ENV\n          echo \"DL_URL=$DL_URL\" >> $GITHUB_ENV\n\n      - name: Setup pnpm\n        uses: pnpm/action-setup@v5\n        with:\n          version: 'latest'\n\n      - name: Setup Node\n        uses: actions/setup-node@v6\n        with:\n          node-version: 'latest'\n          cache: 'pnpm'\n          cache-dependency-path: webui/pnpm-lock.yaml\n\n      - name: build webui\n        run: |\n          cd webui\n          pnpm install --frozen-lockfile\n          pnpm run build\n\n      - name: Update module.prop version + versionCode\n        run: |\n          sed -i \"s/^version=.*/version=${VERSION}/\" module/module.prop\n          sed -i \"s/^versionCode=.*/versionCode=${VERSIONCODE}/\" module/module.prop\n          echo \"Updated module.prop:\"\n          grep -E \"^(version|versionCode)=\" module/module.prop\n\n      - name: Update update.json\n        run: |\n          jq \".version = \\\"${VERSION}\\\" | .versionCode = ${VERSIONCODE} | .zipUrl = \\\"${DL_URL}\\\"\" update.json > update.json.tmp\n          mv update.json.tmp update.json\n          echo \"Updated update.json:\"\n          cat update.json\n          \n      - name: Update README.md version badge\n        run: |\n          sed -i 's|^\\[!\\[Module Version\\].*|[![Module Version](https://img.shields.io/badge/Module_Version-'\"${VERSION}\"'-44cc11?style=for-the-badge)](https://github.com/ZG089/Re-Malwack/releases/tag/'\"${VERSION}\"')|g' README.md\n          echo \"Updated README.md:\"\n          grep \"Module Version\" README.md\n      \n      - name: Install ImageMagick\n        run: |\n          sudo apt-get install -y imagemagick\n\n      - name: Resize banner for Telegram\n        run: |\n          mogrify -resize 1280x1280\\> assets/update.png\n\n      - name: Extract changelog for the new version\n        id: changelog\n        run: |\n          awk \"/^## ${VERSION}/{flag=1;next}/^## /{flag=0}flag\" changelog.md > CHANGELOG_PART.md\n          if [ ! -s CHANGELOG_PART.md ]; then\n            echo \"No changelog found for ${VERSION}\"\n            exit 1\n          fi\n          echo \"CHANGELOG<<EOF\" >> $GITHUB_ENV\n          # Main changelog\n          cat CHANGELOG_PART.md >> $GITHUB_ENV\n\n          # Spacing\n          echo \"\" >> $GITHUB_ENV\n          echo \"---\" >> $GITHUB_ENV\n          echo \"\" >> $GITHUB_ENV\n\n          # Section title\n          echo \"### \ud83c\udf10 Community\" >> $GITHUB_ENV\n          echo \"\" >> $GITHUB_ENV\n\n          # Inline badges with links\n          echo \"[![Telegram Support group](https://img.shields.io/badge/Re--Malwack_Community-252850?style=for-the-badge&color=blue&logo=telegram&logoColor=white)](https://t.me/Re_Malwack) [![Discord Server](https://img.shields.io/discord/1463971306054881302?style=for-the-badge&logo=discord&label=Re-Malwack%20Community&color=7289da&logoColor=white)](https://discord.gg/6fgQCJWY2F) [![XDA Support thread](https://img.shields.io/badge/XDA_Support_thread-252850?style=for-the-badge&color=gray&logo=xdadevelopers)](https://xdaforums.com/t/re-malwack-revival-of-malwack-module.4690049/) [![Projects Channel on Telegram](https://img.shields.io/badge/Follow_Channel-ZGX_Projects-252850?style=for-the-badge&color=blue&logo=telegram)](https://t.me/zgx_projects)\" >> $GITHUB_ENV\n          \n          # Spacing\n          echo \"\" >> $GITHUB_ENV\n          echo \"---\" >> $GITHUB_ENV\n          echo \"\" >> $GITHUB_ENV\n\n          echo \"### \u2615 Support Development\" >> $GITHUB_ENV\n          echo \"\" >> $GITHUB_ENV\n          echo \"[![Donation](https://img.shields.io/badge/Support%20Development-black?style=for-the-badge&logo=buymeacoffee&logoColor=black&logoSize=auto&color=%23FFDD00)](https://buymeacoffee.com/zg089)\" >> $GITHUB_ENV\n\n          echo \"EOF\" >> $GITHUB_ENV\n          # Smart auto-truncate for Telegram (API caption limit is 1024 chars)\n          TG_CHANGELOG=\"$(cat CHANGELOG_PART.md)\"\n          MAX_LEN=600\n          if [ ${#TG_CHANGELOG} -gt $MAX_LEN ]; then\n            TG_CHANGELOG=\"${TG_CHANGELOG:0:$MAX_LEN}\"\n            printf \"%s\\n\" \"${TG_CHANGELOG% *}...\" > CHANGELOG_TG.md\n            echo \"TG_TRUNCATED=true\" >> $GITHUB_ENV\n          else\n            cat CHANGELOG_PART.md > CHANGELOG_TG.md\n            echo \"TG_TRUNCATED=false\" >> $GITHUB_ENV\n          fi\n\n          echo \"Extracted changelog:\"\n          cat CHANGELOG_PART.md\n\n      - name: Commit updated version files\n        run: |\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"github-actions[bot]@users.noreply.github.com\"\n          git add module/module.prop update.json README.md\n          git commit -m \"module_release: bump version to ${VERSION} [skip build]\n\n          Co-authored-by: ZG089 <159061718+ZG089@users.noreply.github.com>\"\n          git push\n\n      - name: Create ZIP\n        run: |\n          cd module\n          zip -r \"../$ZIP_NAME.zip\" ./*\n          cd ..\n\n      - name: Create GitHub Release\n        uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ github.event.inputs.tag }}\n          name: \"${{ github.event.inputs.releaseName || github.event.inputs.tag }}\"\n          body: ${{ env.CHANGELOG }}\n          draft: false\n          prerelease: false\n          files: ${{ env.ZIP_NAME }}.zip\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Send Update notification to Telegram Group\n        if: success()\n        env:\n          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}\n        run: |\n          CHAT_ID=\"-1002271023118\"\n          THREAD_ID=\"347\"\n          VERSION=\"${{ github.event.inputs.releaseName || github.event.inputs.tag }}\"\n          CHANGELOG=\"$(cat CHANGELOG_TG.md)\"\n          TRUNCATED_MSG=\"\"\n          if [ \"$TG_TRUNCATED\" == \"true\" ]; then\n            TRUNCATED_MSG=\"\n          \n          (Changelog was truncated. Read the full release notes on GitHub!)\"\n          fi\n          CAPTION=\"\ud83d\udea8 *New Re-Malwack Update Released!*  \n          > Version: *${VERSION}*\n          \\`\\`\\`\n          What's new? \ud83d\udc40:\n          ${CHANGELOG} ${TRUNCATED_MSG}\n          \\`\\`\\`\n          \ud83d\udd17 Download: [Github](https://github.com/${{ github.repository }}/releases/latest) | [MMRL](https://mmrl.dev/repository/zguectZGR/Re-Malwack)\n          \ud83c\udf10 @zgx\\_projects x @Re\\_Malwack\n          \u2615 [Support Development](https://buymeacoffee.com/zg089)\"\n          curl -sS \"https://api.telegram.org/bot$BOT_TOKEN/sendPhoto\" \\\n            -F chat_id=\"$CHAT_ID\" \\\n            -F message_thread_id=\"$THREAD_ID\" \\\n            -F photo=\"@assets/update.png\" \\\n            -F caption=\"$CAPTION\" \\\n            -F parse_mode=\"Markdown\"\n\n      - name: Send update notification to Telegram Channel\n        if: success()\n        env:\n          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}\n        run: |\n          CHANNEL_ID=\"-1004444533072\"\n          VERSION=\"${{ github.event.inputs.releaseName || github.event.inputs.tag }}\"\n          CHANGELOG=\"$(cat CHANGELOG_TG.md)\"\n          TRUNCATED_MSG=\"\"\n          if [ \"$TG_TRUNCATED\" == \"true\" ]; then\n            TRUNCATED_MSG=\"\n          \n          (Changelog was truncated. Read the full release notes on GitHub!)\"\n          fi\n          CAPTION=\"*Re-Malwack | New Update \u2728*\n          > Version: *${VERSION}*\n          \\`\\`\\`\n          What's new? \ud83d\udc40:\n          ${CHANGELOG} ${TRUNCATED_MSG}\n          \\`\\`\\`\n          \ud83d\udd17 Download: [Github](https://github.com/${{ github.repository }}/releases/latest) | [MMRL](https://mmrl.dev/repository/zguectZGR/Re-Malwack)\n          \u2615 [Support Development](https://buymeacoffee.com/zg089)\"\n          curl -sS \"https://api.telegram.org/bot$BOT_TOKEN/sendPhoto\" \\\n            -F chat_id=\"$CHANNEL_ID\" \\\n            -F photo=\"@assets/update.png\" \\\n            -F caption=\"$CAPTION\" \\\n            -F parse_mode=\"Markdown\"\n",
+            "byteSize": 8708
+          }
+        },
+        {
+          "name": "sync.yml",
+          "type": "blob",
+          "oid": "17041124622e2691118b7a660b74e682b9512f68",
+          "object": {
+            "text": "name: Sync release\non:\n  release:\n    types: [published]\n\njobs:\n  dispatch:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Trigger workflow\n        uses: peter-evans/repository-dispatch@v4\n        with:\n          token: ${{ secrets.REPO_SYNC_PAT }}\n          repository: KernelSU-Modules-Repo/Re-malwack\n          event-type: sync-release\n          client-payload: '{\"ref\": \"${{ github.ref }}\", \"sha\": \"${{ github.sha }}\", \"version\": \"${{ github.event.release.tag_name }}\"}'",
+            "byteSize": 479
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

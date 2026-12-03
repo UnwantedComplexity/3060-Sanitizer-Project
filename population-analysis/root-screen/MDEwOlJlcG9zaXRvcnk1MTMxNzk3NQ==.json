@@ -1,0 +1,182 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk1MTMxNzk3NQ==",
+    "nameWithOwner": "Netflix/vmaf",
+    "url": "https://github.com/Netflix/vmaf",
+    "stargazerCount": 5597,
+    "pushedAt": "2026-11-02T23:19:42Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "a6ed0f18285cab504b779bbccb0bbaddc3bf44c2",
+        "tree": {
+          "oid": "b9c5bc21791c14f77e84783a168b7d59d2256066"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "ebbccc08e7cefe6ef1ca079cc499a347250885d9"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "32d4e94fed50392c379a22e87a94af7f8e414b7c"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9dd712a6ad23498128b3201dceae29c6a744c451"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "eec9285e95311d2e6788544c166e58edd25117cb"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "758af9340711a36afeee2475d9f5feede15e53e5"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "e93433ba228cd1ceaadfe4d7e526c16634e8e277"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "d6b33a5090230ab2d9915684187302d208e209fc"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "0c188178eda42078a98cc772ab5f103dfb01c5d1"
+        },
+        {
+          "name": "Dockerfile.ffmpeg",
+          "type": "blob",
+          "oid": "5b885b02b2d8b9cdc875a356561da2b4118e8532"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "5e77c4386ea7186882f3c01772af288c3643069c"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "a83910b512e125b5bc5058db15b30e9893a0f6bf"
+        },
+        {
+          "name": "OSSMETADATA",
+          "type": "blob",
+          "oid": "6c7e10601d1b006b541bd901496d602dd66fc4e1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3d42dbc8ba201c552364b9cae591be4f5f1132dc"
+        },
+        {
+          "name": "libvmaf",
+          "type": "tree",
+          "oid": "f310e49b4f4f651f468029ab86978d061f2345f1"
+        },
+        {
+          "name": "matlab",
+          "type": "tree",
+          "oid": "4dbd438b9725140df4ce67513489a69c005c1bdd"
+        },
+        {
+          "name": "model",
+          "type": "tree",
+          "oid": "2da88d34ffbfb9dad7e9cd6262f8d805e3904a04"
+        },
+        {
+          "name": "python",
+          "type": "tree",
+          "oid": "8b8310a20aa8f7554940ccee7ea3b28cf891f7c5"
+        },
+        {
+          "name": "resource",
+          "type": "tree",
+          "oid": "85b5d16bed6d4a91575bbb80cf8fd1fb2093648f"
+        },
+        {
+          "name": "unittest",
+          "type": "blob",
+          "oid": "fc36d56d109bbbae1e33342b1b7ff9024ec46573"
+        },
+        {
+          "name": "workspace",
+          "type": "tree",
+          "oid": "a4dde2948b32afe812d4015f56dea200f1eea110"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "checkasm.yml",
+          "type": "blob",
+          "oid": "7a69f7f41a81ce4fc67ddb0d63021c5d28a1df0a",
+          "object": {
+            "text": "name: checkasm\n\non:\n  push:\n  pull_request:\n\nenv:\n  DEBIAN_FRONTEND: noninteractive\n\njobs:\n  checkasm:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: linux-x86_64\n            os: ubuntu-latest\n          - name: linux-arm64\n            os: ubuntu-24.04-arm\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Setup python\n        uses: actions/setup-python@v7\n        with:\n          python-version: 3.11\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo -E apt-get -yq install ninja-build gcc g++\n          if [ \"${{ runner.arch }}\" = \"X64\" ]; then\n            sudo -E apt-get -yq install nasm\n          fi\n          python -m pip install --upgrade pip\n          pip install meson\n\n      - name: Configure\n        run: |\n          meson setup libvmaf libvmaf/build --buildtype release -Denable_checkasm=true\n\n      - name: Build\n        run: |\n          ninja -vC libvmaf/build test/checkasm/checkasm\n\n      - name: Run correctness checks\n        run: |\n          ./libvmaf/build/test/checkasm/checkasm --verbose\n\n      - name: Run benchmarks\n        run: |\n          {\n            echo \"### checkasm benchmark results (${{ matrix.name }})\"\n            echo '```'\n            ./libvmaf/build/test/checkasm/checkasm --bench\n            echo '```'\n          } | tee -a \"$GITHUB_STEP_SUMMARY\"\n",
+            "byteSize": 1413
+          }
+        },
+        {
+          "name": "docker.yml",
+          "type": "blob",
+          "oid": "14703b745824b483fd37af7eb43a5afa223deb58",
+          "object": {
+            "text": "name: Docker\non:\n  push:\n  pull_request:\n\njobs:\n  docker:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - name: Build Docker Image\n        run: |\n          docker build -t vmaf .\n",
+            "byteSize": 211
+          }
+        },
+        {
+          "name": "ffmpeg.yml",
+          "type": "blob",
+          "oid": "bf60aef2939fdb302f7e9d3c054db9e398cd48dc",
+          "object": {
+            "text": "name: ffmpeg\non:\n  push:\n  pull_request:\n\nenv:\n  DEBIAN_FRONTEND: noninteractive\n  LD_LIBRARY_PATH: /usr/local/lib/x86_64-linux-gnu\n\njobs:\n  ffmpeg:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - os: ubuntu-latest\n            CC: gcc\n            CXX: g++\n          - os: macos-latest\n            CC: clang\n            CXX: clang++\n          - os: windows-latest\n            CC: cl\n            CXX: cl\n    runs-on: ${{ matrix.os }}\n    env:\n      CC: ${{ matrix.CC }}\n      CXX: ${{ matrix.CXX }}\n    steps:\n      - name: Setup python\n        uses: actions/setup-python@v7\n        with:\n          python-version: 3.11\n      - name: Install meson and ninja\n        if: matrix.os != 'windows-latest'\n        run: |\n          python -m pip install --upgrade pip\n          pip install meson\n      - name: Install dependencies (ubuntu)\n        if: matrix.os == 'ubuntu-latest'\n        run: |\n          sudo apt-get update\n          sudo -E apt-get -yq install ninja-build gcc nasm\n      - name: Install dependencies (mac)\n        if: matrix.os == 'macos-latest'\n        run: |\n          brew install -q ninja nasm\n      - name: Install dependencies (windows)\n        if: matrix.os == 'windows-latest'\n        run: |\n          choco install -y nasm pkgconfiglite\n          pip install meson==1.10.0 ninja # Meson 1.11+ Bug: introduces /release flag which makes detection to fail\n      - name: Setup MSVC\n        if: matrix.os == 'windows-latest'\n        uses: ilammy/msvc-dev-cmd@v1\n      - uses: actions/checkout@v7\n      - name: Build vmaf (unix)\n        if: matrix.os != 'windows-latest'\n        run: |\n          meson setup libvmaf libvmaf/build --buildtype=release\n          sudo ninja -vC libvmaf/build install\n      - name: Build vmaf (windows)\n        if: matrix.os == 'windows-latest'\n        shell: pwsh\n        run: |\n          meson setup libvmaf libvmaf/build --buildtype=release -Denable_tests=false --default-library static --prefix \"C:/install\"\n          meson install -C libvmaf/build\n      - name: Prepare MSVC install for FFmpeg\n        if: matrix.os == 'windows-latest'\n        shell: pwsh\n        run: |\n          # pthread-win32 still installs Meson/CMake .a names; libvmaf is already vmaf.lib\n          Rename-Item -Path C:\\install\\lib\\libpthreadVC3.a  -NewName C:\\install\\lib\\pthreadVC3.lib\n          Rename-Item -Path C:\\install\\lib\\libpthreadVCE3.a -NewName C:\\install\\lib\\pthreadVCE3.lib\n          Rename-Item -Path C:\\install\\lib\\libpthreadVSE3.a -NewName C:\\install\\lib\\pthreadVSE3.lib\n          if (-not (Test-Path C:\\install\\lib\\vmaf.lib)) {\n            throw \"expected C:\\install\\lib\\vmaf.lib after static MSVC install\"\n          }\n          echo \"INCLUDE=C:/install/include;$env:INCLUDE\" >> $env:GITHUB_ENV\n          echo \"LIB=C:/install/lib;$env:LIB\" >> $env:GITHUB_ENV\n          echo \"PATH=C:/install/bin;$env:PATH\" >> $env:GITHUB_ENV\n          echo \"PKG_CONFIG_PATH=C:/install/lib/pkgconfig;$env:PKG_CONFIG_PATH\" >> $env:GITHUB_ENV\n      - name: Prepare FFmpeg (unix)\n        if: matrix.os != 'windows-latest'\n        run: |\n          git clone -q --branch master --depth=1 \"https://github.com/FFmpeg/FFmpeg\" ffmpeg\n          cd ffmpeg\n          ./configure --enable-version3 --enable-libvmaf --disable-indevs --cc=\"$CC\" --cxx=\"$CXX\" || { less ffbuild/config.log; exit 1; }\n      - name: Prepare FFmpeg (windows)\n        if: matrix.os == 'windows-latest'\n        run: |\n          git clone --depth=1 https://gitlab.freedesktop.org/gstreamer/meson-ports/ffmpeg.git ffmpeg\n          cd ffmpeg\n          meson setup build -Dtests=disabled -Dversion3=enabled -Dindevs=disabled -Dlibvmaf=enabled -Dprograms=enabled --prefix \"C:/install\"\n      - name: Make FFmpeg (unix)\n        if: matrix.os != 'windows-latest'\n        run: |\n          sudo make -C ffmpeg --quiet -j $(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu) install\n      - name: Make FFmpeg (windows)\n        if: matrix.os == 'windows-latest'\n        run: |\n          meson install -C ffmpeg/build\n      - name: Test ffmpeg (unix)\n        if: matrix.os != 'windows-latest'\n        run: |\n          curl \"https://gist.githubusercontent.com/1480c1/0c4575da638ef6e8203feffd0597de16/raw/akiyo_cif.tar.xz.base64\" | base64 -d | tar xJ\n          vmaf_score=$(ffmpeg -hide_banner -nostats -i encoded.mkv -i orig.mkv -filter_complex libvmaf -f null - 2>&1 | grep 'VMAF score' | tr ' ' '\\n' | tail -n1)\n          echo \"$vmaf_score\"\n          if [[ $vmaf_score != \"93.663925\" ]]; then\n            echo \"vmaf score doesn't match 93.663925\"\n            exit 1\n          else\n            echo \"vmaf score matches\"\n            exit 0\n          fi\n        continue-on-error: true\n      - name: Test ffmpeg (MSVC)\n        if: matrix.os == 'windows-latest'\n        shell: pwsh\n        run: |\n          curl \"https://gist.githubusercontent.com/1480c1/0c4575da638ef6e8203feffd0597de16/raw/akiyo_cif.tar.xz.base64\" | base64 -d | tar xJ\n          $ffmpeg = \"C:/install/bin/ffmpeg.exe\"\n          $vmaf_score = (& $ffmpeg -hide_banner -nostats -i encoded.mkv -i orig.mkv -filter_complex libvmaf -f null - 2>&1 |\n                         Select-String \"VMAF score\" |\n                         ForEach-Object { $_.ToString().Split()[-1] }).Trim()\n          echo \"VMAF score: $vmaf_score\"\n          if ($vmaf_score -ne \"93.663925\") {\n            echo \"vmaf score doesn't match 93.663925\"\n            exit 1\n          } else {\n            echo \"vmaf score matches\"\n            exit 0\n          }\n        continue-on-error: true\n",
+            "byteSize": 5529
+          }
+        },
+        {
+          "name": "libvmaf.yml",
+          "type": "blob",
+          "oid": "743c2724e3b41d88e8a7ca4b69d0743e96be5a5c",
+          "object": {
+            "text": "name: libvmaf\non:\n  push:\n  pull_request:\n\nenv:\n  DEBIAN_FRONTEND: noninteractive\n\njobs:\n  libvmaf-build:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - name: linux-x86_64-gcc\n            os: ubuntu-latest\n            CC: ccache gcc\n            CXX: ccache g++\n          - name: linux-x86_64-gcc-zimg\n            os: ubuntu-latest\n            CC: ccache gcc\n            CXX: ccache g++\n            ZIMG: -Denable_zimg=true\n          - name: linux-x86_64-gcc-9\n            os: ubuntu-22.04\n            CC: ccache gcc-9\n            CXX: ccache g++-9\n          - name: linux-x86_64-clang\n            os: ubuntu-latest\n            CC: ccache clang\n            CXX: ccache clang++\n          - name: macos-clang\n            os: macos-latest\n            CC: ccache clang\n            CXX: ccache clang++\n            experimental: true\n          - name: linux-arm64-clang\n            os: ubuntu-24.04-arm\n            CC: ccache clang\n            CXX: ccache clang++\n          - name: linux-i686-gcc\n            os: ubuntu-latest\n            CC: ccache gcc\n            CXX: ccache g++\n            CROSS: ./libvmaf/test/meson-toolchains/i686-pc-linux-gnu-gcc-cross.ini\n          - name: linux-i686-clang\n            os: ubuntu-latest\n            CC: ccache clang\n            CXX: ccache clang++\n            CROSS: ./libvmaf/test/meson-toolchains/i686-pc-linux-gnu-clang-cross.ini\n    runs-on: ${{ matrix.os }}\n    env:\n      CC: ${{ matrix.CC }}\n      CXX: ${{ matrix.CXX }}\n      CROSS: ${{ matrix.CROSS }}\n      ZIMG: ${{ matrix.ZIMG }}\n    steps:\n      - name: Setup python\n        uses: actions/setup-python@v7\n        with:\n          python-version: 3.11\n      - name: Install meson and ninja\n        run: |\n          python -m pip install --upgrade pip\n          pip install meson\n\n      - name: Install dependencies (ubuntu)\n        if: matrix.os == 'ubuntu-latest' || matrix.os == 'ubuntu-22.04'\n        run: |\n          sudo apt-get update\n          sudo -E apt-get -yq install ccache ninja-build libomp-dev\n          case \"$CC\" in\n          *gcc) sudo -E apt-get -yq install gcc g++ nasm ;;\n          *gcc-9)\n            sudo -E apt-add-repository -y \"ppa:ubuntu-toolchain-r/test\"\n            sudo -E apt-get -yq install gcc-9 g++-9 nasm\n            ;;\n          *clang) sudo -E apt-get -yq install clang llvm nasm ;;\n          esac\n          if [ -n \"$CROSS\" ]; then\n            sudo -E apt-get -yq install gcc-multilib g++-multilib\n          fi\n          if [ -n \"$ZIMG\" ]; then\n            sudo -E apt-get -yq install pkg-config libzimg-dev\n          fi\n          $CC --version\n          meson --version\n          ccache --version\n\n      - name: Install dependencies (mac)\n        if: matrix.os == 'macos-latest'\n        run: |\n          brew install -q ninja nasm ccache llvm\n\n          $CC --version\n          meson --version\n          ccache --version\n\n      - uses: actions/checkout@v7\n      - name: Run meson\n        run: |\n          meson setup libvmaf libvmaf/build --buildtype release --prefix $PWD/install -Denable_float=true $ZIMG ${CROSS:+--cross-file $CROSS}\n      - name: Run ninja\n        run: |\n          sudo ninja -vC libvmaf/build install\n      - name: Run tests\n        run: |\n          sudo ninja -vC libvmaf/build test\n      - name: Set up tox\n        run: |\n          mkdir -p ~/.ccache && sudo chown -R $(whoami) ~/.ccache\n          pip install tox\n      - name: Run tox tests (ubuntu)\n        if: matrix.os == 'ubuntu-latest' || matrix.os == 'ubuntu-22.04'\n        run: |\n          tox -c python\n      - name: Run tox tests (mac)\n        if: matrix.os == 'macos-latest'\n        run: |\n          PATH=$(brew --prefix)/opt/llvm/bin:$PATH \\\n          CC=$(brew --prefix)/opt/llvm/bin/clang \\\n          CXX=$(brew --prefix)/opt/llvm/bin/clang++ \\\n          tox -c python\n\n      - name: Get binary path & Current Release\n        id: get_info\n        run: |\n          ldd \"./install/bin/vmaf\" || true\n          echo \"path=./install/bin/vmaf\" >> $GITHUB_OUTPUT\n          echo \"upload_url=$(curl -L https://api.github.com/repos/${{ github.repository }}/releases/tags/$(cut -d/ -f3 <<< ${{ github.ref }}) | jq -r .\"upload_url\")\" >> $GITHUB_OUTPUT\n\n      - name: Package vmaf\n        id: package\n        run: |\n          zip_path=\"vmaf-${{ matrix.name }}.zip\"\n          zip -j \"$zip_path\" \"${{ steps.get_info.outputs.path }}\"\n          echo \"zip_path=$zip_path\" >> $GITHUB_OUTPUT\n\n      - name: Upload vmaf\n        uses: actions/upload-artifact@v7\n        with:\n          name: vmaf-${{ matrix.name }}\n          path: ${{ steps.package.outputs.zip_path }}\n      - name: Upload vmaf\n        if: steps.get_info.outputs.upload_url != 'null' && !matrix.ZIMG\n        uses: actions/upload-release-asset@v1\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        with:\n          upload_url: ${{ steps.get_info.outputs.upload_url }}\n          asset_path: ${{ steps.package.outputs.zip_path }}\n          asset_name: ${{ steps.package.outputs.zip_path }}\n          asset_content_type: application/zip\n",
+            "byteSize": 5057
+          }
+        },
+        {
+          "name": "windows.yml",
+          "type": "blob",
+          "oid": "07cf6f9cb8e5ff953a6bd07d68c851a70418418f",
+          "object": {
+            "text": "name: Windows\non:\n  push:\n  pull_request:\n\njobs:\n  build-windows:\n    runs-on: windows-latest\n\n    strategy:\n      fail-fast: false\n      matrix:\n        build:\n          - type: mingw\n            msystem: MINGW64\n            prefix: mingw-w64-x86_64\n          - type: msvc\n            bundled_winpthreads: true\n          - type: msvc\n            bundled_winpthreads: false\n\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          submodules: true\n          fetch-depth: 0\n\n      - name: Cache ccache files\n        if: matrix.build.type == 'mingw'\n        uses: actions/cache@v6\n        with:\n          path: |\n            .ccache\n          key: ${{ runner.os }}-${{ matrix.build.msystem }}-0-${{ hashFiles('**/*.c') }}\n          restore-keys: |\n            ${{ runner.os }}-${{ matrix.build.msystem }}-0-\n            ${{ runner.os }}-${{ matrix.build.msystem }}-\n\n      - name: Setup MSYS2\n        if: matrix.build.type == 'mingw'\n        uses: msys2/setup-msys2@v2\n        with:\n          msystem: ${{ matrix.build.msystem }}\n          install: ${{ matrix.build.prefix }}-ccache ${{ matrix.build.prefix }}-nasm ${{ matrix.build.prefix }}-pkg-config ${{ matrix.build.prefix }}-gcc ${{ matrix.build.prefix }}-meson ${{ matrix.build.prefix }}-ninja vim make diffutils\n          update: true\n          path-type: inherit\n\n      - name: Build (MINGW)\n        if: matrix.build.type == 'mingw'\n        shell: msys2 {0}\n        run: |\n          echo \"name=CCACHE_DIR::$PWD/.ccache\" >> $GITHUB_ENV\n          meson setup libvmaf libvmaf/build --buildtype release --default-library static --prefix \"$MINGW_PREFIX\"\n          meson install -C libvmaf/build\n          meson test -C libvmaf/build --num-processes $(nproc)\n\n          # Export MINGW_PREFIX to the global environment\n          echo \"MINGW_PREFIX=$(cygpath -m \"$MINGW_PREFIX\")\" >> $GITHUB_ENV\n\n      - name: Upload MINGW build\n        if: matrix.build.type == 'mingw'\n        uses: actions/upload-artifact@v7\n        with:\n          name: mingw-vmaf\n          path: ${{ env.MINGW_PREFIX }}/bin/vmaf.exe\n\n      - name: Setup MSVC environment\n        if: matrix.build.type == 'msvc'\n        uses: ilammy/msvc-dev-cmd@v1\n\n      - name: Install Meson and Ninja\n        if: matrix.build.type == 'msvc'\n        run: |\n          pip install meson ninja\n\n      - name: Install build tools\n        if: matrix.build.type == 'msvc'\n        run: |\n          choco install xxd -y\n\n      - name: Build (MSVC - bundled pthreads)\n        if: matrix.build.type == 'msvc' && matrix.build.bundled_winpthreads == true\n        shell: cmd\n        run: |\n          meson setup libvmaf libvmaf/build-msvc-bundled --buildtype release --default-library static --prefix C:/vmaf-install-msvc-bundled -Dbundled_winpthreads=true\n          meson install -C libvmaf/build-msvc-bundled\n          meson test -C libvmaf/build-msvc-bundled\n\n      - name: Upload MSVC build (bundled)\n        if: matrix.build.type == 'msvc' && matrix.build.bundled_winpthreads == true\n        uses: actions/upload-artifact@v7\n        with:\n          name: msvc-vmaf-bundled\n          path: C:/vmaf-install-msvc-bundled/bin/vmaf.exe\n\n      - name: Install external pthreads (vcpkg)\n        if: matrix.build.type == 'msvc' && matrix.build.bundled_winpthreads == false\n        run: |\n          git clone https://github.com/microsoft/vcpkg.git C:\\vcpkg\n          C:\\vcpkg\\bootstrap-vcpkg.bat\n          C:\\vcpkg\\vcpkg.exe install pthreads:x64-windows\n\n      - name: Build (MSVC - external pthreads)\n        if: matrix.build.type == 'msvc' && matrix.build.bundled_winpthreads == false\n        shell: cmd\n        run: |\n          set PATH=C:\\vcpkg\\installed\\x64-windows\\bin;%PATH%\n          set INCLUDE=C:\\vcpkg\\installed\\x64-windows\\include;%INCLUDE%\n          set LIB=C:\\vcpkg\\installed\\x64-windows\\lib;%LIB%\n\n          meson setup libvmaf libvmaf/build-msvc-external --buildtype release --default-library static --prefix C:/vmaf-install-msvc-external -Dbundled_winpthreads=false\n          meson install -C libvmaf/build-msvc-external\n          meson test -C libvmaf/build-msvc-external\n\n      - name: Upload MSVC build (external)\n        if: matrix.build.type == 'msvc' && matrix.build.bundled_winpthreads == false\n        uses: actions/upload-artifact@v7\n        with:\n          name: msvc-vmaf-external\n          path: C:/vmaf-install-msvc-external/bin/vmaf.exe",
+            "byteSize": 4368
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

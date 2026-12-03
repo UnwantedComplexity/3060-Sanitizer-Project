@@ -1,0 +1,134 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNjcwMjMyNTA=",
+    "nameWithOwner": "exeldro/obs-source-record",
+    "url": "https://github.com/exeldro/obs-source-record",
+    "stargazerCount": 683,
+    "pushedAt": "2026-11-07T09:50:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "10032999662573db189c10df5fc7327f4eeb2453",
+        "tree": {
+          "oid": "05a582413beef4262d597f30dc01e005288b9b34"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "d7e326e7eade79579adbe76ce686b8344d9fa185"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5bfc449a74fd1e0cc1204bd87589659aaa5e0181"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "1a66cc228ecd823c150a52c9021603250b5125c2"
+        },
+        {
+          "name": "CI",
+          "type": "tree",
+          "oid": "e9c86b4f859a2cd8a0b3a7b4c8f72cc14636238d"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "a29601f65bfd93ccf60f165bec190499d0c918e1"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "1eeba557809c7742bdc3a51d13a1998801cc6503"
+        },
+        {
+          "name": "buildspec.json",
+          "type": "blob",
+          "oid": "1295f2a150fa92fd38c88293bb819a29b00ee9ec"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "af435cc3f50f2ab13a871eec879d46214002f53d"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "b10f34e49df8ed05d9733fdd923929033f94c4d0"
+        },
+        {
+          "name": "installer.iss.in",
+          "type": "blob",
+          "oid": "d48d056af8aabd7dd5c24fccd5ae9deed5bd23b0"
+        },
+        {
+          "name": "media",
+          "type": "tree",
+          "oid": "af261f5dd5dc99f411baac3cb51be8ba92b4adc8"
+        },
+        {
+          "name": "obs-websocket-api.h",
+          "type": "blob",
+          "oid": "adc9501972d299da384605aa2dc0bb93d7b01fff"
+        },
+        {
+          "name": "resource.rc.in",
+          "type": "blob",
+          "oid": "789049bb46fecda62004bf89478f4c27570010fe"
+        },
+        {
+          "name": "source-record.c",
+          "type": "blob",
+          "oid": "0ff44460f90e52e013c467bde99c52f038397724"
+        },
+        {
+          "name": "source-record.h",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "version.h.in",
+          "type": "blob",
+          "oid": "0037ea014c3755d09e815ca35ca71632746faf45"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "37f95cf82e31725e73c728068a01de35d91dc0be",
+          "object": {
+            "text": "name: build obs plugin\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n\nenv:\n  PLUGIN_NAME: source-record\n  OBS_VERSION: 29.0.0-beta1\njobs:\n  macos:\n    name: macOS\n    runs-on: macos-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        arch: [x86_64, arm64, universal]\n    outputs:\n      commitHash: ${{ steps.setup.outputs.commitHash }}\n    env:\n      CODESIGN_IDENT: '-'\n      CODESIGN_IDENT_INSTALLER: ''\n      MACOSX_DEPLOYMENT_TARGET: '10.15'  \n    defaults:\n      run:\n        shell: zsh {0}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7.0.1\n        with:\n          path: plugin\n          submodules: recursive\n\n      - name: Checkout obs-studio\n        uses: actions/checkout@v7.0.1\n        with:\n          repository: 'obsproject/obs-studio'\n          path: obs-studio\n          fetch-depth: 0\n          submodules: recursive\n\n      - name: Setup Environment\n        id: setup\n        working-directory: ${{ github.workspace }}/plugin\n        run: |\n          ## SETUP ENVIRONMENT SCRIPT\n          print '::group::Clean Homebrew Environment'\n          typeset -a to_remove=()\n\n          for formula (speexdsp curl php) {\n            if [[ -d ${HOMEBREW_PREFIX}/opt/${formula} ]] to_remove+=(${formula})\n          }\n\n          if (( #to_remove > 0 )) brew uninstall --ignore-dependencies ${to_remove}\n          print '::endgroup::'\n\n          print '::group::Set up code signing'\n          if [[ '${{ secrets.MACOS_SIGNING_APPLICATION_IDENTITY }}' != '' && \\\n                '${{ secrets.MACOS_SIGNING_INSTALLER_IDENTITY }}' != '' && \\\n                '${{ secrets.MACOS_SIGNING_CERT }}' != '' ]] {\n            print 'haveCodesignIdent=true' >> $GITHUB_OUTPUT\n          } else {\n            print 'haveCodesignIdent=false' >> $GITHUB_OUTPUT\n          }\n\n          if [[ '${{ secrets.MACOS_NOTARIZATION_USERNAME }}' != '' && \\\n                '${{ secrets.MACOS_NOTARIZATION_PASSWORD }}' != '' ]] {\n            print 'haveNotarizationUser=true' >> $GITHUB_OUTPUT\n          } else {\n            print 'haveNotarizationUser=false' >> $GITHUB_OUTPUT\n          }\n          print '::endgroup::'\n\n          print \"ccacheDate=$(date +\"%Y-%m-%d\")\" >> $GITHUB_OUTPUT\n          print \"commitHash=${\"$(git rev-parse HEAD)\"[0,9]}\" >> $GITHUB_OUTPUT\n\n      - name: Check for GitHub Labels\n        id: seekingTesters\n        if: ${{ github.event_name == 'pull_request' }}\n        run: |\n          if [[ -n \"$(curl -H \"Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}\" -s \"${{ github.event.pull_request.url }}\" | jq -e '.labels[] | select(.name == \"Seeking Testers\")')\" ]] {\n            print 'found=true' >> $GITHUB_OUTPUT\n          } else {\n            print 'found=false' >> $GITHUB_OUTPUT\n          }\n\n      - name: Install Apple Developer Certificate\n        if: ${{ github.event_name != 'pull_request' && steps.setup.outputs.haveCodesignIdent == 'true' }}\n        uses: apple-actions/import-codesign-certs@253ddeeac23f2bdad1646faac5c8c2832e800071\n        with:\n          keychain-password: ${{ github.run_id }}\n          p12-file-base64: ${{ secrets.MACOS_SIGNING_CERT }}\n          p12-password: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}\n\n      - name: Set Signing Identity\n        if: ${{ github.event_name != 'pull_request' && steps.setup.outputs.haveCodesignIdent == 'true' }}\n        run: |\n          print \"CODESIGN_IDENT=${{ secrets.MACOS_SIGNING_APPLICATION_IDENTITY }}\" >> $GITHUB_ENV\n          print \"CODESIGN_IDENT_INSTALLER=${{ secrets.MACOS_SIGNING_INSTALLER_IDENTITY }}\" >> $GITHUB_ENV\n\n      - name: Build Plugin\n        uses: ./plugin/.github/actions/build-plugin\n        with:\n          workingDirectory: ${{ github.workspace }}/plugin\n          target: ${{ matrix.arch }}\n          config: RelWithDebInfo\n          codesign: 'true'\n          codesignIdent: ${{ env.CODESIGN_IDENT }}\n\n      - name: Package Plugin\n        uses: ./plugin/.github/actions/package-plugin\n        with:\n          workingDirectory: ${{ github.workspace }}/plugin\n          target: ${{ matrix.arch }}\n          config: RelWithDebInfo\n          codesign: ${{ github.event_name != 'pull_request' && steps.setup.outputs.haveCodesignIdent == 'true' }}\n          notarize: ${{ startsWith(github.ref, 'refs/tags/') && github.event_name != 'pull_request' && steps.setup.outputs.haveNotarizationUser == 'true' }}\n          codesignIdent: ${{ env.CODESIGN_IDENT }}\n          installerIdent: ${{ env.CODESIGN_IDENT_INSTALLER }}\n          codesignUser: ${{ secrets.MACOS_NOTARIZATION_USERNAME }}\n          codesignPass: ${{ secrets.MACOS_NOTARIZATION_PASSWORD }}\n\n      - name: Upload Build Artifact\n        uses: actions/upload-artifact@v4.3.1\n        with:\n          name: ${{ env.PLUGIN_NAME }}-macos-${{ matrix.arch }}-${{ steps.setup.outputs.commitHash }}\n          path: ${{ github.workspace }}/plugin/release/${{ env.PLUGIN_NAME }}-*-macos-${{ matrix.arch }}.pkg\n  linux-in-tree:\n    name: 'Linux'\n    runs-on: ${{ matrix.ubuntu }}\n    strategy:\n      fail-fast: false\n      matrix:\n        ubuntu: ['ubuntu-22.04']\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4.1.1\n        with:\n          repository: obsproject/obs-studio\n          ref: ${{ env.OBS_VERSION }}\n          submodules: 'recursive'\n      - name: \"Checkout plugin\"\n        uses: actions/checkout@v4.1.1\n        with:\n          path: plugins/${{ env.PLUGIN_NAME }}\n      - name: Add plugin to obs cmake\n        shell: bash\n        run: echo \"add_subdirectory(${{ env.PLUGIN_NAME }})\" > plugins/CMakeLists.txt\n      - name: Fetch Git Tags\n        run: git fetch --prune --tags --unshallow\n      - name: 'Install dependencies'\n        run: CI/linux/01_install_dependencies.sh --disable-pipewire\n      - name: 'Configure'\n        shell: bash\n        run: |\n          mkdir ./build\n          cmake -S . -B \"./build\" -G Ninja -DCMAKE_BUILD_TYPE=\"RelWithDebInfo\" -DLINUX_PORTABLE=OFF -DENABLE_AJA=OFF -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DBUILD_CAPTIONS=OFF -DWITH_RTMPS=OFF -DBUILD_BROWSER=OFF -DBUILD_VIRTUALCAM=OFF -DBUILD_VST=OFF -DENABLE_PIPEWIRE=OFF -DENABLE_SCRIPTING=OFF\n      - name: 'Build'\n        shell: bash\n        run: |\n          cmake --build \"./build\"\n      - name: 'Package'\n        shell: bash\n        run: |\n          FILE_DATE=$(date +%Y-%m-%d)\n          FILE_NAME=${{ env.PLUGIN_NAME }}-$FILE_DATE-${{ github.sha }}-${{ matrix.ubuntu }}.tar.gz\n          echo \"FILE_NAME=${FILE_NAME}\" >> $GITHUB_ENV\n          mkdir -p ./${{ env.PLUGIN_NAME }}/bin/64bit/\n          mv ./build/plugins/${{ env.PLUGIN_NAME }}/${{ env.PLUGIN_NAME }}.so ./${{ env.PLUGIN_NAME }}/bin/64bit/${{ env.PLUGIN_NAME }}.so\n          mv ./plugins/${{ env.PLUGIN_NAME }}/data ./${{ env.PLUGIN_NAME }}/data\n          tar -cvzf \"${FILE_NAME}\" ${{ env.PLUGIN_NAME }}\n      - name: 'Publish'\n        uses: actions/upload-artifact@v4.3.1\n        with:\n          name: '${{ env.FILE_NAME }}'\n          path: '*.tar.gz'\n  windows-build:\n    name: 'Windows Build'\n    runs-on: [windows-2022]\n    strategy:\n      fail-fast: true\n      matrix:\n        target: [x64, x86]\n        include:\n          - target: x64\n            cmake_build: 'x64'\n            deps_ext: '64'\n          - target: x86\n            cmake_build: 'Win32'\n            deps_ext: '32'\n    env:\n      QT_VERSION: '6.3.1'\n      CMAKE_GENERATOR: \"Visual Studio 17 2022\"\n      CMAKE_SYSTEM_VERSION: \"10.0.18363.657\"\n      WINDOWS_DEPS_VERSION: '2022-08-02'\n    steps:\n      - name: Add msbuild to PATH\n        uses: microsoft/setup-msbuild@v2\n      - name: Checkout obs\n        uses: actions/checkout@v4.1.1\n        with:\n          repository: obsproject/obs-studio\n          ref: ${{ env.OBS_VERSION }}\n          submodules: 'recursive'\n      - name: Checkout plugin\n        uses: actions/checkout@v4.1.1\n        with:\n          path: plugins/${{ env.PLUGIN_NAME}}\n      - name: Add plugin to obs cmake\n        shell: cmd\n        run: echo add_subdirectory(${{ env.PLUGIN_NAME }}) > plugins/CMakeLists.txt\n      - name: Fetch Git Tags\n        run: git fetch --prune --tags --unshallow\n      - name: 'Install prerequisite: QT'\n        run: |\n          curl -kLO https://github.com/obsproject/obs-deps/releases/download/${{ env.WINDOWS_DEPS_VERSION }}/windows-deps-qt6-${{ env.WINDOWS_DEPS_VERSION }}-${{ matrix.target }}.zip -f --retry 5 -C -\n          7z x windows-deps-qt6-${{ env.WINDOWS_DEPS_VERSION }}-${{ matrix.target }}.zip -o\"${{ github.workspace }}/cmbuild/deps\"\n      - name: 'Install prerequisite: Pre-built dependencies'\n        run: |\n          curl -kLO https://github.com/obsproject/obs-deps/releases/download/${{ env.WINDOWS_DEPS_VERSION }}/windows-deps-${{ env.WINDOWS_DEPS_VERSION }}-${{ matrix.target }}.zip -f --retry 5 -C -\n          7z x windows-deps-${{ env.WINDOWS_DEPS_VERSION }}-${{ matrix.target }}.zip -o\"${{ github.workspace }}/cmbuild/deps\"\n      - name: Configure\n        run: |\n          mkdir ./package\n          mkdir ./installer\n          mkdir ./installer/media\n          mkdir ./build\n          cmake -S . -B \"${{ github.workspace }}/build\" -G\"${{ env.CMAKE_GENERATOR }}\" -DCMAKE_PREFIX_PATH:PATH=\"${{ github.workspace }}/cmbuild/deps\" -A\"${{ matrix.cmake_build }}\" -DCMAKE_SYSTEM_VERSION=\"${{ env.CMAKE_SYSTEM_VERSION }}\" -DBUILD_BROWSER=false -DBUILD_VST=false -DBUILD_VIRTUALCAM=false -DBUILD_CAPTIONS=false -DCOMPILE_D3D12_HOOK=false -DENABLE_SCRIPTING=false -DDepsPath=\"${{ github.workspace }}/cmbuild/deps\" -DDepsPath${{ matrix.deps_ext }}=\"${{ github.workspace }}/cmbuild/deps\" -DQTDIR=\"${{ github.workspace }}/cmbuild/deps/qt6\" -DCOPIED_DEPENDENCIES=FALSE -DCOPY_DEPENDENCIES=TRUE -DENABLE_PLUGINS=TRUE -DDISABLE_PLUGINS=FALSE -DENABLE_BROWSER=FALSE -DENABLE_WEBSOCKET=FALSE\n      - name: 'Build'\n        run: msbuild /m /p:Configuration=RelWithDebInfo .\\build\\obs-studio.sln\n      - name: Package\n        if: success()\n        run: |\n          $env:FILE_NAME=\"${{ env.PLUGIN_NAME }}-${{ github.sha }}-windows-${{ matrix.target }}\"\n          echo \"FILE_NAME=${env:FILE_NAME}\" >> ${env:GITHUB_ENV}\n          robocopy .\\build\\rundir\\RelWithDebInfo\\obs-plugins\\${{ matrix.deps_ext }}bit\\ .\\package\\obs-plugins\\${{ matrix.deps_ext }}bit ${{ env.PLUGIN_NAME }}.* /E /XF .gitignore\n          robocopy .\\build\\rundir\\RelWithDebInfo\\data\\obs-plugins\\${{ env.PLUGIN_NAME }}\\ .\\package\\data\\obs-plugins\\${{ env.PLUGIN_NAME }}\\ /E /XF .gitignore\n          copy .\\build\\plugins\\${{ env.PLUGIN_NAME }}\\installer.iss .\\installer\\installer.iss\n          robocopy .\\plugins\\${{ env.PLUGIN_NAME}}\\media\\ .\\installer\\media\\ /E /XF .gitignore\n          exit 0\n      - name: Publish zip\n        if: success()\n        uses: actions/upload-artifact@v4.3.1\n        with:\n          name: '${{ env.FILE_NAME }}'\n          path: package/*\n      - name: Publish Installer Files\n        if: success() && matrix.target == 'x64'\n        uses: actions/upload-artifact@v4.3.1\n        with:\n          name: 'installer-files'\n          path: installer/*\n  windows-package:\n    name: 'Windows Package'\n    runs-on: [windows-latest]\n    needs: [windows-build]\n    steps:\n      - name: Init\n        if: success()\n        run: |\n          mkdir ./package\n          $env:FILE_DATE=(Get-Date -UFormat \"%F\")\n          $env:FILE_NAME=\"${{ env.PLUGIN_NAME }}-${env:FILE_DATE}-${{ github.sha }}-windows\"\n          echo \"FILE_NAME=${env:FILE_NAME}\" >> ${env:GITHUB_ENV}\n          $env:FILE_NAME_X86=\"${{ env.PLUGIN_NAME }}-${{ github.sha }}-windows-x86\"\n          echo \"FILE_NAME_X86=${env:FILE_NAME_X86}\" >> ${env:GITHUB_ENV}\n          $env:FILE_NAME_X64=\"${{ env.PLUGIN_NAME }}-${{ github.sha }}-windows-x64\"\n          echo \"FILE_NAME_X64=${env:FILE_NAME_X64}\" >> ${env:GITHUB_ENV}\n      - name: Retrieve x86 build\n        uses: actions/download-artifact@v4.1.2\n        with:\n          name: '${{ env.FILE_NAME_X86 }}'\n          path: ./package\n      - name: Retrieve x64 build\n        uses: actions/download-artifact@v4.1.2\n        with:\n          name: '${{ env.FILE_NAME_X64 }}'\n          path: ./package\n      - name: Retrieve installer files\n        uses: actions/download-artifact@v4.1.2\n        with:\n          name: 'installer-files'\n          path: .\n      - name: Publish zip\n        if: success()\n        uses: actions/upload-artifact@v4.3.1\n        with:\n          name: '${{ env.FILE_NAME }}'\n          path: package/*\n      - name: \"Package Installer (Compile)\"\n        run: |\n          & 'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe' /Qp \".\\installer.iss\"\n      - name: Publish installer\n        if: success()\n        uses: actions/upload-artifact@v4.3.1\n        with:\n          name: '${{ env.FILE_NAME }}-installer'\n          path: package/*.exe\n      - name: 'Convert to new format'\n        if: success()\n        run: |\n          mkdir ./package/nf\n          robocopy .\\package\\obs-plugins\\64bit\\ .\\package\\nf\\ /E\n          mkdir ./package/nf/data\n          robocopy .\\package\\data\\obs-plugins\\${{ env.PLUGIN_NAME }}\\ .\\package\\nf\\data\\ /E\n          exit 0\n      - name: Publish new format zip\n        if: success()\n        uses: actions/upload-artifact@v4.3.1\n        with:\n          name: '${{ env.FILE_NAME }}-OBS33'\n          path: package/nf/*\n      - name: Remove temp artifacts\n        uses: geekyeggo/delete-artifact@v4.1.0\n        with:\n          name: \"${{ env.FILE_NAME_X86 }}\\n${{ env.FILE_NAME_X64 }}\"\n",
+            "byteSize": 13311
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# --- Detect if the plugin is build out of tree or not ---\nif(CMAKE_PROJECT_NAME STREQUAL \"obs-studio\")\n  set(BUILD_OUT_OF_TREE OFF)\nelse()\n  set(BUILD_OUT_OF_TREE ON)\n  cmake_minimum_required(VERSION 3.18)\nendif()\n\nproject(source-record VERSION 0.5.0)\nset(PROJECT_FULL_NAME \"Source Record\")\n\n# Set new UUIDs when you start to create a new plugin.\nset(MACOS_PACKAGE_UUID \"3EC43C98-466F-4B74-8CB4-17B90EB0B29F\")\nset(MACOS_INSTALLER_UUID \"599A0945-8DDB-4E81-8A4D-C399D04BCCC5\")\n\nadd_library(${PROJECT_NAME} MODULE)\n\nconfigure_file(${CMAKE_CURRENT_SOURCE_DIR}/version.h.in ${CMAKE_CURRENT_SOURCE_DIR}/version.h)\n\ntarget_sources(${PROJECT_NAME} PRIVATE\n\tsource-record.c\n\tsource-record.h)\n\n\nif(BUILD_OUT_OF_TREE)\n\tfind_package(libobs REQUIRED)\n\tfind_package(obs-frontend-api REQUIRED)\n\tinclude(cmake/ObsPluginHelpers.cmake)\n\tset(OBS_FRONTEND_API_NAME \"obs-frontend-api\")\nelse()\n\tset(OBS_FRONTEND_API_NAME \"frontend-api\")\nendif()\n  \nif(OS_WINDOWS)\n\tget_filename_component(ISS_FILES_DIR \"${CMAKE_BINARY_DIR}\\\\..\\\\package\" ABSOLUTE)\n\tfile(TO_NATIVE_PATH \"${ISS_FILES_DIR}\" ISS_FILES_DIR)\n\tget_filename_component(ISS_PACKAGE_DIR \"${CMAKE_PACKAGE_PREFIX}\\\\..\" ABSOLUTE)\n\tfile(TO_NATIVE_PATH \"${ISS_PACKAGE_DIR}\" ISS_PACKAGE_DIR)\n\tget_filename_component(ISS_SOURCE_DIR \"${PROJECT_SOURCE_DIR}\" ABSOLUTE)\n\tfile(TO_NATIVE_PATH \"${ISS_SOURCE_DIR}\" ISS_SOURCE_DIR)\n\tconfigure_file(\"installer.iss.in\"\n\t\t\t\"${PROJECT_BINARY_DIR}/installer.iss\"\n\t\t)\n\tconfigure_file(${CMAKE_CURRENT_SOURCE_DIR}/resource.rc.in ${CMAKE_CURRENT_SOURCE_DIR}/${PROJECT_NAME}.rc)\n\ttarget_sources(${PROJECT_NAME} PRIVATE \n\t\t${CMAKE_CURRENT_SOURCE_DIR}/${PROJECT_NAME}.rc)\n\ttarget_link_libraries(${PROJECT_NAME}\n\t\tw32-pthreads)\nelseif(OS_MACOS)\n\t\tset(MACOS_BUNDLEID \"com.exeldro.${PROJECT_NAME}\")\n\t\tset(MACOSX_PLUGIN_GUI_IDENTIFIER \"${MACOS_BUNDLEID}\")\n\t\tset(MACOSX_PLUGIN_BUNDLE_VERSION \"${PROJECT_VERSION}\")\n\t\tset(MACOSX_PLUGIN_SHORT_VERSION_STRING \"1\")\n\t\tconfigure_file(cmake/bundle/macos/installer-macos.pkgproj.in ${CMAKE_BINARY_DIR}/installer-macos.generated.pkgproj)\n\t\ttarget_compile_options(${PROJECT_NAME} PRIVATE -Wall)\nendif()\n\ntarget_link_libraries(${PROJECT_NAME}\n\tOBS::${OBS_FRONTEND_API_NAME}\n\tOBS::libobs)\n\nif(BUILD_OUT_OF_TREE)\n    if(NOT LIB_OUT_DIR)\n        set(LIB_OUT_DIR \"/lib/obs-plugins\")\n    endif()\n    if(NOT DATA_OUT_DIR)\n        set(DATA_OUT_DIR \"/share/obs/obs-plugins/${PROJECT_NAME}\")\n    endif()\n    set_target_properties(${PROJECT_NAME} PROPERTIES PREFIX \"\")\n    install(TARGETS ${PROJECT_NAME}\n        LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/${LIB_OUT_DIR})\n    install(DIRECTORY data/locale\n        DESTINATION ${CMAKE_INSTALL_PREFIX}/${DATA_OUT_DIR})\n\tsetup_plugin_target(${PROJECT_NAME})\nelse()\n    target_include_directories(${PROJECT_NAME} PRIVATE\n        \"${CMAKE_SOURCE_DIR}/UI/obs-frontend-api\")\n\tif(OBS_CMAKE_VERSION VERSION_GREATER_EQUAL 3.0.0)\n\t\tset_target_properties_obs(${PROJECT_NAME} PROPERTIES FOLDER \"plugins/exeldro\" PREFIX \"\")\n\telse()\n\t\tset_target_properties(${PROJECT_NAME} PROPERTIES FOLDER \"plugins/exeldro\")\n\t\tsetup_plugin_target(${PROJECT_NAME})\n\tendif()\nendif()\n",
+      "byteSize": 3080
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5MDE1NTIzMA==",
+    "nameWithOwner": "ipxe/wimboot",
+    "url": "https://github.com/ipxe/wimboot",
+    "stargazerCount": 337,
+    "pushedAt": "2026-09-29T14:48:46Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "cd3e0210486f922e9828c50c29598a1cbfde0378",
+        "tree": {
+          "oid": "c8b917359332abe9e128b8e7a5f1e240f4d96769"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b7e9bccb680d700a281e52338002815d657bbb1b"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "9a1bc6fc74a3161d368addb2a0cb610cdc534e79"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "89e08fb002e48e22363b7b3789a5470ffe71fea1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "cbe3d60708ddfc51312a59602359f9534ebe085f"
+        },
+        {
+          "name": "RELEASE.md",
+          "type": "blob",
+          "oid": "8ff19138af201c83cafe3f48fe8a06dcc7af2f55"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "16c4d65bb4bfd8e1bc0461a8781f1e8084f7f12d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "9099a7bd8b9e91a805902e1445dfd4214b413aad"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "0568f9ba2c913fd5eb80f75b49ba46ef279603ca"
+        },
+        {
+          "name": "wimboot",
+          "type": "blob",
+          "oid": "41f56c46e9f43956ff00a6409e170bb15cc6cce7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "2348d2a7e55745a3c6a097e31003211a7386113c",
+          "object": {
+            "text": "name: Build\n\non: push\n\njobs:\n\n  gcc:\n    name: Build (gcc)\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Check out code\n        uses: actions/checkout@v4\n      - name: Install packages\n        run: |\n          sudo apt update\n          sudo apt install -y -o Acquire::Retries=50 \\\n                           pesign gcab gcc-aarch64-linux-gnu\n      - name: Build\n        working-directory: src\n        run: |\n          make\n\n  clang:\n    name: Build (clang)\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Check out code\n        uses: actions/checkout@v4\n      - name: Install packages\n        run: |\n          sudo apt update\n          sudo apt install -y -o Acquire::Retries=50 \\\n                           pesign gcab binutils-aarch64-linux-gnu\n      - name: Build\n        working-directory: src\n        run: |\n          make CC=clang\n",
+            "byteSize": 845
+          }
+        },
+        {
+          "name": "coverity.yml",
+          "type": "blob",
+          "oid": "112297134ea6fa861cb7256b35a34a9938596cfb",
+          "object": {
+            "text": "name: Coverity Scan\n\non:\n  workflow_dispatch:\n  schedule:\n    - cron: '21 0 * * *'\n\njobs:\n\n  secrets:\n    name: Secrets check\n    runs-on: ubuntu-latest\n    env:\n      COVERITY_SCAN_TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n    outputs:\n      present: ${{ steps.check.outputs.present }}\n    steps:\n\n      - name: Check secret presence\n        id: check\n        if: env.COVERITY_SCAN_TOKEN\n        run: |\n          echo \"present=true\" >> $GITHUB_OUTPUT\n\n  submit:\n    name: Submit\n    runs-on: ubuntu-latest\n    needs: secrets\n    if: needs.secrets.outputs.present\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v4\n\n      - name: Install packages\n        run: |\n          sudo apt update\n          sudo apt install -y -o Acquire::Retries=50 \\\n                           pesign gcab gcc-aarch64-linux-gnu\n\n      - name: Download Coverity Scan\n        run: |\n          curl --form token=${{ secrets.COVERITY_SCAN_TOKEN }} \\\n               --form project=${{ github.repository }} \\\n               --output coverity.tar.gz \\\n               https://scan.coverity.com/download/cxx/linux64\n          mkdir -p /opt/coverity\n          sudo tar xvzf coverity.tar.gz --strip 1 --directory /opt/coverity\n\n      - name: Build via Coverity Scan\n        working-directory: src\n        run: |\n          /opt/coverity/bin/cov-build --dir cov-int \\\n          make\n\n      - name: Create submission\n        working-directory: src\n        run : |\n          tar cvzf cov-int.tar.gz cov-int\n\n      - name: Submit to Coverity Scan\n        working-directory: src\n        run: |\n          curl --form token=${{ secrets.COVERITY_SCAN_TOKEN }} \\\n               --form email=${{ secrets.COVERITY_SCAN_EMAIL }} \\\n               --form file=@cov-int.tar.gz \\\n               --form version=${{ github.sha }} \\\n               --form description=${{ github.ref }} \\\n               https://scan.coverity.com/builds?project=${{ github.repository }}\n",
+            "byteSize": 1937
+          }
+        },
+        {
+          "name": "prerelease.yml",
+          "type": "blob",
+          "oid": "f7fab85085105e9130afe68f79014a7364aff036",
+          "object": {
+            "text": "name: Prerelease\n\non:\n  push:\n    tags:\n      - v*\n\nenv:\n  DOWNLOAD: https://github.com/${{ github.repository }}/releases/download\n  ARCHIVE: https://github.com/${{ github.repository }}/archive\n\njobs:\n\n  release:\n    name: Create release\n    runs-on: ubuntu-24.04\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v4\n\n      - name: Install packages\n        run: |\n          sudo apt update\n          sudo apt install -y -o Acquire::Retries=50 pandoc\n\n      - name: Get version\n        run: |\n          echo TAG=${GITHUB_REF/refs\\/tags\\//} >> ${GITHUB_ENV}\n          echo VER=${GITHUB_REF/refs\\/tags\\/v/} >> ${GITHUB_ENV}\n          echo DATE=$(git show -s --format='%as') >> ${GITHUB_ENV}\n\n      - name: Check binary versions\n        run: |\n          grep --binary \"wimboot ${TAG} --\" wimboot\n          grep --binary \"wimboot ${TAG} --\" src/wimboot.i386\n          grep --binary \"wimboot ${TAG} --\" src/wimboot.x86_64\n          grep --binary \"wimboot ${TAG} --\" src/wimboot.arm64\n\n      - name: Extract changes\n        run: |\n          pandoc -f gfm -t gfm --columns=10000 CHANGELOG.md | \\\n              sed -E -n '/^## \\['${TAG}'\\]/,/^##/{/^##/!p}' | tee CHANGES.md\n          [ -s CHANGES.md ]\n\n      - name: Construct release notes\n        run: |\n          BIN=${DOWNLOAD}/${TAG}/wimboot\n          BIN_I386=${DOWNLOAD}/${TAG}/wimboot.i386\n          BIN_ARM64=${DOWNLOAD}/${TAG}/wimboot.arm64\n          cat > NOTES.md <<EOF\n          Downloads\n          =========\n\n          Binaries\n          --------\n\n            - [wimboot](${BIN}) (for BIOS and 64-bit UEFI systems)\n            - [wimboot.i386](${BIN_I386}) (for BIOS and 32-bit UEFI systems)\n            - [wimboot.arm64](${BIN_ARM64}) (for AArch64 UEFI systems)\n\n          Source code\n          -----------\n\n            - [wimboot-${VER}.zip](${ARCHIVE}/${TAG}.zip)\n            - [wimboot-${VER}.tar.gz](${ARCHIVE}/${TAG}.tar.gz)\n\n          Changes\n          -------\n          EOF\n          cat CHANGES.md >> NOTES.md\n          cat NOTES.md\n\n      - name: Create release\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          gh release create ${TAG} --verify-tag --prerelease \\\n              --title \"${TAG} (${DATE})\" --notes-file NOTES.md \\\n              wimboot src/wimboot.i386 src/wimboot.arm64\n",
+            "byteSize": 2314
+          }
+        },
+        {
+          "name": "qa.yml",
+          "type": "blob",
+          "oid": "3c0455fee3505db491b6b93fa7e3d49f26400e32",
+          "object": {
+            "text": "name: QA\n\non:\n  push:\n  schedule:\n    - cron: '15 22 * * *'\n\njobs:\n\n  secrets:\n    name: Secrets check\n    runs-on: ubuntu-24.04\n    env:\n      IMAGES_RSYNC_URI: ${{ secrets.IMAGES_RSYNC_URI }}\n    outputs:\n      present: ${{ steps.check.outputs.present }}\n    steps:\n\n      - name: Check secret presence\n        id: check\n        if: ${{ env.IMAGES_RSYNC_URI != null }}\n        run: |\n          echo \"present=true\" >> $GITHUB_OUTPUT\n\n  cache:\n    name: Image cache\n    runs-on: ubuntu-24.04\n    needs: secrets\n    if: needs.secrets.outputs.present\n    outputs:\n      hash: ${{ steps.key.outputs.hash }}\n    steps:\n\n      - name: SSH known hosts\n        run: |\n          mkdir -p ~/.ssh\n          cat >> ~/.ssh/known_hosts <<< \"${{ secrets.IMAGES_SSH_KNOWN_HOSTS }}\"\n\n      - name: SSH agent\n        run: |\n          eval $(ssh-agent)\n          echo \"SSH_AUTH_SOCK=${SSH_AUTH_SOCK}\" >> ${GITHUB_ENV}\n          echo \"SSH_AGENT_PID=${SSH_AGENT_PID}\" >> ${GITHUB_ENV}\n          ssh-add -q - <<< \"${{ secrets.IMAGES_SSH_KEY }}\"\n\n      - name: List images\n        run: |\n          mkdir -p test/images\n          rsync -rt \"${{ secrets.IMAGES_RSYNC_URI }}\" > .rsync.list\n\n      - name: Construct cache key\n        id: key\n        run: |\n          echo \"hash=${{ hashFiles('.rsync.list') }}\" >> $GITHUB_OUTPUT\n\n      - name: Cache images\n        uses: actions/cache@v4\n        with:\n          path: test/images\n          key: ${{ secrets.IMAGES_CACHE_KEY }}-${{ steps.key.outputs.hash }}\n          restore-keys: |\n            ${{ secrets.IMAGES_CACHE_KEY }}-\n\n      - name: Update images\n        run: |\n          rsync -rtv --progress --delete \\\n                \"${{ secrets.IMAGES_RSYNC_URI }}\" test/images/\n\n      - name: Kill SSH agent\n        if: ${{ always() }}\n        run: |\n          ssh-agent -k\n\n  test:\n    name: Test\n    runs-on: ubuntu-24.04\n    needs: cache\n    if: ${{ github.event_name == 'push' }}\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v4\n\n      - name: Install packages\n        run: |\n          sudo apt update\n          sudo apt install -y -o Acquire::Retries=50 \\\n                           pesign gcab gcc-aarch64-linux-gnu \\\n                           qemu-system-x86 osslsigncode ovmf libvirt-daemon \\\n                           python3-libvirt python3-lxml python3-pil \\\n                           python3-qrcode python3-virt-firmware python3-yaml \\\n                           python3-zbar\n\n      - name: Build\n        working-directory: src\n        run: |\n          make\n\n      - name: Fetch images\n        uses: actions/cache@v4\n        with:\n          path: test/images\n          key: ${{ secrets.IMAGES_CACHE_KEY }}-${{ needs.cache.outputs.hash }}\n\n      - name: Enable KVM\n        run: |\n          echo 'KERNEL==\"kvm\", MODE:=\"0666\"' | \\\n               sudo tee /etc/udev/rules.d/99-kvm-all-users.rules\n          sudo udevadm control --reload-rules\n          sudo udevadm trigger --name-match=kvm\n\n      - name: Run tests\n        run: |\n          make -C test -j $(nproc) \\\n               ARGS=\"-vv -r images/e1000.rom -t 180 --no-kvm32\"\n\n      - name: Upload outputs\n        if: ${{ always() }}\n        uses: actions/upload-artifact@v4\n        with:\n          name: qa-results\n          path: |\n            wimboot\n            src/wimboot.*.efi\n            test/out/*\n",
+            "byteSize": 3324
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "7ba95a6c7740ebc1de767c91185f8b9f821548a9",
+          "object": {
+            "text": "name: Release\n\non:\n  push:\n    branches:\n      - 'v*-signed'\n\njobs:\n\n  release:\n    name: Update release\n    runs-on: ubuntu-24.04\n    steps:\n\n      - name: Check out code\n        uses: actions/checkout@v4\n\n      - name: Get version\n        run: |\n          BRANCH=${GITHUB_REF/refs\\/heads\\//}\n          echo TAG=${BRANCH/-signed/} >> ${GITHUB_ENV}\n\n      - name: Update release assets\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          gh release upload ${TAG} --clobber \\\n              wimboot src/wimboot.i386 src/wimboot.arm64\n\n      - name: Clear prerelease flag\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          gh release edit ${TAG} --prerelease=false\n",
+            "byteSize": 739
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

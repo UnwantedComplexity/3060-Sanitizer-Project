@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNDI5NDI3",
+    "nameWithOwner": "laruence/taint",
+    "url": "https://github.com/laruence/taint",
+    "stargazerCount": 622,
+    "pushedAt": "2026-08-20T06:02:00Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "866108b50309f7ac968fb657f6ecec321a2641da",
+        "tree": {
+          "oid": "ababfb11379cf5f677459394b4c6e6736083e74e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a46b4a53711df0a7b9e88b0b22be4636b47bceec"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "8c20f7e705dcb817c519801ad23858a933175033"
+        },
+        {
+          "name": "CREDITS",
+          "type": "blob",
+          "oid": "975c4b2ed8c7ecf846520ec722f202d2b44b5a03"
+        },
+        {
+          "name": "EXPERIMENTAL",
+          "type": "blob",
+          "oid": "e175bee5251178aa88e8d52a022a8adfc2d452bc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "51877e03cad9945f3fafdf654ddc28424ef8d953"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "fa841326215b8e91dce762e1958cfa4ff8f9ce81"
+        },
+        {
+          "name": "composer.json",
+          "type": "blob",
+          "oid": "117ca1f528a9bcbf6296861a4e4fc414ff136693"
+        },
+        {
+          "name": "config.m4",
+          "type": "blob",
+          "oid": "90c24fd90d72bcbfd83456c75c0880720202df48"
+        },
+        {
+          "name": "config.w32",
+          "type": "blob",
+          "oid": "e549da4ab38c832a2a19837d745cd1ac0658045c"
+        },
+        {
+          "name": "package.xml",
+          "type": "blob",
+          "oid": "3711559f5b3e8b537cfa36c87c3d2d542c72b254"
+        },
+        {
+          "name": "php_taint.h",
+          "type": "blob",
+          "oid": "8e6515ef083e5f1002edb26ca9b6ef69233f4ff1"
+        },
+        {
+          "name": "taint.c",
+          "type": "blob",
+          "oid": "d6734dd052f209c492e895d868f0501fd9d2760e"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "fed4a201780ed053e9f8e5f53f8f2bbcd218481c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "linux.yml",
+          "type": "blob",
+          "oid": "075883c52176c9cf02d8bac09029a2bee546bd01",
+          "object": {
+            "text": "name: linux\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n  workflow_dispatch:\n\njobs:\n  linux:\n    name: \"Linux PHP ${{ matrix.php }} (${{ matrix.ts }})\"\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        php: [\"8.5\", \"8.4\", \"8.3\", \"8.2\", \"8.1\", \"8.0\"]\n        ts: [\"nts\"]\n        include:\n          - php: \"8.5\"\n            ts: \"ts\"\n    env:\n      TEST_PHP_ARGS: \"--show-diff\"\n      REPORT_EXIT_STATUS: \"yes\"\n      NO_INTERACTION: \"yes\"\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n      - name: Setup\n        uses: shivammathur/setup-php@v2\n        with:\n          php-version: ${{ matrix.php }}\n          extensions: mysqli, pgsql, sqlite3, pdo_sqlite\n      - name: Prepare\n        run: phpize\n      - name: Build\n        run: ./configure\n      - name: Make\n        run: make\n      - name: Test\n        run: make test\n\n  debug:\n    name: \"Linux PHP ${{ matrix.php }} (debug)\"\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        # both ends of the supported range: 8.0 exercises the engine shims,\n        # 8.5 the current engine internals\n        php: [\"8.0\", \"8.5\"]\n    env:\n      TEST_PHP_ARGS: \"--show-diff\"\n      REPORT_EXIT_STATUS: \"yes\"\n      NO_INTERACTION: \"yes\"\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n      - name: Install build dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y autoconf bison re2c libxml2-dev libsqlite3-dev libpq-dev\n      - name: Build PHP ${{ matrix.php }} from source (debug)\n        run: |\n          git clone --depth 1 --branch PHP-${{ matrix.php }} https://github.com/php/php-src.git ../php-src\n          cd ../php-src\n          ./buildconf --force\n          ./configure --prefix=\"$GITHUB_WORKSPACE/../php-install\" \\\n            --enable-debug --disable-all \\\n            --enable-pdo --with-sqlite3 --with-pdo-sqlite \\\n            --with-mysqli --with-pgsql\n          make -j$(nproc)\n          # in-tree scripts/php-config is not executable (php-config.in is\n          # committed 644), so build taint against the installed tree\n          make install\n      - name: Build taint\n        run: |\n          export PATH=\"$GITHUB_WORKSPACE/../php-install/bin:$PATH\"\n          phpize\n          ./configure --with-php-config=\"$GITHUB_WORKSPACE/../php-install/bin/php-config\"\n          make\n      - name: Test\n        run: |\n          PHP=\"$GITHUB_WORKSPACE/../php-install/bin/php\"\n          TEST_PHP_EXECUTABLE=\"$PHP\" \"$PHP\" run-tests.php \\\n            -d extension=\"$GITHUB_WORKSPACE/modules/taint.so\" -q tests/\n",
+            "byteSize": 2638
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "e2ce8e5cc01e3d2bd2e0c853dfd190c8c78f62ac",
+          "object": {
+            "text": "# Build Windows DLLs and attach them to the GitHub release.\n# Modeled after php/php-windows-builder/examples/releases/xdebug.yml.\nname: release\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      release:\n        description: 'Release tag to build and upload assets for (e.g. 3.0.0)'\n        required: true\n\npermissions:\n  contents: write\n\njobs:\n  get-extension-matrix:\n    runs-on: ubuntu-latest\n    outputs:\n      matrix: ${{ steps.extension-matrix.outputs.matrix }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n\n      - name: Get the extension matrix\n        id: extension-matrix\n        uses: php/php-windows-builder/extension-matrix@v1\n\n  build:\n    needs: get-extension-matrix\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix: ${{ fromJson(needs.get-extension-matrix.outputs.matrix) }}\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n\n      - name: Build the extension\n        uses: php/php-windows-builder/extension@v1\n        with:\n          php-version: ${{ matrix.php-version }}\n          arch: ${{ matrix.arch }}\n          ts: ${{ matrix.ts }}\n\n  release:\n    runs-on: ubuntu-latest\n    needs: build\n    if: ${{ github.event_name == 'release' || inputs.release }}\n    steps:\n      - name: Upload artifacts to the release\n        uses: php/php-windows-builder/release@v1\n        with:\n          release: ${{ github.event.release.tag_name || inputs.release }}\n          token: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 1514
+          }
+        },
+        {
+          "name": "windows.yml",
+          "type": "blob",
+          "oid": "40dad3aaae65e46fafd22fa7454bd0c2bba495e2",
+          "object": {
+            "text": "name: windows\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n  workflow_dispatch:\n\njobs:\n  windows:\n    name: \"Windows PHP ${{ matrix.php }} (${{ matrix.ts }})\"\n    runs-on: windows-2022\n    strategy:\n      fail-fast: false\n      matrix:\n        php: [\"8.5\", \"8.4\", \"8.3\", \"8.2\", \"8.1\", \"8.0\"]\n        ts: [\"nts\"]\n        include:\n          - php: \"8.5\"\n            ts: \"ts\"\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v5\n      - name: Build and test extension\n        uses: php/php-windows-builder/extension@v1\n        with:\n          php-version: ${{ matrix.php }}\n          arch: x64\n          ts: ${{ matrix.ts }}\n          test-workers: 1\n",
+            "byteSize": 696
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "repository": {
+    "id": "R_kgDOVPnmtA",
+    "nameWithOwner": "Melnikoff07/vcfg",
+    "url": "https://github.com/Melnikoff07/vcfg",
+    "stargazerCount": 142,
+    "pushedAt": "2026-11-02T12:05:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "7f0f290a01f4248798fc9dc1f44f3103da327924",
+        "tree": {
+          "oid": "69a89b1f6d74f7f911fe2ae3b15c4d12269f3701"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f40bbde12ed99b0a69139c74365a68bf0bbb9e2a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "123f5e197f21f3e69e2b07a88eefc61bbbb502d0"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "4bdf37f7ca928444dc0198390ea988962f9eab04"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "467f1ee1399c12edd86250a31d4f15d912386957"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a56742c7ce307ce014c4894ba0bf9a2035039921"
+        },
+        {
+          "name": "README_RU.md",
+          "type": "blob",
+          "oid": "1e0b9ec69d0219bb7ae51aa57b4bbb0ce9a4f9e5"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "90177b756a630c0f3751035b83142c4ff8494412"
+        },
+        {
+          "name": "build.ps1",
+          "type": "blob",
+          "oid": "8df8dc9d0c76e9924a4b248508b2d9e9b84e9493"
+        },
+        {
+          "name": "classic",
+          "type": "tree",
+          "oid": "f7bb633d824a3dc9f85afde660a6c71b132c8e3a"
+        },
+        {
+          "name": "config.example.json",
+          "type": "blob",
+          "oid": "65dc7b40237009c4a6b483155b446020a271ed82"
+        },
+        {
+          "name": "discovery",
+          "type": "tree",
+          "oid": "806991ce8fbed8e2b7d89433b82389995a840d34"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "5dd58d1e44c0e9f1c58634ae7cbdf398d9947832"
+        },
+        {
+          "name": "launcher",
+          "type": "tree",
+          "oid": "b33dbb8aa1b459a37c3ce0f5d61160b085aa94be"
+        },
+        {
+          "name": "overlay",
+          "type": "tree",
+          "oid": "3a6d2c27a2b293f7355d6b6f2b6e1026c056dd76"
+        },
+        {
+          "name": "plugin",
+          "type": "tree",
+          "oid": "010a80b59ef925418c10a90bdf2b933ec52a696f"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "4792463c1a59f11ebf32f57a2264f4fa255e725d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "discord-release.yml",
+          "type": "blob",
+          "oid": "0e6e20833a54382d296c8fca38ce8b936b1199a0",
+          "object": {
+            "text": "name: Announce release on Discord\n\non:\n  release:\n    types: [published]\n\n# No checkout or GitHub API token is required.\npermissions: {}\n\nconcurrency:\n  group: discord-release-${{ github.event.release.id }}\n  cancel-in-progress: false\n\njobs:\n  announce:\n    if: github.repository == 'Melnikoff07/vcfg' && !github.event.release.draft\n    runs-on: ubuntu-latest\n    timeout-minutes: 3\n    steps:\n      - name: Publish version, release notes and download link\n        env:\n          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}\n        shell: python\n        run: |\n          import json\n          import os\n          import re\n          import sys\n          import time\n          import urllib.error\n          import urllib.parse\n          import urllib.request\n\n          # Event fields are data, never interpolated into executable code.\n          with open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8') as stream:\n              event = json.load(stream)\n          release = event['release']\n          webhook = os.environ.get('DISCORD_RELEASE_WEBHOOK', '').strip()\n          parsed = urllib.parse.urlsplit(webhook)\n          if (parsed.scheme != 'https' or parsed.netloc != 'discord.com'\n                  or not re.fullmatch(r'/api/webhooks/[0-9]+/[A-Za-z0-9_-]+', parsed.path)\n                  or parsed.query or parsed.fragment):\n              sys.exit('DISCORD_RELEASE_WEBHOOK is missing or invalid. Configure the repository Actions secret.')\n\n          url = str(release.get('html_url', ''))\n          if not url.startswith('https://github.com/Melnikoff07/vcfg/releases/tag/'):\n              sys.exit('Unexpected release URL; refusing to publish.')\n          tag = str(release.get('tag_name') or 'New version')\n          kind = 'Pre-release' if release.get('prerelease') else 'Release'\n          title = ('VCFG ' + tag + ' - ' + kind)[:256]\n          notes = str(release.get('body') or '').strip()\n          if not notes:\n              notes = 'See the release page for details and installation instructions.'\n          if len(notes) > 3400:\n              notes = notes[:3300].rstrip() + '\\n\\n[Read the full changelog](' + url + ')'\n          description = '**What\\'s new**\\n' + notes\n          fields = [{'name': 'Download', 'value': '[Open release and download the files](' + url + ')'}]\n          packages = [asset for asset in release.get('assets', [])\n                      if str(asset.get('name', '')).lower().endswith('.pkg')]\n          if packages:\n              package_url = str(packages[0].get('browser_download_url', ''))\n              if package_url.startswith('https://github.com/Melnikoff07/vcfg/releases/download/'):\n                  fields.append({'name': 'Installer', 'value': '[Download PKG](' + package_url + ')'})\n          payload = {\n              'username': 'VCFG Releases',\n              'allowed_mentions': {'parse': []},\n              'embeds': [{\n                  'title': title,\n                  'url': url,\n                  'description': description,\n                  'color': 0xF1CE4B,\n                  'fields': fields,\n                  'footer': {'text': 'Melnikoff07/vcfg | Release ' + str(release['id'])},\n              }],\n          }\n          if release.get('published_at'):\n              payload['embeds'][0]['timestamp'] = release['published_at']\n          data = json.dumps(payload, ensure_ascii=False).encode('utf-8')\n          for attempt in range(5):\n              request = urllib.request.Request(\n                  webhook + '?wait=true', data=data, method='POST',\n                  headers={'Content-Type': 'application/json', 'User-Agent': 'VCFG-release-notifier/1.0'})\n              try:\n                  with urllib.request.urlopen(request, timeout=25) as response:\n                      result = json.load(response)\n                  print('Discord release announcement published. Message ID: ' + str(result['id']))\n                  break\n              except urllib.error.HTTPError as error:\n                  if error.code == 429 and attempt < 4:\n                      try:\n                          delay = float(json.load(error).get('retry_after', 1))\n                      except (ValueError, TypeError):\n                          sys.exit('Discord rate limit response could not be read.')\n                      if delay > 30:\n                          sys.exit('Discord rate limit is too long; retry the workflow later.')\n                      time.sleep(max(delay, 0.25))\n                      continue\n                  # Never log the request, secret URL, headers, or traceback.\n                  sys.exit('Discord rejected the announcement (HTTP ' + str(error.code) + ').')\n              except (urllib.error.URLError, TimeoutError, OSError):\n                  sys.exit('Discord delivery failed. Check the channel before rerunning to avoid duplicates.')\n          else:\n              sys.exit('Discord rate limit retry budget exhausted.')\n",
+            "byteSize": 4941
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "R_kgDOJLrPzg",
+    "nameWithOwner": "BitMaker-hub/NerdMiner_v2",
+    "url": "https://github.com/BitMaker-hub/NerdMiner_v2",
+    "stargazerCount": 2830,
+    "pushedAt": "2026-06-14T22:09:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e3a04b7d9f0b6e60ca6e02f7433c94d78d9dded4",
+        "tree": {
+          "oid": "8b9a4770dc55e5841cfd255944fc05eb31f49b86"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0bd7ca99656fccec94722ed442b95694462a3cc6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5db995f3b0e7b4ffdd5d705a9e8085649460d680"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "e5236ffb1fb4584c6dbf82e6b6bcdccebcd8ddd0"
+        },
+        {
+          "name": "3d_files",
+          "type": "tree",
+          "oid": "0c88e52de882d57445644b103501afd264d3ceee"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "dd897edd71437aa936e7e1368b76aef51100f086"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "10f6f6bd255b94baa0109e4fad3f5eed3990f97f"
+        },
+        {
+          "name": "SLS",
+          "type": "tree",
+          "oid": "7c696bad79a207aa992d79287dbf85666df26eb8"
+        },
+        {
+          "name": "auto_firmware_version.py",
+          "type": "blob",
+          "oid": "5a60603a32915af6a7c17b711ad6059c80c5006d"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "c5d69fb962ccb7d085610acb2a62abddc0820a2a"
+        },
+        {
+          "name": "boards",
+          "type": "tree",
+          "oid": "79ddb09d31d02d939115cc6beb31ea4e84467ada"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "10eb720f26e370603c7ff2ce5cd35b8949afe9ef"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "9f94c5c99bdc8b1b4653be7583132b4f54ec2b2f"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "14fe22442797087d90177c7c2370a0ddf6167f97"
+        },
+        {
+          "name": "platformio.ini",
+          "type": "blob",
+          "oid": "6fff6673b430ed90104d86b1d62b659163a437d1"
+        },
+        {
+          "name": "post_build_merge.py",
+          "type": "blob",
+          "oid": "01d947c506bedacec96da0d9a4c454ee42ea9f1c"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0e08d808bf9fc721b9c39bb5067a4af95998122b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "prerelease.yml",
+          "type": "blob",
+          "oid": "de878a6034432809a83468d72f2e6219c236bad5",
+          "object": {
+            "text": "name: Nerdminer Pre-Release\n\non:\n  push:\n    branches:\n      - prerelease\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    outputs:\n      version: ${{ steps.version_step.outputs.version }}\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/cache@v4\n        with:\n          path: |\n            ~/.cache/pip\n            ~/.platformio/.cache\n          key: ${{ runner.os }}-pio\n      - uses: actions/setup-python@v4\n        with:\n          python-version: '3.9'\n      - name: Install PlatformIO Core\n        run: pip install --upgrade platformio\n      - name: Build PlatformIO Project\n        run: pio run\n      - name: Debug - Check generated files\n        run: |\n          echo \"=== All .bin files found ===\"\n          find . -name \"*.bin\" -type f\n          echo \"=== Directory structure ===\"\n          ls -la\n          echo \"=== .pio/build contents ===\"\n          find .pio/build -name \"*.bin\" -type f 2>/dev/null || echo \"No .pio/build files\"\n          echo \"=== firmware directory ===\"\n          ls -la firmware/ 2>/dev/null || echo \"No firmware directory\"\n          find firmware -name \"*.bin\" -type f 2>/dev/null || echo \"No firmware .bin files\"\n          echo \"=== Script check ===\"\n          ls -la post_build_merge.py\n      - name: Archive firmware files\n        uses: actions/upload-artifact@v4\n        with:\n          name: firmware-files-${{ github.sha }}\n          path: firmware/\n          if-no-files-found: error\n      - name: Get version\n        id: version_step\n        run: echo \"version=`cat src/version.h | grep CURRENT_VERSION | awk -F\\\\\" '{print $2}'`\" >> $GITHUB_OUTPUT\n\n  prerelease:\n    needs: build\n    permissions:\n      contents: write\n      discussions: write\n    runs-on: ubuntu-latest\n    if: github.ref == 'refs/heads/prerelease'\n    steps:\n      - name: Download firmware files\n        uses: actions/download-artifact@v4\n        with:\n          path: ${{ github.workspace }}/\n          name: firmware-files-${{ github.sha }}\n      - name: Debug - Check downloaded files\n        run: |\n          echo \"=== Working directory ===\"\n          pwd\n          ls -la\n          echo \"=== All .bin files after download ===\"\n          find . -name \"*.bin\" -type f\n          echo \"=== firmware directory after download ===\"\n          find firmware -type f 2>/dev/null || echo \"No firmware directory found\"\n      - name: Prerelease\n        uses: softprops/action-gh-release@v2\n        with:\n          name: nerdminer-prerelease-${{ needs.build.outputs.version }}\n          tag_name: nerdminer-prerelease-${{ needs.build.outputs.version }}\n          target_commitish: ${{ github.sha }}\n          generate_release_notes: true\n          prerelease: true\n          fail_on_unmatched_files: true\n          files: ${{ github.workspace }}/**/*.bin\n\n",
+            "byteSize": 2775
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "65571ec1dc8ba3cf63c975e053d5df2aca2e79f4",
+          "object": {
+            "text": "name: Nerdminer Release\n\non:\n  push:\n    branches:\n      - main\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    outputs:\n      version: ${{ steps.version_step.outputs.version }}\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/cache@v4\n        with:\n          path: |\n            ~/.cache/pip\n            ~/.platformio/.cache\n          key: ${{ runner.os }}-pio\n      - uses: actions/setup-python@v4\n        with:\n          python-version: '3.9'\n      - name: Install PlatformIO Core\n        run: pip install --upgrade platformio\n      - name: Build PlatformIO Project\n        run: pio run\n      - name: Archive firmware files\n        uses: actions/upload-artifact@v4\n        with:\n          name: firmware-files-${{ github.sha }}\n          path: firmware/\n          if-no-files-found: error\n      - name: Get version\n        id: version_step\n        run: echo \"version=`cat src/version.h | grep CURRENT_VERSION | awk -F\\\\\" '{print $2}'`\" >> $GITHUB_OUTPUT\n\n  release:\n    needs: build\n    permissions:\n      contents: write\n      discussions: write\n      issues: write\n    runs-on: ubuntu-latest\n    if: github.ref == 'refs/heads/main'\n    steps:\n      - uses: trstringer/manual-approval@v1\n        timeout-minutes: 120\n        with:\n          secret: ${{ github.TOKEN }}\n          approvers: BitMaker-hub\n          minimum-approvals: 1\n          issue-title: \"Releasing Nerdminer version ${{ needs.build.outputs.version }}\"\n          issue-body: \"Please approve or deny the release of ${{ needs.build.outputs.version }}.\"\n          exclude-workflow-initiator-as-approver: false\n      - name: Download firmware files\n        uses: actions/download-artifact@v4\n        with:\n          path: ${{ github.workspace }}/\n          name: firmware-files-${{ github.sha }}\n      - name: Release\n        uses: softprops/action-gh-release@v2\n        with:\n          name: nerdminer-release-${{ needs.build.outputs.version }}\n          tag_name: nerdminer-release-${{ needs.build.outputs.version }}\n          target_commitish: ${{ github.sha }}\n          generate_release_notes: true\n          make_latest: true\n          fail_on_unmatched_files: true\n          files: ${{ github.workspace }}/**/*.bin\n\n",
+            "byteSize": 2209
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

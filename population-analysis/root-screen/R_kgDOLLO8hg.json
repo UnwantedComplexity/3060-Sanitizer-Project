@@ -1,0 +1,100 @@
+{
+  "repository": {
+    "id": "R_kgDOLLO8hg",
+    "nameWithOwner": "Jamesbarford/holyc-lang",
+    "url": "https://github.com/Jamesbarford/holyc-lang",
+    "stargazerCount": 1207,
+    "pushedAt": "2026-11-01T09:23:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "150c0e4d4059d6433c833c528728f84608ff3d03",
+        "tree": {
+          "oid": "efcfedf8fb75e216a1577b46a0a9226a4eacdd40"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "3acf2312d71c227f57bbdd1c0c94ebd9fcc00069"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2b3eeb65bcf373ffb7a03246b0c213dfb9b67f1f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "fad461b80b52aee5c0a85809aea77ac5a30c7172"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "e6d4586c191767ace3e0f1be3d2aa12aa9cf8d64"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "4e21246f0cc0579663dab846ec868317c14ae999"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "593e0351cfbe601d07a96665f0152a008fb3ed7f"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "03b63c8623a5a154bd720a98b1ed844de3b28762"
+        },
+        {
+          "name": "packaging",
+          "type": "tree",
+          "oid": "9cddf46000b5475b9924425d0df4491bd7e2ed68"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e6f851cda21dde98122888cafa412afc183ffb9b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "32bd67e4508c336d9b502a19717fee06125a66f8",
+          "object": {
+            "text": "name: ci\n\n# The test suite, on every push and PR. release.yml also calls this\n# (workflow_call) so that nothing gets packaged without passing it.\n#\n# ubuntu-22.04 to match the runners the release is built on: binutils\n# 2.38 there rejects assembly that the newer versions and clang accept.\n#\n# There is no x86_64 macOS leg because no Intel runners remain. x86_64 is\n# covered natively by the Linux leg.\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n  workflow_call:\n\njobs:\n  test:\n    name: test-${{ matrix.os_name }}-${{ matrix.arch }}\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - runner: ubuntu-22.04\n            os_name: linux\n            arch: x86_64\n          - runner: ubuntu-22.04-arm\n            os_name: linux\n            arch: aarch64\n          - runner: macos-15\n            os_name: macos\n            arch: aarch64\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install build dependencies\n        run: |\n          if [ \"${{ matrix.os_name }}\" = \"linux\" ]; then\n            sudo apt-get update\n            sudo apt-get install -y cmake build-essential\n          else\n            command -v cmake >/dev/null || brew install cmake\n          fi\n\n      - name: Build hcc\n        run: make C_COMPILER=cc BUILD_TYPE=Release\n\n      - name: Machine layer tests\n        run: make machine-test\n\n      - name: Unit tests (AOT)\n        if: ${{ !cancelled() }}\n        run: make unit-test\n\n      - name: Unit tests (JIT)\n        if: ${{ !cancelled() }}\n        run: make jit-unit-test\n\n      # The optimiser and allocator can hide a bug behind one\n      # configuration, so the suite runs under both extremes.\n      - name: Unit tests (-O)\n        if: ${{ !cancelled() }}\n        run: ./src/tests/run.sh --cflags=-O\n\n      - name: Unit tests (no inlining or register promotion)\n        if: ${{ !cancelled() }}\n        run: ./src/tests/run.sh '--cflags=-fno-inline -fno-reg-promote'\n\n      - name: LSP tests\n        if: ${{ !cancelled() }}\n        run: make lsp-test\n",
+            "byteSize": 2050
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "4d39af482e2ba70a6fce6f72450808130620f113",
+          "object": {
+            "text": "name: release\n\n# Runs when you publish a release in the GitHub UI (or via `gh release\n# create`). The test suite runs first (ci.yml) and nothing is built\n# unless it passes. Each matrix leg then builds hcc + libtos for one\n# target and attaches hcc-<version>-<os>-<arch>.zip to that release.\n#\n# workflow_dispatch is kept for dry runs: it does the same and uploads\n# the zips as workflow artifacts instead, so the pipeline can be\n# exercised without cutting a release.\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  test:\n    uses: ./.github/workflows/ci.yml\n\n  build:\n    needs: test\n    name: ${{ matrix.os_name }}-${{ matrix.arch }}\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # ubuntu-22.04 rather than 24.04 to keep the glibc floor at\n          # 2.35, so the binaries run on older distros too.\n          - runner: ubuntu-22.04\n            os_name: linux\n            arch: x86_64\n            triple: x86_64-unknown-linux-gnu\n            cross: false\n          - runner: ubuntu-22.04-arm\n            os_name: linux\n            arch: aarch64\n            triple: aarch64-unknown-linux-gnu\n            cross: false\n          - runner: macos-15\n            os_name: macos\n            arch: aarch64\n            triple: aarch64-apple-darwin\n            cross: false\n          # No Intel macOS runners remain, so this leg cross-builds on\n          # Apple Silicon. The macOS SDK is universal, so `-arch x86_64`\n          # covers both the C sources and the libtos assembly; hcc picks\n          # its backend at runtime from --target, so one native binary\n          # can emit x86_64 Mach-O asm. Nothing here is executable on\n          # the runner, so the smoke test is skipped.\n          - runner: macos-15\n            os_name: macos\n            arch: x86_64\n            triple: x86_64-apple-darwin\n            cross: true\n\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install build dependencies\n        run: |\n          if [ \"${{ matrix.os_name }}\" = \"linux\" ]; then\n            sudo apt-get update\n            sudo apt-get install -y cmake build-essential\n          else\n            command -v cmake >/dev/null || brew install cmake\n          fi\n\n      - name: Resolve version\n        id: version\n        run: |\n          if [ -n \"${{ github.event.release.tag_name }}\" ]; then\n            version=\"${{ github.event.release.tag_name }}\"\n          else\n            version=\"$(git rev-parse --short HEAD)\"\n          fi\n          echo \"version=$version\" >> \"$GITHUB_OUTPUT\"\n          echo \"pkg=hcc-$version-${{ matrix.os_name }}-${{ matrix.arch }}\" >> \"$GITHUB_OUTPUT\"\n\n      # A native hcc is always needed: it is the compiler that has to\n      # RUN to turn holyc-lib/*.HC into target assembly.\n      - name: Build native hcc\n        run: |\n          make C_COMPILER=cc BUILD_TYPE=Release INSTALL_PREFIX=/usr/local\n          cp ./hcc ./hcc-native\n\n      # For the cross leg the shipped binary is a second, x86_64 build.\n      # CMAKE_RUNTIME_OUTPUT_DIRECTORY writes to the repo root, so this\n      # overwrites ./hcc - hence the ./hcc-native copy above.\n      - name: Build hcc for target\n        if: matrix.cross\n        run: |\n          cmake -S ./src -B ./build-x86_64 -G 'Unix Makefiles' \\\n            -DCMAKE_C_COMPILER=cc \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DCMAKE_INSTALL_PREFIX=/usr/local \\\n            -DCMAKE_OSX_ARCHITECTURES=x86_64 \\\n            -DHCC_ENABLE_JIT=on\n          make -C ./build-x86_64 -j3\n\n      # Deliberately NOT `hcc -lib tos`: hccLibInit picks the library\n      # naming and link commands from a build-time `#if IS_BSD` /\n      # `#elif IS_LINUX`, i.e. from the host rather than from\n      # cc->target, so it cannot produce a cross-target library. These\n      # explicit steps are what hccLibInit runs, with the target chosen\n      # from the triple, and they are identical for native and cross.\n      - name: Build libtos\n        env:\n          PKG: ${{ steps.version.outputs.pkg }}\n        run: |\n          set -eux\n          stage=\"$PWD/$PKG\"\n          mkdir -p \"$stage/include\" \"$stage/lib\"\n\n          # tos.HH must be in the prefix before all.HC is compiled -\n          # the lexer resolves builtins from <install-dir>/include.\n          cp ./src/holyc-lib/tos.HH \"$stage/include/tos.HH\"\n\n          if [ \"${{ matrix.cross }}\" = \"true\" ]; then\n            archflag=\"-arch x86_64\"\n          else\n            archflag=\"\"\n          fi\n\n          (cd ./src/holyc-lib && \\\n            \"$GITHUB_WORKSPACE/hcc-native\" \\\n              --target=${{ matrix.triple }} \\\n              --install-dir=\"$stage\" \\\n              -fPIC -S -o \"$GITHUB_WORKSPACE/tos.s\" ./all.HC)\n\n          cc $archflag -fPIC -c ./tos.s -o ./tos.o\n\n          # One -fPIC object feeds both the archive and the shared\n          # library, exactly as the source build does.\n          ar rcs \"$stage/lib/libtos.a\" ./tos.o\n\n          if [ \"${{ matrix.os_name }}\" = \"linux\" ]; then\n            # -Bsymbolic binds libtos's internal global references\n            # (e.g. the `Fs` exception object) to its own definitions.\n            cc -fPIC -shared -Wl,-Bsymbolic -Wl,-soname,libtos.so.0.0.1 \\\n              ./tos.o -o \"$stage/lib/libtos.so.0.0.1\" -lpthread -lc -lm\n          else\n            cc $archflag -dynamiclib \\\n              -install_name @rpath/libtos.0.0.1.dylib \\\n              ./tos.o -o \"$stage/lib/libtos.0.0.1.dylib\" -lpthread -lc -lm\n          fi\n\n      - name: Stage package\n        env:\n          PKG: ${{ steps.version.outputs.pkg }}\n        run: |\n          set -eux\n          cp ./hcc \"./$PKG/hcc\"\n          cp ./packaging/install.sh \"./$PKG/install.sh\"\n          chmod +x \"./$PKG/hcc\" \"./$PKG/install.sh\"\n          ls -la \"./$PKG\" \"./$PKG/lib\" \"./$PKG/include\"\n          file \"./$PKG/hcc\" \"./$PKG/lib/\"*\n\n      # Installs into a scratch prefix and compiles + runs a program\n      # through both the AOT and JIT paths. Catches the failure that\n      # matters most here: a libtos laid out under a name the linker\n      # or jitLoadLibtos does not probe for.\n      - name: Smoke test\n        if: '!matrix.cross'\n        env:\n          PKG: ${{ steps.version.outputs.pkg }}\n        run: |\n          set -eux\n          prefix=\"$PWD/smoke-prefix\"\n          \"./$PKG/install.sh\" --prefix=\"$prefix\"\n          printf 'U0 Main(){\\n  \"hello %%d\\\\n\", 40+2;\\n}\\n' > ./hello.HC\n          \"$prefix/bin/hcc\" --install-dir=\"$prefix\" ./hello.HC -o ./hello\n          test \"$(./hello)\" = \"hello 42\"\n          test \"$(\"$prefix/bin/hcc\" --install-dir=\"$prefix\" -jit ./hello.HC)\" = \"hello 42\"\n\n      - name: Create zip\n        env:\n          PKG: ${{ steps.version.outputs.pkg }}\n        run: zip -r \"$PKG.zip\" \"$PKG\"\n\n      - name: Attach to release\n        if: github.event_name == 'release'\n        env:\n          GH_TOKEN: ${{ github.token }}\n          PKG: ${{ steps.version.outputs.pkg }}\n        run: gh release upload \"${{ github.event.release.tag_name }}\" \"$PKG.zip\" --clobber\n\n      - name: Upload artifact (dry run)\n        if: github.event_name != 'release'\n        uses: actions/upload-artifact@v4\n        with:\n          name: ${{ steps.version.outputs.pkg }}\n          path: ${{ steps.version.outputs.pkg }}.zip\n",
+            "byteSize": 7274
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

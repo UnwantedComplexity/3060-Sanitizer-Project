@@ -1,0 +1,149 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3OTY0Nzc3",
+    "nameWithOwner": "manugarg/pacparser",
+    "url": "https://github.com/manugarg/pacparser",
+    "stargazerCount": 535,
+    "pushedAt": "2026-11-11T03:01:33Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "0fc9ac41713a2e84a8394860cd028b26f1eb5d7c",
+        "tree": {
+          "oid": "f9619ccf701bd9e9828b920c6c216a530c067f04"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "dbbb23f97d8863d4220248ea7d0c4f4ffe916600"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "78702c9d703cc9784d169bf3d3862dc41d646599"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "41c8d49b4d497314585688a8f9c2045dbb670785"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "fc8a5de7edf437cdc98a216370faf7c757279bcb"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "7b5ecc887d8a43441d9cf4faf8529f0f130bda7f"
+        },
+        {
+          "name": "INSTALL",
+          "type": "blob",
+          "oid": "40d12d2f418d8bd71c2d6dd45b8d1ab7abe45760"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "920c566ce1991f5699082af01efc5c1e3c10ca06"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "cc8242152fe43cfe63aa78acb60061813c4fe70c"
+        },
+        {
+          "name": "README.win32.md",
+          "type": "blob",
+          "oid": "12d23d9a5c6044c39256099237fe3549eb7c4501"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "d1837484fff7d55e3462044115166d5d867db7c4"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "3aa7294103097ba2b2c739558ee382df0e893fe9"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "fbf58450fcc94f3e7edd505993a164c586d8e40f"
+        },
+        {
+          "name": "sonar-project.properties",
+          "type": "blob",
+          "oid": "02c863224eaecae61fb267f258dc155ccaa70eeb"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "bb43ff45665073c659b028d4f8c4c740ecf47297"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "230cbb9c4035c9c55c2f69cf18985efcf14dbcae"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "44b2ae68f03b3345f9f44e3e3bfc193e7864604e"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "517d1141009e8ddc130ac37d8407146543a56547"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "29106276c1d0d6354cd3c0358ead527383d2e56e",
+          "object": {
+            "text": "name: Build Pacparser\n\non:\n  push:\n    branches: [main]\n    paths:\n      - \"src/**\"\n      - \".github/**\"\n      - Makefile\n      - Dockerfile\n  pull_request:\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"Tag to run workflow for\"\n        required: true\n\npermissions:\n  contents: read\n  packages: write\n\njobs:\n  build:\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest, macos-latest]\n        include:\n          - os: ubuntu-latest\n            os_suffix: \"ubuntu-x86_64\"\n          - os: macos-latest\n            os_suffix: \"macos-arm64\"\n          - os: windows-latest\n            os_suffix: \"windows-x86_64\"\n    runs-on: ${{ matrix.os }}\n\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        if: ${{ !contains(github.event_name, 'workflow_dispatch') }}\n        with:\n          fetch-depth: 0\n\n      - name: Check out code for workflow_dispatch\n        if: ${{ contains(github.event_name, 'workflow_dispatch') }}\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0\n          ref: ${{ github.event.inputs.tag }}\n\n      - name: make non-windows\n        if: ${{ matrix.os != 'windows-latest' }}\n        run: make -C src\n\n      - name: Run resolve_host tests (non-windows)\n        if: ${{ matrix.os != 'windows-latest' }}\n        run: |\n          cd tests\n          for test in test_resolve_host test_multi_ip test_buffer_safety test_edge_cases; do\n            echo \"=== Building $test ===\"\n            gcc -g -Wall -o $test ${test}.c || exit 1\n            echo \"=== Running $test ===\"\n            ./$test || exit 1\n            echo\n          done\n\n      - name: make windows\n        if: ${{ matrix.os == 'windows-latest' }}\n        run: make -C src -f Makefile.win32\n\n      - name: Run resolve_host tests (windows)\n        if: ${{ matrix.os == 'windows-latest' }}\n        run: |\n          cd tests\n          foreach ($test in @('test_resolve_host', 'test_multi_ip', 'test_buffer_safety', 'test_edge_cases')) {\n            Write-Host \"=== Building $test ===\"\n            gcc -g -Wall -o \"$test.exe\" \"$test.c\" -lws2_32\n            if ($LASTEXITCODE -ne 0) { exit 1 }\n            Write-Host \"=== Running $test ===\"\n            & \".\\$test.exe\"\n            if ($LASTEXITCODE -ne 0) { exit 1 }\n            Write-Host \"\"\n          }\n\n      - name: Get ref_name\n        id: get_ref_name\n        if: ${{ matrix.os != 'windows-latest' }}\n        run: |\n          if [ \"${{ github.event_name }}\" == \"pull_request\" ]; then\n            echo \"ref_name=${{ github.base_ref }}\"\n            echo \"ref_name=${{ github.base_ref }}\" >> $GITHUB_OUTPUT || exit 1\n          else\n            echo \"ref_name=${{ github.ref_name }}\"\n            echo \"ref_name=${{ github.ref_name }}\" >> $GITHUB_OUTPUT || exit 1\n          fi\n\n      - name: make non-windows dist\n        if: ${{ matrix.os != 'windows-latest' }}\n        run: |\n          DIST_OS_SUFFIX=${{ matrix.os_suffix }} make -C src dist\n          ls -R src/*.zip\n\n      - name: make windows dist\n        if: ${{ matrix.os == 'windows-latest' }}\n        run: |\n          make -C src -f Makefile.win32 dist\n\n      - name: Upload dist (non-windows)\n        if: ${{ matrix.os != 'windows-latest' }}\n        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0\n        with:\n          name: pacparser-dist-${{ matrix.os }}\n          path: src/pacparser*.zip\n\n      - name: Upload dist (windows)\n        if: ${{ matrix.os == 'windows-latest' }}\n        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0\n        with:\n          name: pacparser-dist-${{ matrix.os }}\n          path: src/dist\n\n      - name: Build deb and rpm packages (ubuntu)\n        if: ${{ matrix.os == 'ubuntu-latest' }}\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y rpm\n          sudo gem install --no-document fpm\n          make -C src pkg\n          ls src/*.deb src/*.rpm\n\n      - name: Upload packages (ubuntu)\n        if: ${{ matrix.os == 'ubuntu-latest' }}\n        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0\n        with:\n          name: pacparser-dist-packages\n          path: |\n            src/*.deb\n            src/*.rpm\n\n  build-release-binaries:\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download ubuntu cloudprober binaries\n        uses: actions/download-artifact@v8\n        with:\n          pattern: pacparser-dist-*\n\n      - name: Fix files\n        run: |\n          ls -R .\n          mv pacparser-dist-*/*.zip .\n          mv pacparser-dist-packages/*.deb pacparser-dist-packages/*.rpm .\n          file=$(ls pacparser-*-ubuntu*.zip)\n          name=${file/ubuntu/windows}\n          name=${name/.zip/}\n          mv pacparser-dist-windows-latest $name\n          zip -r $name.zip $name\n\n      - name: Upload pacparser release\n        uses: actions/upload-artifact@v7\n        with:\n          name: pacparser-release-binaries\n          path: |\n            pacparser-*.zip\n            *.deb\n            *.rpm\n\n  python-module-build:\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest, macos-latest]\n        python-version: [\"3.8\", \"3.9\", \"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\"]\n        # actions/setup-python has no 3.8/3.9 builds for ubuntu-latest\n        # (Ubuntu 26.04). Linux wheels for them are built by cibuildwheel.\n        exclude:\n          - os: ubuntu-latest\n            python-version: \"3.8\"\n          - os: ubuntu-latest\n            python-version: \"3.9\"\n    runs-on: ${{ matrix.os }}\n\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        if: ${{ !contains(github.event_name, 'workflow_dispatch') }}\n        with:\n          fetch-depth: 0\n\n      - name: Check out code for workflow_dispatch\n        if: ${{ contains(github.event_name, 'workflow_dispatch') }}\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0\n          ref: ${{ github.event.inputs.tag }}\n\n      - name: Set up Python\n        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: ${{ matrix.python-version }}\n\n      - name: Set up setuptools\n        run: |\n          python --version\n          python -mpip install setuptools\n\n      - name: make non-windows\n        if: ${{ matrix.os != 'windows-latest' }}\n        run: make -C src pymod-dist\n\n      - name: make windows\n        if: ${{ matrix.os == 'windows-latest' }}\n        run: make -C src -f Makefile.win32 pymod-dist\n\n      - name: Upload dist\n        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0\n        with:\n          name:\n            pacparser-python-${{ matrix.python-version }}-${{ matrix.os }}-dist\n          path: src/pymod/pacparser-python*\n\n      - name: Build wheel non-linux\n        if: ${{ matrix.os != 'ubuntu-latest' }}\n        run: |\n          python -m pip install wheel\n          cd src/pymod && python setup.py bdist_wheel\n\n      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3\n        id: src_changes\n        with:\n          filters: |\n            changed:\n              - 'src/**'\n\n      - name: Publish package to PyPI (non-linux)\n        if: |\n          (matrix.os != 'ubuntu-latest') &&\n          (steps.src_changes.outputs.changed == 'true' ||\n          startsWith(github.event.inputs.tag, 'v') || startsWith(github.ref,\n          'refs/tags/v')) && (github.event_name != 'pull_request')\n        env:\n          TWINE_USERNAME: __token__\n          TWINE_PASSWORD: ${{ secrets.PYPI }}\n        run: |\n          python -m pip install twine\n          ls -R .\n          twine upload --verbose --skip-existing src/pymod/dist/*\n\n  build-linux-wheels:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        if: ${{ !contains(github.event_name, 'workflow_dispatch') }}\n        with:\n          fetch-depth: 0\n\n      - name: Check out code for workflow_dispatch\n        if: ${{ contains(github.event_name, 'workflow_dispatch') }}\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0\n          ref: ${{ github.event.inputs.tag }}\n\n      - name: Set env\n        run: |\n          echo \"PACPARSER_VERSION=$(git describe --always --tags \\\n          --candidate=100)\" >> $GITHUB_ENV\n\n      - name: Set up Python\n        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n\n      - name: Set up setuptools\n        run: |\n          python --version\n          python -mpip install setuptools\n\n      - name: make\n        run: make -C src pymod\n\n      - name: Build sdist\n        run: cd src/pymod && python setup.py sdist\n\n      - name: Test sdist metadata\n        run: python tests/test_sdist_metadata.py\n\n      - name: Install cibuildwheel and twine\n        run: python -m pip install cibuildwheel twine\n\n      - name: Build wheel using cibuildwheel\n        run: |\n          cd src/pymod && python setup.py clean --all\n          cp -r ../quickjs ../pacparser.c ../pac_utils.h ../pacparser.h .\n          python -m cibuildwheel --output-dir dist\n        env:\n          CIBW_BUILD: \"cp3*-manylinux*64\"\n          CIBW_ENVIRONMENT: \"PACPARSER_VERSION=${{ env.PACPARSER_VERSION }}\"\n          CIBW_BEFORE_BUILD: >-\n            cd {project} &&\n            make -C quickjs clean &&\n            make -C quickjs CFLAGS='-fPIC' &&\n            cc -g -Wall -DVERSION=$PACPARSER_VERSION -Iquickjs -fPIC -c pacparser.c -o pacparser.o &&\n            cp quickjs/libquickjs.a .\n\n      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3\n        id: src_changes\n        with:\n          filters: |\n            changed:\n              - 'src/**'\n\n      - name: Publish package to PyPI\n        if: |\n          (startsWith(github.event.inputs.tag, 'v') ||\n          startsWith(github.ref,'refs/tags/v') ||\n          steps.src_changes.outputs.changed == 'true') &&\n          (github.event_name != 'pull_request')\n        env:\n          TWINE_USERNAME: __token__\n          TWINE_PASSWORD: ${{ secrets.PYPI }}\n        run: |\n          twine upload --verbose --skip-existing src/pymod/dist/*\n\n  build_and_push_docker_multiarch:\n    name: Build and push multiarch docker image\n    if: |\n      github.repository == 'manugarg/pacparser' &&\n      (github.ref == 'refs/heads/main' || startswith(github.ref, 'refs/heads/docker') ||\n      startsWith(github.ref, 'refs/tags/v'))\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out code into the Go module directory\n        if: ${{ !contains(github.event_name, 'workflow_dispatch') }}\n        uses: actions/checkout@v7.0.1\n        with:\n          fetch-depth: 0\n\n      - name: Check out code into the Go module directory\n        if: ${{ contains(github.event_name, 'workflow_dispatch') }}\n        uses: actions/checkout@v7.0.1\n        with:\n          fetch-depth: 0\n          ref: ${{ github.event.inputs.tag }}\n\n      - name: Set up QEMU\n        uses: docker/setup-qemu-action@v4\n\n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v4\n\n      - name: Login to GHCR\n        uses: docker/login-action@v4\n        with:\n          registry: ghcr.io\n          username: ${{ github.repository_owner }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Build and push release Docker Image (main-ghcr)\n        run: make docker_multiarch DOCKER_IMAGE=ghcr.io/manugarg/pactester\n",
+            "byteSize": 11657
+          }
+        },
+        {
+          "name": "deploy-pages.yml",
+          "type": "blob",
+          "oid": "02cccb2a6e062a08a53170047d8ab6ce82fb47f1",
+          "object": {
+            "text": "name: Deploy PAC Tester to GitHub Pages\n\non:\n  push:\n    branches: [main]\n    paths:\n      - \"web/**\"\n      - \"src/pac_utils.h\"\n      - \"src/pac_utils_dump.c\"\n      - \".github/workflows/deploy-pages.yml\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\n# Only one Pages deployment at a time. Cancel any in-progress run when a\n# newer one starts, preventing the \"multiple github-pages artifacts\" error\n# that occurs when two runs both reach the upload step concurrently.\nconcurrency:\n  group: pages\n  cancel-in-progress: true\n\njobs:\n  deploy:\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n      # Regenerate web/pac_utils.js from src/pac_utils.h so the deployed\n      # site is always in sync even if someone forgot to run\n      # `make -C src pac_utils_js` locally before committing.\n      - name: Regenerate pac_utils.js\n        run: make -C src pac_utils_js\n\n      - name: Copy API docs to web/api\n        run: |\n          mkdir -p web/api\n          cp -a docs/html/* web/api/\n\n      - uses: actions/configure-pages@v6\n\n      - uses: actions/upload-pages-artifact@v5\n        with:\n          path: web/\n\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v5\n",
+            "byteSize": 1408
+          }
+        },
+        {
+          "name": "sonar.yml",
+          "type": "blob",
+          "oid": "6e07e3b9678294ba3c88998753e23e7b407778e9",
+          "object": {
+            "text": "# SonarCloud analysis. Auth uses the SONAR_TOKEN repo secret, which expires\n# (SonarCloud caps token lifetime at ~1 year). Because this repo changes\n# infrequently, the token often expires unnoticed and the next push/PR fails\n# here. C/C++ requires this token-based CI analysis, so the token can't be\n# dropped. To rotate it:\n#   1. Generate a new token at https://sonarcloud.io/account/security\n#      (type: Project Analysis Token, project: manugarg_pacparser, max expiry).\n#   2. Update the repo secret:\n#        gh secret set SONAR_TOKEN --repo manugarg/pacparser\n#      (or GitHub UI: Settings > Secrets and variables > Actions > SONAR_TOKEN)\n#   3. Re-run this workflow (or push) to confirm the analysis passes.\nname: SonarCloud\non:\n  push:\n    branches:\n      - main\n  pull_request:\n    types: [opened, synchronize, reopened]\npermissions: read-all\njobs:\n  build:\n    name: Analyze\n    if: github.repository == 'manugarg/pacparser' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0 # Shallow clones should be disabled for a better relevancy of analysis\n      - name: Install bear\n        run: sudo apt install -y bear\n      - name: Generate compilation database\n        run: |\n          make -C src clean\n          bear -- make -C src\n      - name: SonarCloud Scan\n        uses: SonarSource/sonarqube-scan-action@v8.4.0\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}\n",
+            "byteSize": 1652
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

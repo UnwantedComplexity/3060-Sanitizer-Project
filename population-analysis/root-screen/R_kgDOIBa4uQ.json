@@ -1,0 +1,108 @@
+{
+  "repository": {
+    "id": "R_kgDOIBa4uQ",
+    "nameWithOwner": "tillitis/tillitis-key1",
+    "url": "https://github.com/tillitis/tillitis-key1",
+    "stargazerCount": 448,
+    "pushedAt": "2026-11-06T15:18:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d989890601b749fbba780fcb24dc1d1d99dd7296",
+        "tree": {
+          "oid": "a5a3206b6da6949d192bb4e735f8a09dabfe4dbf"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "e986f7897d29bd38e1c5a7771b9e1489cfab884c"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "a62ac0bafc1e76c510ecb868eb7c587a0e8f62d4"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "00802cd9c97f874a26465203971c011d6f754b1b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9692b6fcfaea5e68bcb7717d93907b07df4e4abb"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "afda9fdb5e6bb7340e2f01f4ada8bace1181c1f6"
+        },
+        {
+          "name": "LICENSES",
+          "type": "tree",
+          "oid": "d5f3469fcc1944fcc4644752be349a18e12af606"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c0339f162d475542150c67b8a53d0f21b68f0b5a"
+        },
+        {
+          "name": "REUSE.toml",
+          "type": "blob",
+          "oid": "b9456ec298ed83b775ab8c5e67a2bc34a992fb10"
+        },
+        {
+          "name": "contrib",
+          "type": "tree",
+          "oid": "0bf74b0f2b9249739f50ceb515cee36c04097c1a"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "b483dc1cb3ed8195953f5fb693bda99cf93d680f"
+        },
+        {
+          "name": "hw",
+          "type": "tree",
+          "oid": "ddb08586910f95d3f5ac7a1edcec06287a0cf451"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yaml",
+          "type": "blob",
+          "oid": "32da24b3614c88b15af491dbfcb46db23c0f6d1e",
+          "object": {
+            "text": "\nname: ci\n\non:\n  push:\n    branches:\n      - 'main'\n  pull_request: {}\n  # allow manual runs:\n  workflow_dispatch: {}\n\njobs:\n  check-formatting:\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/tillitis/tkey-builder:5rc2\n    steps:\n      - name: checkout\n        uses: actions/checkout@v7\n        with:\n          # fetch-depth: 0\n          persist-credentials: false\n\n      - name: fix\n        # https://github.com/actions/runner-images/issues/6775\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      - name: check formatting on Verilog and C\n        working-directory: hw/application_fpga\n        run: |\n          make checkfmt\n\n  check-firmware:\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/tillitis/tkey-builder:5rc2\n    steps:\n      - name: checkout\n        uses: actions/checkout@v7\n        with:\n          # fetch-depth: 0\n          persist-credentials: false\n\n      - name: fix\n        # https://github.com/actions/runner-images/issues/6775\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      - name: compile firmware and testfw\n        working-directory: hw/application_fpga\n        run: make firmware.bin testfw.bin\n\n      - name: run static analysis on firmware C code\n        working-directory: hw/application_fpga\n        run: |\n          make check\n\n      - name: compile apps\n        working-directory: hw/application_fpga/apps\n        run: make\n\n  check-verilog:\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/tillitis/tkey-builder:5rc2\n    steps:\n      - name: checkout\n        uses: actions/checkout@v7\n        with:\n          # fetch-depth: 0\n          persist-credentials: false\n\n      - name: fix\n        # https://github.com/actions/runner-images/issues/6775\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      - name: lint verilog with PACKAGE=sg48 using verilator\n        working-directory: hw/application_fpga\n        run: make lint PACKAGE=sg48\n\n      - name: lint verilog with PACKAGE=uwg30 using verilator\n        working-directory: hw/application_fpga\n        run: make lint PACKAGE=uwg30\n\n  build-usb-firmware:\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/tillitis/tkey-builder:5rc2\n    steps:\n      - name: checkout\n        uses: actions/checkout@v7\n        with:\n          # fetch-depth: 0\n          persist-credentials: false\n\n      - name: fix\n        # https://github.com/actions/runner-images/issues/6775\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      - name: compile ch552 firmware\n        working-directory: hw/usb_interface/ch552_fw\n        run: make\n\n  build-bitstream-sg48:\n    outputs:\n      commit_sha: ${{ github.sha }}\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/tillitis/tkey-builder:5rc2\n    steps:\n      - name: checkout\n        uses: actions/checkout@v7\n        with:\n          # fetch-depth: 0\n          persist-credentials: false\n\n      - name: fix\n        # https://github.com/actions/runner-images/issues/6775\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      - name: make application FPGA gateware for SG48 package\n        working-directory: hw/application_fpga\n        run: make all PACKAGE=sg48\n\n      - name: Cache binaries\n        uses: actions/cache@v4\n        with:\n          path: |\n            hw/application_fpga/application_fpga.bin\n            hw/application_fpga/firmware.bin\n          key: build-sg48-${{ github.run_number }}-${{ github.sha }}-${{ github.run_attempt }}\n\n  build-bitstream-uwg30:\n    outputs:\n      commit_sha: ${{ github.sha }}\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/tillitis/tkey-builder:5rc2\n    steps:\n      - name: checkout\n        uses: actions/checkout@v7\n        with:\n          # fetch-depth: 0\n          persist-credentials: false\n\n      - name: fix\n        # https://github.com/actions/runner-images/issues/6775\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      - name: make application FPGA gateware for UWG30 package\n        working-directory: hw/application_fpga\n        run: make all PACKAGE=uwg30\n\n      - name: Cache binaries\n        uses: actions/cache@v4\n        with:\n          path: |\n            hw/application_fpga/application_fpga.bin\n            hw/application_fpga/firmware.bin\n          key: build-uwg30-${{ github.run_number }}-${{ github.sha }}-${{ github.run_attempt }}\n\n  check-hashes-sg48:\n    needs: build-bitstream-sg48\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/tillitis/tkey-builder:5rc2\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n\n      - name: Retrieve binaries from cache\n        uses: actions/cache@v4\n        with:\n          path: |\n            hw/application_fpga/application_fpga.bin\n            hw/application_fpga/firmware.bin\n          key: build-sg48-${{ github.run_number }}-${{ needs.build-bitstream-sg48.outputs.commit_sha }}-${{ github.run_attempt }}\n\n      - name: check matching hashes for firmware.bin & application_fpga.bin\n        working-directory: hw/application_fpga\n        run: make check-binary-hashes PACKAGE=sg48\n\n  check-hashes-uwg30:\n    needs: build-bitstream-uwg30\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/tillitis/tkey-builder:5rc2\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n\n      - name: Retrieve binaries from cache\n        uses: actions/cache@v4\n        with:\n          path: |\n            hw/application_fpga/application_fpga.bin\n            hw/application_fpga/firmware.bin\n          key: build-uwg30-${{ github.run_number }}-${{ needs.build-bitstream-uwg30.outputs.commit_sha }}-${{ github.run_attempt }}\n\n      - name: check matching hashes for firmware.bin & application_fpga.bin\n        working-directory: hw/application_fpga\n        run: make check-binary-hashes PACKAGE=uwg30\n\n  reuse-compliance-check:\n    runs-on: ubuntu-latest\n    steps:\n    - name: Checkout\n      uses: actions/checkout@v7\n\n    - name: REUSE Compliance Check\n      uses: fsfe/reuse-action@v6\n      with:\n        args: lint\n",
+            "byteSize": 6315
+          }
+        },
+        {
+          "name": "sca.yaml",
+          "type": "blob",
+          "oid": "f141e3d87cd005994907806a504f94fbecf1e875",
+          "object": {
+            "text": "name: sca\n\non:\n  push:\n    branches:\n      - 'main'\n  pull_request: {}\n  # allow manual runs:\n  workflow_dispatch: {}\n\njobs:\n  run-infer:\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/tillitis/infer-toolchain:1.2.0\n    steps:\n      - name: checkout\n        uses: actions/checkout@v6\n        with:\n          # fetch-depth: 0\n          persist-credentials: false\n\n      - name: Install Go inside container (needed for building application_fpga firmware)\n        run: |\n          apt-get update\n          apt-get install -y golang-go ca-certificates git\n          apt-get install -y gcc-multilib\n\n      - name: fix\n        # https://github.com/actions/runner-images/issues/6775\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      - name: run infer on application_fpga firmware\n        working-directory: hw/application_fpga\n        run: |\n          cp tools/sca/run-infer.sh .\n          cp tools/sca/infer_exceptions.txt .\n          ./run-infer.sh\n\n      - name: Archive all report files\n        uses: actions/upload-artifact@v7\n        if: always()\n        with:\n          name: infer-reports-application_fpga\n          path: |\n            hw/application_fpga/infer-out-*/report.txt\n            hw/application_fpga/infer-out-*/expanded-report.txt\n            hw/application_fpga/infer-out-*/censored-issues-report.txt\n            hw/application_fpga/infer-out-*/checkers_used.txt\n\n      - name: run infer on ch552 firmware\n        working-directory: hw/usb_interface/ch552_fw\n        run: |\n          cp tools/sca/run-infer.sh .\n          cp tools/sca/infer_exceptions.txt .\n          ./run-infer.sh\n\n      - name: Archive all report files\n        uses: actions/upload-artifact@v7\n        if: always()\n        with:\n          name: infer-reports-ch552_fw\n          path: |\n            hw/usb_interface/ch552_fw/infer-out-*/report.txt\n            hw/usb_interface/ch552_fw/infer-out-*/expanded-report.txt\n            hw/usb_interface/ch552_fw/infer-out-*/censored-issues-report.txt\n            hw/usb_interface/ch552_fw/infer-out-*/checkers_used.txt\n\n  run-scan-build:\n    runs-on: ubuntu-latest\n    container:\n      image: ghcr.io/tillitis/scan-build-toolchain:22.1.0\n    steps:\n      - name: checkout\n        uses: actions/checkout@v6\n        with:\n          # fetch-depth: 0\n          persist-credentials: false\n\n      - name: Install Go inside container (needed for building application_fpga firmware)\n        run: |\n          apt-get update\n          apt-get install -y golang-go ca-certificates git\n\n      - name: fix\n        # https://github.com/actions/runner-images/issues/6775\n        run: |\n          git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n      - name: run scan-build on application_fpga firmware\n        working-directory: hw/application_fpga\n        run: |\n          cp tools/sca/run-scan-build.sh .\n          cp tools/sca/scan-build_exceptions.txt .\n          cp tools/sca/sarif_to_txt.py .\n          ./run-scan-build.sh\n\n      - name: Archive all report files\n        uses: actions/upload-artifact@v7\n        if: always()\n        with:\n          name: scan-build-reports-application_fpga\n          path: |\n            hw/application_fpga/scan-build-out-*/report.txt\n            hw/application_fpga/scan-build-out-*/expanded-report.txt\n            hw/application_fpga/scan-build-out-*/censored-issues-report.txt\n            hw/application_fpga/scan-build-out-*/checkers_used.txt\n\n      - name: run scan-build on ch552 firmware\n        working-directory: hw/usb_interface/ch552_fw\n        run: |\n          cp tools/sca/run-scan-build.sh .\n          cp tools/sca/scan-build_exceptions.txt .\n          cp tools/sca/sarif_to_txt.py .\n          ./run-scan-build.sh\n\n      - name: Archive all report files\n        uses: actions/upload-artifact@v7\n        if: always()\n        with:\n          name: scan-build-reports-ch552_fw\n          path: |\n            hw/usb_interface/ch552_fw/scan-build-out-*/report.txt\n            hw/usb_interface/ch552_fw/scan-build-out-*/expanded-report.txt\n            hw/usb_interface/ch552_fw/scan-build-out-*/censored-issues-report.txt\n            hw/usb_interface/ch552_fw/scan-build-out-*/checkers_used.txt\n",
+            "byteSize": 4227
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

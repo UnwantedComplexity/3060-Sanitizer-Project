@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk4MTgwNzY3",
+    "nameWithOwner": "libimobiledevice/libirecovery",
+    "url": "https://github.com/libimobiledevice/libirecovery",
+    "stargazerCount": 666,
+    "pushedAt": "2026-11-06T14:42:35Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "LGPL-2.1"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "3301fe7d834a485b368cd7edf20f7535d6d598b4",
+        "tree": {
+          "oid": "e2cf641b2051b20d74368bc76acb1e9128c793be"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4d9a47fc0bf554bdb7cc7077ad2abc8b933dac13"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ccad36f1caa4d22d4c6f4c69b06c83478fdfef94"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "f166cc57b2783565bc48e8999103c572fca4c0e4"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "80b0eae4d1dcb8fb57878b393b8c04c2a9fa7194"
+        },
+        {
+          "name": "NEWS",
+          "type": "blob",
+          "oid": "f7e2c2fb3f07ef1cdd4114f7f980bb5215bd30ec"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "be5eb028919410c2dab8a13927ef8225b781088d"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "5a0ec43ae56118ef5e47a27c35d001515917d75b"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "093d431a7c04bdfa9bad5311cb0ab35e1b35718c"
+        },
+        {
+          "name": "git-version-gen",
+          "type": "blob",
+          "oid": "d8689526543d7000a1873e68a7d098f34d3d96ae"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "62e18e9e589d1c9c910392b3f6ab0669dfdd3c1a"
+        },
+        {
+          "name": "m4",
+          "type": "tree",
+          "oid": "973d44cc5e029dc26124540d5e62cd2aec79b188"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "fdc791212ac960cb76cc98040c86e9f67b3b7a96"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "c062c38d50accaa55daa3e177f77084182be2e6b"
+        },
+        {
+          "name": "udev",
+          "type": "tree",
+          "oid": "219eec4d018bf95cbb2a7d0e478c21c6b18ecee9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "600e9c6d4d9ce31f29a1aa70d76773b7aa7be30f",
+          "object": {
+            "text": "name: build\n\non:\n  push:\n  schedule:\n    - cron: '0 0 1 * *'\n\njobs:\n  build-linux-ubuntu:\n    runs-on: ubuntu-latest\n    steps:\n    - name: install dependencies\n      run: |\n          sudo apt-get update\n          sudo apt-get install libusb-1.0-0-dev\n    - name: prepare environment\n      run: |\n          echo \"target_triplet=`gcc -dumpmachine`\" >> $GITHUB_ENV\n    - name: fetch libplist\n      uses: dawidd6/action-download-artifact@v6\n      with:\n        github_token: ${{secrets.GITHUB_TOKEN}}\n        workflow: build.yml\n        name: libplist-latest_${{env.target_triplet}}\n        repo: libimobiledevice/libplist\n    - name: fetch libimobiledevice-glue\n      uses: dawidd6/action-download-artifact@v6\n      with:\n        github_token: ${{secrets.GITHUB_TOKEN}}\n        workflow: build.yml\n        name: libimobiledevice-glue-latest_${{env.target_triplet}}\n        repo: libimobiledevice/libimobiledevice-glue\n    - name: install external dependencies\n      run: |\n          mkdir extract\n          for I in *.tar; do\n            tar -C extract -xvf $I\n          done\n          sudo cp -r extract/* /\n          sudo ldconfig\n    - uses: actions/checkout@v4\n    - name: autogen\n      run: ./autogen.sh PKG_CONFIG_PATH=/usr/local/lib/pkgconfig LDFLAGS=\"-Wl,-rpath=/usr/local/lib\"\n    - name: make\n      run: make\n    - name: make install\n      run: sudo make install\n    - name: prepare artifact\n      run: |\n          mkdir -p dest\n          DESTDIR=`pwd`/dest make install\n          tar -C dest -cf libirecovery.tar --strip-components 1 .\n    - name: publish artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: libirecovery-latest_${{env.target_triplet}}\n        path: libirecovery.tar\n  build-macOS:\n    runs-on: macOS-latest\n    steps:\n    - name: install dependencies\n      run: |\n          if test -x \"`which port`\"; then\n            sudo port install libtool autoconf automake pkgconfig\n          else\n            brew install libtool autoconf automake pkgconfig\n          fi\n      shell: bash\n    - name: fetch libplist\n      uses: dawidd6/action-download-artifact@v6\n      with:\n        github_token: ${{secrets.GITHUB_TOKEN}}\n        workflow: build.yml\n        name: libplist-latest_macOS\n        repo: libimobiledevice/libplist\n    - name: fetch libimobiledevice-glue\n      uses: dawidd6/action-download-artifact@v6\n      with:\n        github_token: ${{secrets.GITHUB_TOKEN}}\n        workflow: build.yml\n        name: libimobiledevice-glue-latest_macOS\n        repo: libimobiledevice/libimobiledevice-glue\n    - name: install external dependencies\n      run: |\n          mkdir extract\n          for I in *.tar; do\n            tar -C extract -xvf $I\n          done\n          sudo cp -r extract/* /\n    - uses: actions/checkout@v4\n    - name: autogen\n      run: |\n          SDKDIR=`xcrun --sdk macosx --show-sdk-path`\n          TESTARCHS=\"arm64 x86_64\"\n          USEARCHS=\n          for ARCH in $TESTARCHS; do\n            if echo \"int main(int argc, char **argv) { return 0; }\" |clang -arch $ARCH -o /dev/null -isysroot $SDKDIR -x c - 2>/dev/null; then\n              USEARCHS=\"$USEARCHS -arch $ARCH\"\n            fi\n          done\n          export CFLAGS=\"$USEARCHS -isysroot $SDKDIR\"\n          echo \"Using CFLAGS: $CFLAGS\"\n          ./autogen.sh PKG_CONFIG_PATH=/usr/local/lib/pkgconfig\n    - name: make\n      run: make\n    - name: make install\n      run: sudo make install\n    - name: prepare artifact\n      run: |\n          mkdir -p dest\n          DESTDIR=`pwd`/dest make install\n          tar -C dest -cf libirecovery.tar --strip-components 1 .\n    - name: publish artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: libirecovery-latest_macOS\n        path: libirecovery.tar\n  build-windows:\n    runs-on: windows-latest\n    defaults:\n      run:\n        shell: msys2 {0}\n    strategy:\n      fail-fast: false\n      matrix:\n        include: [\n          { msystem: MINGW64, arch: x86_64 },\n          { msystem: MINGW32, arch: i686   }\n        ]\n    steps:\n    - uses: msys2/setup-msys2@v2\n      with:\n        msystem: ${{ matrix.msystem }}\n        release: false\n        update: false\n        install: >-\n          base-devel\n          git\n          mingw-w64-${{ matrix.arch }}-gcc\n          mingw-w64-${{ matrix.arch }}-pkg-config\n          make\n          libtool\n          autoconf\n          automake-wrapper\n    - name: prepare environment\n      run: |\n          dest=`echo ${{ matrix.msystem }} |tr [:upper:] [:lower:]`\n          echo \"dest=$dest\" >> $GITHUB_ENV\n          echo \"target_triplet=`gcc -dumpmachine`\" >> $GITHUB_ENV\n    - name: fetch libplist\n      uses: dawidd6/action-download-artifact@v6\n      with:\n        github_token: ${{secrets.GITHUB_TOKEN}}\n        workflow: build.yml\n        name: libplist-latest_${{ matrix.arch }}-${{ env.dest }}\n        repo: libimobiledevice/libplist\n    - name: fetch libimobiledevice-glue\n      uses: dawidd6/action-download-artifact@v6\n      with:\n        github_token: ${{secrets.GITHUB_TOKEN}}\n        workflow: build.yml\n        name: libimobiledevice-glue-latest_${{ matrix.arch }}-${{ env.dest }}\n        repo: libimobiledevice/libimobiledevice-glue\n    - name: install external dependencies\n      run: |\n          mkdir extract\n          for I in *.tar; do\n            tar -C extract -xvf $I\n          done\n          cp -r extract/* /\n    - uses: actions/checkout@v4\n    - name: autogen\n      run: ./autogen.sh CC=gcc CXX=g++\n    - name: make\n      run: make\n    - name: make install\n      run: make install\n    - name: prepare artifact\n      run: |\n          mkdir -p dest\n          DESTDIR=`pwd`/dest make install\n          tar -C dest -cf libirecovery.tar ${{ env.dest }}\n    - name: publish artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: libirecovery-latest_${{ matrix.arch }}-${{ env.dest }}\n        path: libirecovery.tar\n",
+            "byteSize": 5871
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

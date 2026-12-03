@@ -1,0 +1,108 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxOTc4ODYwMA==",
+    "nameWithOwner": "vsergeev/c-periphery",
+    "url": "https://github.com/vsergeev/c-periphery",
+    "stargazerCount": 1074,
+    "pushedAt": "2026-11-04T08:58:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e7ed35f5736215550414ce14c8b4dfb31bdefa6d",
+        "tree": {
+          "oid": "a1e8f65ca697e921300c70bce48239d6741cea0a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1d73e50f96b8950fb9fa9ed54b52ef6f57d613c6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e764722de3c385170f6e4ab1ae95af4f39416e0e"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "8a3fc808bf9725c95eadf5fa791d989943cd564f"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "28df71d66683a8276ee90ff9429adb297bb988af"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "5f17cdf336d53767fccc672e035832a842bfa2e2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "d1eb14545ff95c23473a913f794abe0c54f339a8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a838da7df68f062fc398f4ddb036a3e35f0f8f13"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "8c524fd0061f7d5bca721efd9afca53fdf16ffb6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d9b20b41b3468371c36341d2a816cd7b4b3fe2fa"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "c43649ea5602ac926acff1a8230820920e5e0cf7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "2e15942dc24f750df5f066cc00edfcf26fbef8dd",
+          "object": {
+            "text": "name: Build\n\non:\n  - push\n  - pull_request\n\njobs:\n  build:\n    strategy:\n      matrix:\n        cc: [/usr/bin/gcc, /usr/bin/clang]\n\n    env:\n      CC: ${{ matrix.cc }}\n\n    runs-on: ubuntu-24.04\n\n    steps:\n    - uses: actions/checkout@v4\n\n    - name: Build with make\n      run: make all tests\n\n    - name: Build with cmake\n      run: |\n        mkdir build\n        cd build\n        cmake ..\n        make\n",
+            "byteSize": 403
+          }
+        },
+        {
+          "name": "buildroot.yml",
+          "type": "blob",
+          "oid": "351266d589797e4c61690fbefd96b5e04ed3d662",
+          "object": {
+            "text": "# Provide CI which utilize buildroot and the test-pkg utility to build c-periphery\n# against the following toolchains:\n#   - br-arm-full\n#       ARM toolchain with uClibc\n#   - br-arm-cortex-a9-glibc\n#       ARM toolchain with glibc and a very recent gcc version\n#   - br-arm-cortex-m4-full.\n#       ARM noMMU toolchain with no dynamic library support\n#   - br-x86-64-musl\n#       x86-64 musl toolchain\n#   - br-arm-full-static\n#       ARM toolchain which is fully static (doesn't support dynamic libraries)\n#   - sourcery-arm\n#       ARM toolchain with an old gcc version (gcc 4.8)\n#\n# Build logs are upload as part of the last step\n\nname: Buildroot\n\n# Only run on MRs or push to non-master branches (for development)\non:\n  push:\n    branches-ignore: [master]\n  pull_request:\n    branches: [master]\n\nenv:\n  # Version of buildroot to use to perform build tests\n  BR_VER: 2024.02.11\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n\n    steps:\n    - uses: actions/checkout@v4\n\n    # Need to perform clone/build tests outside of workspace\n    - name: Create Build Directory\n      shell: bash\n      run: mkdir -p ~/build\n\n    # Clone Buildroot and create file(s) for building c-periphery with buildroot\n    # to utilize different toolchain types\n    - name: Check-out/Setup Buildroot\n      shell: bash\n      run: |\n        cd ~/build\n        git clone -b $BR_VER git://git.buildroot.net/buildroot\n        cd buildroot\n        echo \"BR2_PACKAGE_C_PERIPHERY=y\" > c-periphery.config\n\n    # Run buildroot's test-pkg script to perform builds with different toolchains\n    - name: Buildroot 'test-pkg' Build\n      shell: bash\n      env:\n        # Utilize the current checkout of c-periphery with buildroot instead of released version\n        #   https://buildroot.org/downloads/manual/manual.html#_advanced_usage\n        C_PERIPHERY_OVERRIDE_SRCDIR: ${{github.workspace}}\n      run: |\n        cd ~/build/buildroot\n        # Remove hash file to disable hash checks\n        rm -f package/c-periphery/c-periphery.hash\n        # Runs builds against the 6 toolchains above and places artifacts in ~/build/br-test-pkg\n        ./utils/test-pkg -c c-periphery.config -p c-periphery -d \"$(pwd)/../br-test-pkg\"\n\n    # Store build logs from test-pkg as artifacts\n    - name: Upload Buildroot Logfiles\n      continue-on-error: true\n      uses: actions/upload-artifact@v4\n      with:\n        name: logfiles\n        path:  ~/build/br-test-pkg/**/logfile\n",
+            "byteSize": 2424
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.19)\nproject(periphery C)\n\noption(BUILD_TESTS \"Build test programs\" ON)\n\nif(NOT CMAKE_BUILD_TYPE)\n  set(CMAKE_BUILD_TYPE Release)\nendif()\n\n# Check Linux kernel header files for character device GPIO support\ninclude(CheckSourceCompiles)\ncheck_source_compiles(C \"#include <linux/gpio.h>\\nint main(void) { GPIO_V2_LINE_FLAG_EVENT_CLOCK_REALTIME; return 0; }\" HAVE_GPIO_CDEV_V2)\ninclude(CheckSymbolExists)\ncheck_symbol_exists(GPIO_GET_LINEEVENT_IOCTL linux/gpio.h HAVE_GPIO_CDEV_V1)\nif(HAVE_GPIO_CDEV_V2)\n    set(GPIO_CDEV_SUPPORT 2)\nelseif(HAVE_GPIO_CDEV_V1)\n    set(GPIO_CDEV_SUPPORT 1)\nelse()\n    set(GPIO_CDEV_SUPPORT 0)\n    message(WARNING \"Missing character device GPIO support in Linux kernel header files. c-periphery will be built with legacy sysfs GPIO support only.\")\nendif()\nadd_definitions(-DPERIPHERY_GPIO_CDEV_SUPPORT=${GPIO_CDEV_SUPPORT})\n\n# Library version\nset(VERSION \"2.5.2\")\nset(SOVERSION \"2.5\")\n\n# Glob sources, headers, tests\nfile(GLOB_RECURSE periphery_SOURCES src/*.c)\nfile(GLOB_RECURSE periphery_HEADERS src/*.h)\nfile(GLOB_RECURSE periphery_TESTS tests/*.c)\n\n# Expose git commit id into COMMIT_ID variable\nexecute_process(\n    COMMAND git --git-dir=\"${CMAKE_CURRENT_SOURCE_DIR}/.git\" describe --abbrev --always --tags --dirty\n    WORKING_DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}\"\n    OUTPUT_VARIABLE COMMIT_ID\n    ERROR_QUIET\n    OUTPUT_STRIP_TRAILING_WHITESPACE)\n\n# Define C flags and include directories\nadd_definitions(-DPERIPHERY_VERSION_COMMIT=\"${COMMIT_ID}\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -std=gnu99 -pedantic -Wall -Wextra -Wno-stringop-truncation -fPIC\")\nset(CMAKE_C_FLAGS_DEBUG \"-g\")\nset(CMAKE_C_FLAGS_RELEASE \"-O3\")\n\n# Declare library target\nadd_library(periphery ${periphery_SOURCES} ${periphery_HEADERS})\nset_target_properties(periphery PROPERTIES VERSION ${VERSION} SOVERSION ${SOVERSION})\ntarget_include_directories(periphery PUBLIC\n    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>\n    $<INSTALL_INTERFACE:include/${PROJECT_NAME}>\n)\n\ninclude(GNUInstallDirs)\n\n# Generate pkg-config pc file\nconfigure_file(${CMAKE_CURRENT_SOURCE_DIR}/src/libperiphery.pc.in ${CMAKE_CURRENT_BINARY_DIR}/libperiphery.pc @ONLY)\n\n# Declare install targets\ninstall(TARGETS periphery DESTINATION ${CMAKE_INSTALL_LIBDIR})\ninstall(FILES ${periphery_HEADERS} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME})\ninstall(FILES ${CMAKE_CURRENT_BINARY_DIR}/libperiphery.pc DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)\n\ninstall(\n  TARGETS ${PROJECT_NAME}\n  EXPORT ${PROJECT_NAME}-config\n  RUNTIME DESTINATION ${CMAKE_INSTALL_LIBDIR}\n  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}\n  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}\n)\n\ninstall(\n  EXPORT ${PROJECT_NAME}-config\n  NAMESPACE ${PROJECT_NAME}::\n  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME}\n)\n\n# Declare test targets if enabled\nif(BUILD_TESTS)\n    foreach(TEST_SOURCE ${periphery_TESTS})\n        get_filename_component(TEST_PROGRAM ${TEST_SOURCE} NAME_WE)\n        add_executable(${TEST_PROGRAM} ${TEST_SOURCE})\n        target_link_libraries(${TEST_PROGRAM} periphery pthread)\n        set(TEST_PROGRAMS ${TEST_PROGRAMS} ${TEST_PROGRAM})\n    endforeach()\n    add_custom_target(tests DEPENDS periphery ${TEST_PROGRAMS})\nendif()\n",
+      "byteSize": 3244
+    }
+  }
+}

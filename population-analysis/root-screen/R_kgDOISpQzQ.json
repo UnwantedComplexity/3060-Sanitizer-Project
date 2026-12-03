@@ -1,0 +1,161 @@
+{
+  "repository": {
+    "id": "R_kgDOISpQzQ",
+    "nameWithOwner": "pkgxdev/pantry",
+    "url": "https://github.com/pkgxdev/pantry",
+    "stargazerCount": 199,
+    "pushedAt": "2026-11-11T23:55:32Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "361eaf6cb4faa85d904574588e2476a031caa316",
+        "tree": {
+          "oid": "1c8a789d4c2496454ff275bb21c59f18e93b023e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".devcontainer",
+          "type": "tree",
+          "oid": "2a506e5f44a4190f73f75170033ce00de1cae8b9"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e139ef344ad08ce6de9eb71b42aa5f8644308c0c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "9bc8ad3f6cf1c486733fbae83a69a3dd7145e412"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "9f7d3e3c36d9d7147d1389301a823e745194e739"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "bc74ccc99ca6d0603d71e2b449dc47ccf1e1e078"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "dd19cfe1bb7d875ca3539b25ccafc7f75272f869"
+        },
+        {
+          "name": "REMOVED_BY_REQUEST.md",
+          "type": "blob",
+          "oid": "1fb77744e6e32184e35ce320fb61cffef95e6840"
+        },
+        {
+          "name": "pkgx.yaml",
+          "type": "blob",
+          "oid": "2a7c754f735a93851f4d36c55c840e2eb7d274df"
+        },
+        {
+          "name": "projects",
+          "type": "tree",
+          "oid": "00c00e9431e046f3e6a84cc3b828da797d9d0a2e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cd.pantry.tgz.yml",
+          "type": "blob",
+          "oid": "45e548f7c588bcb70a99a81729f6e3fe2c8ac318",
+          "object": {
+            "text": "name: cd\nrun-name: \"cd: pantry.tgz\"\n\non:\n  push:\n    branches: main\n    paths:\n      - projects/**/*\n      - .github/workflows/cd.pantry.tgz.yml\n  # FIXME: https://github.com/pkgxdev/pkgx/issues/1021\n  # run this nightly to ensure the tarball date is refreshed\n  schedule:\n    - cron: \"0 0 * * *\"\n\nconcurrency:\n  group: cd.pantry.tgz\n  cancel-in-progress: true\n\njobs:\n  tarball:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        x:\n          - flag: J\n            ext: tar.xz\n          - flag: z\n            ext: tgz\n    steps:\n      - uses: aws-actions/configure-aws-credentials@v6\n        with:\n          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}\n          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n          aws-region: us-east-1\n\n      - uses: actions/checkout@v7\n        with:\n          path: co\n      - run: find co -type f -not -name package.yml -delete -o -type l -delete\n      - run: tar -C co -c${{ matrix.x.flag }}f pantry.${{ matrix.x.ext }} .\n      - run: aws s3 cp\n          ./pantry.${{ matrix.x.ext }}\n          s3://${{ secrets.AWS_S3_BUCKET }}/pantry.${{ matrix.x.ext }}\n      - run: aws cloudfront create-invalidation\n          --distribution-id ${{ secrets.AWS_CF_DISTRIBUTION_ID }}\n          --paths /pantry.${{ matrix.x.ext }}\n",
+            "byteSize": 1313
+          }
+        },
+        {
+          "name": "cd.yml",
+          "type": "blob",
+          "oid": "1ed5e5a940e5148cade459326ab4f96611f342d5",
+          "object": {
+            "text": "name: cd\nrun-name: \"cd: ${{ github.event.head_commit.message }}\"\n\non:\n  push:\n    branches: main\n    paths:\n        - projects/**/*\n        - .github/workflows/cd.yml\n\njobs:\n  ingest:\n    runs-on: ubuntu-latest\n    outputs:\n      projects: ${{ steps.diff.outputs.diff }}\n    steps:\n      - uses: actions/checkout@v7\n      - uses: technote-space/get-diff-action@v6\n        id: get-diff\n        with:\n          PATTERNS: projects/**/package.yml\n      - id: diff\n        run: |\n          for x in ${{ steps.get-diff.outputs.diff }}; do\n            y=$(echo $x | sed 's#projects/\\(.*\\)/[^/]*#\\1#')\n            RESULT=\"$RESULT ${y//$'\\n'/}\"\n          done\n          echo \"diff=$RESULT\" >> $GITHUB_OUTPUT\n\n  pkg:\n    strategy:\n      fail-fast: false\n    needs: ingest\n    permissions:\n      issues: write\n    uses: ./.github/workflows/new-version.yml\n    with:\n      projects: ${{ needs.ingest.outputs.projects }}\n    secrets: inherit\n\n  # unused; may return in the future.\n  # notify:\n  #   needs: [pkg, ingest]\n  #   runs-on: ubuntu-latest\n  #   steps:\n  #   - uses: actions/checkout@v7\n  #     with:\n  #       fetch-depth: 1\n\n  #   - name: check if new pkgs\n  #     id: check-new-files\n  #     run: |\n  #       NEW_FILES=$(git diff --name-status HEAD $(git merge-base HEAD origin/main) | grep '^A\\s*projects/.+?/package\\.yml$' | wc -l)\n\n  #       if [ \"$NEW_FILES\" -gt 0 ]; then\n  #         echo \"New files were added in this push.\"\n  #         echo \"::set-output name=new_files::true\"\n  #       fi\n\n  #   - name: make payload\n  #     run: |\n  #       RV=\"\"\n  #       for x in ${{ needs.ingest.outputs.projects }}; do\n  #         RV=\"${RV:+$RV,} {\\\"title\\\": \\\"$x\\\", \\\"url\\\": \\\"https://pkgx.dev/pkgs/$x/\\\"}\"\n  #       done\n  #       echo \"{\\\"embeds\\\": [$RV], \\\"content\\\": \\\"new pkgs\\\"}\" >> payload.json\n\n  #   - uses: tsickert/discord-webhook@v7.0.0\n  #     if: steps.check-new-files.outputs.new_files == 'true'\n  #     with:\n  #       webhook-url: ${{ secrets.DISCORD_WEBHOOK }}\n  #       raw-data: ./payload.json\n",
+            "byteSize": 2011
+          }
+        },
+        {
+          "name": "ci-squared.yml",
+          "type": "blob",
+          "oid": "74be7dcd49c6b7488f9274486f45b2aaa9c5d069",
+          "object": {
+            "text": "name: ci\u00b2\nrun-name: ci\u00b2\n\non:\n  pull_request:\n    paths:\n      - .github/workflows/pkg.yml\n      - .github/workflows/pkg-platform.yml\n      - .github/workflows/ci-squared.yml\n\nconcurrency:\n  group: pulls/${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  ci:\n    name: ci\u00b2\n    uses: ./.github/workflows/pkg.yml\n    strategy:\n      fail-fast: false\n      matrix:\n        pkg:\n          - r-wos.org/gti\n          - github.com/ggerganov/llama.cpp  # has platform restrictions\n    permissions:\n      issues: write\n    with:\n      pkg: ${{ matrix.pkg }}\n      dry-run: true\n    secrets: inherit\n",
+            "byteSize": 595
+          }
+        },
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "f8f1c2dc3720982f901c72535375dd46055a0503",
+          "object": {
+            "text": "name: ci\nrun-name: \"ci: ${{ github.event.pull_request.title }}\"\n\non:\n  pull_request:\n    paths:\n      - projects/**/*\n      - .github/workflows/ci.yml\n      - .github/actions/setup/action.yml\n\nconcurrency:\n  group: ci/${{ github.event.pull_request.head.ref }}\n  cancel-in-progress: true\n\njobs:\n  plan:\n    runs-on: ubuntu-latest\n    outputs:\n      matrix: ${{ steps.process-diff.outputs.matrix }}\n    steps:\n      - uses: pkgxdev/setup@v5\n      - uses: actions/checkout@v7\n      - uses: technote-space/get-diff-action@v6\n        id: get-diff\n        with:\n          PATTERNS: projects/**/package.yml\n      - name: process diff\n        id: process-diff\n        env:\n          PKGX_PANTRY_PATH: ${{ github.workspace }}\n          PKGX_PANTRY_DIR: ${{ github.workspace }}\n        run: |\n          if [ -n \"${{ steps.get-diff.outputs.diff }}\" ]; then\n            for x in ${{ steps.get-diff.outputs.diff }}; do\n              y=$(echo $x | sed 's#projects/\\(.*\\)/[^/]*#\\1#')\n              RESULT=\"$RESULT ${y//$'\\n'/}\"\n            done\n          else\n            RESULT=\"zlib.net kernel.org/linux-headers\"\n          fi\n\n          ./.github/scripts/get-ci-matrix.ts $RESULT\n\n      - run: echo '${{ steps.process-diff.outputs.matrix }}' | jq\n\n  build:\n    needs: plan\n    strategy:\n      fail-fast: false\n      matrix:\n        include: ${{ fromJSON(needs.plan.outputs.matrix) }}\n    runs-on: ${{ matrix.platform.os }}\n    container: ${{ matrix.platform.container }}\n    name: ${{ matrix.pkg }} ${{ matrix.platform.tinyname }}\n    env:\n      PKGX_PANTRY_PATH: ${{ github.workspace }}\n      PKGX_PANTRY_DIR: ${{ github.workspace }}\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: ./.github/actions/setup\n        with:\n          p12-file-base64: ${{ secrets.APPLE_CERTIFICATE_P12 }}\n          p12-password: ${{ secrets.APPLE_CERTIFICATE_P12_PASSWORD }}\n          APPLE_IDENTITY: ${{ github.repository == 'pkgxdev/pantry' && secrets.APPLE_IDENTITY || '-' }}\n\n      - uses: pkgxdev/setup@v5\n        with:\n          PKGX_DIR: /opt\n\n      - uses: pkgxdev/brewkit/build@v1\n        id: build\n        with:\n          pkg: ${{ matrix.pkg }}\n        env:\n          APPLE_IDENTITY: ${{ github.repository == 'pkgxdev/pantry' && secrets.APPLE_IDENTITY || '-' }}\n\n      - uses: pkgxdev/brewkit/audit@v1\n        with:\n          pkg: ${{ steps.build.outputs.pkgspec }}\n\n      # prevent tests passing because the build directory is still there\n      # requires `sudo` because `go` makes unremovable files\u2026\n      - name: wipe builds directory\n        run: |\n          if command -v sudo >/dev/null; then\n            SUDO=sudo\n          fi\n          $SUDO rm -rf builds\n\n      - uses: pkgxdev/brewkit/test@v1\n        with:\n          pkg: ${{ steps.build.outputs.pkgspec }}\n",
+            "byteSize": 2758
+          }
+        },
+        {
+          "name": "librarian.yml",
+          "type": "blob",
+          "oid": "e9b39ff87a7d427de0b70e037b53bd743accd06c",
+          "object": {
+            "text": "# cleans up our issues based on tags applied\n\nname: library bot\nrun-name: \"handling #${{ github.event.issue.number }}: ${{ github.event.issue.title }}\"\n\non:\n  issues:\n    types: [labeled]\n\njobs:\n  close-issue:\n    permissions:\n      issues: write\n    runs-on: ubuntu-latest\n    steps:\n      - name: Close reason\n        id: close-reason\n        run: |\n          case \"${{ github.event.label.name }}\" in\n          \"old-version\"|\"yanked\")\n            echo \"reason=not_planned\" >>$GITHUB_OUTPUT\n            ;;\n          \"gha-issue\"|\"404\"|\"version-lockstep-required\")\n            echo \"reason=completed\" >>$GITHUB_OUTPUT\n            ;;\n          esac\n      - name: Close issue\n        if: steps.close-reason.outputs.reason != ''\n        env:\n          GH_TOKEN: ${{ github.token }}\n          ISSUE_NUMBER: ${{ github.event.issue.number }}\n          CLOSE_REASON: ${{ steps.close-reason.outputs.reason }}\n        run: |\n          gh api \\\n            --method PATCH \\\n            \"repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}\" \\\n            -f state=closed \\\n            -f state_reason=\"${CLOSE_REASON}\"\n",
+            "byteSize": 1105
+          }
+        },
+        {
+          "name": "new-version.yml",
+          "type": "blob",
+          "oid": "f97cae90ac07fbaeb3b541580aa0e795854a0358",
+          "object": {
+            "text": "name: build pkg version\nrun-name: building ${{ inputs.projects }}\n\non:\n  workflow_call:\n    inputs:\n      projects:\n        description: eg. `foo.com=1.2.3 bar.com^2.3.4`\n        required: true\n        type: string\n      complain:\n        type: boolean\n        default: false\n  workflow_dispatch:\n    inputs:\n      projects:\n        description: eg. `foo.com=1.2.3 bar.com^2.3.4`\n        required: true\n        type: string\n      complain:\n        type: boolean\n        default: false\n\njobs:\n  ingest:\n    runs-on: ubuntu-latest\n    outputs:\n      pkgs: ${{ steps.divide.outputs.pkgs }}\n    steps:\n      - run: |\n          var=\"$(echo -n ${{ inputs.projects }} | jq -R -s -c 'split(\" \")')\"\n          echo \"pkgs=$var\" >> $GITHUB_OUTPUT\n        id: divide\n\n  pkg:\n    needs: ingest\n    strategy:\n      fail-fast: false\n      matrix:\n        pkg: ${{ fromJSON(needs.ingest.outputs.pkgs) }}\n    uses: ./.github/workflows/pkg.yml\n    permissions:\n      issues: write\n    with:\n      pkg: ${{ matrix.pkg }}\n      complain: ${{ github.event_name == 'workflow_call' || inputs.complain }}\n    secrets: inherit\n",
+            "byteSize": 1101
+          }
+        },
+        {
+          "name": "pkg-platform.yml",
+          "type": "blob",
+          "oid": "8c2802740139df7ff407384285a16ba27a560587",
+          "object": {
+            "text": "name: pkg for platform\nrun-name: pkging ${{ fromJSON(inputs.pkg).project }} (${{ inputs.name }})\n\non:\n  workflow_call:\n    inputs:\n      name:\n        description: brewkit platform unique ID\n        type: string\n      tinyname:\n        description: >\n          GitHub Actions has a non resizable sidebar so we need a shorter name\n          or it\u2019s much harder to differentiate the different jobs.\n        type: string\n        default: ${{ inputs.name }}\n      os:\n        type: string\n      container:\n        required: false\n        type: string\n      pkg:\n        description: eg. `example.com@1.2.3`\n        type: string\n      dry-run:\n        description: dry runs do not modify bottle storage\n        type: boolean\n        default: false\n      test-os:\n        description: a JSON array of runner-names\n        type: string\n      test-container:\n        description: >\n          A JSON array of docker image names or `[null]`.\n          Indeed! You cannot leave this as `null` or undefined.\n          Sorry, GHA is not flexible enough to efficiently work around this.\n        type: string\n      complain:\n        type: boolean\n        default: false\n      invalidate-cloudfront:\n        type: boolean\n        default: true\n    secrets:\n      APPLE_CERTIFICATE_P12: { required: false }\n      APPLE_CERTIFICATE_P12_PASSWORD: { required: false }\n      APPLE_IDENTITY: { required: false }\n      GPG_KEY_ID: { required: true }\n      GPG_PRIVATE_KEY: { required: true }\n      AWS_ACCESS_KEY_ID: { required: false }\n      AWS_S3_BUCKET: { required: true }\n      AWS_SECRET_ACCESS_KEY: { required: true }\n      AWS_CF_DISTRIBUTION_ID: { required: true }\n      IPFS_API_URL: { required: false }\n      IPFS_API_TOKEN: { required: false }\n      IPFS_CLUSTER_API_URL: { required: false }\n      IPFS_CLUSTER_AUTH: { required: false }\n\nenv:\n  BREWKIT_PKGJSON: ${{ inputs.pkg }}\n\njobs:\n  build:\n    name: build ${{inputs.tinyname}}\n    runs-on: ${{ fromJSON(inputs.os) }}\n    container: ${{ inputs.container }}\n    permissions: {}\n    outputs:\n      project: ${{ steps.build.outputs.project }}\n      version: ${{ steps.build.outputs.version }}\n      platform: ${{ steps.build.outputs.platform }}\n      arch: ${{ steps.build.outputs.arch }}\n    env:\n      PKGX_PANTRY_PATH: ${{ github.workspace }}\n      PKGX_PANTRY_DIR: ${{ github.workspace }}\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: ./.github/actions/setup\n        with:\n          p12-file-base64: ${{ secrets.APPLE_CERTIFICATE_P12 }}\n          p12-password: ${{ secrets.APPLE_CERTIFICATE_P12_PASSWORD }}\n          APPLE_IDENTITY: ${{ secrets.APPLE_IDENTITY }}\n\n      - uses: pkgxdev/setup@v5\n        with:\n          PKGX_DIR: /opt\n\n      - uses: pkgxdev/brewkit/build@v1\n        with:\n          pkg: ${{ inputs.pkg }}\n        id: build\n        env:\n          APPLE_IDENTITY: ${{ secrets.APPLE_IDENTITY }}\n\n      - uses: styfle/cancel-workflow-action@0.13.1\n        if: steps.build.outputs.noop\n\n      - uses: pkgxdev/brewkit/audit@v1\n        with:\n          pkg: ${{ inputs.pkg }}\n\n      - uses: pkgxdev/brewkit/upload-build-artifact@v1\n\n  test:\n    name: test ${{inputs.tinyname}} ${{ matrix.container || ''}} ${{ matrix.container || '' }} ${{ join(matrix.os, '+') }}\n    needs: build\n    strategy:\n      matrix:\n        os: ${{ fromJSON(inputs.test-os) }}\n        container: ${{ fromJSON(inputs.test-container) }}\n    permissions: {}\n    runs-on: ${{ matrix.os }}\n    container: ${{ matrix.container }}\n    env:\n      PKGX_PANTRY_PATH: ${{ github.workspace }}\n      PKGX_PANTRY_DIR: ${{ github.workspace }}\n    steps:\n      # pkgxdev/setup no longer seeds the base, and many tests\n      # expect libc6-dev and possibly other base libraries.\n      - run: apt-get -y update && apt-get -y install build-essential\n        if: matrix.container == 'ubuntu'\n      # need to update archlinux-keyring on run\n      # https://bbs.archlinux.org/viewtopic.php?id=304755\n      - run: |\n          if command -v pacman; then\n            pacman-key --init\n            pacman-key --populate archlinux\n            pacman -Sy --noconfirm --overwrite '*' archlinux-keyring\n            pacman -Sy --noconfirm --overwrite '*' gcc libatomic_ops libxcrypt-compat\n          fi\n\n      - uses: actions/checkout@v7\n      - uses: ./.github/actions/setup\n      - uses: pkgxdev/setup@v5\n\n      - uses: pkgxdev/brewkit/download-build-artifact@v1\n        with:\n          pkg: ${{ inputs.pkg }}\n      - uses: pkgxdev/brewkit/test@v1\n        with:\n          pkg: ${{ inputs.pkg }}\n\n  bottle:\n    name: bottle (${{inputs.tinyname}}.${{matrix.compression}})\n    needs: [build, test]\n    permissions: {}\n    strategy:\n      matrix:\n        # pkgx is the bootstrap binary \u2014 hosts (and setup@v5) may lack xz.\n        # Everything else: xz only (pkgx v2 prefers it and can bootstrap xz).\n        compression: ${{ fromJSON(inputs.pkg).project == 'pkgx.sh' && fromJSON('[\"xz\",\"gz\"]') || fromJSON('[\"xz\"]') }}\n    runs-on: ubuntu-latest\n    env:\n      AWS: ${{ inputs.dry-run && 'echo' || 'aws' }}\n      PREFIX: ${{ needs.build.outputs.project }}/${{ needs.build.outputs.platform }}/${{ needs.build.outputs.arch }}/v${{ needs.build.outputs.version }}.tar.${{ matrix.compression }}\n    steps:\n      - uses: pkgxdev/setup@v5\n\n      - uses: actions/checkout@v7\n\n      - uses: aws-actions/configure-aws-credentials@v6\n        with:\n          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}\n          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n          aws-region: us-east-1\n\n      - name: import GPG key\n        run: echo $GPG_PRIVATE_KEY |\n          base64 -d |\n          pkgx gpg --import --batch --yes\n        env:\n          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}\n\n      - uses: pkgxdev/brewkit/download-build-artifact@v1\n        id: dl\n        with:\n          pkg: ${{ inputs.pkg }}\n          platform: ${{ inputs.name }}\n          extract: false\n\n      - uses: pkgxdev/brewkit/bottle@v1\n        id: bottle\n        with:\n          file: ${{ steps.dl.outputs.filename }}\n          compression: ${{ matrix.compression }}\n\n      - name: gpg\n        run: pkgx gpg\n          --detach-sign\n          --armor\n          --output ${{ steps.bottle.outputs.filename }}.asc\n          --local-user ${{ secrets.GPG_KEY_ID }}\n          ${{ steps.bottle.outputs.filename }}\n\n      - name: sha\n        run: pkgx\n          sha256sum\n          ${{ steps.bottle.outputs.filename }} > ${{ steps.bottle.outputs.filename }}.sha256sum\n\n      - name: ipfs\n        id: ipfs\n        uses: ./.github/actions/ipfs\n        with:\n          bottle-file: ${{ steps.bottle.outputs.filename }}\n          dry-run: ${{ inputs.dry-run }}\n          ipfs-api-url: ${{ secrets.IPFS_API_URL }}\n          ipfs-api-token: ${{ secrets.IPFS_API_TOKEN }}\n          ipfs-cluster-api-url: ${{ secrets.IPFS_CLUSTER_API_URL }}\n          ipfs-cluster-auth: ${{ secrets.IPFS_CLUSTER_AUTH }}\n          ipfs-gateway-url: ${{ secrets.IPFS_GATEWAY_URL }}\n\n      - name: s3 put\n        run: |\n          $AWS s3 cp $FILENAME           $URL\n          $AWS s3 cp $FILENAME.asc       $URL.asc\n          $AWS s3 cp $FILENAME.sha256sum $URL.sha256sum\n\n          if ! test -z \"$CID\"; then\n            echo \"$CID\" >$FILENAME.cid\n            $AWS s3 cp $FILENAME.cid     $URL.cid\n            echo \"cf-paths=/$PREFIX /$PREFIX.asc /$PREFIX.sha256sum /$PREFIX.cid\" >> $GITHUB_OUTPUT\n          else\n            echo \"cf-paths=/$PREFIX /$PREFIX.asc /$PREFIX.sha256sum\" >> $GITHUB_OUTPUT\n          fi\n\n        env:\n          FILENAME: ${{ steps.bottle.outputs.filename }}\n          URL: s3://${{ secrets.AWS_S3_BUCKET }}/${{ env.PREFIX }}\n          CID: ${{ steps.ipfs.outputs.cid }}\n        id: put\n\n      - name: s3 put file listing\n        if: ${{ matrix.compression == 'gz' }}\n        id: files\n        run: |\n          PREFIX=$(dirname $PREFIX)\n          tar tf ${{ steps.bottle.outputs.filename }} \\\n            | grep -v '/$' \\\n            | grep -v '^venv/' \\\n            > $FILENAME\n          $AWS s3 cp $FILENAME s3://${{ secrets.AWS_S3_BUCKET }}/$PREFIX/$FILENAME\n          echo \"cf-paths=/$PREFIX/$FILENAME\" >> $GITHUB_OUTPUT\n        env:\n          FILENAME: v${{ needs.build.outputs.version }}.files.txt\n\n      - name: invalidate cloudfront\n        run: $AWS cloudfront create-invalidation\n          --distribution-id ${{ secrets.AWS_CF_DISTRIBUTION_ID }}\n          --paths\n          ${{ steps.put.outputs.cf-paths }} ${{ steps.files.outputs.cf-paths }}\n        if: inputs.invalidate-cloudfront\n\n  publish:\n    name: publish ${{inputs.tinyname}} ${{ inputs.dry-run && '(dry-run)' }}\n    runs-on: ubuntu-latest\n    needs: [bottle, build]\n    permissions: {}\n    env:\n      AWS: ${{ inputs.dry-run && 'echo' || 'aws' }}\n      DIRNAME: ${{ needs.build.outputs.project }}/${{ needs.build.outputs.platform }}/${{ needs.build.outputs.arch }}\n    steps:\n      - uses: aws-actions/configure-aws-credentials@v6\n        with:\n          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}\n          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n          aws-region: us-east-1\n\n      - uses: pkgxdev/setup@v5\n\n      - name: generate versions.txt\n        run: |\n          if ! aws s3 cp \\\n            s3://${{ secrets.AWS_S3_BUCKET }}/$DIRNAME/versions.txt \\\n            ./remote-versions.txt; then\n            touch remote-versions.txt\n          fi\n          echo \"$SCRIPT\" > script.ts\n          pkgx deno run -A script.ts ./remote-versions.txt ${{ needs.build.outputs.version }} > versions.txt\n        env:\n          # FIXME: revert to v0.18.1 since v0.19 changed deps.ts\n          SCRIPT: |\n            import SemVer, { compare } from \"https://raw.githubusercontent.com/pkgxdev/libpkgx/v0.18.1/src/utils/semver.ts\"\n            const versions = new Set(Deno.readTextFileSync(Deno.args[0]).trim().split(\"\\n\").filter(x => x))\n            versions.add(Deno.args[1])\n            const out = [...versions].map(x => new SemVer(x)).sort(compare).join(\"\\n\")\n            await Deno.stdout.write(new TextEncoder().encode(out.trim()))\n\n      - name: s3 put\n        run: $AWS s3 cp versions.txt s3://${{ secrets.AWS_S3_BUCKET }}/$DIRNAME/versions.txt\n\n      - name: invalidate cloudfront\n        run: $AWS cloudfront create-invalidation\n          --distribution-id ${{ secrets.AWS_CF_DISTRIBUTION_ID }}\n          --paths\n          /$DIRNAME/versions.txt\n        if: inputs.invalidate-cloudfront\n\n  complain:\n    needs: bottle\n    if: failure() && !inputs.dry-run && inputs.complain\n    runs-on: ubuntu-latest\n    permissions:\n      issues: write\n    steps:\n      - uses: actions/checkout@v7\n      - uses: ./.github/actions/complain\n        with:\n          pkg: ${{ fromJSON(inputs.pkg).project }}=${{ fromJSON(inputs.pkg).version.value }}\n          platform: ${{ inputs.name }}\n",
+            "byteSize": 10764
+          }
+        },
+        {
+          "name": "pkg.yml",
+          "type": "blob",
+          "oid": "76ce0b27c6873de437ddee03f1d49facb91c2bac",
+          "object": {
+            "text": "name: pkg\nrun-name: pkging ${{inputs.pkg}}\n\non:\n  workflow_call:\n    inputs:\n      pkg:\n        required: true\n        type: string\n      dry-run:\n        type: boolean\n        default: false\n      complain:\n        type: boolean\n        default: false\n      invalidate-cloudfront:\n        type: boolean\n        default: true\n\njobs:\n  plan:\n    runs-on: ubuntu-latest\n    outputs:\n      matrix: ${{ steps.matrix.outputs.matrix }}\n      pkg: ${{ steps.id.outputs.pkg-json }}\n    steps:\n      - uses: pkgxdev/setup@v5\n      - uses: actions/checkout@v7\n      - run: .github/scripts/get-matrix.ts ${{ inputs.pkg }}\n        id: matrix\n      - uses: pkgxdev/brewkit/id@v1\n        id: id\n        with:\n          pkg: ${{ inputs.pkg }}\n\n  pkg:\n    needs: plan\n    name: ${{matrix.platform.tinyname}}\n    strategy:\n      fail-fast: false\n      matrix:\n        platform: ${{ fromJSON(needs.plan.outputs.matrix) }}\n    uses: ./.github/workflows/pkg-platform.yml\n    permissions:\n      issues: write\n    with:\n      pkg: ${{ needs.plan.outputs.pkg }}\n      name: ${{ matrix.platform.name }}\n      os: ${{ toJSON(matrix.platform.os) }}\n      container: ${{ matrix.platform.container }}\n      test-os: ${{ toJSON(matrix.platform.test-os) }}\n      test-container: ${{ toJSON(matrix.platform.test-container) }}\n      dry-run: ${{ inputs.dry-run }}\n      tinyname: ${{ matrix.platform.tinyname }}\n      complain: ${{ inputs.complain }}\n      invalidate-cloudfront: ${{ inputs.invalidate-cloudfront }}\n    secrets: inherit\n",
+            "byteSize": 1505
+          }
+        },
+        {
+          "name": "restock.yml",
+          "type": "blob",
+          "oid": "81036ea6eafbcf115b5275135d181be58d5a384c",
+          "object": {
+            "text": "name: restock pkg inventory\nrun-name: restocking ${{ inputs.project }}\n\non:\n  workflow_dispatch:\n    inputs:\n      project:\n        description: a single project, eg. `foo.com`\n        required: true\n        type: string\n\njobs:\n  ingest:\n    runs-on: ubuntu-latest\n    outputs:\n      versions: ${{ steps.inventory.outputs.versions }}\n    steps:\n      - uses: pkgxdev/setup@v5\n      - uses: actions/checkout@v7\n      - run: ./.github/scripts/inventory.ts ${{ inputs.project }}\n        id: inventory\n\n  pkg:\n    needs: ingest\n    strategy:\n      fail-fast: false\n      matrix:\n        version: ${{ fromJSON(needs.ingest.outputs.versions) }}\n    uses: ./.github/workflows/pkg.yml\n    permissions:\n      issues: write #FIXME we don\u2019t want this but I don\u2019t think we can alter the way permissions are inherited\n    with:\n      pkg: ${{inputs.project}}=${{ matrix.version }}\n      invalidate-cloudfront: false # we do it all at once below otherwise\n    secrets: inherit\n\n  invalidate-cloudfront:\n    needs: pkg\n    runs-on: ubuntu-latest\n\n    if: always()\n    # ^^ not ideal but often <5% builds fail because we have modified the build script\n    # in a non backward compatible way over time and we still want to invalidate cloudfront\n    # for most of the builds.\n\n    steps:\n      - uses: aws-actions/configure-aws-credentials@v6\n        with:\n          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}\n          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n          aws-region: us-east-1\n\n      # FIXME ideally we would get the exact path list from the above matrix\n      # but GitHub Actions has no clean way to do that. This is more ideal as\n      # we don\u2019t want to invalidate paths that failed and certainly want to\n      # avoid invalidations if all failed\n      - name: invalidate cloudfront\n        run: aws cloudfront create-invalidation\n          --distribution-id ${{ secrets.AWS_CF_DISTRIBUTION_ID }}\n          --paths /${{inputs.project}}/*\n",
+            "byteSize": 1974
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

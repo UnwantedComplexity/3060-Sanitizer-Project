@@ -1,0 +1,118 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MTA3Njc5NQ==",
+    "nameWithOwner": "paolostivanin/libcotp",
+    "url": "https://github.com/paolostivanin/libcotp",
+    "stargazerCount": 107,
+    "pushedAt": "2026-09-24T08:12:20Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "2ffa6281ff4219636354df08b12c1a5aadd12ab4",
+        "tree": {
+          "oid": "06b952aa4b4f441139c7b501ad11bc737756c408"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".circleci",
+          "type": "tree",
+          "oid": "663cdf52a741e36188779b1aba2680cec8f1a9d5"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ee15e23ca5010cbd513f2ba4f7433efc24f1d74e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c56b6b392badc2e9daab1e59d3b2b19e3235aa2f"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e5823e7940c3b2098b02f1f356a94db4e0ba492d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "1c6a7eb11aaef7ea06b77af73a38d7b4ffd46093"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0f0818c5c1b9f93d709a32ab52d1f71aa23b9a9c"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "84bb75629b723f5eede04777e06b6ca12f847bd1"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "a4594455a5e7c3b61abf8b6f1adef83c966a5b35"
+        },
+        {
+          "name": "cotp.pc.in",
+          "type": "blob",
+          "oid": "0262a1ed6e0cdf4559959a1db2fe9f7452dbe8dd"
+        },
+        {
+          "name": "fuzz",
+          "type": "tree",
+          "oid": "5a851bec023f92bca45ada641efb10aaac7dcab3"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "61c4f2842c423b962470ac43b89a6f624903d76a"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "a953164cd7b2849890779e2926407b535351e92e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "codeql-analysis.yml",
+          "type": "blob",
+          "oid": "772879ffcd1973a5a2b717d1f1eccae115ec3f77",
+          "object": {
+            "text": "name: \"CodeQL\"\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    # The branches below must be a subset of the branches above\n    branches: [ master ]\n  schedule:\n    - cron: '16 8 * * 2'\n\njobs:\n  analyze:\n    name: Analyze\n    runs-on: ubuntu-latest\n    permissions:\n      actions: read\n      contents: read\n      security-events: write\n\n    strategy:\n      fail-fast: false\n      matrix:\n        language: [ 'cpp' ]\n        # CodeQL supports [ 'cpp', 'csharp', 'go', 'java', 'javascript', 'python', 'ruby' ]\n        # Learn more about CodeQL language support at https://aka.ms/codeql-docs/language-support\n\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v4\n\n    - name: Initialize CodeQL\n      uses: github/codeql-action/init@v3\n      with:\n        languages: ${{ matrix.language }}\n\n    - name: Install Dependencies\n      run: |\n        sudo apt update && DEBIAN_FRONTEND=noninteractive sudo apt -y install gcc cmake libgcrypt20-dev\n\n    - name: Build\n      run: |\n       mkdir build && cd $_\n       cmake ..\n       make\n\n    - name: Perform CodeQL Analysis\n      uses: github/codeql-action/analyze@v3\n",
+            "byteSize": 1137
+          }
+        },
+        {
+          "name": "sanitizers.yml",
+          "type": "blob",
+          "oid": "b2bdaaaf2a0b7e82f67cfd826a860c508498b834",
+          "object": {
+            "text": "name: Sanitizers\n\non:\n  push:\n    branches: [ master ]\n  pull_request:\n    branches: [ master ]\n\njobs:\n  asan-ubsan:\n    name: ASan+UBSan (${{ matrix.backend }})\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        backend: [ gcrypt, openssl, mbedtls ]\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install dependencies\n        run: |\n          sudo apt update\n          sudo DEBIAN_FRONTEND=noninteractive apt -y install \\\n            cmake clang libcriterion-dev \\\n            libgcrypt20-dev libssl-dev libmbedtls-dev\n\n      - name: Configure\n        run: |\n          mkdir build && cd build\n          CC=clang CFLAGS=\"-fsanitize=address,undefined -fno-omit-frame-pointer -g -O1\" \\\n            cmake -DBUILD_TESTS=ON -DCOTP_ENABLE_VALIDATION=ON \\\n                  -DHMAC_WRAPPER=${{ matrix.backend }} ..\n\n      - name: Build\n        run: cmake --build build --parallel\n\n      - name: Test\n        env:\n          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1\n          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1\n        run: ctest --test-dir build --output-on-failure\n\n  fuzz-smoke:\n    name: Fuzzer smoke (30s each)\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install dependencies\n        run: |\n          sudo apt update\n          sudo DEBIAN_FRONTEND=noninteractive apt -y install \\\n            cmake clang libgcrypt20-dev\n\n      - name: Configure (Clang + libFuzzer + ASan + UBSan)\n        run: |\n          mkdir build && cd build\n          CC=clang cmake -DCOTP_BUILD_FUZZERS=ON ..\n\n      - name: Build fuzzers\n        run: cmake --build build --parallel --target fuzz_base32_decode fuzz_base32_encode fuzz_get_totp_at fuzz_otpauth_uri fuzz_yaotp_uri\n\n      - name: Smoke run each fuzzer for 30s\n        env:\n          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1\n          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1\n        run: |\n          ./build/fuzz/fuzz_base32_decode -max_total_time=30\n          ./build/fuzz/fuzz_base32_encode -max_total_time=30\n          ./build/fuzz/fuzz_get_totp_at   -max_total_time=30\n          ./build/fuzz/fuzz_otpauth_uri   -max_total_time=30\n          ./build/fuzz/fuzz_yaotp_uri     -max_total_time=30\n",
+            "byteSize": 2248
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\nproject(cotp VERSION \"4.2.2\" LANGUAGES \"C\")\n\n# Guard against drift between CMake project version and the COTP_VERSION_STRING macro in cotp.h\nfile(STRINGS \"${CMAKE_CURRENT_SOURCE_DIR}/src/cotp.h\" _cotp_hdr_ver REGEX \"^#define COTP_VERSION_STRING\")\nstring(REGEX MATCH \"\\\"([0-9]+\\\\.[0-9]+\\\\.[0-9]+)\\\"\" _ \"${_cotp_hdr_ver}\")\nif(NOT \"${CMAKE_MATCH_1}\" STREQUAL \"${PROJECT_VERSION}\")\n    message(FATAL_ERROR \"cotp.h COTP_VERSION_STRING (${CMAKE_MATCH_1}) does not match project VERSION (${PROJECT_VERSION}). Update both.\")\nendif()\n\nset(CMAKE_C_STANDARD 11)\n\nset(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_CURRENT_SOURCE_DIR}/cmake)\n\ninclude(GNUInstallDirs)\ninclude(CMakePackageConfigHelpers)\ninclude(CheckFunctionExists)\n\ncheck_function_exists(explicit_bzero HAVE_EXPLICIT_BZERO)\n\nfind_package(PkgConfig)\n\noption(BUILD_SHARED_LIBS \"Build libcotp as a shared library\" ON)\noption(BUILD_TESTS \"Build base32 and cotp tests\" OFF)\nset(HMAC_WRAPPER \"gcrypt\" CACHE STRING \"Choose between gcrypt (default), openssl or mbedtls for HMAC computation\")\nset_property(CACHE HMAC_WRAPPER PROPERTY STRINGS \"gcrypt\" \"openssl\" \"mbedtls\")\n\nif(\"${HMAC_WRAPPER}\" STREQUAL \"gcrypt\")\n    set(HMAC_SOURCE_FILES\n            src/utils/whmac_gcrypt.c\n    )\n    set(HASH_SOURCE_FILES\n            src/utils/whash_gcrypt.c\n    )\n    find_package(Gcrypt 1.8.0 REQUIRED)\n    set(HMAC_INCLUDE_DIR ${GCRYPT_INCLUDE_DIR})\n    set(HMAC_LIBRARIES ${GCRYPT_LIBRARIES})\n    message(STATUS \"libcotp: HMAC backend set to gcrypt\")\nelseif(\"${HMAC_WRAPPER}\" STREQUAL \"openssl\")\n    find_package(OpenSSL 3.0.0 REQUIRED)\n    set(HMAC_SOURCE_FILES\n            src/utils/whmac_openssl.c\n    )\n    set(HASH_SOURCE_FILES\n            src/utils/whash_openssl.c\n    )\n    set(HMAC_INCLUDE_DIR ${OPENSSL_INCLUDE_DIR})\n    set(HMAC_LIBRARIES ${OPENSSL_LIBRARIES})\n    message(STATUS \"libcotp: HMAC backend set to openssl\")\nelseif(\"${HMAC_WRAPPER}\" STREQUAL \"mbedtls\")\n    find_package(MbedTLS REQUIRED)\n    set(HMAC_SOURCE_FILES\n            src/utils/whmac_mbedtls.c\n    )\n    set(HASH_SOURCE_FILES\n            src/utils/whash_mbedtls.c\n    )\n    set(HMAC_INCLUDE_DIR ${MBEDTLS_INCLUDE_DIRS})\n    set(HMAC_LIBRARIES ${MBEDTLS_LIBRARIES})\n    message(STATUS \"libcotp: HMAC backend set to mbedtls\")\nelse()\n    message(FATAL_ERROR \"libcotp: unknown HMAC_WRAPPER '${HMAC_WRAPPER}'. Choose gcrypt, openssl, or mbedtls.\")\nendif()\n\nset(COTP_HEADERS\n        src/cotp.h\n)\n\noption(COTP_ENABLE_VALIDATION \"Enable helper APIs for OTP validation in a time window\" OFF)\n\nset(SOURCE_FILES\n        src/otp.c\n        src/yaotp.c\n        ${HMAC_SOURCE_FILES}\n        ${HASH_SOURCE_FILES}\n        src/utils/base32.c\n        src/utils/secure_zero.c\n        src/utils/pct.c\n        src/utils/otpauth_uri.c\n        src/utils/yaotp_uri.c\n        src/ctx.c\n        src/strerror.c\n)\n\nif (COTP_ENABLE_VALIDATION)\n    list(APPEND SOURCE_FILES src/utils/validation.c)\nendif()\n\nadd_library(cotp ${SOURCE_FILES})\n\nif (HAVE_EXPLICIT_BZERO)\n    target_compile_definitions(cotp PRIVATE HAVE_EXPLICIT_BZERO)\nendif()\n\nif (COTP_ENABLE_VALIDATION)\n    target_compile_definitions(cotp PUBLIC COTP_ENABLE_VALIDATION)\nendif()\n\ntarget_link_libraries(cotp PRIVATE ${HMAC_LIBRARIES})\ntarget_include_directories(cotp\n        PUBLIC\n            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>\n            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>\n        PRIVATE\n            ${HMAC_INCLUDE_DIR})\n\nif(NOT MSVC)\n    target_compile_options(cotp PRIVATE\n            -Wall -Wextra -Wformat=2 -Wmissing-format-attribute -fstack-protector-strong -Wundef -Wmissing-format-attribute\n            -fdiagnostics-color=always -Wstrict-prototypes -Wunreachable-code -Wchar-subscripts -Wwrite-strings -Wpointer-arith -Wbad-function-cast\n            -Wcast-align -Werror=format-security -Werror=implicit-function-declaration -Wno-sign-compare -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3\n            -fvisibility=hidden\n            $<$<CONFIG:Release>:-O3>)\nendif()\n\nif(NOT APPLE AND NOT MSVC)\n    target_link_options(cotp PRIVATE\n            \"LINKER:-z,relro,-z,now\"\n            \"LINKER:-z,noexecstack\")\nendif()\n\nset_target_properties(cotp PROPERTIES VERSION ${CMAKE_PROJECT_VERSION} SOVERSION ${CMAKE_PROJECT_VERSION_MAJOR})\n\nif (BUILD_TESTS)\n    enable_testing()\n    add_subdirectory(tests)\nendif ()\n\noption(COTP_BUILD_FUZZERS \"Build libFuzzer harnesses (requires Clang with -fsanitize=fuzzer)\" OFF)\nif (COTP_BUILD_FUZZERS)\n    add_subdirectory(fuzz)\nendif ()\n\nset(COTP_LIB_DIR \"${CMAKE_INSTALL_LIBDIR}\")\nset(COTP_INC_DIR \"${CMAKE_INSTALL_INCLUDEDIR}\")\n\ninstall(\n  TARGETS cotp\n  EXPORT cotpTargets\n  ARCHIVE DESTINATION ${COTP_LIB_DIR}\n  LIBRARY DESTINATION ${COTP_LIB_DIR}\n  COMPONENT library\n)\n\ninstall(\n  FILES ${COTP_HEADERS}\n  DESTINATION ${COTP_INC_DIR}\n)\n\n# CMake package config for find_package(COTP CONFIG)\nwrite_basic_package_version_file(\n    \"${CMAKE_CURRENT_BINARY_DIR}/COTPConfigVersion.cmake\"\n    VERSION ${PROJECT_VERSION}\n    COMPATIBILITY SameMajorVersion\n)\nconfigure_package_config_file(\n    \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/COTPConfig.cmake.in\"\n    \"${CMAKE_CURRENT_BINARY_DIR}/COTPConfig.cmake\"\n    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/COTP\n)\ninstall(FILES\n    \"${CMAKE_CURRENT_BINARY_DIR}/COTPConfig.cmake\"\n    \"${CMAKE_CURRENT_BINARY_DIR}/COTPConfigVersion.cmake\"\n    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/COTP\n)\ninstall(EXPORT cotpTargets NAMESPACE COTP:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/COTP)\n\nif (PkgConfig_FOUND)\n    # Let pkg-config expand the backend's own private link dependencies for\n    # fully static consumers (for example, libgcrypt also needs gpg-error).\n    # Keep Libs.private below as a fallback for installations without a backend\n    # .pc file and for the explicitly resolved library paths.\n    set(COTP_PKGCONFIG_REQUIRES_PRIVATE \"\")\n    if(HMAC_WRAPPER STREQUAL \"gcrypt\")\n        pkg_check_modules(COTP_GCRYPT_PC QUIET libgcrypt)\n        if(COTP_GCRYPT_PC_FOUND)\n            set(COTP_PKGCONFIG_REQUIRES_PRIVATE \"libgcrypt\")\n        endif()\n    elseif(HMAC_WRAPPER STREQUAL \"openssl\")\n        pkg_check_modules(COTP_OPENSSL_PC QUIET openssl)\n        if(COTP_OPENSSL_PC_FOUND)\n            set(COTP_PKGCONFIG_REQUIRES_PRIVATE \"openssl\")\n        endif()\n    elseif(HMAC_WRAPPER STREQUAL \"mbedtls\")\n        pkg_check_modules(COTP_MBEDTLS_PC QUIET mbedtls)\n        if(COTP_MBEDTLS_PC_FOUND)\n            set(COTP_PKGCONFIG_REQUIRES_PRIVATE \"mbedtls\")\n        endif()\n    endif()\n\n    # Allow adding prefix if CMAKE_INSTALL_INCLUDEDIR not absolute.\n    if(IS_ABSOLUTE \"${CMAKE_INSTALL_INCLUDEDIR}\")\n        set(PKGCONFIG_TARGET_INCLUDES \"${CMAKE_INSTALL_INCLUDEDIR}\")\n    else()\n        set(PKGCONFIG_TARGET_INCLUDES \"\\${prefix}/${CMAKE_INSTALL_INCLUDEDIR}\")\n    endif()\n    # Allow adding prefix if CMAKE_INSTALL_LIBDIR not absolute.\n    if(IS_ABSOLUTE \"${CMAKE_INSTALL_LIBDIR}\")\n        set(PKGCONFIG_TARGET_LIBS \"${CMAKE_INSTALL_LIBDIR}\")\n    else()\n        set(PKGCONFIG_TARGET_LIBS \"\\${exec_prefix}/${CMAKE_INSTALL_LIBDIR}\")\n    endif()\n\n    # Static consumers need the selected crypto backend on the link line.\n    # Derive -l flags from the resolved backend library paths.\n    set(COTP_PKGCONFIG_LIBS_PRIVATE \"\")\n    foreach(_cotp_lib IN LISTS HMAC_LIBRARIES)\n        if(_cotp_lib MATCHES \"^-l\")\n            string(APPEND COTP_PKGCONFIG_LIBS_PRIVATE \" ${_cotp_lib}\")\n        else()\n            get_filename_component(_cotp_libname \"${_cotp_lib}\" NAME_WE)\n            string(REGEX REPLACE \"^lib\" \"\" _cotp_libname \"${_cotp_libname}\")\n            if(_cotp_libname)\n                string(APPEND COTP_PKGCONFIG_LIBS_PRIVATE \" -l${_cotp_libname}\")\n            endif()\n        endif()\n    endforeach()\n\n    configure_file(\"cotp.pc.in\" \"cotp.pc\" @ONLY)\n    install(FILES \"${CMAKE_CURRENT_BINARY_DIR}/cotp.pc\" DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig/)\nendif()\n",
+      "byteSize": 7856
+    }
+  }
+}

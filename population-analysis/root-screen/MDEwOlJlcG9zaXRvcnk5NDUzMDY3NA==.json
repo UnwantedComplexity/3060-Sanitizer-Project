@@ -1,0 +1,157 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5NDUzMDY3NA==",
+    "nameWithOwner": "Syllo/nvtop",
+    "url": "https://github.com/Syllo/nvtop",
+    "stargazerCount": 11143,
+    "pushedAt": "2026-11-10T11:17:46Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "10f279a6b97d103f623517004a70b5a959f0eb10",
+        "tree": {
+          "oid": "0066d616814401851abfa61be01f37784b0946f4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "64b4afc21d26b6711daaec813b1149177e0f0a91"
+        },
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "3e4e48b0b5fe6b468434d6767749b399319f2da2"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2f8659a210423e70c572e5d861d5c6f764e70a72"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d93023f1fdbe69dc744ee85f64b088d7730c4272"
+        },
+        {
+          "name": "AppImage",
+          "type": "tree",
+          "oid": "5c4805a874223d1be7dec7570df428ca8c4b914f"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "d32ed581a2197465975e05096d0c9bf7863e404d"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "fde2716bcaaa2b2d0a974165115c1c81956452f2"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d24842f3cdcf2e447f9a7a26fa387ad63f5c4b91"
+        },
+        {
+          "name": "README.markdown",
+          "type": "blob",
+          "oid": "47dccec91e7cd9e89c6d2f0c17246e5a0712da4f"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "1ddf3a7ade131d2cddebb4f29e97a14935c6ac7b"
+        },
+        {
+          "name": "desktop",
+          "type": "tree",
+          "oid": "adc49c9e9370dd3610dde75d6e65a65f9d8a75c7"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "2fd3bf6a23bfa6b6797f1cbd054941694690bb83"
+        },
+        {
+          "name": "manpage",
+          "type": "tree",
+          "oid": "ac7ed1bb2750ee9a961e124949ee922114bc6ea2"
+        },
+        {
+          "name": "screenshot",
+          "type": "tree",
+          "oid": "9b2819fcde06a9dc8b912800347ce9f5ab95302f"
+        },
+        {
+          "name": "snap",
+          "type": "tree",
+          "oid": "21c495a731ea7d3385654d0b3b131d253ac7093d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "f16e5e841966212e7d00fbc7a1e18c0d1f950dd6"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "d77bb74e089e9fa1195170a3c44087463080de8d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "appimage.yml",
+          "type": "blob",
+          "oid": "6b30a2de50ac5f2dca6b56ae7606aed0b5adb190",
+          "object": {
+            "text": "name: AppImage\n\non:\n  release:\n    types: [published]\n  pull_request:\n    paths:\n      - \".github/workflows/appimage.yml\"\n      - \"AppImage/**\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: appimage-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  build:\n    name: ${{ matrix.arch }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - runner: ubuntu-24.04\n            arch: x86_64\n          - runner: ubuntu-24.04-arm\n            arch: aarch64\n    runs-on: ${{ matrix.runner }}\n    permissions:\n      contents: read\n    steps:\n      # Pull request builds must not get repository write access. The build\n      # runs untrusted PR code in a container, so no credentials are persisted\n      # in the checked-out .git directory either.\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n\n      - name: Verify container architecture\n        run: |\n          actual=\"$(docker run --rm almalinux:8 uname -m)\"\n          echo \"Container architecture: $actual\"\n          test \"$actual\" = \"${{ matrix.arch }}\"\n\n      - name: Build AppImage\n        run: |\n          docker run --rm \\\n            -v \"$PWD:/nvtop\" \\\n            -w /nvtop \\\n            almalinux:8 \\\n            ./AppImage/make_appimage.sh\n\n      - name: Fix file ownership\n        if: always()\n        run: |\n          sudo chown -R \"$(id -u):$(id -g)\" \\\n            build AppDir appimagetool nvtop-*.AppImage 2>/dev/null || true\n\n      - name: Upload workflow artifact\n        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n        with:\n          name: nvtop-${{ matrix.arch }}-AppImage\n          path: nvtop-*.AppImage\n          if-no-files-found: error\n\n  release:\n    name: Attach to release\n    if: github.ref_type == 'tag'\n    needs: build\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n      actions: read\n    steps:\n      - name: Download AppImage artifacts\n        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n        with:\n          pattern: nvtop-*-AppImage\n          merge-multiple: true\n          path: artifacts\n\n      - name: Attach AppImages to release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GH_REPO: ${{ github.repository }}\n          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}\n        run: |\n          if ! gh release view \"$RELEASE_TAG\" >/dev/null; then\n            if [[ \"${{ github.event_name }}\" == \"release\" ]]; then\n              echo \"::error::Release $RELEASE_TAG not found\"\n              exit 1\n            fi\n            echo \"Release $RELEASE_TAG does not exist; skipping.\"\n            exit 0\n          fi\n          gh release upload \"$RELEASE_TAG\" artifacts/nvtop-*.AppImage --clobber\n",
+            "byteSize": 2853
+          }
+        },
+        {
+          "name": "compile.yml",
+          "type": "blob",
+          "oid": "72eaa2e2d106551fdd4ecca5ea7b8410d69bfd72",
+          "object": {
+            "text": "name: Compile\n\non:\n  - push\n  - pull_request\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ${{ matrix.os }}\n\n    strategy:\n      fail-fast: false\n\n      matrix:\n        os: [ubuntu-26.04, ubuntu-24.04, ubuntu-22.04, macos-26]\n\n    env:\n      BUILD_DIR: build\n      DEBIAN_FRONTEND: noninteractive\n\n    steps:\n    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      with:\n        persist-credentials: false\n\n    - name: Install dependencies (Ubuntu)\n      if: runner.os == 'Linux'\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y libncurses-dev libdrm-dev libsystemd-dev libgtest-dev\n\n    - name: Install dependencies (macOS)\n      if: runner.os == 'macOS'\n      run: brew install googletest\n\n    - name: Configure CMake\n      run: cmake -S . -B $BUILD_DIR -DBUILD_TESTING=ON\n\n    - name: Build\n      run: cmake --build $BUILD_DIR\n\n    - name: Test\n      run: ctest --test-dir $BUILD_DIR --output-on-failure\n\n    - name: Install\n      run: DESTDIR=\"$PWD/build/install\" cmake --build $BUILD_DIR --target install\n      \n    - name: Upload\n      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n      with:\n        name: nvtop ${{ matrix.os }}\n        path: ${{ env.BUILD_DIR }}/install\n",
+            "byteSize": 1281
+          }
+        },
+        {
+          "name": "zizmor.yml",
+          "type": "blob",
+          "oid": "8c4b1e32f985ec0152f08c72db6b6a09d16ca1b9",
+          "object": {
+            "text": "name: zizmor\n\non:\n  push:\n    branches: [master]\n    paths:\n      - \".github/**\"\n  pull_request:\n    paths:\n      - \".github/**\"\n  schedule:\n    - cron: \"23 7 * * 1\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  scan:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n    permissions:\n      contents: read\n      security-events: write\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n\n      - name: Run zizmor\n        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1\n",
+            "byteSize": 642
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.18)\n\n#///////////////////////////////////////////////////////////////////#\n#                              PROJECT                              #\n#///////////////////////////////////////////////////////////////////#\n\nproject(nvtop VERSION 3.4.0\n  LANGUAGES C CXX)\n\nset(default_build_type \"Release\")\n# Default build type\nif(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n  message(STATUS \"Setting build type to '${default_build_type}' as none was specified.\")\n  set(CMAKE_BUILD_TYPE \"${default_build_type}\" CACHE\n    STRING \"Choose the type of build.\" FORCE)\nendif()\nset_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS\n  \"Debug\" \"Release\" \"MinSizeRel\" \"RelWithDebInfo\")\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\n\n#///////////////////////////////////////////////////////////////////#\n#                           DEPENDENCIES                            #\n#///////////////////////////////////////////////////////////////////#\n\nlist(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules ${CMAKE_CURRENT_SOURCE_DIR}/cmake)\n\nset(CURSES_NEED_NCURSES TRUE)\n# Try to find ncurses with unicode support first\nset(CURSES_NEED_WIDE TRUE)\nfind_package(Curses QUIET)\nif (NOT CURSE_FOUND)\n  # Fallback to regular ncurses library, which may also support unicode!\n  set(CURSES_NEED_WIDE FALSE)\n  find_package(Curses REQUIRED)\nendif()\n\nadd_library(ncurses INTERFACE IMPORTED)\nset_property(TARGET ncurses PROPERTY\n  INTERFACE_INCLUDE_DIRECTORIES ${CURSES_INCLUDE_DIRS})\nset_property(TARGET ncurses PROPERTY\n  INTERFACE_LINK_LIBRARIES ${CURSES_LIBRARIES})\nadd_compile_definitions(NCURSES_ENABLE_STDBOOL_H=1)\n\n#///////////////////////////////////////////////////////////////////#\n#                        COMPILATION OPTIONS                        #\n#///////////////////////////////////////////////////////////////////#\n\n# Use full RPATH on build tree\nset(CMAKE_SKIP_BUILD_RPATH FALSE)\n# Do not build with install RPATH\nset(CMAKE_BUILD_WITH_INSTALL_RPATH FALSE)\n# Set the RPATH when install\nset(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)\n# Only set RPATH if the installation directory is not a system directory\nLIST(FIND\n  CMAKE_PLATFORM_IMPLICIT_LINK_DIRECTORIES \"${CMAKE_INSTALL_PREFIX}/lib\"\n  isSystemDir)\nif(\"${isSystemDir}\" STREQUAL \"-1\")\n  set(CMAKE_INSTALL_RPATH \"${CMAKE_INSTALL_PREFIX}/lib\")\nelse()\n  set(CMAKE_INSTALL_RPATH \"\")\nendif()\n\nif(APPLE)\n  set(APPLE_SUPPORT_DEFAULT ON)\n  set(NVIDIA_SUPPORT_DEFAULT OFF)\n  set(AMDGPU_SUPPORT_DEFAULT OFF)\n  set(RADEON_SUPPORT_DEFAULT OFF)\n  set(INTEL_SUPPORT_DEFAULT OFF)\n  set(MSM_SUPPORT_DEFAULT OFF)\n  set(PANFROST_SUPPORT_DEFAULT OFF)\n  set(PANTHOR_SUPPORT_DEFAULT OFF)\n  set(ASCEND_SUPPORT_DEFAULT OFF)\n  set(METAX_SUPPORT_DEFAULT OFF)\n  set(IXML_SUPPORT_DEFAULT OFF)\nelseif(ASCEND_SUPPORT)\n  set(APPLE_SUPPORT_DEFAULT OFF)\n  set(NVIDIA_SUPPORT_DEFAULT OFF)\n  set(AMDGPU_SUPPORT_DEFAULT OFF)\n  set(RADEON_SUPPORT_DEFAULT OFF)\n  set(INTEL_SUPPORT_DEFAULT OFF)\n  set(MSM_SUPPORT_DEFAULT OFF)\n  set(PANFROST_SUPPORT_DEFAULT OFF)\n  set(PANTHOR_SUPPORT_DEFAULT OFF)\n  set(ASCEND_SUPPORT_DEFAULT ON)\n  set(METAX_SUPPORT_DEFAULT OFF)\n  set(IXML_SUPPORT_DEFAULT OFF)\nelse()\n  set(APPLE_SUPPORT_DEFAULT OFF)\n  set(NVIDIA_SUPPORT_DEFAULT ON)\n  set(AMDGPU_SUPPORT_DEFAULT ON)\n  set(RADEON_SUPPORT_DEFAULT ON)\n  set(INTEL_SUPPORT_DEFAULT ON)\n  set(V3D_SUPPORT_DEFAULT ON)\n  set(MSM_SUPPORT_DEFAULT ON)\n  set(PANFROST_SUPPORT_DEFAULT ON)\n  set(PANTHOR_SUPPORT_DEFAULT ON)\n  set(ASCEND_SUPPORT_DEFAULT OFF)\n  set(METAX_SUPPORT_DEFAULT ON)\n  set(IXML_SUPPORT_DEFAULT ON)\nendif()\n\n# TPU and Enflame GCU support is only available on Linux\nif (CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n  # Check for libtpuinfo.so to set the default for TPU support\n  find_library(LIBTPUINFO\n    NAMES libtpuinfo.so\n    PATHS /usr/lib /usr/lib64 /usr/local/lib /usr/local/lib64\n    HINTS ${CMAKE_INSTALL_PREFIX}/lib ${CMAKE_INSTALL_PREFIX}/lib64 lib lib64\n  )\n  if (NOT LIBTPUINFO)\n    set(TPU_SUPPORT_DEFAULT OFF)\n  else()\n    set(TPU_SUPPORT_DEFAULT ON)\n  endif()\n  set(ENFLAME_SUPPORT_DEFAULT ON)\nelse()\n  set(TPU_SUPPORT_DEFAULT OFF)\n  set(ENFLAME_SUPPORT_DEFAULT OFF)\nendif()\n\n# Rockchip support is only available on Linux on arm\n# Enable Rockchip support only on ARM Linux\nif (CMAKE_SYSTEM_NAME STREQUAL \"Linux\" AND\n    (CMAKE_SYSTEM_PROCESSOR MATCHES \"armv7\" OR CMAKE_SYSTEM_PROCESSOR MATCHES \"aarch64\"))\n  set(ROCKCHIP_SUPPORT_DEFAULT ON)\nelse()\n  set(ROCKCHIP_SUPPORT_DEFAULT OFF)\nendif()\n\n# Tenstorrent support is only available on Linux\nif (CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n  set(TENSTORRENT_SUPPORT_DEFAULT ON)\nelse()\n  set(TENSTORRENT_SUPPORT_DEFAULT OFF)\nendif()\n\noption(NVIDIA_SUPPORT \"Build support for NVIDIA GPUs through libnvml\" ${NVIDIA_SUPPORT_DEFAULT})\noption(AMDGPU_SUPPORT \"Build support for AMD GPUs through amdgpu driver\" ${AMDGPU_SUPPORT_DEFAULT})\noption(RADEON_SUPPORT \"Build support for ATI/AMD GPUs through radeon driver\" ${RADEON_SUPPORT_DEFAULT})\noption(INTEL_SUPPORT \"Build support for Intel GPUs through i915 or xe driver\" ${INTEL_SUPPORT_DEFAULT})\noption(MSM_SUPPORT \"Build support for Adreno GPUs through msm driver\" ${MSM_SUPPORT_DEFAULT})\noption(APPLE_SUPPORT \"Build support for Apple GPUs through Metal\" ${APPLE_SUPPORT_DEFAULT})\noption(PANFROST_SUPPORT \"Build support for Mali GPUs through panfrost driver\" ${PANFROST_SUPPORT_DEFAULT})\noption(PANTHOR_SUPPORT \"Build support for Mali GPUs through panthor driver\" ${PANTHOR_SUPPORT_DEFAULT})\noption(ASCEND_SUPPORT \"Build support for Ascend NPUs through Ascend DCMI\" ${ASCEND_SUPPORT_DEFAULT})\noption(V3D_SUPPORT \"Build support for Raspberrypi through v3d\" ${V3D_SUPPORT_DEFAULT})\noption(TPU_SUPPORT \"Build support for Google TPUs through GRPC\" ${TPU_SUPPORT_DEFAULT})\noption(ROCKCHIP_SUPPORT \"Enable support for Rockchip NPU\" ${ROCKCHIP_SUPPORT_DEFAULT})\noption(METAX_SUPPORT \"Build support for MetaX GPUs through libmxsml\" ${METAX_SUPPORT_DEFAULT})\noption(ENFLAME_SUPPORT \"Build support for Enflame GCUs through libefml\" ${ENFLAME_SUPPORT_DEFAULT})\noption(TENSTORRENT_SUPPORT \"Build support for Tenstorrent accelerators through tt-kmd\" ${TENSTORRENT_SUPPORT_DEFAULT})\noption(IXML_SUPPORT \"Build support for Iluvatar CoreX GPUs through libixml\" ${IXML_SUPPORT_DEFAULT})\n\nadd_subdirectory(src)\n\n#///////////////////////////////////////////////////////////////////#\n#                             INSTALL                               #\n#///////////////////////////////////////////////////////////////////#\n\nstring(TIMESTAMP TODAY_MANPAGE \"%B %Y\")\nstring(TIMESTAMP TODAY_ISO_8601 \"%Y-%m-%d\")\nconfigure_file(\n  \"${CMAKE_CURRENT_SOURCE_DIR}/manpage/nvtop.in\"\n  \"${CMAKE_CURRENT_BINARY_DIR}/manpage/nvtop\"\n  IMMEDIATE @ONLY)\nconfigure_file(\n  \"${CMAKE_CURRENT_SOURCE_DIR}/desktop/nvtop.metainfo.xml.in\"\n  \"${CMAKE_CURRENT_BINARY_DIR}/desktop/io.github.syllo.nvtop.metainfo.xml\"\n  IMMEDIATE @ONLY)\ninstall(FILES\n  \"${CMAKE_CURRENT_BINARY_DIR}/manpage/nvtop\"\n  DESTINATION share/man/man1/\n  PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ\n  RENAME nvtop.1)\ninstall(FILES\n  \"${CMAKE_CURRENT_SOURCE_DIR}/desktop/nvtop.svg\"\n  DESTINATION share/icons/hicolor/scalable/apps\n  PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)\ninstall(FILES\n  \"${CMAKE_CURRENT_SOURCE_DIR}/desktop/nvtop.desktop\"\n  DESTINATION share/applications\n  PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)\ninstall(FILES\n  \"${CMAKE_CURRENT_BINARY_DIR}/desktop/io.github.syllo.nvtop.metainfo.xml\"\n  DESTINATION share/metainfo\n  PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)\n\nconfigure_file(\n  \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/cmake_uninstall.cmake.in\"\n  \"${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake\"\n  IMMEDIATE @ONLY)\nadd_custom_target(uninstall\n  COMMAND ${CMAKE_COMMAND} -P\n  ${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake)\n\n#///////////////////////////////////////////////////////////////////#\n#                             TESTING                               #\n#///////////////////////////////////////////////////////////////////#\n\n\nif (NOT CMAKE_BUILD_TYPE STREQUAL \"Debug\")\n  option(BUILD_TESTING \"Build tests\" OFF)\nendif()\ninclude(CTest)\nadd_subdirectory(tests)\n",
+      "byteSize": 8110
+    }
+  }
+}

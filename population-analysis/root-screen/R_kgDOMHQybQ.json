@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "R_kgDOMHQybQ",
+    "nameWithOwner": "vitoplantamura/MagicTrackpad2ForWindows",
+    "url": "https://github.com/vitoplantamura/MagicTrackpad2ForWindows",
+    "stargazerCount": 916,
+    "pushedAt": "2026-11-11T09:53:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "2cebc8f121b30f16802a330b4a3cba0e78a0818a",
+        "tree": {
+          "oid": "82e7c3e25691a15c965d855abeeee3e5969c69b7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "6313b56c57848efce05faa7aa7e901ccfc2886ea"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a9163e6afba826122bfae6b6ed23a4f32814fe5e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "767ec3bff2e02439e3d24e0aa499e2c6e2521433"
+        },
+        {
+          "name": "AmtPtpControlPanel.WinUI3",
+          "type": "tree",
+          "oid": "111791a815d71b3bd9b174f9203ce87d18dd6905"
+        },
+        {
+          "name": "AmtPtpControlPanel",
+          "type": "tree",
+          "oid": "d462aca626822888a498c8412d8520274c35ba1b"
+        },
+        {
+          "name": "AmtPtpDeviceUsbUm",
+          "type": "tree",
+          "oid": "133acedc96f092c42fbf8bb021aceaf6e6f0ec75"
+        },
+        {
+          "name": "AmtPtpHidFilter",
+          "type": "tree",
+          "oid": "a2d7838f9d97b400cf6b9cc54364544174f61d2a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "b017086e9cc85586256dafcecd04c8caf13239ab"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3689b117aee7d7c2f5c1d2ae2bc8efc01aa16ba5"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "9de07200e9584d621f5a83a3896f1f736f8c3e79"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "936366c6f64ba9bb302ad45a2e79df28b43a44bd"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "0f5b05db5051bc6f8f8092398c706de9dac0e37c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "95c053b7cc6512946453e4f8dad935ed959c53c7",
+          "object": {
+            "text": "on: workflow_dispatch\n\njobs:\n  build:\n    name: Build Driver Package and Control Panel\n    permissions:\n      contents: write\n    runs-on: windows-2022\n    steps:\n\n      - name: Checkout Code\n        uses: actions/checkout@v4\n        #with:\n        #  repository: vitoplantamura/MagicTrackpad2ForWindows\n        #  ref: master\n\n      - name: Create Source Tarball\n        shell: bash\n        id: create_tarball\n        run: |\n          COMMIT_SHA=$(git rev-parse HEAD)\n          echo \"commit_sha=${COMMIT_SHA}\" >> \"$GITHUB_OUTPUT\"\n          mkdir .tarball\n          tar -czf .tarball/source-${COMMIT_SHA}.tar.gz --exclude='.git' --exclude='.tarball' .\n\n      - name: Upload Source Tarball\n        uses: actions/upload-artifact@v4\n        with:\n          name: source-code-${{ steps.create_tarball.outputs.commit_sha }}\n          path: .tarball/source-${{ steps.create_tarball.outputs.commit_sha }}.tar.gz\n\n      - name: Setup MSBuild\n        uses: microsoft/setup-msbuild@v2\n\n      - name: Restore NuGet Packages\n        run: |\n          nuget restore ./AmtPtpDeviceUsbUm/MagicTrackpad2PtpDevice.vcxproj -PackagesDirectory ${{ github.workspace }}\\packages\n          nuget restore ./AmtPtpHidFilter/AmtPtpHidFilter.vcxproj -PackagesDirectory ${{ github.workspace }}\\packages\n          \n      - name: Build\n        shell: bash\n        run: |\n          sed -i 's|</TimeStampServer>|</TimeStampServer><ApiValidator_Enable>false</ApiValidator_Enable>|g' ./AmtPtpDeviceUsbUm/MagicTrackpad2PtpDevice.vcxproj\n          sed -i 's|</TimeStampServer>|</TimeStampServer><ApiValidator_Enable>false</ApiValidator_Enable>|g' ./AmtPtpHidFilter/AmtPtpHidFilter.vcxproj\n          msbuild.exe ./AmtPtpDeviceUsbUm/MagicTrackpad2PtpDevice.vcxproj -p:Configuration=Release -p:Platform=x64\n          msbuild.exe ./AmtPtpHidFilter/AmtPtpHidFilter.vcxproj -p:Configuration=Release -p:Platform=x64\n          msbuild.exe ./AmtPtpDeviceUsbUm/MagicTrackpad2PtpDevice.vcxproj -p:Configuration=Release -p:Platform=ARM64\n          msbuild.exe ./AmtPtpHidFilter/AmtPtpHidFilter.vcxproj -p:Configuration=Release -p:Platform=ARM64\n          dotnet publish ./AmtPtpControlPanel.WinUI3/AmtPtpControlPanel.WinUI3.csproj -c Release -p:PublishProfile=win-x64\n          dotnet publish ./AmtPtpControlPanel.WinUI3/AmtPtpControlPanel.WinUI3.csproj -c Release -p:PublishProfile=win-arm64\n          echo -e '.OPTION EXPLICIT\\n.Set CabinetFileCountThreshold=0\\n.Set FolderFileCountThreshold=0\\n.Set FolderSizeThreshold=0\\n.Set MaxCabinetSize=0\\n.Set MaxDiskFileCount=0\\n.Set MaxDiskSize=0\\n.Set CompressionType=MSZIP\\n.Set Cabinet=on\\n.Set Compress=on\\n.Set CabinetNameTemplate=drivers_x64.cab\\n.Set DestinationDir=AMD64\\nbuild\\\\AmtPtpDevice_AMD64.inf\\tAmtPtpDevice.inf\\nAmtPtpDeviceUsbUm\\\\build\\\\AmtPtpDeviceUsbUm\\\\x64\\\\Release\\\\AmtPtpDeviceUsbUm.dll\\nAmtPtpHidFilter\\\\build\\\\AmtPtpHidFilter\\\\x64\\\\Release\\\\AmtPtpHidFilter.sys\\nAmtPtpDeviceUsbUm\\\\build\\\\AmtPtpDeviceUsbUm\\\\x64\\\\Release\\\\AmtPtpDeviceUsbUm.pdb\\nAmtPtpHidFilter\\\\build\\\\AmtPtpHidFilter\\\\x64\\\\Release\\\\AmtPtpHidFilter.pdb\\n' > x64.ddf\n          echo -e '.OPTION EXPLICIT\\n.Set CabinetFileCountThreshold=0\\n.Set FolderFileCountThreshold=0\\n.Set FolderSizeThreshold=0\\n.Set MaxCabinetSize=0\\n.Set MaxDiskFileCount=0\\n.Set MaxDiskSize=0\\n.Set CompressionType=MSZIP\\n.Set Cabinet=on\\n.Set Compress=on\\n.Set CabinetNameTemplate=drivers_arm64.cab\\n.Set DestinationDir=ARM64\\nbuild\\\\AmtPtpDevice_ARM64.inf\\tAmtPtpDevice.inf\\nAmtPtpDeviceUsbUm\\\\build\\\\AmtPtpDeviceUsbUm\\\\ARM64\\\\Release\\\\AmtPtpDeviceUsbUm.dll\\nAmtPtpHidFilter\\\\build\\\\AmtPtpHidFilter\\\\ARM64\\\\Release\\\\AmtPtpHidFilter.sys\\nAmtPtpDeviceUsbUm\\\\build\\\\AmtPtpDeviceUsbUm\\\\ARM64\\\\Release\\\\AmtPtpDeviceUsbUm.pdb\\nAmtPtpHidFilter\\\\build\\\\AmtPtpHidFilter\\\\ARM64\\\\Release\\\\AmtPtpHidFilter.pdb\\n' > arm64.ddf\n          makecab -f x64.ddf && makecab -f arm64.ddf\n          mkdir result\n          cp AmtPtpControlPanel.WinUI3/bin/publish/win-x64/AmtPtpControlPanel.WinUI3.exe result/AmtPtpControlPanel.WinUI3-amd64.exe\n          cp AmtPtpControlPanel.WinUI3/bin/publish/win-arm64/AmtPtpControlPanel.WinUI3.exe result/AmtPtpControlPanel.WinUI3-arm64.exe\n          mv disk1/*.cab result/\n\n      - name: Upload Build Artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: result\n          path: result/\n",
+            "byteSize": 4289
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

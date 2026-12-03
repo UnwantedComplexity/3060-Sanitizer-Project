@@ -1,0 +1,110 @@
+{
+  "repository": {
+    "id": "R_kgDOH2vYQA",
+    "nameWithOwner": "manuelbl/JavaDoesUSB",
+    "url": "https://github.com/manuelbl/JavaDoesUSB",
+    "stargazerCount": 170,
+    "pushedAt": "2026-07-10T19:24:20Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "8d1a6e5c313f3a9f90b5b0b7b91bd1d6adc78d02",
+        "tree": {
+          "oid": "3b4659306130d311f9485ff7af7d02e288dbacdd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d6215995ceada89563b58d77ec8cdb9928145912"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "b29b5c471c4871cdb5ce9838c935daa1b4d9d7a7"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "9c988cc87b1032bb064e126e4a4cdd2af46644b6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "3e5ae75008066e5260e5ad1ec9d05fd6b8f3ffc6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6ee637dabdf0e036ed39afca7b8a7ad74645bd84"
+        },
+        {
+          "name": "RELEASING.md",
+          "type": "blob",
+          "oid": "3e3511a04d696c48343e458fec6e0f4f588ed545"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "84926846f8260ae0df2e7156de661d7757820122"
+        },
+        {
+          "name": "java-does-usb",
+          "type": "tree",
+          "oid": "38177eb27c46994c3a6a73e1f9d426f83318f7cf"
+        },
+        {
+          "name": "reference",
+          "type": "tree",
+          "oid": "84d263034be2c95f5d5ae29418905c4b8fdbb3ae"
+        },
+        {
+          "name": "test-devices",
+          "type": "tree",
+          "oid": "4376f9e12b6e063a51e6ca9787b18ae2c4a2b3e7"
+        },
+        {
+          "name": "test-graalvm",
+          "type": "tree",
+          "oid": "bfb7ab031de5cfea137fae127750f8194ae5970e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "continuous-integration.yaml",
+          "type": "blob",
+          "oid": "50c693af88a1486641f45c636482041e8db41161",
+          "object": {
+            "text": "name: Continuous Integration\n\non:\n  push:\n    paths-ignore:\n      - \"test-devices/**\"\n      - \"reference/**\"\n  pull_request:\n    paths-ignore:\n      - \"test-devices/**\"\n      - \"reference/**\"\n\n\nenv:\n  MVN_DEFAULT_ARGS: -B -V -ntp -e -Djansi.passthrough=true -Dstyle.color=always\n\njobs:\n\n  test_os:\n    name: OS ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macOS-latest, windows-latest]\n    runs-on: ${{ matrix.os }}\n    defaults:\n      run:\n        shell: bash\n    steps:\n      - uses: actions/checkout@v7\n      - name: Setup Java\n        uses: actions/setup-java@v5\n        with:\n          distribution: 'zulu'\n          java-version: '25'\n      - name: Configure unit test GPG key\n        run: |\n          echo -n \"$UNIT_TEST_SIGNING_KEY\" | base64 --decode | gpg --import\n        env:\n          UNIT_TEST_SIGNING_KEY: ${{ vars.UNIT_TEST_SIGNING_KEY }}\n      - name: Build java-does-usb\n        run: ./mvnw $MVN_DEFAULT_ARGS -DskipTests clean install javadoc:javadoc\n        working-directory: ./java-does-usb\n      - name: Determine java-does-usb version\n        id: libver\n        run: echo \"version=$(./mvnw -q -ntp help:evaluate -Dexpression=project.version -DforceStdout)\" >> \"$GITHUB_OUTPUT\"\n        working-directory: ./java-does-usb\n      # Examples pin the latest released version so they double as user-facing documentation;\n      # override that pin here to compile them against the HEAD version just installed above.\n      - name: Example \"bulk_transfer\"\n        run: ./mvnw $MVN_DEFAULT_ARGS -Djava-does-usb.version=${{ steps.libver.outputs.version }} clean compile\n        working-directory: ./examples/bulk_transfer\n      - name: Example \"enumerate\"\n        run: ./mvnw $MVN_DEFAULT_ARGS -Djava-does-usb.version=${{ steps.libver.outputs.version }} clean compile\n        working-directory: ./examples/enumerate\n      - name: Example \"enumerate\" (Kotlin)\n        run: ./gradlew -PjavaDoesUsbVersion=${{ steps.libver.outputs.version }} clean build\n        working-directory: ./examples/enumerate_kotlin\n      - name: Example \"monitor\"\n        run: ./mvnw $MVN_DEFAULT_ARGS -Djava-does-usb.version=${{ steps.libver.outputs.version }} clean compile\n        working-directory: ./examples/monitor\n      - name: Example \"monitor\" (Kotlin)\n        run: ./mvnw $MVN_DEFAULT_ARGS -Djava-does-usb.version=${{ steps.libver.outputs.version }} clean package\n        working-directory: ./examples/monitor_kotlin\n      - name: Example \"stm_dfu\"\n        run: ./mvnw $MVN_DEFAULT_ARGS -Djava-does-usb.version=${{ steps.libver.outputs.version }} clean compile\n        working-directory: ./examples/stm_dfu\n      - name: Example \"epaper_display\"\n        run: ./mvnw $MVN_DEFAULT_ARGS -Djava-does-usb.version=${{ steps.libver.outputs.version }} clean compile\n        working-directory: ./examples/epaper_display\n",
+            "byteSize": 2857
+          }
+        },
+        {
+          "name": "test-devices.yaml",
+          "type": "blob",
+          "oid": "0ad9cc6ec29ad79ce54ab8a8dd4de5ccbe299a15",
+          "object": {
+            "text": "name: Test Devices CI\n\non:\n  push:\n    paths:\n      - \"test-devices/**\"\n      - \".github/**\"\n  pull_request:\n    paths:\n      - \"test-devices/**\"\n      - \".github/**\"\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/cache@v5\n        with:\n          path: |\n            ~/.cache/pip\n            ~/.platformio/.cache\n          key: ${{ runner.os }}-pio\n      - uses: actions/setup-python@v6\n        with:\n          python-version: '3.9'\n      - name: Install PlatformIO Core\n        run: pip install --upgrade platformio\n\n      - name: Build loopback firmware\n        run: pio run\n        working-directory: ./test-devices/loopback-stm32\n\n      - name: Build composite firmware\n        run: pio run\n        working-directory: ./test-devices/composite-stm32\n",
+            "byteSize": 817
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

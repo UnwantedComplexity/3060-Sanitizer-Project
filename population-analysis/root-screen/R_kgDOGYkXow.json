@@ -1,0 +1,110 @@
+{
+  "repository": {
+    "id": "R_kgDOGYkXow",
+    "nameWithOwner": "SmartEVSE/SmartEVSE-3",
+    "url": "https://github.com/SmartEVSE/SmartEVSE-3",
+    "stargazerCount": 239,
+    "pushedAt": "2026-08-30T21:51:23Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b97d97c11e024f1c7f2b19961dc1f56983465d74",
+        "tree": {
+          "oid": "3cbf21385efccaa80d525817ac7d8b6fb71dae8c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9d43b375d87f81a78b34de000eb5b3ae8c27c3b7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "add810db65a02d79d258871fec66f67a9fa1cdb0"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "99ea42622cf394acb44fb3315aa0b1c6680b1d86"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a7fc04df6a4813996b2f1d79aaa0ca586fc25450"
+        },
+        {
+          "name": "SmartEVSE-3",
+          "type": "tree",
+          "oid": "51d6f8f9836a7ef3871c77bf21374c8f623eb02c"
+        },
+        {
+          "name": "coredumping.txt",
+          "type": "blob",
+          "oid": "15d1e83feca7b0faf5e9823abce131a7026d7ee6"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "1fbe2aebe074a03642a77b517cb96e508cb82fa6"
+        },
+        {
+          "name": "integrations",
+          "type": "tree",
+          "oid": "dd225041ae849e484fbd8f19f403e5c813988e73"
+        },
+        {
+          "name": "pictures",
+          "type": "tree",
+          "oid": "2962345ccb0fa8ab4e405be5a6341a8f97fb3497"
+        },
+        {
+          "name": "schematic",
+          "type": "tree",
+          "oid": "92fcbcced75ae4e593ec15ab1148fb51119faaa1"
+        },
+        {
+          "name": "sign_firmware",
+          "type": "tree",
+          "oid": "22f53a0b87cd8e68bf8af8fdc8c432fcbba17bf5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "pio-build.yaml",
+          "type": "blob",
+          "oid": "fbc8df998d3443285292aa8884d620b57ed28cf8",
+          "object": {
+            "text": "name: PlatformIO CI\non:\n  workflow_call:\n   inputs:\n      major:\n        required: true\n        type: string\n      minor:\n        required: true\n        type: string\n      patch:\n        required: true\n        type: string\n      prerelease:\n        required: false\n        type: string\n   outputs:\n      artifact:\n        description: \"The first output string\"\n        value: ${{ jobs.build.outputs.artifact }}\n  push:\n    branches:\n      - master\n      - release/*\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Get current branch\n        id: branch\n        run: echo \"branch=${GITHUB_REF##*/}\" >> $GITHUB_OUTPUT\n      - name: Get current datetime\n        id: datetime\n        run: echo \"datetime=$(date +'%Y%m%dT%H%M%S')\" >> $GITHUB_OUTPUT\n      - name: Get current time\n        id: time\n        run: echo \"time=$(date +'%H%M%S')\" >> $GITHUB_OUTPUT\n      - name: Get version\n        id: version\n        shell: bash\n        run: |\n              if [ -z \"${{ inputs.major }}\" ] \n              then\n                 echo \"version=${{ steps.time.outputs.time }}\" >> $GITHUB_OUTPUT\n               else\n                 if [ -z \"${{ inputs.prerelease }}\" ]\n                 then\n                    echo \"version=${{ inputs.major }}.${{ inputs.minor }}.${{ inputs.patch }}\" >> $GITHUB_OUTPUT\n                 else\n                    echo \"version=${{ inputs.major }}.${{ inputs.minor }}.${{ inputs.patch }}-${{ inputs.prerelease }}\" >> $GITHUB_OUTPUT\n                 fi\n              fi\n      - uses: actions/checkout@v4\n      - name: Cache pip\n        uses: actions/cache@v3\n        with:\n          path: ~/.cache/pip\n          key: '${{ runner.os }}-pip-${{ hashFiles(''**/requirements.txt'') }}'\n          restore-keys: |\n            ${{ runner.os }}-pip-\n      - name: Cache PlatformIO\n        uses: actions/cache@v3\n        with:\n          path: ~/.platformio\n          key: '${{ runner.os }}-${{ hashFiles(''**/lockfiles'') }}'\n      - name: Set up Python\n        uses: actions/setup-python@v4\n        with:\n          python-version: '3.10'\n      - name: Install PlatformIO\n        run: |\n          python -m pip install --upgrade pip\n          pip install --upgrade platformio\n      - name: Build normal version\n        env:\n          super_secret: ${{ secrets.SECRET_RSA_KEY }}\n        run: |\n          PLATFORMIO_BUILD_FLAGS='-DVERSION=\\\"v${{ steps.version.outputs.version }}\\\" -DDBG=0' pio run -d SmartEVSE-3/\n          # Create a temporary file\n          secret_file=$(mktemp)\n          # Write the secret to the temporary file, because passing it as command line argument might reveal it for users using ps -a\n          echo \"$super_secret\" > \"$secret_file\"\n          # Create signature file\n          openssl dgst -sign \"$secret_file\" -keyform PEM -sha256 -out firmware.sign -binary ./SmartEVSE-3/.pio/build/release/firmware.bin\n          # throw it all in one file\n          cat firmware.sign ./SmartEVSE-3/.pio/build/release/firmware.bin > ./SmartEVSE-3/.pio/build/release/firmware.signed.bin\n\n          # save .bin files to directory because v4 upload-artifact@v4 can no longer add files to an existing artifact; so much for efficiency :-(\n          mkdir ./SmartEVSE-3/distribution\n          mv ./SmartEVSE-3/.pio/build/release/*.bin ./SmartEVSE-3/distribution\n\n          # Remove the temporary file\n          rm -f \"$secret_file\"\n      - name: Build debug version\n        env:\n          super_secret: ${{ secrets.SECRET_RSA_KEY }}\n        run: |\n          PLATFORMIO_BUILD_FLAGS='-DVERSION=\\\"v${{ steps.version.outputs.version }}\\\" -DDBG=1' pio run -d SmartEVSE-3/\n          # Create a temporary file\n          secret_file=$(mktemp)\n          # Write the secret to the temporary file, because passing it as command line argument might reveal it for users using ps -a\n          echo \"$super_secret\" > \"$secret_file\"\n          # Create signature file\n          openssl dgst -sign \"$secret_file\" -keyform PEM -sha256 -out firmware.sign -binary ./SmartEVSE-3/.pio/build/release/firmware.bin\n          # throw it all in one file\n          cat firmware.sign ./SmartEVSE-3/.pio/build/release/firmware.bin > ./SmartEVSE-3/.pio/build/release/firmware.signed.bin\n          # Remove the temporary file\n          rm -f \"$secret_file\"\n          mv ./SmartEVSE-3/.pio/build/release/firmware.bin ./SmartEVSE-3/distribution/firmware.debug.bin\n          mv ./SmartEVSE-3/.pio/build/release/firmware.signed.bin ./SmartEVSE-3/distribution/firmware.debug.signed.bin\n          # prevent the .bin files are gathered in .pio directory in the dists-zip file:\n          cp -a ./SmartEVSE-3/HowToFlash.txt ./SmartEVSE-3/distribution\n      \n      # Combined upload for all artifacts using v4\n      - name: Upload all artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: dists_zip\n          path: |\n            ./SmartEVSE-3/distribution/*\n          retention-days: 10\n          compression-level: 6\n          overwrite: true\n\n    outputs:\n      artifact: dists_zip\n",
+            "byteSize": 5002
+          }
+        },
+        {
+          "name": "pio-release.yaml",
+          "type": "blob",
+          "oid": "3dc1434430e8a5e6cb243eac93439202a5c88359",
+          "object": {
+            "text": "on:\n  push:\n    tags:\n      - 'v*'\n\nname: Create Release\njobs:\n  version: \n    runs-on: ubuntu-latest\n    steps:\n      - id: get_version\n        uses: battila7/get-version-action@v2\n    outputs:\n      major: ${{ steps.get_version.outputs.major }}\n      minor: ${{ steps.get_version.outputs.minor }}\n      patch: ${{ steps.get_version.outputs.patch }}\n      prerelease: ${{ steps.get_version.outputs.prerelease }}\n  \n  build:\n    needs: version\n    uses: ./.github/workflows/pio-build.yaml\n    with:\n      major: ${{ needs.version.outputs.major }}\n      minor: ${{ needs.version.outputs.minor }}\n      patch: ${{ needs.version.outputs.patch }}\n      prerelease: ${{ needs.version.outputs.prerelease }}\n    secrets: inherit\n  \n  release:\n    permissions: write-all\n    needs: build\n    name: Upload Release Asset\n    runs-on: ubuntu-latest\n    steps:\n      - name: Get current tag\n        id: tag\n        run: echo \"tag=${GITHUB_REF##*/}\" >> $GITHUB_OUTPUT\n      \n      - uses: actions/checkout@v4\n      \n      - name: Download artifacts\n        uses: actions/download-artifact@v4\n        id: download\n        with:\n          name: ${{ needs.build.outputs.artifact }}\n          path: dist\n      \n      - name: Create Release\n        id: create_release\n        uses: softprops/action-gh-release@v1\n        with:\n          tag_name: ${{ github.ref_name }}\n          name: Release ${{ github.ref_name }}\n          draft: false\n          prerelease: true\n          token: ${{ secrets.GITHUB_TOKEN }}\n      \n      - name: Zip artifacts\n        run: zip -j ${{ steps.tag.outputs.tag }}-dist.zip ./dist/*\n      \n      - name: Upload Release Asset\n        uses: softprops/action-gh-release@v1\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          files: ${{ steps.tag.outputs.tag }}-dist.zip\n          tag_name: ${{ github.ref_name }}\n      \n      - name: Configure AWS Credentials\n        uses: aws-actions/configure-aws-credentials@v4\n        with:\n          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}\n          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n          aws-region: eu-west-2\n      \n      - name: Upload files to S3\n        run: |\n          aws s3 cp ./dist/firmware.debug.signed.bin s3://smartevse-3/${{ github.repository_owner }}_firmware.debug.signed.bin\n          aws s3 cp ./dist/firmware.signed.bin s3://smartevse-3/${{ github.repository_owner }}_firmware.signed.bin\n",
+            "byteSize": 2417
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

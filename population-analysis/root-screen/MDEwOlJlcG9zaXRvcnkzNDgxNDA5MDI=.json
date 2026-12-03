@@ -1,0 +1,118 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzNDgxNDA5MDI=",
+    "nameWithOwner": "llvm-mos/llvm-mos-sdk",
+    "url": "https://github.com/llvm-mos/llvm-mos-sdk",
+    "stargazerCount": 392,
+    "pushedAt": "2026-10-28T14:33:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "555253f65a0fa3b4bbe8a203fe21f160da27f931",
+        "tree": {
+          "oid": "6fd7f7b04c8d00d919f7af0f4be71b4cf16e199f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "99f8723e3619306918f2be3957ffc70573b7c27b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a0975228681bb844a1193c97f7c8d84ae918e035"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "9bbf4e7369a4dd1c4ade0dc1de5a68243f2b4292"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "1b4aa01d6b7d956fda9daa3f05a8ced1fb6c1743"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "7bfb3572a89706de939af111d804d776b120a23e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "561396bfe0319c4cbaf37f66c4b246827c4cba1c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "56a6ce188f80d39551c25a0fbe6cb83996236b3c"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "bd69dddca42a48263b2db6c7233d1337060a04ca"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "f52d0fb81816437f427af98075c5a967a7713a6e"
+        },
+        {
+          "name": "mos-platform",
+          "type": "tree",
+          "oid": "025fd2aec84aa5eda4ddc2486930af09b1651b51"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "9fbdccb7f9397659d18fadc6e06c7139a1e97057"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "a94ef4c3e61f7a470e43784d5e56d5b52b26d101"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "draft-release.yml",
+          "type": "blob",
+          "oid": "bf109241bd54ce9c49d9e622cf64a2f0d81d428d",
+          "object": {
+            "text": "name: Draft Release\nconcurrency: draft-release\non:\n  workflow_dispatch:\n    inputs:\n      version:\n        description: \"Version number\"\n        required: true\n        type: string\njobs:\n  draft:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Fetch the latest llvm-mos-sdk prerelease.\n        run: |\n          curl -ZLO \"https://github.com/llvm-mos/llvm-mos-sdk/releases/download/prerelease/{llvm-mos-linux.tar.xz,llvm-mos-macos.tar.xz,llvm-mos-windows.7z}\"\n      - name: Draft the SDK release.\n        uses: softprops/action-gh-release@v1\n        with:\n          name: SDK v${{github.event.inputs.version}}\n          body: \"TODO: Write description.\"\n          tag_name: v${{github.event.inputs.version}}\n          files: |\n            llvm-mos-linux.tar.xz\n            llvm-mos-windows.7z\n            llvm-mos-macos.tar.xz\n          draft: true\n",
+            "byteSize": 851
+          }
+        },
+        {
+          "name": "package.yml",
+          "type": "blob",
+          "oid": "fffe5c0fc5562ece70a5852ac6c1cdde1d4ffa1e",
+          "object": {
+            "text": "name: Package\nconcurrency: sdk-package\nenv:\n  TEST_TOOLS_DIR: ${{ github.workspace }}/tt\n  MESEN_DIR: ${{ github.workspace }}/tt/mesen\n  EMUTEST_DIR: ${{ github.workspace }}/tt/emutest\n  LIBRETRO_CORES_DIR: ${{ github.workspace }}/tt/libretro\non:\n  push:\n    branches: [ main ]\n    paths-ignore:\n      - 'README.md'\n  workflow_dispatch:\n  repository_dispatch:\njobs:\n  build-test-tools:\n    runs-on: ubuntu-22.04\n    steps:\n      - name: Cache test tools\n        id: cache\n        uses: actions/cache@v3\n        with:\n          path: ${{ env.TEST_TOOLS_DIR }}\n          key: ${{ runner.os }}-test-tools-${{ github.workflow_sha }}\n      - name: Set up Go\n        if: steps.cache.outputs.cache-hit != 'true'\n        uses: actions/setup-go@v4\n        with:\n          go-version: '1.21'\n      - name: Build Emutest binary\n        if: steps.cache.outputs.cache-hit != 'true'\n        run: |\n          git clone https://github.com/sehugg/emutest\n          cd emutest\n          go install\n          mkdir -p ${{ env.EMUTEST_DIR }}\n          GOPATH=$(go env GOPATH)\n          cp $GOPATH/bin/emutest ${{ env.EMUTEST_DIR }}\n      - name: Build Stella2014 core\n        if: steps.cache.outputs.cache-hit != 'true'\n        run: |\n          git clone https://github.com/libretro/stella2014-libretro\n          cd stella2014-libretro\n          make --silent -j 4\n          mkdir -p ${{ env.LIBRETRO_CORES_DIR }}\n          mv stella2014_libretro.so ${{ env.LIBRETRO_CORES_DIR }}\n      - name: Build Mesen-X core\n        if: steps.cache.outputs.cache-hit != 'true'\n        run: |\n          git clone https://github.com/NovaSquirrel/Mesen-X\n          cd Mesen-X/Libretro\n          make --silent -j 4\n          mkdir -p ${{ env.LIBRETRO_CORES_DIR }}\n          mv mesen_libretro.so ${{ env.LIBRETRO_CORES_DIR }}\n      - name: Upload test tools\n        uses: actions/upload-artifact@v4\n        with:\n          name: test-tools\n          path: ${{env.TEST_TOOLS_DIR }}\n\n  package:\n    runs-on: ${{ matrix.os }}\n    needs: build-test-tools\n    strategy:\n      matrix:\n        os: [windows-2022, macos-latest, ubuntu-22.04]\n    steps:\n      - name: Install Ubuntu build dependencies.\n        if: startsWith(matrix.os, 'ubuntu')\n        run: |\n          sudo apt-get update\n          sudo apt-get -y install doxygen graphviz ninja-build mono-complete libsdl2-2.0 gnome-themes-standard libgtk2.0-0 xvfb git\n\n      - name: Install Windows build dependencies.\n        if: startsWith(matrix.os, 'windows')\n        run: choco install curl ninja\n\n      - name: Install MacOS tools\n        if: startsWith(matrix.os, 'macos')\n        run: brew update && brew install ninja\n\n      - name: Check out the SDK.\n        uses: actions/checkout@v2\n\n      - name: Restore test tools\n        uses: actions/cache@v3\n        with:\n          path: ${{ env.TEST_TOOLS_DIR }}\n          key: ${{ runner.os }}-test-tools-${{ github.workflow_sha }}\n          restore-keys: |\n            ${{ runner.os }}-test-tools-\n\n      - name: Fetch the latest Ubuntu llvm-mos release.\n        if: startsWith(matrix.os, 'ubuntu')\n        run: |\n          curl -LO https://github.com/llvm-mos/llvm-mos/releases/download/llvm-mos-linux-main/llvm-mos-linux-main.tar.xz\n          tar -xvf llvm-mos-linux-main.tar.xz\n      - name: Fetch the latest Windows llvm-mos release.\n        if: startsWith(matrix.os, 'windows')\n        run: |\n          curl -LO https://github.com/llvm-mos/llvm-mos/releases/download/llvm-mos-windows-main/llvm-mos-windows-main.7z\n          7z x llvm-mos-windows-main.7z\n      - name: Fetch the latest Mac llvm-mos release.\n        if: startsWith(matrix.os, 'macos')\n        run: |\n          curl -LO https://github.com/llvm-mos/llvm-mos/releases/download/llvm-mos-darwin-main/llvm-mos-darwin-main.tar.xz\n          tar -xvf llvm-mos-darwin-main.tar.xz\n\n      - name: Build the SDK.\n        run: |\n          mkdir build\n          cd build\n          cmake -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/llvm-mos -DCMAKE_OSX_ARCHITECTURES=\"arm64;x86_64\" -G \"Ninja\" ..\n          ninja install\n\n      - name: Test the SDK.\n        if: startsWith(matrix.os, 'ubuntu')\n        run: |\n          cd build\n          CTEST_OUTPUT_ON_FAILURE=1 ninja test\n\n      - name: Upload test screenshots.\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: test-screenshots-${{ runner.os }}\n          path: build/**/*.png\n\n      - name: Build the docs.\n        if: startsWith(matrix.os, 'ubuntu')\n        run: |\n          cd build\n          ninja doxygen\n      - name: Upload the docs to github pages.\n        if: startsWith(matrix.os, 'ubuntu')\n        uses: JamesIves/github-pages-deploy-action@v4\n        with:\n          folder: build/mos-platform/html\n\n      - name: Archive the Linux SDK.\n        if: startsWith(matrix.os, 'ubuntu')\n        run: tar -cJvf llvm-mos-linux.tar.xz llvm-mos\n      - name: Archive the Windows SDK.\n        if: startsWith(matrix.os, 'windows')\n        run: 7z a llvm-mos-windows.7z llvm-mos\n      - name: Archive the Mac OS SDK.\n        if: startsWith(matrix.os, 'macos')\n        run: tar -cJvf llvm-mos-macos.tar.xz llvm-mos\n\n      - name: Upload the SDK.\n        uses: actions/upload-artifact@v4\n        with:\n          name: sdk-${{ runner.os }}\n          path: |\n            llvm-mos-linux.tar.xz\n            llvm-mos-windows.7z\n            llvm-mos-macos.tar.xz\n\n  prerelease:\n    runs-on: ubuntu-latest\n    needs: package\n    steps:\n      - name: Download the SDK.\n        uses: actions/download-artifact@v4\n        with:\n          pattern: sdk-*\n          merge-multiple: true\n\n      - name: Prerelease the SDK.\n        uses: softprops/action-gh-release@v1\n        with:\n          name: Prerelease SDK\n          body: Prerelease llvm-mos SDK.\n          tag_name: prerelease\n          files: |\n            llvm-mos-linux.tar.xz\n            llvm-mos-windows.7z\n            llvm-mos-macos.tar.xz\n          prerelease: true\n      - name: Dispatch Test Suite\n        uses: llvm-mos/repository-dispatch@v1\n        with:\n          token: ${{ secrets.ACTION_TOKEN }}\n          repository: llvm-mos/llvm-test-suite\n          event-type: on-sdk-update\n          client-payload: '{\"head_commit\": ${{ toJSON(github.event.head_commit) }}}'\n      - name: Dispatch Smoke Test\n        uses: llvm-mos/repository-dispatch@v1\n        with:\n          token: ${{ secrets.ACTION_TOKEN }}\n          repository: llvm-mos/smoke-test\n          event-type: on-sdk-update\n          client-payload: '{\"head_commit\": ${{ toJSON(github.event.head_commit) }}}'\n",
+            "byteSize": 6537
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.18)\n\n# MinSizeRel is the preferred default for building the SDK.\nif (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n  message(STATUS \"No build type selected, default to MinSizeRel\")\n  set(CMAKE_BUILD_TYPE \"MinSizeRel\" CACHE STRING \"Build type (default MinSizeRel)\" FORCE)\nendif()\n\nproject(llvm-mos-sdk LANGUAGES C CXX ASM)\n\ninclude(ExternalProject)\n\nset(CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)\n\noption(LLVM_MOS_BUILD_EXAMPLES \"Build examples for all supported platforms.\" On)\n\nif(NOT CMAKE_CROSSCOMPILING)\n  # Fetch LLVM-MOS for the host and install it into the prefix.\n  include(find-mos-compiler)\n  find_mos_compiler(LLVM_MOS_C_COMPILER mos-clang)\n  find_mos_compiler(LLVM_MOS_CXX_COMPILER mos-clang++)\n  find_mos_compiler(LLVM_MOS_ASM_COMPILER mos-clang)\n  set(bootstrap_compiler Off)\n  if(NOT LLVM_MOS_BOOTSTRAP_COMPILER AND\n     LLVM_MOS_C_COMPILER AND LLVM_MOS_CXX_COMPILER AND LLVM_MOS_ASM_COMPILER)\n    message(STATUS \"Found MOS compiler: ${LLVM_MOS_C_COMPILER}\")\n  else()\n    message(STATUS \"Did not find MOS compiler - Enabling bootstrap download.\")\n    set(bootstrap_compiler On)\n  endif()\n  option(LLVM_MOS_BOOTSTRAP_COMPILER\n         \"Should I download a working LLVM-MOS compiler for use with this SDK?\"\n         ${bootstrap_compiler})\n  include(bootstrap-compiler)\n  if(LLVM_MOS_BOOTSTRAP_COMPILER AND llvm-mos_SOURCE_DIR)\n    unset(LLVM_MOS_C_COMPILER)\n    unset(LLVM_MOS_CXX_COMPILER)\n    unset(LLVM_MOS_ASM_COMPILER)\n    set(LLVM_MOS ${llvm-mos_SOURCE_DIR})\n    find_mos_compiler(LLVM_MOS_C_COMPILER mos-clang)\n    find_mos_compiler(LLVM_MOS_CXX_COMPILER mos-clang++)\n    find_mos_compiler(LLVM_MOS_ASM_COMPILER mos-clang)\n    if(LLVM_MOS_C_COMPILER AND LLVM_MOS_CXX_COMPILER AND LLVM_MOS_ASM_COMPILER)\n      message(STATUS \"Found MOS compiler: ${LLVM_MOS_C_COMPILER}\")\n      install(DIRECTORY ${llvm-mos_SOURCE_DIR}/ DESTINATION . USE_SOURCE_PERMISSIONS)\n    else()\n      message(FATAL_ERROR \"Downloaded llvm-mos is not usable.\")\n    endif()\n  endif()\n\n  find_program(EMUTEST_COMMAND NAMES emutest emutest.exe\n    PATHS ENV EMUTEST_DIR)\n  message(STATUS \"Emutest test runner: ${EMUTEST_COMMAND}\")\n\n  find_library(LIBRETRO_STELLA_CORE\n    NAMES\n    stella2014_libretro.so stella2014_libretro.dylib stella2014_libretro.dll\n    stella_libretro.so stella_libretro.dylib stella_libretro.dll\n    PATHS /lib64/libretro ENV LIBRETRO_CORES_DIR)\n  message(STATUS \"Libretro Stella core: ${LIBRETRO_STELLA_CORE}\")\n\n  find_library(LIBRETRO_MESEN_CORE\n    NAMES mesen_libretro.so mesen_libretro.dylib mesen_libretro.dll\n    PATHS /lib64/libretro ENV LIBRETRO_CORES_DIR)\n  message(STATUS \"Libretro MESEN core: ${LIBRETRO_MESEN_CORE}\")\n\n  # Install toolchain and config file for users of find_package(llvm-mos-sdk).\n  # CMake's find_package logic will discover\n  # `$PATH/../lib/cmake/llvm-mos-sdk/llvm-mos-sdk-config.cmake` which in turn\n  # sets the toolchain file. The project command will then have all information\n  # to set up the llvm-mos compiler.\n  install(FILES\n          cmake/llvm-mos-toolchain.cmake\n          cmake/llvm-mos-sdk-config.cmake\n          cmake/find-mos-compiler.cmake\n          DESTINATION lib/cmake/${CMAKE_PROJECT_NAME})\n\n  # Install example files.\n  install(DIRECTORY ${CMAKE_SOURCE_DIR}/examples DESTINATION .)\n\n  add_subdirectory(utils)\nendif()\n\nadd_subdirectory(mos-platform)\n\nif(NOT CMAKE_CROSSCOMPILING)\n  add_subdirectory(test)\nendif()\n",
+      "byteSize": 3422
+    }
+  }
+}

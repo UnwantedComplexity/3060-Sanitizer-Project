@@ -1,0 +1,135 @@
+{
+  "repository": {
+    "id": "R_kgDOVba8-A",
+    "nameWithOwner": "HNGSeries/mfilm-canon-film-simulation",
+    "url": "https://github.com/HNGSeries/mfilm-canon-film-simulation",
+    "stargazerCount": 210,
+    "pushedAt": "2026-11-11T07:56:16Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "1baf094dd089d01eb741aa98d32f5d31b5cb4e44",
+        "tree": {
+          "oid": "3a382d31aa24f1ea9a816272b168815248721ccc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "6079fd69224d7941047098b833fe6b613ff87547"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "cbf43f810a2d5179338925d27aff196996773b3a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "08fb968a1a357b399800dea244f6d5db67deeea0"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "c84cbe4a0ad7440bb03d6241853d22fef9033ae4"
+        },
+        {
+          "name": "FILMS.md",
+          "type": "blob",
+          "oid": "728461a3f18e327ee801796380a586ee7e1bf777"
+        },
+        {
+          "name": "GLOSSARY.md",
+          "type": "blob",
+          "oid": "6edc09c058a7fed9f0b95fe25b68d7bfeba88656"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "PORTING.md",
+          "type": "blob",
+          "oid": "8b8883949c8d234c8fae96932eb3cadd748566af"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0d2596db22dd5fbd6620d2ba8c22f27f020a82a1"
+        },
+        {
+          "name": "README.th.md",
+          "type": "blob",
+          "oid": "3f8fcd63b967462f90db61409e000a587852a68e"
+        },
+        {
+          "name": "TESTING.md",
+          "type": "blob",
+          "oid": "f239ffd786b2d6656e91ad8fb150ab8aed8c413f"
+        },
+        {
+          "name": "THIRD_PARTY.md",
+          "type": "blob",
+          "oid": "a132cefa561faeff3856855c7a2c6f5062b2e785"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "0c62199f16ac1e2d7f7ae75b420c1231325dff4e"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "82d0da548f37526b5b9a0b19000fc3f5781c2f52"
+        },
+        {
+          "name": "ml-dev",
+          "type": "tree",
+          "oid": "0fca6ebf680df6069cff78fe4f9db056ee825e62"
+        },
+        {
+          "name": "site",
+          "type": "tree",
+          "oid": "545b76449df1206b1b9f5d9c518ef455170af716"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "camera.yml",
+          "type": "blob",
+          "oid": "17fa5c68c6544a342f3921e0cb07a6af90f0441c",
+          "object": {
+            "text": "name: M-Film camera\n\n# Builds the camera files (Magic Lantern + Film OS) for every camera in ml-dev/cameras.txt\n# that is \"working\", \"issues\" or \"testing\". (Darkrooms, the desktop program, is built in its\n# own repository.)\n#   git tag v0.1.0 && git push origin v0.1.0     builds and publishes the zips under Releases\n#                                                (the tag must match the VERSION file)\n#   Actions > \"M-Film camera\" > Run workflow     builds and keeps the zips as artifacts; with a\n#                                                tag in the box it publishes them as well\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: \"Release tag to publish the builds under (leave empty to only build)\"\n        required: false\n        default: \"\"\n  push:\n    tags: [\"v*\"]\n    branches: [\"main\"]\n    paths: [\"ml-dev/**\", \"VERSION\", \".github/workflows/camera.yml\"]\n  pull_request:\n    paths: [\"ml-dev/**\", \"VERSION\", \".github/workflows/camera.yml\"]\n\npermissions:\n  contents: write\n\njobs:\n  # the darkroom on the PC simulator, on a card of rolls it has to find or explain: shot as JPEG,\n  # Adobe RGB with a file deleted, across the IMG_9999 wrap; then Delete roll on them, and a card\n  # that can't take long folder names (ml-dev/filmos/sim/cardtest.sh)\n  darkroom:\n    runs-on: ubuntu-24.04\n    name: darkroom (simulator)\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.11\"\n      - name: Python for the film tables\n        run: python -m pip install -q numpy scipy pillow\n      - name: Build the simulator\n        run: make -C ml-dev/filmos/sim out/sim\n      - name: Develop the problem rolls\n        run: bash ml-dev/filmos/sim/cardtest.sh\n\n  camera:\n    strategy:\n      fail-fast: false\n      matrix:\n        platform: [EOSM.202, 5D2.212, 5D3.113, 5D3.123, 6D.116, 50D.109, 60D.111, 70D.112, 100D.101, 500D.111, 550D.109, 600D.102, 650D.104, 700D.115, 1100D.105, 1300D.110]  # from ml-dev/cameras.txt\n    runs-on: ubuntu-24.04\n    name: camera ${{ matrix.platform }}\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.11\"   # ML's module build still imports distutils (gone in 3.12)\n      - name: Toolchain and Magic Lantern (the commit the fork is made against)\n        run: |\n          sudo apt-get update -qq\n          sudo apt-get install -y -qq gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi zip qemu-user\n          python -m pip install -q numpy scipy pillow segno docutils\n          git clone -q --filter=blob:none https://github.com/reticulatedpines/magiclantern_simplified.git \"$HOME/ml/magiclantern_simplified\"\n          git -C \"$HOME/ml/magiclantern_simplified\" checkout -q ed3e7c0dfacfdeaf3349dee73edf9e3621217462\n          arm-none-eabi-gcc --version | head -1\n      - name: Build\n        # the film OS as a module (ML/modules/filmos.mo, loaded after boot): on every camera since 0.2\n        run: bash ml-dev/build_fork.sh ${{ matrix.platform }}\n      - name: Zip\n        run: |\n          p=${{ matrix.platform }}\n          if [ \"$p\" = EOSM.202 ]; then d=ml-dev/out/fork; else d=ml-dev/out/fork-$p; fi\n          cp ml-dev/CAMERA-README.txt \"$d/M-FILM-README.txt\"\n          # the licence and the notices travel with the binaries (GPL-2.0 section 1; the MIT notice of\n          # Film-Luts, whose LUTs the colour tables and samples in ML/ are made from)\n          cp LICENSE \"$d/LICENSE.txt\"\n          cp THIRD_PARTY.md \"$d/THIRD_PARTY.txt\"\n          (cd \"$d\" && zip -qr \"$GITHUB_WORKSPACE/M-Film-camera-$p.zip\" .)\n          ls -la M-Film-camera-$p.zip\n      - uses: actions/upload-artifact@v4\n        with:\n          name: M-Film-camera-${{ matrix.platform }}\n          path: M-Film-camera-${{ matrix.platform }}.zip\n          if-no-files-found: error\n\n  # builds for testers, not for releases. Their artifacts are named test-..., which the release leaves out.\n  camera-test:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { platform: 6D.116,   flags: --no-darkroom, suffix: -nodark }\n    runs-on: ubuntu-24.04\n    name: camera ${{ matrix.platform }}${{ matrix.suffix }} (for testing)\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.11\"   # ML's module build still imports distutils (gone in 3.12)\n      - name: Toolchain and Magic Lantern (the commit the fork is made against)\n        run: |\n          sudo apt-get update -qq\n          sudo apt-get install -y -qq gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi zip qemu-user\n          python -m pip install -q numpy scipy pillow segno docutils\n          git clone -q --filter=blob:none https://github.com/reticulatedpines/magiclantern_simplified.git \"$HOME/ml/magiclantern_simplified\"\n          git -C \"$HOME/ml/magiclantern_simplified\" checkout -q ed3e7c0dfacfdeaf3349dee73edf9e3621217462\n          arm-none-eabi-gcc --version | head -1\n      - name: Build\n        run: bash ml-dev/build_fork.sh ${{ matrix.platform }} ${{ matrix.flags }}\n      - name: Zip\n        run: |\n          p=${{ matrix.platform }}\n          d=ml-dev/out/fork-$p${{ matrix.suffix }}\n          cp ml-dev/CAMERA-README.txt \"$d/M-FILM-README.txt\"\n          # the licence and the notices travel with the binaries (GPL-2.0 section 1; the MIT notice of\n          # Film-Luts, whose LUTs the colour tables and samples in ML/ are made from)\n          cp LICENSE \"$d/LICENSE.txt\"\n          cp THIRD_PARTY.md \"$d/THIRD_PARTY.txt\"\n          (cd \"$d\" && zip -qr \"$GITHUB_WORKSPACE/M-Film-camera-$p${{ matrix.suffix }}.zip\" .)\n          ls -la M-Film-camera-$p${{ matrix.suffix }}.zip\n      - uses: actions/upload-artifact@v4\n        with:\n          name: test-M-Film-camera-${{ matrix.platform }}${{ matrix.suffix }}\n          path: M-Film-camera-${{ matrix.platform }}${{ matrix.suffix }}.zip\n          if-no-files-found: error\n\n  release:\n    needs: [darkroom, camera]\n    if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.tag != '' }}\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: The tag is the VERSION file's\n        run: |\n          tag=\"${{ inputs.tag || github.ref_name }}\"\n          want=\"v$(tr -d ' \\r\\n' < VERSION)\"\n          [ \"$tag\" = \"$want\" ] || { echo \"tag $tag but VERSION says $want: change one of them\"; exit 1; }\n      - uses: actions/download-artifact@v4\n        with:\n          pattern: M-Film-camera-*      # not the test-... builds\n          path: zips\n          merge-multiple: true\n      - uses: softprops/action-gh-release@v2\n        with:\n          tag_name: ${{ inputs.tag || github.ref_name }}\n          name: M-Film ${{ inputs.tag || github.ref_name }}\n          target_commitish: ${{ github.sha }}\n          # the README's Download links go to releases/latest; Darkrooms' releases here never take it\n          make_latest: true\n          files: zips/*.zip\n          body: |\n            **On the camera** (`M-Film-camera-<camera>.zip`): the Film OS with Magic Lantern. Unzip it onto the card\n            and run *Firmware ver.* \u2192 update once (see M-FILM-README.txt in the zip). How far testers have got on\n            each camera, and what's still wrong, is in the README's camera table: see TESTING.md before you put it\n            on a camera nobody has tried yet. Every zip has the in-camera darkroom. The film OS is a module on\n            every camera (ML/modules/filmos.mo, loaded after boot): one zip a camera.\n",
+            "byteSize": 7552
+          }
+        },
+        {
+          "name": "pages.yml",
+          "type": "blob",
+          "oid": "d1c3eeeb78c629fe1e7319279ec568e3beecad29",
+          "object": {
+            "text": "name: mfilm.app\n\n# The website (site/) on GitHub Pages, with the film OS built for the browser:\n# the same screens as the camera, compiled to WebAssembly (ml-dev/filmos/web).\n# Settings > Pages > Source must be \"GitHub Actions\"; the domain is site/CNAME.\non:\n  push:\n    branches: [\"main\"]\n    paths: [\"site/**\", \"ml-dev/filmos/**\", \"ml-dev/films/**\", \"VERSION\", \".github/workflows/pages.yml\"]\n  pull_request:\n    paths: [\"site/**\", \"ml-dev/filmos/**\", \".github/workflows/pages.yml\"]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.11\"\n      - name: Toolchain (clang for WebAssembly, WASI libc, Binaryen)\n        run: |\n          sudo apt-get update -qq\n          sudo apt-get install -y -qq clang lld wasi-libc libclang-rt-18-dev-wasm32 binaryen\n          python -m pip install -q numpy scipy pillow\n      - name: Build the film OS for the browser\n        run: bash ml-dev/filmos/web/build.sh site/fos\n      - uses: actions/upload-pages-artifact@v3\n        with:\n          path: site\n\n  deploy:\n    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'\n    needs: build\n    runs-on: ubuntu-24.04\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 1545
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

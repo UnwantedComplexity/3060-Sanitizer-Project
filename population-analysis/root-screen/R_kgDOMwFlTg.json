@@ -1,0 +1,81 @@
+{
+  "repository": {
+    "id": "R_kgDOMwFlTg",
+    "nameWithOwner": "rookidroid/hexapod",
+    "url": "https://github.com/rookidroid/hexapod",
+    "stargazerCount": 164,
+    "pushedAt": "2026-10-05T13:57:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "625d150e0d0315bf6a364b36b8aa8332ec558935",
+        "tree": {
+          "oid": "64e802927023025a01b2af70bfe2a3afd53e166c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7c3883028908cb2c34f233636c3ea66613d57e6c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ef24e6f08a72fe169f245db6cd26c1fd655692af"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e04229e0f9512e8f06654fa5b83580562fa84721"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "f8e27899bb93cbe2d8195a4c59ac14e4071fa7ef"
+        },
+        {
+          "name": "robots",
+          "type": "tree",
+          "oid": "98061db6dbf15e8888b82b3da1bed2cbceb3c209"
+        },
+        {
+          "name": "software",
+          "type": "tree",
+          "oid": "66ab14e3638f209da615c815b0572c31ea79d79e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "esp32.yml",
+          "type": "blob",
+          "oid": "d6111c9f39da351a563644187ea118039926db96",
+          "object": {
+            "text": "name: ESP32 firmware\n\non:\n  push:\n    branches: [main]\n    # Path filters are not applied to tag pushes, so every v* tag packages a release\n    tags: [\"v*\"]\n    paths:\n      - \"software/hexapod_esp32/**\"\n      - \"software/path_tool/**\"\n      - \"software/package_esp32.py\"\n      - \".github/workflows/esp32.yml\"\n  pull_request:\n    paths:\n      - \"software/hexapod_esp32/**\"\n      - \"software/path_tool/**\"\n      - \"software/package_esp32.py\"\n      - \".github/workflows/esp32.yml\"\n\njobs:\n  build:\n    name: Build (${{ matrix.robot }})\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - robot: nougat\n            define: ROBOT_NOUGAT\n          - robot: mochi\n            define: ROBOT_MOCHI\n          - robot: macaroon\n            define: ROBOT_MACAROON\n\n    steps:\n      - uses: actions/checkout@v7\n\n      - uses: arduino/setup-arduino-cli@v2\n\n      - uses: actions/setup-python@v7\n        with:\n          python-version: \"3.x\"\n\n      - name: Install ESP32 core and libraries\n        run: |\n          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json\n          arduino-cli core install esp32:esp32@3.3.11 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json\n          arduino-cli lib install \"Adafruit PWM Servo Driver Library@3.0.3\"\n\n      # compiler.cpp.extra_flags is empty in the ESP32 core; build.extra_flags\n      # is not, and overriding it would drop the core's own defines.\n      - name: Compile\n        run: >\n          arduino-cli compile\n          --fqbn esp32:esp32:esp32\n          --warnings all\n          --build-property \"compiler.cpp.extra_flags=-D${{ matrix.define }}\"\n          software/hexapod_esp32\n\n      - name: Package\n        run: |\n          if [ \"${GITHUB_REF_TYPE}\" = \"tag\" ]; then\n            VERSION=\"${GITHUB_REF_NAME}\"\n          else\n            VERSION=\"$(git rev-parse --short HEAD)\"\n          fi\n          python software/package_esp32.py ${{ matrix.robot }} --version \"$VERSION\"\n\n      # No -D flag: the packaged robot.h must select the robot on its own\n      - name: Compile package\n        run: >\n          arduino-cli compile\n          --fqbn esp32:esp32:esp32\n          --warnings all\n          dist/hexapod_${{ matrix.robot }}\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: hexapod_${{ matrix.robot }}\n          path: dist/*.zip\n\n  # One job attaches every robot's zip, so the matrix jobs never race to\n  # create the release\n  release:\n    name: Attach packages to release\n    needs: build\n    if: startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          pattern: hexapod_*\n          path: dist\n          merge-multiple: true\n\n      - uses: softprops/action-gh-release@v3\n        with:\n          files: dist/*.zip\n",
+            "byteSize": 2958
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

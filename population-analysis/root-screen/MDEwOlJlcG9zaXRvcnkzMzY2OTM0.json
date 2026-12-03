@@ -1,0 +1,120 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMzY2OTM0",
+    "nameWithOwner": "dvarrazzo/py-setproctitle",
+    "url": "https://github.com/dvarrazzo/py-setproctitle",
+    "stargazerCount": 562,
+    "pushedAt": "2026-10-01T20:58:50Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "2e7124295edef1d84a1e1416290fdeaae9ba6eab",
+        "tree": {
+          "oid": "61a5d1c1e3d58e8995a38d52e8c9b80efef5350f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "5d337b894ed2f32673230c6224f221d6ee3b197a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "dc8158e72f175a4b17a6dc7595a4a1e3c4d17fdf"
+        },
+        {
+          "name": ".yamllint.yaml",
+          "type": "blob",
+          "oid": "9742c46b0d885998f2db5ef0e859426c3c6cf6de"
+        },
+        {
+          "name": "HISTORY.rst",
+          "type": "blob",
+          "oid": "b4d3dfbd9319f2179707ea3afb0c2d65cff67fd4"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "a4a54c197075291930db43b73f6138ab5aa9081f"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "ef496b28935a383128daca980f6f6565fbab9cf9"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "e51a9c8bf9e2c36f7d057717eabc562b40a296b3"
+        },
+        {
+          "name": "pkg",
+          "type": "tree",
+          "oid": "982f2a70795cac96ba29b009445be5391d417948"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "d16fe6e6d8bd3fe5bf412a2de9c1b9677b55014c"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "da30c07e0d98d30b4c02b2988cc611af824aa895"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2113194d106a5f18cae7757f911e7d1d85d87280"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "692be26f945e4620002f3103f67bc55a3d14d0b6"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "f101d8e80f7b31475b9771a5ac4c3d5c50444cc2"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "packages.yml",
+          "type": "blob",
+          "oid": "59b9ccc957cbeb22abe0d0368a307043ee57f46f",
+          "object": {
+            "text": "---\nname: Packages\non:\n  workflow_dispatch:\n\njobs:\n\n  build-sdist:\n    name: Build sdist package\n    runs-on: ubuntu-24.04\n    steps:\n      - name: Checkout repos\n        uses: actions/checkout@v7\n\n      - name: Build sdist\n        run: python setup.py sdist\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: sdist\n          path: ./dist/*\n\n\n  build-wheel:\n    runs-on: ${{matrix.os}}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-24.04, windows-latest, macos-latest]\n        pyver: [cp310, cp311, cp312, cp313, cp314, cp314t, cp315, cp315t]\n\n    steps:\n      - name: Checkout repos\n        uses: actions/checkout@v7\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.2.1\n        env:\n          CIBW_BUILD: ${{matrix.pyver}}-*\n          CIBW_ARCHS_LINUX: auto\n          CIBW_ARCHS_MACOS: auto universal2\n          CIBW_ARCHS_WINDOWS: auto\n          CIBW_TEST_COMMAND: pytest --color=yes -m 'not embedded' {project}/tests\n          # Passing a space in a param is a b*tch on windows.\n          # However embedded tests are skipped anyway there.\n          CIBW_TEST_COMMAND_WINDOWS: pytest --color=yes {project}/tests\n          # musllinux tests fail with some pid mixup\n          # cross-build macos images can't be tested on this runner.\n          CIBW_TEST_SKIP: >-\n            *-musllinux_*\n            *-macosx_universal2:arm64\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: wheel-${{ matrix.pyver }}-${{ matrix.os }}\n          path: ./wheelhouse/*.whl\n\n\n  build-cross-wheel:\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        pyver: [cp310, cp311, cp312, cp313, cp314, cp314t, cp315, cp315t]\n        arch: [aarch64, ppc64le, riscv64]\n\n    steps:\n      - name: Checkout repos\n        uses: actions/checkout@v7\n\n      - name: Set up QEMU for multi-arch build\n        uses: docker/setup-qemu-action@v4\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.2.1\n        env:\n          CIBW_BUILD: ${{matrix.pyver}}-*\n          CIBW_ARCHS: ${{matrix.arch}}\n          CIBW_TEST_COMMAND: pytest --color=yes -m 'not embedded and not skip_on_qemu' {project}/tests\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: wheel-${{ matrix.pyver }}-${{ matrix.arch }}\n          path: ./wheelhouse/*.whl\n\n\n  build-wheel-pypy:\n    runs-on: ${{matrix.os}}\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-24.04, windows-latest, macos-latest]\n\n    steps:\n      - name: Checkout repos\n        uses: actions/checkout@v7\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.2.1\n        env:\n          CIBW_BUILD: pp*\n          CIBW_TEST_COMMAND: pytest --color=yes -m 'not embedded' {project}/tests\n          # Passing a space in a param is a b*tch on windows.\n          # However embedded tests are skipped anyway there.\n          CIBW_TEST_COMMAND_WINDOWS: pytest --color=yes {project}/tests\n          # musllinux tests fail with some pid mixup\n          # cross-build macos images can't be tested on this runner.\n          CIBW_TEST_SKIP: >-\n            *-musllinux_*\n            pp*-macosx_*\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: wheels-pp-${{ matrix.os }}\n          path: ./wheelhouse/*.whl\n\n\n  build-cross-wheel-pypy:\n    runs-on: ubuntu-24.04\n\n    steps:\n      - name: Checkout repos\n        uses: actions/checkout@v7\n\n      - name: Set up QEMU for multi-arch build\n        uses: docker/setup-qemu-action@v4\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v4.2.1\n        env:\n          CIBW_BUILD: pp*\n\n      # Tests mostly fail because of some confusion with the python interpreter\n\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v7\n        with:\n          name: wheels-pp-cross\n          path: ./wheelhouse/*.whl\n\n\n  merge:\n    runs-on: ubuntu-latest\n    needs:\n      - build-sdist\n      - build-wheel\n      - build-cross-wheel\n      - build-wheel-pypy\n      - build-cross-wheel-pypy\n    steps:\n      - name: Merge Artifacts\n        uses: actions/upload-artifact/merge@v7\n        with:\n          name: setproctitle-artifacts\n          delete-merged: true\n",
+            "byteSize": 4315
+          }
+        },
+        {
+          "name": "test.yml",
+          "type": "blob",
+          "oid": "4b0b25a7417a35cf9f79ae6ad9826db286778cdf",
+          "object": {
+            "text": "---\nname: Tests\non:\n  push:\n    # This should disable running the workflow on tags, according to the\n    # on.<push|pull_request>.<branches|tags> GitHub Actions docs.\n    branches:\n      - \"*\"\n  pull_request:\n\njobs:\n\n  linux-tests:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        python-version:\n          - \"3.10\"\n          - \"3.11\"\n          - \"3.12\"\n          - \"3.13\"\n          - \"3.14\"\n          - \"3.14t\"\n          - \"3.15\"\n          - \"3.15t\"\n          - \"pypy-3.8\"\n          - \"pypy-3.9\"\n          - \"pypy-3.10\"\n          - \"pypy-3.11\"\n        os:\n          - ubuntu-24.04\n\n    steps:\n      - name: Checkout repos\n        uses: actions/checkout@v7\n\n      - name: Set up Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: ${{matrix.python-version}}\n          allow-prereleases: true\n          architecture: x64\n\n      - name: Install the library and the test dependencies\n        run: pip install .[test]\n\n      - name: Run tests\n        run: pytest -vrsx --color=yes\n\n\n  windows-tests:\n    runs-on: windows-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        python-version:\n          - \"3.10\"\n          - \"3.11\"\n          - \"3.12\"\n          - \"3.13\"\n          - \"3.14\"\n          - \"3.14t\"\n          - \"3.15\"\n          - \"3.15t\"\n        architecture: ['x64', 'x86']\n\n    steps:\n      - name: Checkout repos\n        uses: actions/checkout@v7\n\n      - name: Set up Python ${{matrix.python-version}}\n        uses: actions/setup-python@v7\n        with:\n          python-version: ${{matrix.python-version}}\n          allow-prereleases: true\n          architecture: ${{matrix.architecture}}\n\n      - name: Install the library and the test dependencies\n        run: pip install .[test]\n\n      - name: Run tests\n        run: pytest -vrsx --color=yes\n\n\n  macos-tests:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        python-version:\n          - \"3.11\"\n          - \"3.12\"\n          - \"3.13\"\n          - \"3.14\"\n          - \"3.14t\"\n          - \"3.15\"\n          - \"3.15t\"\n        os:\n          - macos-latest\n        include:\n          - python-version: \"3.10\"\n            os: macos-15-intel\n\n    steps:\n      - name: Checkout repos\n        uses: actions/checkout@v7\n\n      - name: Set up Python ${{matrix.python-version}}\n        uses: actions/setup-python@v7\n        with:\n          python-version: ${{matrix.python-version}}\n          allow-prereleases: true\n\n      - name: Install the library and the test dependencies\n        run: pip install .[test]\n\n      - name: Run tests\n        run: pytest -vrsx --color=yes\n\n\n  macos-native-python-test:\n    runs-on: macos-latest\n\n    steps:\n      - name: Checkout repos\n        uses: actions/checkout@v7\n\n      - name: Install the library and the test dependencies\n        run: xcrun python3 -m pip install .[test]\n\n      - name: Run tests\n        run: |\n          export XCODE_PYTHON=`xcrun python3 -c \"import sys;print(sys.executable)\"`\n          $XCODE_PYTHON -c \"import sys; print(sys.version)\"\n          $XCODE_PYTHON -m pytest -vrsx --color=yes\n",
+            "byteSize": 3121
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "repository": {
+    "id": "R_kgDOH1Mc5A",
+    "nameWithOwner": "Summa-Cogni/Mathpad",
+    "url": "https://github.com/Summa-Cogni/Mathpad",
+    "stargazerCount": 243,
+    "pushedAt": "2026-11-10T19:39:16Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "Main",
+      "target": {
+        "oid": "ac9166f6406b4cc0a4698969ef50073317dce98c",
+        "tree": {
+          "oid": "2d6aa5edf2ffdec9b4fa2111bee283735b1a8f31"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "dfe0770424b2a19faf507a501ebfc23be8f54e7b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "12102032dbf8815ca2c6eb97f7dfb65ce6ff7a72"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "03dd2f6517ec520059631ac94d0fba9080aa264c"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "d09f0f08c8b468c94ac0cfad5a80ff9404a39457"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "63ada1b5d8d0516d9405f311990abbdc894ff99e"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "002ebf05d773233b2c3c8a116a5c854e0057c6d2"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "76ece89a44275ad47d63e97910b686387a31490b"
+        },
+        {
+          "name": "hardware",
+          "type": "tree",
+          "oid": "fc8f4345a50b5d3a42d022318dd46f2bb90c1f1e"
+        },
+        {
+          "name": "package-lock.json",
+          "type": "blob",
+          "oid": "3855c4a0471d8bb2fd933ef4aba3f8f1e40e508d"
+        },
+        {
+          "name": "package.json",
+          "type": "blob",
+          "oid": "5d1c8deee7caca656649cdcd28c141fb02feecf4"
+        },
+        {
+          "name": "readme.md",
+          "type": "blob",
+          "oid": "cac89cbbfb8cc73215f34e44fc394f8ee58a33e1"
+        },
+        {
+          "name": "readthedocs.yaml",
+          "type": "blob",
+          "oid": "69c7fe115fb5523d2dcc870fcc4c93a650aebf90"
+        },
+        {
+          "name": "software",
+          "type": "tree",
+          "oid": "3a058b6b967b1c3c9a670a34b6efedd2fa0ce3a2"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "sign_and_package_mathpad_service.yml",
+          "type": "blob",
+          "oid": "1624ebc96e6de4acabc3f18cd44803773ea1f747",
+          "object": {
+            "text": "name: Sign and Package Mathpad Service\n\non:\n  workflow_dispatch:\n\njobs:\n  sign-and-package:\n    runs-on: macos-latest\n    \n    steps:\n    - name: Checkout code\n      uses: actions/checkout@v4\n\n    - name: Install Dependencies\n      run: |\n        # Install fileicon for setting DMG icon\n        brew install fileicon\n\n    - name: Import Code Signing Certificate\n      run: |\n        # Create temporary keychain\n        echo \"${{ secrets.APPLE_DEVELOPER_ID_CERT }}\" | base64 --decode > certificate.p12\n        security create-keychain -p \"\" build.keychain\n        security default-keychain -s build.keychain\n        security unlock-keychain -p \"\" build.keychain\n        \n        # Import certificate\n        security import certificate.p12 -k build.keychain -P \"${{ secrets.APPLE_DEVELOPER_ID_CERT_PASSWORD }}\" -T /usr/bin/codesign\n        security set-key-partition-list -S apple-tool:,apple: -s -k \"\" build.keychain\n        \n        # Clean up certificate file\n        rm certificate.p12\n\n    - name: Extract Version\n      run: |\n        # Check if the mathpad-service binary exists in the expected location\n        BINARY_PATH=\"software/mac/mathpad-service/dist/Install.app/Contents/Resources/mathpad-service.app/Contents/MacOS/mathpad-service\"\n        \n        if [ ! -f \"$BINARY_PATH\" ]; then\n          echo \"Error: mathpad-service binary not found at $BINARY_PATH\"\n          echo \"Contents of dist directory:\"\n          ls -la software/mac/mathpad-service/dist/ || echo \"dist directory not found\"\n          echo \"Contents of Install.app:\"\n          ls -la software/mac/mathpad-service/dist/Install.app/ || echo \"Install.app not found\"\n          echo \"Contents of Resources:\"\n          ls -la software/mac/mathpad-service/dist/Install.app/Contents/Resources/ || echo \"Resources directory not found\"\n          echo \"Contents of mathpad-service.app:\"\n          ls -la software/mac/mathpad-service/dist/Install.app/Contents/Resources/mathpad-service.app/ || echo \"mathpad-service.app not found\"\n          echo \"Contents of MacOS:\"\n          ls -la software/mac/mathpad-service/dist/Install.app/Contents/Resources/mathpad-service.app/Contents/MacOS/ || echo \"MacOS directory not found\"\n        fi\n        \n        # Get version from the mathpad-service executable\n        VERSION_OUTPUT=$($BINARY_PATH --version)\n        VERSION=$(echo \"$VERSION_OUTPUT\" | grep \"Mathpad Service v\" | sed 's/Mathpad Service v//')\n        \n        echo \"VERSION=$VERSION\" >> $GITHUB_ENV\n        echo \"Detected version: $VERSION\"\n\n    - name: Sign Installer App\n      run: |\n        cd software/mac/mathpad-service/dist\n        \n        # First, sign the mathpad-service executable inside the app bundle\n        echo \"\ud83d\udd10 Signing mathpad-service executable...\"\n        codesign --force --sign \"Developer ID Application\" --timestamp --options runtime \"Install.app/Contents/Resources/mathpad-service.app/Contents/MacOS/mathpad-service\"\n    \n        # Then sign the mathpad-service.app bundle\n        echo \"\ud83d\udd10 Signing mathpad-service.app bundle...\"\n        codesign --force --sign \"Developer ID Application\" --timestamp --options runtime \"Install.app/Contents/Resources/mathpad-service.app\"\n        \n        # Verify the mathpad-service.app is signed\n        codesign --verify --verbose \"Install.app/Contents/Resources/mathpad-service.app\"\n        echo \"\u2705 mathpad-service.app bundle signed\"\n        \n        # Finally sign the entire Install.app bundle\n        echo \"\ud83d\udd10 Signing Install.app bundle...\"\n        codesign --force --sign \"Developer ID Application\" --timestamp --options runtime \"Install.app\"\n        \n        # Verify the entire app is signed\n        codesign --verify --verbose \"Install.app\"\n        codesign --verify --deep --strict --verbose=2 \"Install.app\"\n        echo \"\u2705 Install.app bundle signed successfully\"\n\n    - name: Create DMG\n      run: |\n        cd software/mac/mathpad-service\n        \n        # Create DMG from the dist folder (which contains Install.app)\n        hdiutil create -volname \"Mathpad Service\" -srcfolder dist -ov -format UDZO \"mathpad-service-${{ env.VERSION }}.dmg\"\n        \n        # Set the DMG icon\n        fileicon set \"mathpad-service-${{ env.VERSION }}.dmg\" ../applet.icns\n\n    - name: Sign DMG\n      run: |\n        cd software/mac/mathpad-service\n        \n        # Sign the DMG\n        codesign --force --sign \"Developer ID Application\" --timestamp \"mathpad-service-${{ env.VERSION }}.dmg\"\n        codesign --verify --verbose \"mathpad-service-${{ env.VERSION }}.dmg\"\n        echo \"\u2705 DMG signed successfully\"\n\n    - name: Pre-Notarization Debug Info\n      run: |\n        cd software/mac/mathpad-service/dist\n        \n        echo \"\ud83d\udd0d Pre-notarization verification...\"\n        echo \"File size of Install.app:\"\n        du -sh \"Install.app\"\n        \n        echo \"Code signing verification:\"\n        codesign --verify --deep --strict --verbose=2 \"Install.app\"\n        \n        echo \"Code signing display info:\"\n        codesign --display --verbose=4 \"Install.app\"\n        \n        echo \"Security assessment:\"\n        spctl --assess --verbose \"Install.app\" || echo \"\u26a0\ufe0f Security assessment failed (expected for unsigned apps)\"\n        \n        echo \"Bundle info:\"\n        plutil -p \"Install.app/Contents/Info.plist\" | head -20\n\n    - name: Notarize Installer App\n      run: |\n        cd software/mac/mathpad-service/dist\n        \n        # Create zip of the installer app\n        zip -r install-app.zip \"Install.app\"\n        \n        # Submit for notarization and capture submission ID\n        echo \"\ud83d\ude80 Submitting Install.app for notarization...\"\n        SUBMISSION_OUTPUT=$(xcrun notarytool submit install-app.zip \\\n          --apple-id \"${{ secrets.APPLE_ID }}\" \\\n          --password \"${{ secrets.APPLE_ID_PASSWORD }}\" \\\n          --team-id \"${{ secrets.APPLE_TEAM_ID }}\" \\\n          --output-format json)\n        \n        echo \"Submission response: $SUBMISSION_OUTPUT\"\n        SUBMISSION_ID=$(echo $SUBMISSION_OUTPUT | jq -r '.id')\n        echo \"Submission ID: $SUBMISSION_ID\"\n        \n        # Wait and check status in a loop with better logging\n        echo \"\u23f3 Waiting for notarization to complete...\"\n        for i in {1..60}; do  # Check for 30 minutes (60 * 30 seconds)\n          sleep 30\n          STATUS_OUTPUT=$(xcrun notarytool info $SUBMISSION_ID \\\n            --apple-id \"${{ secrets.APPLE_ID }}\" \\\n            --password \"${{ secrets.APPLE_ID_PASSWORD }}\" \\\n            --team-id \"${{ secrets.APPLE_TEAM_ID }}\" \\\n            --output-format json)\n          \n          STATUS=$(echo $STATUS_OUTPUT | jq -r '.status')\n          echo \"[$i/60] Current status: $STATUS ($(date))\"\n          \n          if [ \"$STATUS\" = \"Accepted\" ]; then\n            echo \"\u2705 Install.app notarized successfully!\"\n            break\n          elif [ \"$STATUS\" = \"Invalid\" ]; then\n            echo \"\u274c Notarization failed!\"\n            echo \"Full status response: $STATUS_OUTPUT\"\n            # Get detailed log\n            echo \"\ud83d\udccb Fetching notarization log...\"\n            xcrun notarytool log $SUBMISSION_ID \\\n              --apple-id \"${{ secrets.APPLE_ID }}\" \\\n              --password \"${{ secrets.APPLE_ID_PASSWORD }}\" \\\n              --team-id \"${{ secrets.APPLE_TEAM_ID }}\"\n            exit 1\n          elif [ \"$STATUS\" = \"Rejected\" ]; then\n            echo \"\u274c Notarization rejected!\"\n            echo \"Full status response: $STATUS_OUTPUT\"\n            # Get detailed log\n            echo \"\ud83d\udccb Fetching notarization log...\"\n            xcrun notarytool log $SUBMISSION_ID \\\n              --apple-id \"${{ secrets.APPLE_ID }}\" \\\n              --password \"${{ secrets.APPLE_ID_PASSWORD }}\" \\\n              --team-id \"${{ secrets.APPLE_TEAM_ID }}\"\n            exit 1\n          fi\n        done\n        \n        # Final status check\n        FINAL_STATUS=$(echo $STATUS_OUTPUT | jq -r '.status')\n        if [ \"$FINAL_STATUS\" != \"Accepted\" ]; then\n          echo \"\u274c Notarization timed out. Final status: $FINAL_STATUS\"\n          exit 1\n        fi\n        \n        rm install-app.zip\n\n    - name: Notarize DMG\n      run: |\n        cd software/mac/mathpad-service\n        \n        # Submit DMG for notarization with longer timeout\n        xcrun notarytool submit \"mathpad-service-${{ env.VERSION }}.dmg\" \\\n          --apple-id \"${{ secrets.APPLE_ID }}\" \\\n          --password \"${{ secrets.APPLE_ID_PASSWORD }}\" \\\n          --team-id \"${{ secrets.APPLE_TEAM_ID }}\" \\\n          --wait \\\n          --timeout 30m\n\n    - name: Staple Notarization\n      run: |\n        cd software/mac/mathpad-service\n        \n        # Staple the notarization to the DMG\n        xcrun stapler staple \"mathpad-service-${{ env.VERSION }}.dmg\"\n        \n        # Verify stapling worked\n        xcrun stapler validate \"mathpad-service-${{ env.VERSION }}.dmg\"\n        echo \"\u2705 DMG notarization stapled successfully\"\n\n    - name: Final Security Verification\n      run: |\n        cd software/mac/mathpad-service\n        \n        # Final verification that everything is properly signed and notarized\n        echo \"\ud83d\udd0d Verifying installer app...\"\n        spctl --assess --verbose \"dist/Install.app\"\n        \n        echo \"\ud83d\udd0d Verifying DMG...\"\n        spctl --assess --type open --context context:primary-signature \"mathpad-service-${{ env.VERSION }}.dmg\"\n        \n        echo \"\u2705 All components verified! DMG is ready for distribution.\"\n\n    - name: Upload DMG Artifact\n      uses: actions/upload-artifact@v4\n      with:\n        name: mathpad-service-${{ env.VERSION }}.dmg\n        path: software/mac/mathpad-service/mathpad-service-${{ env.VERSION }}.dmg\n\n    - name: Create GitHub Release\n      if: startsWith(github.ref, 'refs/tags/')\n      uses: softprops/action-gh-release@v1\n      with:\n        files: software/mac/mathpad-service/mathpad-service-${{ env.VERSION }}.dmg\n        name: Mathpad Service ${{ env.VERSION }}\n        body: |\n          ## Mathpad Service ${{ env.VERSION }}\n          \n          Signed and notarized macOS background service for Mathpad.\n          \n          ### Installation\n          1. Download and open the DMG\n          2. Run \"Install\" \n          3. Follow the installation prompts\n          \n          The service will be installed to `/usr/local/bin/mathpad-service`.\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 10285
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDAxMTg1MjU=",
+    "nameWithOwner": "earlephilhower/ESP8266Audio",
+    "url": "https://github.com/earlephilhower/ESP8266Audio",
+    "stargazerCount": 2416,
+    "pushedAt": "2026-10-07T22:12:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e1f2a1a34aa460f5cca7a60b69d9a350fd099938",
+        "tree": {
+          "oid": "7ea54a43ca850da72d3845449a6a107d935f0bc3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f98832556cc699f6109c45f51b2d62c8a26a31c8"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "77c98b7ad3d93ede288f76eae501089c92e492f9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ded008b850ce65ee5f4d22471fe17622e1f4ae83"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "1c5e57163bb7dfc86a584c517500057859419a4a"
+        },
+        {
+          "name": "images",
+          "type": "tree",
+          "oid": "b7683fd54c353a07a269e8928e30d084155b4177"
+        },
+        {
+          "name": "keywords.txt",
+          "type": "blob",
+          "oid": "a718a06df6260729e2b623038fbd22cb013ce9f9"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "54dc9f4f027506ff00589367f4c9fab8346d0d65"
+        },
+        {
+          "name": "library.json",
+          "type": "blob",
+          "oid": "b722cdf4369c1d3b388d68fb96831e5bf58dcb2f"
+        },
+        {
+          "name": "library.properties",
+          "type": "blob",
+          "oid": "b0466ee6d0064f2c46f442416fcba3b396c389b2"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "d8f8cbea44393f9638832ed0c219c19950bf5a12"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "4b49ff6d5287be723087351ab4a175f96bc3e916"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "29df69958123c45a9da43ce62378808b2c1803ad"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "26bd868c1906f650d6f477bc16336331a0fbbd57",
+          "object": {
+            "text": "name: CodeQL Analysis\n\non:\n  workflow_dispatch:\n  push:\n    branches:\n      - master\n  pull_request:\n    paths:\n      - \"**/*.c\"\n      - \"**/*.cpp\"\n      - \"**/*.h\"\n      - \"**/*.ino\"\n      - \"**/*.py\"\n      - \".github/workflows/*.yml\"\n      - \".github/workflows/*.yaml\"\n\npermissions:\n  actions: read\n  contents: read\n  pull-requests: read\n  security-events: write\n\njobs:\n  codeql-analysis:\n    name: CodeQL ${{ matrix.language }} analysis\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        language: [python, actions, cpp]\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2\n\n      - name: Process .ino files\n        if: matrix.language == 'cpp'\n        run: |\n          # Create a mapping file to track renamed files\n          echo \"{}\" > renamed_files.json\n\n          # Find all .ino files and process them\n          find . -name \"*.ino\" -type f | while read -r file; do\n            echo \"Processing $file\"\n\n            # Get the relative path from repository root\n            rel_path=$(realpath --relative-to=. \"$file\")\n            cpp_path=\"${rel_path%.ino}.cpp\"\n\n            # Create new .cpp file with Arduino.h include\n            echo \"#include <Arduino.h>\" > \"$cpp_path\"\n\n            # Append the original content\n            cat \"$file\" >> \"$cpp_path\"\n\n            # Update the mapping file\n            jq --arg ino \"$rel_path\" --arg cpp \"$cpp_path\" '. += {($cpp): $ino}' renamed_files.json > temp.json && mv temp.json renamed_files.json\n\n            # Remove the original .ino file\n            rm \"$file\"\n\n            echo \"Converted $file to $cpp_path\"\n          done\n\n          echo \"Renamed files mapping:\"\n          cat renamed_files.json\n\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@181d5eefc20863364f96762470ba6f862bdef56b # v3.29.2\n        with:\n          build-mode: none\n          languages: ${{ matrix.language }}\n          config-file: ./.github/codeql/codeql-config.yml\n\n      - name: Run CodeQL Analysis\n        uses: github/codeql-action/analyze@181d5eefc20863364f96762470ba6f862bdef56b # v3.29.2\n        with:\n          category: \"/language:${{ matrix.language }}\"\n          output: sarif-results\n          upload: failure-only\n\n      - name: Process SARIF file\n        if: matrix.language == 'cpp'\n        run: |\n          sarif_file=\"sarif-results/${{ matrix.language }}.sarif\"\n\n          # Run the Python script to process the SARIF file\n          python3 .github/scripts/process_sarif.py \"$sarif_file\" \"renamed_files.json\"\n\n      - name: Upload SARIF file\n        uses: github/codeql-action/upload-sarif@181d5eefc20863364f96762470ba6f862bdef56b # v3.29.2\n        with:\n          sarif_file: sarif-results/${{ matrix.language }}.sarif\n          category: \"/language:${{ matrix.language }}\"\n",
+            "byteSize": 2836
+          }
+        },
+        {
+          "name": "make-release.yml",
+          "type": "blob",
+          "oid": "366169462b56a744310b602b4aa29c8583f650cf",
+          "object": {
+            "text": "name: Build all and make release on tag\n\non:\n  workflow_dispatch:\n  push:\n    tags:\n    - '*'\n\njobs:\n  make-release:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n\n    steps:\n\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n\n    - name: Drafting release\n      uses: ncipollo/release-action@b7eabc95ff50cbeeedec83973935c8f306dfcd0b # v1.20.0\n      with:\n        draft: true\n        generateReleaseNotes: true\n",
+            "byteSize": 449
+          }
+        },
+        {
+          "name": "pr-or-master-push.yml",
+          "type": "blob",
+          "oid": "372ea09786bb8faed573adbcdcb7b0ed33f96b0a",
+          "object": {
+            "text": "# Run whenever a PR is generated or updated.\n\n# Most jobs check out the code, ensure Python3 is installed, and for build\n# tests the ESP8266 toolchain is cached when possible to speed up execution.\n\nname: ESP8266Audio\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n\npermissions:\n  contents: read\n  pull-requests: write\n\n\njobs:\n\n  build-rp2040:\n    name: Build RP2040\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        shift: [1-, 2-, 3-, 4-, 5-]\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n    - uses: actions/setup-python@v5\n      with:\n        python-version: '3.x'\n    - name: Install Arduino-CLI, RP2040 core, this library\n      run: |\n        wget --quiet https://downloads.arduino.cc/arduino-cli/nightly/arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        tar xf arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        ./arduino-cli config init\n        ./arduino-cli config add board_manager.additional_urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json\n        ./arduino-cli config set library.enable_unsafe_install true\n        ./arduino-cli core update-index\n        ./arduino-cli core install rp2040:rp2040\n        mkdir -p ~/Arduino/libraries\n        cp -a /home/runner/work/ESP8266Audio/ESP8266Audio ~/Arduino/libraries/.\n    - name: Build examples RP2040\n      run: |\n        ./tests/build-ci.sh rp2040 ${{matrix.shift}} \"rp2040:rp2040:rpipicow:flash=2097152_262144,freq=200,opt=Small,os=none,profile=Disabled,rtti=Disabled,stackprotect=Disabled,exceptions=Disabled,dbgport=Disabled,dbglvl=None,usbstack=picosdk,wificountry=worldwide,ipbtstack=ipv4only,uploadmethod=default\" 1\n\n  build-esp8266:\n    name: Build all examples on Arduino-ESP8266 latest release\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        shift: [1-, 2-, 3-, 4-, 5-]\n    defaults:\n      run:\n        shell: bash\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n    - name: Install Arduino-CLI, ESP8266 core, this library\n      run: |\n        wget --quiet https://downloads.arduino.cc/arduino-cli/nightly/arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        tar xf arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        ./arduino-cli config init\n        mkdir -p ~/Arduino/libraries\n        cp -a /home/runner/work/ESP8266Audio/ESP8266Audio ~/Arduino/libraries/.\n        mkdir -p ~/Arduino/hardware/esp8266com\n        cd ~/Arduino/hardware/esp8266com\n        git clone https://github.com/esp8266/Arduino.git esp8266\n        cd esp8266\n        git submodule update --init --recursive\n        cd tools\n        ./get.py -q\n    - name: Build examples ESP8266\n      run: |\n        ./tests/build-ci.sh esp8266 ${{matrix.shift}} \"esp8266com:esp8266:d1_mini:xtal=80,vt=flash,exception=disabled,stacksmash=disabled,ssl=all,mmu=3232,non32xfer=fast,eesz=4M2M,ip=lm2f,dbg=Disabled,lvl=None____,optim=Smallest,wipe=none,baud=921600,iramfloat=no\" 1\n\n  build-esp32:\n    name: Build all examples on Arduino-ESP32 latest release\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        shift: [1-, 2-, 3-, 4-, 5-]\n    defaults:\n      run:\n        shell: bash\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n    - name: Install Arduino-CLI, ESP32 core, this library\n      run: |\n        wget --quiet https://downloads.arduino.cc/arduino-cli/nightly/arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        tar xf arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        ./arduino-cli config init\n        ./arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json\n        ./arduino-cli config set library.enable_unsafe_install true\n        ./arduino-cli core update-index\n        ./arduino-cli core install esp32:esp32\n        mkdir -p ~/Arduino/libraries\n        cp -a /home/runner/work/ESP8266Audio/ESP8266Audio ~/Arduino/libraries/.\n    - name: Build examples ESP32C6\n      run: |\n        # TODO - Don't use -Werror on ESP32, I2S deprecation warnings\n        ./tests/build-ci.sh esp32c6 ${{matrix.shift}} \"esp32:esp32:esp32c6:PartitionScheme=huge_app\" 0\n\n# Run host test suite under valgrind for runtime checking of code.\n  host-tests:\n    name: Host tests\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n    - uses: actions/setup-python@v5\n      with:\n        python-version: '3.x'\n    - name: Run host tests\n      env:\n        TRAVIS_BUILD_DIR: ${{ github.workspace }}\n        TRAVIS_TAG: ${{ github.ref }}\n      run: |\n        sudo dpkg --add-architecture i386\n        sudo apt-get update\n        sudo apt-get install valgrind lcov gcc-multilib g++-multilib libc6-dbg:i386\n        cd ./tests/host/\n        make\n        valgrind --leak-check=full --track-origins=yes -v --error-limit=no --show-leak-kinds=all --error-exitcode=999 ./mp3\n        valgrind --leak-check=full --track-origins=yes -v --error-limit=no --show-leak-kinds=all --error-exitcode=999 ./aac\n        valgrind --leak-check=full --track-origins=yes -v --error-limit=no --show-leak-kinds=all --error-exitcode=999 ./wav\n        valgrind --leak-check=full --track-origins=yes -v --error-limit=no --show-leak-kinds=all --error-exitcode=999 ./flac\n        valgrind --leak-check=full --track-origins=yes -v --error-limit=no --show-leak-kinds=all --error-exitcode=999 ./mod\n        valgrind --leak-check=full --track-origins=yes -v --error-limit=no --show-leak-kinds=all --error-exitcode=999 ./wav\n        valgrind --leak-check=full --track-origins=yes -v --error-limit=no --show-leak-kinds=all --error-exitcode=999 ./midi\n        valgrind --leak-check=full --track-origins=yes -v --error-limit=no --show-leak-kinds=all --error-exitcode=999 ./opus\n        valgrind --leak-check=full --track-origins=yes -v --error-limit=no --show-leak-kinds=all --error-exitcode=999 ./id3\n\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: arduino/arduino-lint-action@4de5fc895deecbda2f6b1cc05de7a8fdd5c4c51f # v2\n        with:\n          library-manager: 'update'\n\n# Style and spelling\n  code-spell:\n    name: Spelling, Style\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n      with:\n        submodules: true\n    - name: Run codespell\n      uses: codespell-project/actions-codespell@406322ec52dd7b488e48c1c4b82e2a8b3a1bf630 # v2.1\n      with:\n        skip: ./src/libmad,./src/libhelix-aac,./src/libopus,./src/libflac,./lib/opus,./src/libtinysoundfont,./lib/TinySoundFont\n        ignore_words_list: ESP8266,esp8266,esp,dout,DOUT,ser,ans,inout,numer,hist\n    - name: Run astyle on all code/examples\n      run: |\n        sudo apt update\n        sudo apt install astyle\n        ./tests/restyle.sh\n        # If anything changed, GIT should return an error and fail the test\n        git diff --exit-code\n",
+            "byteSize": 6884
+          }
+        },
+        {
+          "name": "stale.yml",
+          "type": "blob",
+          "oid": "f5236fa5513592f8233fa034d43b6037901212ac",
+          "object": {
+            "text": "name: Close stale issues and PRs\n\non:\n  schedule:\n    - cron: '55 1 * * *'\n  workflow_dispatch:\n\npermissions:\n  issues: write\n  pull-requests: write\n  actions: write\n\njobs:\n  stale:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/stale@v10\n        with:\n          operations-per-run: 500\n          days-before-issue-stale: 60\n          days-before-issue-close: 14\n          stale-issue-label: \"stale\"\n          stale-issue-message: \"This issue is stale because it has been open for 60 days with no activity.\"\n          close-issue-message: \"This issue was closed because it has been inactive for 14 days since being marked as stale.\"\n          days-before-pr-stale: -1\n          days-before-pr-close: -1\n",
+            "byteSize": 716
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

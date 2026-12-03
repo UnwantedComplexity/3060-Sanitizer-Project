@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "R_kgDOQlGgmg",
+    "nameWithOwner": "vitaut/zmij",
+    "url": "https://github.com/vitaut/zmij",
+    "stargazerCount": 465,
+    "pushedAt": "2026-11-09T04:07:51Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "4a9737df2d5d42b7ae4941c7336429bc63c330d4",
+        "tree": {
+          "oid": "801614aeeefe3d3b26cb7d348ef95e81d57bbce2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "752a5c096ffdaa2eee1b08ce163e65004be4d2db"
+        },
+        {
+          "name": ".cmake-format",
+          "type": "blob",
+          "oid": "a2443f5f5199953b7f5735c97fb9dbcde446bcce"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ca9693ac2c1a359f5ba66de4ced07be271ec44ae"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e858db657c00f3ca04872f844f82ea69ccb1200f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "0af4df9c3479f11ece4717a34021bc6263163d99"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3e7bca99f9bdbf387f3f879565ade8ca68495598"
+        },
+        {
+          "name": "example.cc",
+          "type": "blob",
+          "oid": "73b1a79b59e979ad4f252bd414ae9ad41ac55725"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "430404ae73fd289dd95a475749ec1fa67866c287"
+        },
+        {
+          "name": "zmij-c.h",
+          "type": "blob",
+          "oid": "f0fc43fc959fa85690b92b53cc9eacd21f939cdc"
+        },
+        {
+          "name": "zmij-int.cc",
+          "type": "blob",
+          "oid": "a99dc1b186a0f2be5138534bf1a18a391912877e"
+        },
+        {
+          "name": "zmij-to-chars.h",
+          "type": "blob",
+          "oid": "e484944fe5ed47e4a1c70206155b7266720fa1cc"
+        },
+        {
+          "name": "zmij.c",
+          "type": "blob",
+          "oid": "c6485c4c5104bc7d96197f0ff98358d554b5dd78"
+        },
+        {
+          "name": "zmij.cc",
+          "type": "blob",
+          "oid": "2a0b26cfb6afa007a7aca06735bffa9e87a6a456"
+        },
+        {
+          "name": "zmij.h",
+          "type": "blob",
+          "oid": "c42ff013c3dd0d56d68c67692df7e9ee9622bda7"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "7c3ed6759857fc388377b7e08316a267fd536903",
+          "object": {
+            "text": "name: CI\non: [push, pull_request]\njobs:\n  build:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-24.04, macos-15, windows-2022]\n        cmake-args: [\"\"]\n        include:\n          - os: ubuntu-24.04\n            cmake-args: -DZMIJ_USE_CONSTEXPR=OFF -DCMAKE_CXX_STANDARD=11\n          - os: macos-15\n            cmake-args: -DZMIJ_USE_CONSTEXPR=OFF -DCMAKE_CXX_STANDARD=11\n    steps:\n      - uses: actions/checkout@v5\n      - run: cmake -B build ${{ matrix.cmake-args }}\n      # --config/-C is required for multi-config generators and a noop on\n      # single-config ones.\n      - run: cmake --build build --config Debug -j\n      - run: ctest --test-dir build -C Debug --output-on-failure\n",
+            "byteSize": 716
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\nproject(zmij CXX C)\n\ninclude(GNUInstallDirs)\n\noption(ZMIJ_USE_SIMD \"Use SIMD instructions\" ON)\noption(ZMIJ_USE_CONSTEXPR \"Generate tables with C++14 relaxed constexpr\" ON)\noption(ZMIJ_TEST \"Generate the test targets\" ON)\noption(ZMIJ_EXAMPLE \"Generate the example targets\" ON)\n\nif (ZMIJ_USE_CONSTEXPR)\n  set(ZMIJ_STANDARD cxx_std_14)\nelse ()\n  set(ZMIJ_STANDARD cxx_std_11)\nendif ()\n\nadd_library(zmij zmij.cc zmij-int.cc zmij.h)\nadd_library(zmij::zmij ALIAS zmij)\ntarget_include_directories(\n  zmij PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>\n              $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)\ntarget_compile_features(zmij PRIVATE ${ZMIJ_STANDARD})\nif (NOT ZMIJ_USE_SIMD)\n  target_compile_definitions(zmij PRIVATE \"ZMIJ_USE_SIMD=0\")\nendif ()\nif (NOT ZMIJ_USE_CONSTEXPR)\n  # Public since zmij.h depends on it.\n  target_compile_definitions(zmij PUBLIC \"ZMIJ_USE_CONSTEXPR=0\")\nendif ()\nif (ZMIJ_EXAMPLE)\n  add_executable(example example.cc)\n  target_link_libraries(example zmij)\nendif ()\n\nif (ZMIJ_TEST)\n  set(CMAKE_CTEST_ARGUMENTS \"--output-on-failure\")\n  enable_testing()\n  add_subdirectory(test)\nendif ()\n\ninstall(TARGETS zmij EXPORT zmij-targets)\ninstall(FILES zmij.h zmij-to-chars.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})\ninstall(\n  EXPORT zmij-targets\n  FILE zmij-config.cmake\n  NAMESPACE zmij::\n  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/zmij)\n",
+      "byteSize": 1410
+    }
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNzY1MjMzMDE=",
+    "nameWithOwner": "lmdu/pyfastx",
+    "url": "https://github.com/lmdu/pyfastx",
+    "stargazerCount": 296,
+    "pushedAt": "2026-06-10T13:25:55Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "7d82c66b1f5d079d6b7d46f878d156cbaa6c01aa",
+        "tree": {
+          "oid": "1bfcab17eabcbe3cf7f2addc65a51e5b0f77e6fe"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7d08f615ae940609fe4874fad9594b151f6bd1b4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4b3f4a0ca7e1d33b86485a07ee401d11dfd345e3"
+        },
+        {
+          "name": ".readthedocs.yaml",
+          "type": "blob",
+          "oid": "e88e6c7afe5bef3bd2e73ded5aefdaf3beaa27f9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "daa3111e287d06c1ccf60243d8876991d5a5b192"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "eec219e5d0b0491153a6ca725c04261e1732b314"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "09a3019af04bcbff96fdc75de68c9c00b408915d"
+        },
+        {
+          "name": "benchmark",
+          "type": "tree",
+          "oid": "100acacf37e3399ddf6f90344e3b0b69dab8048b"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "9c44b928ae8cf22e28b9e95ae397d8fa7c052c80"
+        },
+        {
+          "name": "pyfastxcli.py",
+          "type": "blob",
+          "oid": "771e35d036cf973ed116dee982d2c388e31e8525"
+        },
+        {
+          "name": "pyproject_bak.toml",
+          "type": "blob",
+          "oid": "5da38430c22a9a04bf050e49171fe05a29ce36a4"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "6e6606602872aed43a85fc10cfa6310013b64ea0"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "9d78a00c7886306afcec74da16f8a0723fac9c03"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "eead2cdcf7d152e531cb1ce54f031b5d36426461"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "codecov.yml",
+          "type": "blob",
+          "oid": "9a92cabce324f9b701b847d8d2897561bd216485",
+          "object": {
+            "text": "name: coverage\n\non: [push, pull_request]\n\njobs:\n  run:\n    name: Coverage Test\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@main\n\n      - uses: actions/setup-python@main\n        with:\n          python-version: '3.10'\n\n      - name: Install requirements\n        run: |\n          pip install pyfaidx==0.5.8\n          pip install pytest\n          pip install gcovr\n\n      - name: Generate coverage report\n        run: |\n          python setup.py build_ext -i --debug\n          pytest tests\n          gcovr --filter src/ --xml -o coverage.xml\n\n      - name: Upload Coverage to CodeCov\n        uses: codecov/codecov-action@v5\n        with:\n          fail_ci_if_error: true\n          files: coverage.xml\n          token: ${{ secrets.CODECOV_TOKEN }}\n          verbose: true\n",
+            "byteSize": 793
+          }
+        },
+        {
+          "name": "wheel.yml",
+          "type": "blob",
+          "oid": "6b1dbb60b8de4f73c8f4c93c5b8117283c3fda22",
+          "object": {
+            "text": "name: build\n\non: [push, pull_request]\n\njobs:\n  build_wheels:\n    name: Build wheels on ${{ matrix.os }}\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [windows-2022, ubuntu-22.04, macos-15, macos-15-intel]\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: actions/setup-python@v6\n        with:\n          python-version: \"3.12\"\n\n      - name: Set up QEMU\n        if: runner.os == 'Linux'\n        uses: docker/setup-qemu-action@v4\n        with:\n          platforms: all\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v3.4.1\n        env:\n          CIBW_SKIP: pp* gp*\n          CIBW_BUILD_VERBOSITY: 0\n          CIBW_ARCHS: auto64\n          CIBW_TEST_COMMAND: python {project}/setup.py build_ext -i && pytest {project}/tests\n          CIBW_TEST_REQUIRES: pyfaidx==0.5.8 pytest\n\n      - name: Display wheel\n        run: ls -l wheelhouse\n\n      - name: Upload wheels to artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: artifact-${{ matrix.os }}\n          path: ./wheelhouse/*.whl\n\n  build_sdist:\n    name: Build source distribution\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n\n      - uses: actions/setup-python@v6\n        name: Install Python\n        with:\n          python-version: \"3.12\"\n\n      - run: pip install setuptools\n\n      - name: Build sdist\n        run: python setup.py sdist\n\n      - name: Display dist\n        run: ls -l dist\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: artifact-source\n          path: dist/*.tar.gz\n\n  upload_pypi:\n    needs: [build_wheels, build_sdist]\n    runs-on: ubuntu-latest\n    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags')\n    steps:\n      - uses: actions/download-artifact@v8\n        with:\n          pattern: artifact-*\n          merge-multiple: true\n          path: dist\n\n      - run: ls -l dist/\n\n      - uses: pypa/gh-action-pypi-publish@release/v1\n        with:\n          user: __token__\n          password: ${{ secrets.PYPI_API_TOKEN }}\n          #repository_url: https://test.pypi.org/legacy/\n",
+            "byteSize": 2094
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

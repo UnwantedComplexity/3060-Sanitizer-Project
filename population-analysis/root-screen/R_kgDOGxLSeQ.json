@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDOGxLSeQ",
+    "nameWithOwner": "DanielSant0s/AthenaEnv",
+    "url": "https://github.com/DanielSant0s/AthenaEnv",
+    "stargazerCount": 701,
+    "pushedAt": "2026-11-03T14:00:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "359485433f63c3b2f606a535f13aae1fdbfdb956",
+        "tree": {
+          "oid": "5cea817e7938934d9073ada25a395597b440e4ba"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1edf31093b8700aba44ece6e9708a7c04c198b48"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "86f3e673752da31f8272287a911a918f48bb16a1"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8241d20faa390f8706966fa9738a38f9d367bfc2"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "53ec2f7797bec95ea314989745a8476ca30fdfd3"
+        },
+        {
+          "name": "Makefile.const",
+          "type": "blob",
+          "oid": "71a8a75942f6870ff840bc08f690e8eb865cb47f"
+        },
+        {
+          "name": "Makefile.dl",
+          "type": "blob",
+          "oid": "5a6425ce3520a20aca016fe634351b2316fd52e6"
+        },
+        {
+          "name": "Makefile.embed",
+          "type": "blob",
+          "oid": "bb5922e6d1db072796b61e1bcfb4e6dd0b572e58"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c72cd7b6fa1bdca55b85171814be9542687e16cf"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "dec520a7c7a40ca122e9a3dc1ae4477bae35a051"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "85d325f55a7b20448a4175fd4105507fa8998dd8"
+        },
+        {
+          "name": "build-exports.sh",
+          "type": "blob",
+          "oid": "6243c934c76ae848f0880c44a3dd05c247cb3969"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "c738e29c7405dd4d9c5d2a8fbd4c54465016a61d"
+        },
+        {
+          "name": "ee_modules",
+          "type": "tree",
+          "oid": "f1a7aa89b0aa172a6c1b6c7d1294ba683dc6487b"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "7f7295501764373614bee1194639f74c3862ba30"
+        },
+        {
+          "name": "iop_modules",
+          "type": "tree",
+          "oid": "d27747f5ba2cf0999b0315aa9cc77ce33b666c3c"
+        },
+        {
+          "name": "native_module_template",
+          "type": "tree",
+          "oid": "5716aff8c714954d705d38c8216394e2b8af07f4"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "291eb7d1f6c4071e35550e7f51e7ffbedf82b0f2"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "55ae7856f74cb4897fbb9f993154bd21ce467814"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compilation.yml",
+          "type": "blob",
+          "oid": "2009028d66b25c0cc40590448dce45d6bae7e879",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches:\n      - '*'\n    tags:\n      - v*\n  pull_request:\n  workflow_dispatch:\n  repository_dispatch:\n    types: [run_build]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: ghcr.io/ps2homebrew/ps2homebrew:main\n    steps:\n    - name: git checkout\n      uses: actions/checkout@v4\n\n    - name: Workaround permission issue\n      run: |\n        git config --global --add safe.directory /__w/AthenaEnv/AthenaEnv\n        git fetch --prune --unshallow\n\n    - name: Compile project\n      run: |\n        chmod +x build-exports.sh\n        make clean all\n      env:\n        ATHENAENV_SRC: \"/__w/AthenaEnv/AthenaEnv/src\"\n\n    - name: Get short SHA\n      id: slug\n      run: echo \"sha8=$(echo ${GITHUB_SHA} | cut -c1-8)\" >> $GITHUB_ENV\n\n    - name: Upload artifacts\n      if: ${{ success() }}\n      uses: actions/upload-artifact@v4\n      with:\n        name: AthenaEnv-${{ steps.slug.outputs.sha8 }}\n        path: bin\n\n    - name: Compress & Rename bin folder\n      run: |\n        mv bin/ AthenaEnv/\n        tar -zcvf AthenaEnv.tar.gz AthenaEnv\n\n\n    - name: Create Pre-release\n      if: github.ref == 'refs/heads/main'\n      uses: mathieucarbou/marvinpinto-action-automatic-releases@latest\n      with:\n        repo_token: \"${{ secrets.GITHUB_TOKEN }}\"\n        automatic_release_tag: \"latest\"\n        title: \"Development build\"\n        files: |\n               AthenaEnv.tar.gz\n\n    - name: Release\n      if: startsWith(github.ref, 'refs/tags/')\n      uses: softprops/action-gh-release@v2\n      with:\n        files: AthenaEnv.tar.gz\n        tag_name: ${{ steps.tag.outputs.VERSION }}\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 1666
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

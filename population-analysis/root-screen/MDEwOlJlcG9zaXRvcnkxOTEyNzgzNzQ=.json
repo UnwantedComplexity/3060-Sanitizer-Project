@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxOTEyNzgzNzQ=",
+    "nameWithOwner": "keli/ctp-python",
+    "url": "https://github.com/keli/ctp-python",
+    "stargazerCount": 126,
+    "pushedAt": "2026-09-22T12:08:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "69dfd531b1cfd127cb7f0c7f4c21f4e67c41772f",
+        "tree": {
+          "oid": "42133b0ae7e83240ad04a3b83d981c55d73f92c4"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "7fbfc62991e8ab731e2833d9fb23447b0a3c33b1"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "7c404e805baad7aec098ff3a5a67b29ecf959fe9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e85ecc31b02915d401853b8c193a4ccc97075a7a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5bee8b16c885c5f47b72b9a0a6e5d50ba7b6b1ff"
+        },
+        {
+          "name": "api",
+          "type": "tree",
+          "oid": "4f3ea31e4cc098a13484fa5d0474db7db53ff1ed"
+        },
+        {
+          "name": "ctp.i",
+          "type": "blob",
+          "oid": "39898575ec95a9582a84ff098072316a73b6de87"
+        },
+        {
+          "name": "ctp",
+          "type": "tree",
+          "oid": "5713ed311c20f8fa5dc35d214879b7c9d873715a"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "4ceecf5e068e44759f561286bb11e32d6ad47093"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "fe10fec5a76417ffc7640bd583f63404904f835b"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "65601dd0b3fd90b6adbfef7e06e3f29064e9bf72"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_and_publish.yml",
+          "type": "blob",
+          "oid": "e6d38354f0e030a2c94c74bb0635ec9605e9c273",
+          "object": {
+            "text": "env:\n  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true\n\non:\n  push:\n    tags:\n      - \"v*\"\n  workflow_dispatch:\n    inputs:\n      api_ver:\n        description: \"CTP API version (e.g. 6.7.7)\"\n        required: false\n        default: \"6.7.7\"\n      build_ver:\n        description: \"Build version override (e.g. 6.7.7.post1, leave empty to use api_ver)\"\n        required: false\n        default: \"\"\n      publish:\n        description: \"Publish to PyPI after build\"\n        required: false\n        default: \"false\"\n        type: choice\n        options:\n          - \"false\"\n          - \"true\"\n\njobs:\n  setup:\n    runs-on: ubuntu-latest\n    outputs:\n      api_ver: ${{ steps.vars.outputs.api_ver }}\n      build_ver: ${{ steps.vars.outputs.build_ver }}\n      publish: ${{ steps.vars.outputs.publish }}\n    steps:\n      - name: Compute versions\n        id: vars\n        run: |\n          if [ \"${{ github.event_name }}\" = \"push\" ]; then\n            # Tag push: strip leading 'v' for build_ver, derive api_ver by removing post suffix\n            TAG=\"${{ github.ref_name }}\"\n            BUILD_VER=\"${TAG#v}\"\n            API_VER=$(echo \"$BUILD_VER\" | sed 's/\\.post[0-9]*//')\n            echo \"api_ver=$API_VER\" >> $GITHUB_OUTPUT\n            echo \"build_ver=$BUILD_VER\" >> $GITHUB_OUTPUT\n            echo \"publish=true\" >> $GITHUB_OUTPUT\n          else\n            API_VER=\"${{ github.event.inputs.api_ver }}\"\n            BUILD_VER=\"${{ github.event.inputs.build_ver }}\"\n            echo \"api_ver=$API_VER\" >> $GITHUB_OUTPUT\n            echo \"build_ver=$BUILD_VER\" >> $GITHUB_OUTPUT\n            echo \"publish=${{ github.event.inputs.publish }}\" >> $GITHUB_OUTPUT\n          fi\n\n  build_unix:\n    needs: setup\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macos-latest]\n        version: [\"cp39\", \"cp310\", \"cp311\", \"cp312\", \"cp313\", \"cp314\"]\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.11\"\n\n      - name: Setup swig for macos\n        if: matrix.os == 'macos-latest'\n        run: |\n          brew install swig\n        env:\n          HOMEBREW_NO_AUTO_UPDATE: 1\n\n      - name: Setup pip\n        run: |\n          python -m pip install --upgrade pip cibuildwheel\n\n      - name: Build wheel\n        run: python -m cibuildwheel --output-dir dist\n        env:\n          CIBW_BUILD: ${{ matrix.version }}-*\n          CIBW_SKIP: \"*-win* *_i686 *-musllinux*\"\n          CIBW_ARCHS_MACOS: \"x86_64 arm64\"\n          # Skip delocate for macOS builds\n          CIBW_REPAIR_WHEEL_COMMAND_MACOS: \"\"\n          CIBW_ENVIRONMENT: \"API_VER=${{ needs.setup.outputs.api_ver }} BUILD_VER=${{ needs.setup.outputs.build_ver }}\"\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ctp-python-${{ matrix.os }}-${{ matrix.version }}\n          path: ./dist/*.whl\n\n  build_win:\n    needs: setup\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [windows-latest]\n        python-version: [\"3.9\", \"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\"]\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: conda-incubator/setup-miniconda@v3.3.0\n        with:\n          auto-update-conda: true\n          python-version: ${{ matrix.python-version }}\n          channels: conda-forge\n          conda-remove-defaults: true\n\n      - name: Prepare Windows\n        if: matrix.os == 'windows-latest'\n        run: |\n          conda init\n          conda install -c conda-forge libiconv\n\n      - name: Setup pip for Windows\n        run: |\n          python -m pip install --upgrade pip build\n\n      - name: Build wheel for Windows\n        run: python -m build -w\n        env:\n          API_VER: ${{ needs.setup.outputs.api_ver }}\n          BUILD_VER: ${{ needs.setup.outputs.build_ver }}\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ctp-python-${{ matrix.os }}-${{ matrix.python-version }}\n          path: ./dist/*.whl\n\n  publish:\n    needs: [setup, build_unix, build_win]\n    runs-on: ubuntu-latest\n    if: needs.setup.outputs.publish == 'true'\n    environment:\n      name: pypi\n      url: https://pypi.org/p/ctp-python\n    permissions:\n      id-token: write\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          pattern: ctp-python-*\n          path: dist/\n          merge-multiple: true\n\n      - name: Publish to PyPI\n        uses: pypa/gh-action-pypi-publish@release/v1\n",
+            "byteSize": 4405
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

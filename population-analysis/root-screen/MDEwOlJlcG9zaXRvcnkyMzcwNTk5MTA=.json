@@ -1,0 +1,141 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMzcwNTk5MTA=",
+    "nameWithOwner": "sysprog21/simplefs",
+    "url": "https://github.com/sysprog21/simplefs",
+    "stargazerCount": 498,
+    "pushedAt": "2026-11-07T22:31:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "4f9e6dc2a2d1cdbe5a697ccb35c6c4d5c8926951",
+        "tree": {
+          "oid": "72f795a2d1ddfc930d5c8f65f9e6ff9e7c9e6d8c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".ci",
+          "type": "tree",
+          "oid": "3528186e5af0a77492b14fd6c06e529b25fad223"
+        },
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "4162f0ac20867034ad64067427bf3ff6e2d8a577"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "d2d9e4f22703f2297ea4f60e8e088959a5c6c2b4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2f6a5e58863d1fa823e1a64493fff7dea29bf27e"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "7ad0f4bcea8a9c6af69eb843b4c34bd49572ea0d"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f09a921cbc372aab83f1c61e0567cd6001292b10"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "067be34d62d040d908a87f4185c8034c26b1c37f"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a40ff67e0851d1527548ef0659614ffac0639972"
+        },
+        {
+          "name": "bitmap.h",
+          "type": "blob",
+          "oid": "b06b0f88c9cf31d6bcd4288ff8565fc32d950617"
+        },
+        {
+          "name": "dir.c",
+          "type": "blob",
+          "oid": "f79ea19065cf9f8f0b6d387684e750ce06b52d91"
+        },
+        {
+          "name": "extent.c",
+          "type": "blob",
+          "oid": "6fb14f95f95898d2b2c1ffdce1b187be027cae4e"
+        },
+        {
+          "name": "file.c",
+          "type": "blob",
+          "oid": "1726bcd796949358e84a8a00608158e245f57024"
+        },
+        {
+          "name": "fs.c",
+          "type": "blob",
+          "oid": "d5a0ecaf6f6434e859bd903ec317226576d769e8"
+        },
+        {
+          "name": "hash.c",
+          "type": "blob",
+          "oid": "0926539097574bc31568603f028a9900f02a82c4"
+        },
+        {
+          "name": "inode.c",
+          "type": "blob",
+          "oid": "82ed25bafa8b4c240d90a3046d49a896cf620259"
+        },
+        {
+          "name": "mkfs.c",
+          "type": "blob",
+          "oid": "528289a87c80589744195cc7dcccb0684f4f8322"
+        },
+        {
+          "name": "script",
+          "type": "tree",
+          "oid": "d3da854f5bf581aa3c186076463020ac6e6641b4"
+        },
+        {
+          "name": "simplefs.h",
+          "type": "blob",
+          "oid": "10b13b07f374e054a15bf4de9cf339385796e2a6"
+        },
+        {
+          "name": "super.c",
+          "type": "blob",
+          "oid": "685f8b3c57c86f2d703348856440d3c2616adc0a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yaml",
+          "type": "blob",
+          "oid": "857ae7755a1c2107edb9ffe875023758000f1024",
+          "object": {
+            "text": "name: main\n\non: [push, pull_request]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n\njobs:\n  simplefs:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: checkout code\n        uses: actions/checkout@v7\n      - name: install dependencies\n        run: sudo apt-get update && sudo apt-get install -y build-essential\n      - name: automated test\n        run: .ci/build-n-run.sh\n        shell: bash\n\n  coding_style:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: checkout code\n        uses: actions/checkout@v7\n      - name: newline at end of file\n        run: .ci/check-newline.sh\n      # commentflow ships as a release binary, not an apt package. The bytes\n      # are checked against the sha256 GitHub records for the asset, read from\n      # the API in the same step, so no hash is kept in this file.\n      - name: install commentflow\n        env:\n          ASSET: commentflow-x86_64-unknown-linux-gnu.tar.gz\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          set -euo pipefail\n          meta=$(gh api repos/sysprog21/commentflow/releases/tags/latest)\n          read -r digest url < <(jq -r --arg n \"$ASSET\" \\\n            '.assets[] | select(.name == $n) | \"\\(.digest) \\(.browser_download_url)\"' <<< \"$meta\")\n          if [ -z \"${digest:-}\" ] || [ -z \"${url:-}\" ] || [ \"$digest\" = null ]; then\n            echo \"no digest or download URL recorded for $ASSET\" >&2\n            exit 1\n          fi\n          curl -fsSL -o /tmp/commentflow.tar.gz \"$url\"\n          echo \"${digest#sha256:}  /tmp/commentflow.tar.gz\" | sha256sum -c -\n          sudo tar -xzf /tmp/commentflow.tar.gz -C /usr/local/bin commentflow\n      - name: comment reflow\n        run: .ci/check-commentflow.sh\n      # The major version must match the one .ci/check-format.sh requires.\n      - name: install clang-format 20\n        run: pipx install 'clang-format==20.1.8'\n      - name: clang-format\n        run: .ci/check-format.sh\n\n  mkfs_macos:\n    runs-on: macos-latest\n    steps:\n      - name: checkout code\n        uses: actions/checkout@v7\n      - name: test mkfs.simplefs on macOS\n        run: .ci/test-mkfs-macos.sh\n        shell: bash\n",
+            "byteSize": 2236
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMDIzMTEx",
+    "nameWithOwner": "ansilove/ansilove",
+    "url": "https://github.com/ansilove/ansilove",
+    "stargazerCount": 438,
+    "pushedAt": "2026-11-02T00:44:40Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "0a469092f5dc6aee00a3630e962f81e133b8e6fa",
+        "tree": {
+          "oid": "6c74a6067e7384b5507ae4fc10f6b35f759aeb84"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ae893fad6a7e7b7acb390b0eb22cc9ca48a31d9d"
+        },
+        {
+          "name": "AUTHORS",
+          "type": "blob",
+          "oid": "6e75736675989eabd2260c795f7ebe37c7e5255b"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "d2d8c3e9d4b7dea6c8f343fd28691800fe9f4bf2"
+        },
+        {
+          "name": "ChangeLog",
+          "type": "blob",
+          "oid": "c59f6e0fbbe0b516469472a633f2891765cf2018"
+        },
+        {
+          "name": "FILE_ID.DIZ",
+          "type": "blob",
+          "oid": "54160289c47633b95b7381b24c8b02c80b474d60"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "9cf94b309a58722c0684806a35d6cbfb4ad45e2a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e4cab8b15c5f85039df82c88fc80e5e9e07475ad"
+        },
+        {
+          "name": "THANKS",
+          "type": "blob",
+          "oid": "f49d32aec61e0514d63a4106c1481a92390e12f1"
+        },
+        {
+          "name": "ansilove.spec",
+          "type": "blob",
+          "oid": "9c877fb3cf7e5cecc8cedf63541eed5fdbdc71d0"
+        },
+        {
+          "name": "compat",
+          "type": "tree",
+          "oid": "f3245ede7e541de5b31ef8ab6f9945244889d20a"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "355b408a2a2ea9b1462b6488622af0fc8984f809"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "6b9e80ca95854d0018d56ac4cba5b61663db87f3"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "6f3b090dfbb613b6fb842c72efb5f8f6b9acd33c"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "e69addebda0a2283eb831d12c05cc1e32208f945"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\n\nset(CMAKE_C_STANDARD 99)\nset(CMAKE_C_STANDARD_REQUIRED ON)\nset(CMAKE_C_EXTENSIONS OFF)\n\nproject(ansilove C)\n\ninclude(CheckFunctionExists)\ninclude(GNUInstallDirs)\n\n# Conditional build options\nset(ENABLE_SECCOMP 0 CACHE BOOL \"Enable building with seccomp\")\n\n# Check if system has pledge and strtonum\nlist(APPEND CMAKE_REQUIRED_DEFINITIONS -D_OPENBSD_SOURCE)\ncheck_function_exists(pledge HAVE_PLEDGE)\ncheck_function_exists(strtonum HAVE_STRTONUM)\n\nif(ENABLE_SECCOMP)\n  # Check if system has seccomp\n  message(STATUS \"Looking for seccomp\")\n  find_path(SECCOMP NAMES \"linux/seccomp.h\")\n  if(SECCOMP)\n    message(STATUS \"Looking for seccomp - found\")\n    add_definitions(-DHAVE_SECCOMP)\n  else()\n    message(STATUS \"Looking for seccomp - not found\")\n  endif()\nendif(ENABLE_SECCOMP)\n\n# Additional include directories for compat functions\ninclude_directories(\"compat\")\n\n# Ansilove library\nfind_path(ANSILOVE_INCLUDE_DIRS ansilove.h)\nfind_library(ANSILOVE_LIBRARIES NAMES ansilove REQUIRED)\ninclude_directories(${ANSILOVE_INCLUDE_DIRS})\n\nset(SRC src/ansilove.c src/types.c src/strtolower.c src/sauce.c)\n\nif(NOT HAVE_PLEDGE)\n  set(SRC ${SRC} compat/pledge.c)\nendif()\n\nif(NOT HAVE_STRTONUM)\n  set(SRC ${SRC} compat/strtonum.c)\nendif()\n\nadd_definitions(-D_GNU_SOURCE -Wall -Wextra -pedantic)\nadd_executable(ansilove ${SRC})\n\ntarget_link_libraries(ansilove ${ANSILOVE_LIBRARIES})\n\ninstall(TARGETS ansilove DESTINATION ${CMAKE_INSTALL_BINDIR})\ninstall(FILES man/ansilove.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1/)\n\nenable_testing()\nadd_test(ansilove ansilove)\nadd_test(ansi ansilove ${PROJECT_SOURCE_DIR}/tests/bs-alove.ans)\nadd_test(artworx ansilove ${PROJECT_SOURCE_DIR}/tests/bs-alove.adf)\nadd_test(bin ansilove -c 80 ${PROJECT_SOURCE_DIR}/tests/bs-alove.bin)\nadd_test(icedraw ansilove ${PROJECT_SOURCE_DIR}/tests/bs-alove.idf)\nadd_test(pcboard ansilove ${PROJECT_SOURCE_DIR}/tests/bs-alove.pcb)\nadd_test(tundra ansilove ${PROJECT_SOURCE_DIR}/tests/bs-alove.tnd)\nadd_test(xbin ansilove ${PROJECT_SOURCE_DIR}/tests/bs-alove.xb)\nadd_test(retina ansilove -r ${PROJECT_SOURCE_DIR}/tests/bs-alove.ans -o ${PROJECT_SOURCE_DIR}/tests/bs-alove.ans-retina.png)\nadd_test(sauce ansilove -s ${PROJECT_SOURCE_DIR}/tests/sauce.txt)\n",
+      "byteSize": 2247
+    }
+  }
+}

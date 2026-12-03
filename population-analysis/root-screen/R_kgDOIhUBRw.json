@@ -1,0 +1,133 @@
+{
+  "repository": {
+    "id": "R_kgDOIhUBRw",
+    "nameWithOwner": "serpapi/nokolexbor",
+    "url": "https://github.com/serpapi/nokolexbor",
+    "stargazerCount": 416,
+    "pushedAt": "2026-11-09T16:32:28Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "0375a7b9c651518e4fb0ee05916b757c6902561e",
+        "tree": {
+          "oid": "4657d024b3ab7d2b85a5f7050dfc426a2655425b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "138bf7456ec599d63d7f068db47faf97c2746761"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c086394c6851555452bbe4ff16f6a6159300985f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ab9adf090606aebeff8ae942570b48868e89e817"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "76ebd78bf58bb90639f11d4834fc88a4504354a9"
+        },
+        {
+          "name": "Gemfile",
+          "type": "blob",
+          "oid": "41f80198467889495945d46873187eb753036f82"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a274b9e55a7b68d376ba4426cb9925062138ae89"
+        },
+        {
+          "name": "Rakefile",
+          "type": "blob",
+          "oid": "b0dd853d026750a16b5a5a2187400b1e4322a2f4"
+        },
+        {
+          "name": "bench",
+          "type": "tree",
+          "oid": "722199dfe875eeebb7865681cb51ce8de28c153d"
+        },
+        {
+          "name": "ext",
+          "type": "tree",
+          "oid": "752ec3eb2dac825d7ebb56800a253235118997c5"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "6179086ee78c32a98886553c9c138e42113a9a6f"
+        },
+        {
+          "name": "nokolexbor.gemspec",
+          "type": "blob",
+          "oid": "c14615a6a5421a41a33eb1806e2819eaa7743ac2"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "72d5f81bad0d6c212c21abc2fd22320f640cdde7"
+        },
+        {
+          "name": "rakelib",
+          "type": "tree",
+          "oid": "122805597370759ea39d8086724b1c90c99c4d4e"
+        },
+        {
+          "name": "spec",
+          "type": "tree",
+          "oid": "44f65c5012543141ff08289068aee82dc17e9c5a"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "40c811f453453cd1552077f8d74044c49d4040bc"
+        },
+        {
+          "name": "vendor",
+          "type": "tree",
+          "oid": "b1f8bc56db565fd5287cfb18fc52ac58b39c4fea"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "224f6842e682d4728d951e29c42852ac79046b34",
+          "object": {
+            "text": "# This workflow uses actions that are not certified by GitHub.\n# They are provided by a third-party and are governed by\n# separate terms of service, privacy policy, and support\n# documentation.\n# This workflow will download a prebuilt Ruby version, install dependencies and run tests with Rake\n# For more information see: https://github.com/marketplace/actions/setup-ruby-jruby-and-truffleruby\n\nname: CI\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n    types: [opened, synchronize]\n    branches:\n      - '*'\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v6\n      with:\n        submodules: true\n    - name: Set up Ruby\n      uses: ruby/setup-ruby@v1\n      with:\n        ruby-version: '4.0'\n        bundler-cache: true # runs 'bundle install' and caches installed gems automatically\n    - name: Build gem\n      run: gem build *.gemspec\n    - uses: actions/upload-artifact@v6\n      with:\n        name: gem\n        path: '*.gem'\n        retention-days: 1\n  \n  # Check for memory leaks\n  memory-check:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v6\n      with:\n        submodules: true\n    - name: Set up Ruby\n      uses: ruby/setup-ruby@v1\n      with:\n        ruby-version: '4.0'\n        bundler-cache: true\n    - name: Build with ASAN\n      run: bundle exec rake compile\n      env:\n        NOKOLEXBOR_ASAN: '1'\n    - name: Run tests\n      run: bundle exec rake test:asan\n\n  # Check for data races with TSan (ThreadSanitizer)\n  tsan-check:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v6\n      with:\n        submodules: true\n    - name: Set up Ruby\n      uses: ruby/setup-ruby@v1\n      with:\n        ruby-version: '4.0'\n        bundler-cache: true\n    - name: Build\n      run: bundle exec rake compile\n    - name: Run TSan test\n      run: bundle exec rake test:tsan\n\n  install-gem-and-test:\n    needs: ['build', 'memory-check', 'tsan-check']\n    strategy:\n      matrix:\n        ruby-version: ['3.1', '3.2', '3.3', '3.4', '4.0']\n        os: ['ubuntu', 'macos', 'windows']\n    runs-on: ${{ matrix.os }}-latest\n    steps:\n    - uses: actions/checkout@v6\n      with:\n        submodules: true\n    - name: Set up Ruby\n      uses: ruby/setup-ruby@v1\n      with:\n        ruby-version: ${{ matrix.ruby-version }}\n        # bundler-cache: true\n    - uses: actions/download-artifact@v8\n      with:\n        name: gem\n    - name: Install gem\n      run: |\n        gem install *.gem\n        bundle install\n    - name: Run tests\n      run: rake test:gem # don't use bundle exec as it will load this library by default\n",
+            "byteSize": 2624
+          }
+        },
+        {
+          "name": "gem-build.yml",
+          "type": "blob",
+          "oid": "27cd87c7ff33bd98a96063f4dc2a0e6ebd238a79",
+          "object": {
+            "text": "name: Build Gem\n\non:\n  push:\n    branches:\n      - master\n    tags:\n      - v**\n  pull_request:\n    types: [opened, synchronize]\n    branches:\n      - '*'\n\njobs:\n  build-ruby:\n    name: ruby\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: write\n    steps:\n    - uses: actions/checkout@v6\n      with:\n        submodules: true\n    - name: Set up Ruby 4.0\n      uses: ruby/setup-ruby@v1\n      with:\n        ruby-version: '4.0'\n    - name: Build gem\n      run: gem build *.gemspec\n    - name: Run tests\n      run: |\n        gem install *.gem\n        bundle install\n        rake test:gem\n    - uses: actions/upload-artifact@v6\n      with:\n        name: \"ruby-gem\"\n        path: \"*.gem\"\n\n  build-native:\n    needs: ['build-ruby']\n    strategy:\n      matrix:\n        platform: ['x64-mingw-ucrt', 'x86_64-linux', 'aarch64-linux', 'x86_64-darwin', 'arm64-darwin']\n    name: \"${{ matrix.platform }}\"\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      packages: write\n    container:\n      image: \"ghcr.io/rake-compiler/rake-compiler-dock-image:1.11.0-mri-${{ matrix.platform }}\"\n    steps:\n    - uses: actions/checkout@v6\n      with:\n        submodules: true\n    - name: Build native gem\n      shell: bash\n      run: |\n        bundle install\n        bundle exec rake gem:${{ matrix.platform }}:build\n    - uses: actions/upload-artifact@v6\n      with:\n        name: \"${{ matrix.platform }}-gem\"\n        path: pkg/*.gem\n\n  publish:\n    if: startsWith(github.ref, 'refs/tags/v')\n    needs: ['build-ruby', 'build-native']\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/download-artifact@v8\n      with:\n        path: pkg\n        pattern: \"*-gem\"\n        merge-multiple: true\n    - name: Publish to RubyGems\n      env:\n        GEM_HOST_API_KEY: \"${{secrets.RUBYGEMS_API_KEY}}\"\n      run: |\n        for gem in pkg/*.gem; do\n          gem push \"$gem\"\n        done\n",
+            "byteSize": 1909
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

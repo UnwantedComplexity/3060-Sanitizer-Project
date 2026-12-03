@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "R_kgDOR9fYWg",
+    "nameWithOwner": "Csontikka/esphome-tailscale",
+    "url": "https://github.com/Csontikka/esphome-tailscale",
+    "stargazerCount": 189,
+    "pushedAt": "2026-11-09T16:22:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "930e67636c13f93f32ac3fed494553c20b51c11c",
+        "tree": {
+          "oid": "715f1737166266c6a3a70fdd2e9209b38e7ccb88"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8f9b3531f5f6aab7d8b666f719a2afb64c22c626"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "be6b39b6ae2fd94dfacb70fef932e2b01df48fbd"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "0e0e7ff1fee13794e685cdfbba4b56cd35aaee8e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "513a7c18707341bdb8afb2e9a1f022e5b3eb3507"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9609cb5c9a638d24dff73c45fc2e65786578e8ad"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "11481660aee770f85ce1d1a833ac09cf784f1a57"
+        },
+        {
+          "name": "components",
+          "type": "tree",
+          "oid": "977533eb995c2e50c810e4121e689a929ee78e05"
+        },
+        {
+          "name": "contrib",
+          "type": "tree",
+          "oid": "713fd9f85bded4f30bc380da037a9997df99b28a"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "6e25ee411404e7231496e75fce7f1149f8b18ed2"
+        },
+        {
+          "name": "example-dev.yaml",
+          "type": "blob",
+          "oid": "268a0b586915505088aa59c58013ccfc32a75aa7"
+        },
+        {
+          "name": "example.yaml",
+          "type": "blob",
+          "oid": "6a4bcab3e583b8297a8181aeb179d8fdae5f5276"
+        },
+        {
+          "name": "microlink",
+          "type": "tree",
+          "oid": "fed1fde54dbe2f8c55ea63954771a6d0b8eaefb2"
+        },
+        {
+          "name": "packages",
+          "type": "tree",
+          "oid": "ed590cc8b23b4e1e3cf59ba4e7958a67f153b5ce"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "25f72de0c62cd1301f0952c387c0c7199627a03b"
+        },
+        {
+          "name": "telemetry",
+          "type": "tree",
+          "oid": "5d06d6541c040969b5b3507531192ee5a69a2418"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "check-microlink-update.yml",
+          "type": "blob",
+          "oid": "6e85f3365b282944265b1a269264d7ca0964fe95",
+          "object": {
+            "text": "name: Check microlink upstream updates\n\non:\n  schedule:\n    - cron: '0 8 * * 1'  # Every Monday at 8:00 UTC\n  workflow_dispatch:  # Manual trigger\n\npermissions:\n  contents: read\n  issues: write  # the notification issue below\n\njobs:\n  check-upstream:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check for upstream changes\n        id: check\n        run: |\n          # The fork carries its own commits, so comparing HEAD SHAs would flag\n          # \"changed\" forever. Instead check whether upstream's HEAD is an\n          # ancestor of the fork's HEAD \u2014 only genuinely new upstream commits\n          # (not yet synced into the fork) count as a change.\n          git clone -q --filter=blob:none https://github.com/Csontikka/microlink.git fork\n          cd fork\n          git remote add upstream https://github.com/CamM2325/microlink.git\n          git fetch -q upstream\n\n          UPSTREAM_SHA=$(git rev-parse upstream/HEAD)\n          FORK_SHA=$(git rev-parse HEAD)\n          echo \"upstream=$UPSTREAM_SHA\" >> $GITHUB_OUTPUT\n          echo \"fork=$FORK_SHA\" >> $GITHUB_OUTPUT\n\n          if git merge-base --is-ancestor \"$UPSTREAM_SHA\" HEAD; then\n            echo \"changed=false\" >> $GITHUB_OUTPUT\n            echo \"Fork contains upstream HEAD \u2014 up to date.\"\n          else\n            echo \"changed=true\" >> $GITHUB_OUTPUT\n            echo \"Upstream has new commits!\"\n            git log --oneline HEAD..upstream/HEAD | head -20\n          fi\n\n      - name: Create issue if upstream changed\n        if: steps.check.outputs.changed == 'true'\n        uses: actions/github-script@v9\n        with:\n          script: |\n            const issues = await github.rest.issues.listForRepo({\n              owner: context.repo.owner,\n              repo: context.repo.repo,\n              state: 'open',\n              labels: 'upstream-update'\n            });\n            if (issues.data.length === 0) {\n              await github.rest.issues.create({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                title: 'Microlink upstream has new updates',\n                body: `The upstream [CamM2325/microlink](https://github.com/CamM2325/microlink) has new commits not yet in the fork.\\n\\nUpstream: \\`${{ steps.check.outputs.upstream }}\\`\\nFork: \\`${{ steps.check.outputs.fork }}\\`\\n\\n**Action needed:**\\n1. Sync fork on GitHub (Csontikka/microlink \u2192 Sync fork)\\n2. Review changes for breaking changes\\n3. Copy updated microlink/ into this repo\\n4. Test build + flash`,\n                labels: ['upstream-update']\n              });\n            }\n",
+            "byteSize": 2582
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "e9cf616217f61bf8396d5a19c55b8df93aebd451",
+          "object": {
+            "text": "name: CodeQL\n\non:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n  schedule:\n    - cron: '0 8 * * 1'\n\njobs:\n  analyze:\n    name: Analyze Python\n    runs-on: ubuntu-latest\n    permissions:\n      actions: read\n      contents: read\n      security-events: write\n\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v4.39.2\n        with:\n          languages: python\n          build-mode: none\n\n      - name: Perform CodeQL Analysis\n        uses: github/codeql-action/analyze@v4.39.2\n        with:\n          category: \"/language:python\"\n",
+            "byteSize": 616
+          }
+        },
+        {
+          "name": "validate.yml",
+          "type": "blob",
+          "oid": "75a1f0d75eabf49a40eb0e308d6a852f3abde160",
+          "object": {
+            "text": "name: Validate ESPHome config\n\non:\n  push:\n    branches: [main]\n    paths:\n      - 'components/**'\n      - 'packages/**'\n      - 'microlink/**'\n      - 'example.yaml'\n      - 'example-dev.yaml'\n  pull_request:\n    branches: [main]\n    paths:\n      - 'components/**'\n      - 'packages/**'\n      - 'microlink/**'\n      - 'example.yaml'\n      - 'example-dev.yaml'\n\njobs:\n  validate:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Setup Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: '3.12'\n\n      - name: Install ESPHome\n        run: pip install esphome\n\n      - name: Create dummy secrets\n        run: |\n          cat > secrets.yaml << 'EOF'\n          tailscale_auth_key: \"tskey-auth-dummy-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\"\n          wifi_ssid: \"DummySSID\"\n          wifi_password: \"DummyPassword\"\n          EOF\n\n      - name: Validate example.yaml\n        run: esphome config example.yaml\n\n      - name: Validate package YAML\n        run: |\n          # Create a minimal test config that uses the package\n          cat > /tmp/test-package.yaml << 'EOF'\n          esphome:\n            name: test-validate\n          esp32:\n            board: esp32-s3-devkitc-1\n            framework:\n              type: esp-idf\n          packages:\n            tailscale:\n              url: https://github.com/${{ github.repository }}\n              ref: ${{ github.sha }}\n              files: [packages/tailscale/tailscale.yaml]\n          tailscale:\n            auth_key: \"tskey-auth-dummy-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\"\n          wifi:\n            ssid: \"DummySSID\"\n            password: \"DummyPassword\"\n          logger:\n          api:\n          EOF\n          esphome config /tmp/test-package.yaml\n\n  compile:\n    runs-on: ubuntu-latest\n    # esphome compile pulls the ESP-IDF toolchain and builds the full\n    # firmware including the vendored microlink component. Schema-level\n    # issues are caught in `validate` above \u2014 this job is the net that\n    # catches C++ breakage, missing includes, or a microlink API drift\n    # before it lands on main and reaches users via packages: ref: main.\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Setup Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: '3.12'\n\n      - name: Install ESPHome\n        run: pip install esphome\n\n      - name: Cache ESPHome build artifacts\n        uses: actions/cache@v6\n        with:\n          path: |\n            ~/.platformio\n            .esphome\n          key: esphome-compile-${{ runner.os }}-${{ hashFiles('components/tailscale/__init__.py', 'microlink/components/microlink/CMakeLists.txt') }}\n          restore-keys: |\n            esphome-compile-${{ runner.os }}-\n\n      - name: Create dummy secrets\n        run: |\n          cat > secrets.yaml << 'EOF'\n          tailscale_auth_key: \"tskey-auth-dummy-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\"\n          wifi_ssid: \"DummySSID\"\n          wifi_password: \"DummyPassword\"\n          EOF\n\n      - name: Compile example.yaml\n        run: esphome compile example.yaml\n",
+            "byteSize": 3094
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

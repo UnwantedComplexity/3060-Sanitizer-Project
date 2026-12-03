@@ -1,0 +1,167 @@
+{
+  "repository": {
+    "id": "R_kgDONDxPtg",
+    "nameWithOwner": "Xeeynamo/psyz",
+    "url": "https://github.com/Xeeynamo/psyz",
+    "stargazerCount": 104,
+    "pushedAt": "2026-11-07T11:01:56Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "76ddc6172d767602650a11054f90fd9e030249cf",
+        "tree": {
+          "oid": "083d81e9d70891265525ddc0426318380187ad17"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "b0f6c69d015fa9d3b5f9f9cce4a8ac47d9801f2f"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "82e81791f3f6448804b9c788ebf45005c672d05c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c8b791bad76a530516e06f7688906a2dfb3dcabb"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "f07c10b37c8054eb5e216265674c34d02e91f270"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "b7484b6d47d70795bd754e4469b3170c757c71e0"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "64edddd5046427cbf15b1397e216adba8dd3b68e"
+        },
+        {
+          "name": "PORTING_GUIDE.md",
+          "type": "blob",
+          "oid": "bec054b03e39cff5729fb674fc0a1e899d2a21c8"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "2c4c61068833f84574145fd533148b25549b9eaa"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "16be3e827361c70291dc208ca466ee71313189c1"
+        },
+        {
+          "name": "decomp",
+          "type": "tree",
+          "oid": "e07731e28f2bb0523fc924c0637b6249d6893e93"
+        },
+        {
+          "name": "external",
+          "type": "tree",
+          "oid": "feae83785a1e483b670439848fd97a55900aa269"
+        },
+        {
+          "name": "nugget",
+          "type": "commit",
+          "oid": "020793ec2a3ad95509de2c0c52110ac53d757b0f"
+        },
+        {
+          "name": "psyz",
+          "type": "tree",
+          "oid": "ef4c94e82fd0338fa6c5473b6746e694c7b5d05f"
+        },
+        {
+          "name": "requirements.txt",
+          "type": "blob",
+          "oid": "91afeec21717761a2656745fdde997fc83b82105"
+        },
+        {
+          "name": "samples",
+          "type": "tree",
+          "oid": "985066791bd1c776c8c4f9ea6026b3a726d17337"
+        },
+        {
+          "name": "web",
+          "type": "tree",
+          "oid": "afc1b5dc5c4941780b4a79dd7f6fe99ab2fc7fb8"
+        },
+        {
+          "name": "ztest",
+          "type": "tree",
+          "oid": "523af1803ab5c9a2d2685061c1011606eb151933"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "78fe3936d8e941ec04f856f804766c093109ba7d",
+          "object": {
+            "text": "name: Build and test\n\non:\n  push:\n    branches:\n      - main\n    paths-ignore:\n      - '*.md'\n      - '**/*.md'\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  linux-x86_64:\n    runs-on: ubuntu-latest\n    env:\n      CI: 1\n      OS: linux\n    steps:\n      - name: Install requirements\n        run: |\n          sudo apt-get update\n          sudo apt-get install build-essential cmake ninja-build libsdl2-dev libxtst-dev mesa-vulkan-drivers\n      - name: Clone repo\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: ztest self-test\n        run: make -C ztest test-native\n      - name: Test PsyZ\n        working-directory: psyz/\n        run: make test\n      - name: Build and run overlays sample\n        run: |\n          cmake -GNinja -DSDL_STATIC=ON -S samples/overlays -B samples/overlays/build\n          cmake --build samples/overlays/build\n          ./samples/overlays/build/host\n      - name: Upload test failure artifacts\n        if: failure()\n        uses: actions/upload-artifact@v4\n        with:\n          name: test-failures-linux\n          path: psyz/tests/expected/*.actual.png\n          if-no-files-found: ignore\n\n  linux-i686:\n    runs-on: ubuntu-24.04\n    env:\n      CI: 1\n      OS: linux\n    steps:\n      - name: Clone repo\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: Test PsyZ\n        working-directory: psyz/\n        run: make test-linux32\n\n  windows:\n    runs-on: windows-latest\n    env:\n      CI: 1\n      OS: windows\n      SDL_VIDEODRIVER: offscreen\n    strategy:\n      fail-fast: false\n      matrix:\n        compiler:\n          - name: MSVC\n            script: test.bat\n            toolset: ''\n          - name: ClangCl\n            script: test-clang.bat\n            toolset: '-T ClangCl'\n        arch:\n          - x64\n          - Win32\n    steps:\n      - name: Clone repo\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: ztest self-test (${{ matrix.compiler.name }}, ${{ matrix.arch }})\n        run: |\n          cmake -S ztest -B ztest/build/win -A ${{ matrix.arch }} ${{ matrix.compiler.toolset }}\n          cmake --build ztest/build/win --config Release\n          python ztest/zrunner.py native --exe ztest/build/win/Release/ztest_selftest.exe --workdir ztest/selftest --selftest ztest/selftest/selftest.expected.txt\n      - name: Test PsyZ on Windows (${{ matrix.arch }}, ${{ matrix.compiler.name }})\n        working-directory: psyz/\n        run: ./${{ matrix.compiler.script }} -A ${{ matrix.arch }}\n      - name: Build and run overlays sample (${{ matrix.compiler.name }}, ${{ matrix.arch }})\n        run: |\n          cmake -S samples/overlays -B samples/overlays/build -A ${{ matrix.arch }} ${{ matrix.compiler.toolset }}\n          cmake --build samples/overlays/build --config Debug\n          ./samples/overlays/build/Debug/host.exe\n      - name: Upload test failure artifacts\n        if: failure()\n        uses: actions/upload-artifact@v4\n        with:\n          name: test-failures-windows-${{ matrix.compiler.name }}-${{ matrix.arch }}\n          path: psyz/tests/expected/*.actual.png\n          if-no-files-found: ignore\n\n  macos:\n    runs-on: macos-latest\n    env:\n      CI: 1\n      OS: darwin\n    steps:\n      - name: Install requirements\n        run: brew install cmake ninja sdl2\n      - name: Clone repo\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: ztest self-test\n        run: make -C ztest test-native\n      - name: Test PsyZ\n        working-directory: psyz/\n        run: make test\n      - name: Build and run overlays sample\n        run: |\n          cmake -GNinja -DSDL_STATIC=ON -S samples/overlays -B samples/overlays/build\n          cmake --build samples/overlays/build\n          ./samples/overlays/build/host\n      - name: Upload test failure artifacts\n        if: failure()\n        uses: actions/upload-artifact@v4\n        with:\n          name: test-failures-macos\n          path: psyz/tests/expected/*.actual.png\n          if-no-files-found: ignore\n\n  psp:\n    runs-on: ubuntu-26.04\n    env:\n      PPSSPP_PKG: ppsspp-1.20.4-4-x86_64.pkg.tar.zst\n    steps:\n      - name: Install requirements\n        run: |\n          sudo apt-get update\n          sudo apt-get install cmake ninja-build zstd \\\n            libsnappy1v5 libglew2.2 libzip5 libpng16-16 \\\n            libsdl2-ttf-2.0-0 libsdl2-2.0-0 libopengl0 libminiupnpc21 libzstd1\n      - name: Clone repo\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: Install PSP toolchain\n        run: |\n          curl -sSfL -o pspdev.tar.gz \\\n            https://github.com/pspdev/pspdev/releases/latest/download/pspdev-ubuntu-latest-x86_64.tar.gz\n          tar xf pspdev.tar.gz -C \"$HOME\"\n          echo \"PSPDEV=$HOME/pspdev\" >> \"$GITHUB_ENV\"\n          echo \"$HOME/pspdev/bin\" >> \"$GITHUB_PATH\"\n      - name: Install PPSSPPHeadless\n        run: |\n          curl -sSfL -O \"https://archive.archlinux.org/packages/p/ppsspp/$PPSSPP_PKG\"\n          mkdir -p \"$HOME/ppsspp-bin\"\n          tar xf \"$PPSSPP_PKG\" -C \"$HOME/ppsspp-bin\" --strip-components=2 usr/bin/PPSSPPHeadless\n          sudo ln -sf /usr/lib/x86_64-linux-gnu/libGLEW.so.2.2 \\\n                      /usr/lib/x86_64-linux-gnu/libGLEW.so.2.3\n          echo \"$HOME/ppsspp-bin\" >> \"$GITHUB_PATH\"\n          if ldd \"$HOME/ppsspp-bin/PPSSPPHeadless\" | grep -qi \"not found\"; then\n            ldd \"$HOME/ppsspp-bin/PPSSPPHeadless\"\n            exit 1\n          fi\n          status=0\n          \"$HOME/ppsspp-bin/PPSSPPHeadless\" --help > /dev/null || status=$?\n          if [ \"$status\" -gt 1 ]; then\n            echo \"PPSSPPHeadless failed to start (exit $status)\"\n            exit 1\n          fi\n      - name: ztest self-test on PSP\n        run: make -C ztest test-psp-emu\n      - name: Test PsyZ on PSP\n        working-directory: psyz/\n        run: make test-psp-emu\n      - name: Build and run overlays sample\n        run: |\n          cmake -GNinja -DCMAKE_TOOLCHAIN_FILE=\"$PWD/psyz/src/psp/psp.cmake\" \\\n            -S samples/overlays -B samples/overlays/build\n          cmake --build samples/overlays/build\n          timeout 10 PPSSPPHeadless -r \"$PWD/samples/overlays/build\" \\\n            \"$PWD/samples/overlays/build/EBOOT.PBP\" --timeout=5 -l -v \\\n            > overlays-psp.log 2>&1 || true\n          grep \"stdout:\" overlays-psp.log > overlays-psp.out || true\n          cat overlays-psp.out\n          grep -q \"sceKernelExitGame\" overlays-psp.log\n          ! grep -q \"FAIL\" overlays-psp.out\n          grep -q \"PASS\" overlays-psp.out\n      - name: Upload test failure artifacts\n        if: failure()\n        uses: actions/upload-artifact@v4\n        with:\n          name: test-failures-psp\n          path: |\n            psyz/tests/expected/*.actual.png\n            ztest/selftest/expected/*.actual.png\n          if-no-files-found: ignore\n\n  ios:\n    runs-on: macos-latest\n    env:\n      CI: 1\n      OS: ios\n    steps:\n      - name: Clone repo\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: Configure iOS GPU sample\n        run: |\n          cmake -S samples/gpu_hello -B build-ios -G Xcode \\\n            -DCMAKE_SYSTEM_NAME=iOS \\\n            -DCMAKE_OSX_SYSROOT=iphoneos \\\n            -DCMAKE_OSX_ARCHITECTURES=arm64 \\\n            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \\\n            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO\n      - name: Build iOS GPU sample\n        run: |\n          cmake --build build-ios --config Release -- \\\n            -sdk iphoneos CODE_SIGNING_ALLOWED=NO\n",
+            "byteSize": 7590
+          }
+        },
+        {
+          "name": "decomp.yaml",
+          "type": "blob",
+          "oid": "89ad9777314c414676fe972c7fe4202c1389b4d9",
+          "object": {
+            "text": "name: Decomp build\n\non:\n  push:\n    branches:\n      - main\n    paths-ignore:\n      - '*.md'\n      - '**/*.md'\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  decomp-build:\n    runs-on: ubuntu-24.04\n    env:\n      CI: 1\n      OS: linux\n    steps:\n      - name: Install requirements\n        run: |\n          sudo apt-get update\n          sudo apt-get install build-essential binutils-mipsel-linux-gnu gcc-mipsel-linux-gnu\n      - name: Clone repo\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'\n          cache: 'pip'\n      - name: Install Python dependencies\n        run: |\n          python3 -m venv decomp/.venv\n          decomp/.venv/bin/pip install -r requirements.txt\n      - name: Fetch psyq-obj-parser\n        run: make bin/psyq-obj-parser\n      - name: Check if PSY-Q 4.0 decomp matches\n        working-directory: decomp/\n        run: |\n          make dependencies\n          (make clean && make -j$(nproc) all) || cat psyq400.map\n",
+            "byteSize": 1051
+          }
+        },
+        {
+          "name": "linter.yaml",
+          "type": "blob",
+          "oid": "7d2db7a728b2eaf4b55bf645a6c857057a86d6a0",
+          "object": {
+            "text": "name: Linter\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  linter:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Clone main repo\n        uses: actions/checkout@v4\n        with:\n          submodules: false\n      - name: Format code\n        run: make format\n      - name: Check for pending changes\n        run: git diff --exit-code\n",
+            "byteSize": 349
+          }
+        },
+        {
+          "name": "pages.yaml",
+          "type": "blob",
+          "oid": "a82476133c855542b9c1cafa7a843a134b67c5f4",
+          "object": {
+            "text": "name: Web gallery\n\non:\n  push:\n    branches:\n      - main\n      - webasm\n    paths:\n      - '.github/workflows/pages.yaml'\n      - 'web/**'\n      - 'psyz/**'\n      - 'samples/**'\n      - 'decomp/**'\n      - 'external/SDL'\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Clone repo\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Install Ninja\n        run: sudo apt-get update && sudo apt-get install -y ninja-build\n\n      - name: Set up Emscripten\n        uses: emscripten-core/setup-emsdk@v15\n        with:\n          version: '6.0.5'\n          actions-cache-folder: 'emsdk-cache'\n\n      - name: Build WebAssembly gallery\n        run: |\n          emcmake cmake -S web -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release\n          cmake --build build-web\n\n      - name: Configure Pages\n        uses: actions/configure-pages@v5\n\n      - name: Upload Pages artifact\n        uses: actions/upload-pages-artifact@v3\n        with:\n          path: build-web/dist\n\n  deploy:\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    runs-on: ubuntu-latest\n    needs: build\n    steps:\n      - name: Deploy to GitHub Pages\n        id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 1418
+          }
+        },
+        {
+          "name": "samples.yaml",
+          "type": "blob",
+          "oid": "6e5824c0793972ab2708effd3d86f12ee326aa13",
+          "object": {
+            "text": "name: Build samples\n\non:\n  push:\n    branches:\n      - main\n    paths-ignore:\n      - '*.md'\n      - '**/*.md'\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  build-samples-linux:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Install requirements\n        run: |\n          sudo apt-get update\n          sudo apt-get install build-essential cmake ninja-build libsdl2-dev libxtst-dev\n      - name: Clone repo\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n      - name: Compile samples (PC)\n        run: |\n          for cmake_file in samples/*/CMakeLists.txt; do\n            sample_dir=$(dirname \"$cmake_file\")\n            echo \"Building $sample_dir\"\n            cmake -GNinja -DSDL_STATIC=ON -DCMAKE_MESSAGE_LOG_LEVEL=NOTICE -B \"$sample_dir/build/\" -S \"$sample_dir/\"\n            cmake --build \"$sample_dir/build/\" -- --quiet\n          done\n",
+            "byteSize": 875
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

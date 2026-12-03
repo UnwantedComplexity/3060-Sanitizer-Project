@@ -1,0 +1,96 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDAwNTM3ODE=",
+    "nameWithOwner": "pgsentinel/pgsentinel",
+    "url": "https://github.com/pgsentinel/pgsentinel",
+    "stargazerCount": 192,
+    "pushedAt": "2026-10-30T13:54:54Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "PostgreSQL"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "145e73f738821b1fe36575c728635dd7aba26a6a",
+        "tree": {
+          "oid": "c9546c8a53a90aa05b5a59080acc03dd370baee5"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "d69a3d1dc4e0a4df6623348f92c81bdd93917dec"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "f11ef1c34ebba5d620281de583153ffe94414849"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a4da7385144b8d4e435103f270963c65d324aec4"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "965215bb8321bb05be87e2354e328227ff01cfd8"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "480efce7bf85938dbb8ffd7fb78ff5a63f0eeb2c"
+        },
+        {
+          "name": ".travis",
+          "type": "tree",
+          "oid": "51d12648176508417762689b6fbcdbc4bf5b141a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "7f923d70bea3d458b21e5129b9f8b6421e800353"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "fcd3fd413362e3273a872b2a15b7f959a9e95328"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "7adac7ff7f2d86fafb258543804a1217b2814d77"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "570d54f27c57c4f426ce7cadf81a1bea9863d60c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "regression.yml",
+          "type": "blob",
+          "oid": "775efc392b4537301495009f2c960d4d9de34f0f",
+          "object": {
+            "text": "name: pgsentinel regression tests\non: [push, pull_request, workflow_dispatch]\n\njobs:\n  test:\n    strategy:\n      matrix:\n        pg:\n          - 19\n          - 18\n          - 17\n          - 16\n          - 15\n          - 14\n          - 13\n          - 12\n          - 11\n          - 10\n\n    name: PostgreSQL ${{ matrix.pg }}\n    runs-on: ubuntu-latest\n    container: pgxn/pgxn-tools\n    steps:\n\n      - name: Check out the repo\n        uses: actions/checkout@v3\n\n      - name: Start PostgreSQL ${{ matrix.pg }}\n        run: pg-start ${{ matrix.pg }}\n\n      - name: Build and install pgsentinel\n        run: make && make install\n        working-directory: src\n\n      - name: Configure shared_preload_libraries and restart\n        run: |\n          config_file=$(psql --no-psqlrc -U postgres -Atqc 'SHOW config_file')\n          cat src/pgsentinel.conf >> \"$config_file\"\n          pg_ctlcluster ${{ matrix.pg }} test restart\n\n      - name: Run regression tests\n        run: make installcheck\n        working-directory: src\n        env:\n          DEB_BUILD_GNU_TYPE: 1\n\n      - name: Show regression.diffs for enabled test\n        if: ${{ failure() }}\n        run: cat src/regression.diffs || true\n\n      - name: Reset PostgreSQL cluster\n        run: |\n          pg_dropcluster --stop ${{ matrix.pg }} test\n          pg-start ${{ matrix.pg }}\n\n      - name: Configure pgssh disabled\n        run: |\n          config_file=$(psql --no-psqlrc -U postgres -Atqc 'SHOW config_file')\n          cat src/pgsentinel-disabled.conf >> \"$config_file\"\n          pg_ctlcluster ${{ matrix.pg }} test restart\n\n      - name: Run pgssh disabled sanity tests\n        run: make installcheck REGRESS=pgsentinel-disabled-test\n        working-directory: src\n        env:\n          DEB_BUILD_GNU_TYPE: 1\n\n      - name: Show regression.diffs for disabled test\n        if: ${{ failure() }}\n        run: cat src/regression.diffs || true\n",
+            "byteSize": 1901
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

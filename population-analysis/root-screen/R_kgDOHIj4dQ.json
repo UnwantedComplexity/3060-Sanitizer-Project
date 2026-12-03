@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "R_kgDOHIj4dQ",
+    "nameWithOwner": "xbret/xenoblade",
+    "url": "https://github.com/xbret/xenoblade",
+    "stargazerCount": 152,
+    "pushedAt": "2026-06-28T10:22:22Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "CC0-1.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "ea25691b2029394ab777bda7060139e517a13cba",
+        "tree": {
+          "oid": "2fd4f4c76e038e7210d7487d31c54234e93d2fd9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "e622ee8509234d738b91c2afc02a708171e06feb"
+        },
+        {
+          "name": ".flake8",
+          "type": "blob",
+          "oid": "3dd31e6e91374afb055d5fccfdbe844f6b1f2b2d"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "47d43017a2205cd08f3cf0bc043dd617fe9c858a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1652436f262e5c4e2ef728e9b7543c67f8890060"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "75689f65f155996e18471cdf6009ae289c081b54"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "5f61da622f965bd1329ca59ce29bc011141edb12"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "670154e3538863b2d9891fd5483160fbdfc89164"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "02330fc8677b7d988ebfc08a670044d05ed8c3d1"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "9f19c2d08f389f53d52f3275fd89b76ea603369c"
+        },
+        {
+          "name": "configure.py",
+          "type": "blob",
+          "oid": "96dd797f850a122c2735b53080ded252cdbb06ae"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "efa7a21d2f10096861042d87e909c869881dcdf5"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "ba7516d214fa3235cb88f107dff81328355a479b"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "eaad94b7eb0a8babb98f4c4987780384ebed0992"
+        },
+        {
+          "name": "orig",
+          "type": "tree",
+          "oid": "c584c297f044049c7e0fc4085428eee68c5e5d7c"
+        },
+        {
+          "name": "run-clang-format.py",
+          "type": "blob",
+          "oid": "4f6c70806d52ad2bccf2858ae81f829e425a0b87"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "16f072772c746d843a8bbb2d50b83f0621ab9015"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "31670391066d8ec1a9da0d34d8699ae034093bd9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "64180c49babcca817acf4235d4fcfe1eedbf43ce",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n\njobs:\n  build:\n    # This is a *private* build container.\n    # See docs/github_actions.md for more information.\n    container: ghcr.io/xbret/build:main\n\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        # Add game versions here\n        version: [jp, eu, us]\n\n    steps:\n    # Checkout the repository\n    - name: Checkout\n      uses: actions/checkout@v4\n      with:\n        fetch-depth: 0\n        submodules: recursive\n\n    # Set Git config\n    - name: Git config\n      run: git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n    # Normalize file mod times\n    - name: Restore timestamps\n      run: |\n        uv run https://raw.githubusercontent.com/MestreLion/git-tools/refs/tags/v2022.12/git-restore-mtime \\\n            --merge --commit-time\n    \n    # Copy the original files to the workspace\n    - name: Prepare\n      run: cp -R /orig .\n    \n    # Restore cached files\n    - name: Cache build\n      uses: actions/cache@v4\n      with:\n        path: |\n          build\n          .ninja_deps\n          .ninja_log\n        key: ${{ runner.os }}-${{ matrix.version }}-${{ github.sha }}\n        restore-keys: ${{ runner.os }}-${{ matrix.version }}-\n\n    # Build the project\n    - name: Build\n      run: |\n        python configure.py --map --version ${{ matrix.version }} \\\n            --binutils /binutils --compilers /compilers\n        ninja all_source progress build/${{ matrix.version }}/report.json\n\n    # Upload map files\n    - name: Upload map\n      uses: actions/upload-artifact@v4\n      with:\n        name: ${{ matrix.version }}_maps\n        path: build/${{ matrix.version }}/**/*.MAP\n\n    # Upload progress report\n    - name: Upload report\n      uses: actions/upload-artifact@v4\n      with:\n        name: ${{ matrix.version }}_report\n        path: build/${{ matrix.version }}/report.json\n",
+            "byteSize": 1882
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

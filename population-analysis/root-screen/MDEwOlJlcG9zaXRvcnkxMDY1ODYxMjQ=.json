@@ -1,0 +1,161 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDY1ODYxMjQ=",
+    "nameWithOwner": "redcanaryco/atomic-red-team",
+    "url": "https://github.com/redcanaryco/atomic-red-team",
+    "stargazerCount": 12834,
+    "pushedAt": "2026-11-09T11:15:26Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "a0e3f9bc69fed2fd711bd1f1aa87a40c33482fe6",
+        "tree": {
+          "oid": "18e6ef82a05bef8d8c17f76e86e68adf15c44be7"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".devcontainer",
+          "type": "tree",
+          "oid": "e3ee6300120a29f443a1df432a1f1fb2023f44e0"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "03e1d03b2e57821d8ac8bb342f16e3a003b96c60"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "142da7abbbf6c063a198ad6b8b093358bd41b087"
+        },
+        {
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "blob",
+          "oid": "a7181d8ea4dac357a3162955f862748f4e27611b"
+        },
+        {
+          "name": "Gemfile",
+          "type": "blob",
+          "oid": "1291498971d7aacd4e725c920b4435235d7484c8"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "efebd02d62e8df263d3af593882a63cc3fb9022e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6d5496bb578437cc282ddbf062f88ef2c0f894ee"
+        },
+        {
+          "name": "atomic-red-team.gemspec",
+          "type": "blob",
+          "oid": "0a2dc0485140cf4d3150a3a536bc1e735b8dd9dd"
+        },
+        {
+          "name": "atomic_red_team",
+          "type": "tree",
+          "oid": "6f0a7e8130744f5be616e7400355cbb391195dc5"
+        },
+        {
+          "name": "atomics",
+          "type": "tree",
+          "oid": "4cf33ce676c8faf54a0f9f974ac4436cabb7ab61"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "11b0a05d3060db574fe763a88578c836fbcbb4ba"
+        },
+        {
+          "name": "poetry.lock",
+          "type": "blob",
+          "oid": "dead54d921369fd23d0b2c43dcd3dd0c1b61af13"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "blob",
+          "oid": "f746aeb8791f222f62654ecb183cd010dd989614"
+        },
+        {
+          "name": "static",
+          "type": "tree",
+          "oid": "cb0da6687d663fff0272e7985008088faede6d46"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "assign-labels.yml",
+          "type": "blob",
+          "oid": "3a0192a3276c6e3c9dfecab1466a8d09fcca179d",
+          "object": {
+            "text": "name: assign-labels\n\non:\n  workflow_run:\n    workflows: [\"validate-atomics\"]\n    types:\n      - completed\n\njobs:\n  assign-labels:\n    runs-on: ubuntu-latest\n    steps:\n      - name: download-artifact\n        uses: actions/github-script@v9\n        with:\n          script: |\n            let allArtifacts = await github.rest.actions.listWorkflowRunArtifacts({\n               owner: context.repo.owner,\n               repo: context.repo.repo,\n               run_id: context.payload.workflow_run.id,\n            });\n            let matchArtifact = allArtifacts.data.artifacts.filter((artifact) => {\n              return artifact.name == \"labels.json\"\n            })[0];\n            let download = await github.rest.actions.downloadArtifact({\n               owner: context.repo.owner,\n               repo: context.repo.repo,\n               artifact_id: matchArtifact.id,\n               archive_format: 'zip',\n            });\n            let fs = require('fs');\n            fs.writeFileSync(`${process.env.GITHUB_WORKSPACE}/labels.zip`, Buffer.from(download.data));\n\n      - name: unzip-artifact\n        run: unzip labels.zip\n\n      - name: assign-labels-and-reviewers\n        uses: actions/github-script@v9\n        with:\n          script: |\n            let fs = require('fs');\n            const obj = JSON.parse(fs.readFileSync('./labels.json'));\n            console.log(obj)\n            if(obj.labels.length > 0){\n              await github.rest.issues.addLabels({\n                issue_number: obj.pr,\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                labels: obj.labels\n               })\n            }\n            if(obj.maintainers.length > 0){\n              await github.rest.issues.addAssignees({\n                issue_number: obj.pr,\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                assignees: obj.maintainers\n              });\n            }\n",
+            "byteSize": 1944
+          }
+        },
+        {
+          "name": "generate-docs.yml",
+          "type": "blob",
+          "oid": "6a51de3b74b218a298eb42a3ab56b3a936493443",
+          "object": {
+            "text": "name: generate-docs\non:\n  push:\n    branches: [ \"master\" ]\n\njobs:\n  generate-docs:\n    runs-on: ubuntu-latest\n    steps:\n      - name: checkout repo\n        uses: actions/checkout@v7\n        with:\n          token: ${{ secrets.PROTECTED_BRANCH_PUSH_TOKEN }}\n\n      - name: Install poetry\n        run: pipx install poetry\n      - uses: actions/setup-python@v7\n        with:\n          python-version: \"3.11\"\n          cache: \"poetry\"\n      - name: Install dependencies\n        run: poetry install --no-interaction\n\n      - name: Generate shields.io URL\n        run: poetry run python runner.py generate-counter\n        id: counter\n        working-directory: atomic_red_team\n        env:\n          PYTHONPATH: ${{ github.workspace }}\n\n      - name: Update README\n        run: |\n          echo ${{ steps.counter.outputs.result }}\n          sed -i \"s|https://img.shields.io/badge/Atomics-.*-flat.svg|${{ steps.counter.outputs.result }}|\" README.md\n        shell: bash\n\n      - name: Generate and commit unique GUIDs for each atomic test\n        run: poetry run python runner.py generate-guids\n        working-directory: atomic_red_team\n        env:\n          PYTHONPATH: ${{ github.workspace }}\n\n      - name: Fix atomic display_names to match current ATT&CK technique names\n        run: poetry run python runner.py fix-display-names\n        working-directory: atomic_red_team\n        env:\n          PYTHONPATH: ${{ github.workspace }}\n\n      - name: setup ruby\n        uses: ruby/setup-ruby@v1\n        with:\n          ruby-version: 3.0\n          bundler-cache: true\n\n      - name: generate markdown docs for atomics\n        run: |\n          bin/generate-atomic-docs.rb\n          echo \"\"\n          echo \"\"\n          git status\n          echo \"\"\n          echo \"\"\n          git diff-index HEAD --\n\n          if git diff-index --quiet HEAD -- ; then\n            echo \"Not committing documentation because there are no changes\"\n          else\n            git config credential.helper 'cache --timeout=120'\n            git config user.email \"opensource@redcanary.com\"\n            git config user.name \"Atomic Red Team doc generator\"\n            git add README.md\n            git add atomics\n            git commit -am \"Generated docs from job=$GITHUB_JOB branch=$GITHUB_REF_NAME [ci skip]\"\n            git push origin $GITHUB_REF_NAME -f\n          fi\n",
+            "byteSize": 2341
+          }
+        },
+        {
+          "name": "run-python-tests.yml",
+          "type": "blob",
+          "oid": "6b556005bc0a225663acd9e9279d82fd9434be20",
+          "object": {
+            "text": "name: validate-python-file-changes\n\non:\n  pull_request:\n    branches:\n      - master\n    paths:\n      - \"atomic_red_team/**/*.py\"\n\njobs:\n  validate-python-file-changes:\n    runs-on: macos-latest\n    steps:\n      - name: checkout repo\n        uses: actions/checkout@v7\n      - name: Install poetry\n        run: pipx install poetry\n      - name: setup python3.11\n        uses: actions/setup-python@v7\n        id: setup-python\n        with:\n          python-version: \"3.12.4\"\n          cache: \"poetry\"\n\n      - name: Install dependencies\n        run: poetry install --no-interaction\n\n      - name: Run pytest\n        run: poetry run pytest atomic_red_team/tests\n",
+            "byteSize": 659
+          }
+        },
+        {
+          "name": "stale.yml",
+          "type": "blob",
+          "oid": "7827beaabfc8734c8446f3db203fd1fc159c3bcc",
+          "object": {
+            "text": "name: 'Close stale issues and PRs'\non:\n  schedule:\n    - cron: '30 1 * * *'\n\njobs:\n  stale:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/stale@v11\n        with:\n          stale-issue-message: 'This issue is stale because it has been open 30 days with no activity. Remove stale label or comment or this will be closed in 5 days.'\n          stale-pr-message: 'This PR is stale because it has been open 45 days with no activity. Remove stale label or comment or this will be closed in 10 days.'\n          close-issue-message: 'This issue was closed because it has been stalled for 5 days with no activity.'\n          close-pr-message: 'This PR was closed because it has been stalled for 10 days with no activity.'\n          days-before-issue-stale: 30\n          days-before-pr-stale: 45\n          days-before-issue-close: 10\n          days-before-pr-close: 10\n",
+            "byteSize": 872
+          }
+        },
+        {
+          "name": "validate-atomics.yml",
+          "type": "blob",
+          "oid": "6903dd5b4b55e6fb8f346adb8da071b007cbd6c0",
+          "object": {
+            "text": "name: validate-atomics\n\non:\n  pull_request:\n    branches:\n      - master\n\njobs:\n  validate-atomics:\n    runs-on: ubuntu-latest\n    steps:\n      - name: checkout repo\n        uses: actions/checkout@v7\n      - name: Install poetry\n        run: pipx install poetry\n      - name: setup python3.11\n        uses: actions/setup-python@v7\n        id: setup-python\n        with:\n          python-version: \"3.11\"\n          cache: \"poetry\"\n\n      - name: Install dependencies\n        run: poetry install --no-interaction\n\n      - name: validate the format of atomics tests against the spec\n        run: poetry run python runner.py validate\n        working-directory: atomic_red_team\n        env:\n          PYTHONPATH: ${{ github.workspace }}\n\n  upload:\n    runs-on: ubuntu-latest\n    steps:\n      - name: checkout repo\n        uses: actions/checkout@v7\n      - name: Install poetry\n        run: pipx install poetry\n      - name: setup python3.11\n        uses: actions/setup-python@v7\n        id: setup-python\n        with:\n          python-version: \"3.11\"\n          cache: \"poetry\"\n      - uses: actions/github-script@v9\n        id: get_pr_number\n        with:\n          script: |\n            if (context.issue.number) {\n              // Return issue number if present\n              return context.issue.number;\n            } else {\n              // Otherwise return issue number from commit\n              return (\n                await github.rest.repos.listPullRequestsAssociatedWithCommit({\n                  commit_sha: context.sha,\n                  owner: context.repo.owner,\n                  repo: context.repo.repo,\n                })\n              ).data[0].number;\n            }\n          result-encoding: string\n      - name: Install dependencies\n        run: poetry install --no-interaction --no-root\n      - name: save labels and reviewers into a file.\n        run: |\n          poetry run python runner.py generate-labels --pr '${{steps.get_pr_number.outputs.result}}' --token ${{ secrets.GITHUB_TOKEN }}\n        working-directory: atomic_red_team\n        env:\n          PYTHONPATH: ${{ github.workspace }}\n\n      - uses: actions/upload-artifact@v7\n        with:\n          name: labels.json\n          path: atomic_red_team/pr/\n",
+            "byteSize": 2230
+          }
+        },
+        {
+          "name": "validate-terraform.yml",
+          "type": "blob",
+          "oid": "e531939c17a3afe7655651c9a88e2cea6d03abb0",
+          "object": {
+            "text": "name: validate-terraform\n\non:\n  pull_request:\n    branches:\n      - master\n    paths:\n      - \"**/*.tf\"\n\njobs:\n  validate-terraform:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: hashicorp/setup-terraform@v4\n\n      - name: Terraform fmt\n        id: fmt\n        run: terraform fmt -recursive -check\n        continue-on-error: false",
+            "byteSize": 370
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2NjA2Njc2OQ==",
+    "nameWithOwner": "RoaringBitmap/croaring-rs",
+    "url": "https://github.com/RoaringBitmap/croaring-rs",
+    "stargazerCount": 174,
+    "pushedAt": "2026-11-05T04:17:05Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "dddb07419bfebdb54c34c36a5b3238aa34e769e3",
+        "tree": {
+          "oid": "c45a50756dba562c04e462f9ab153f5324928d6f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bd27ed01d9d008d60b9a03019e15d608977fb591"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "cde9a2b4a5b90b17b3f78113a06eef31eb168424"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": ".release-plz.toml",
+          "type": "blob",
+          "oid": "1faad0d01c7e01d0cf6a876b30b45dd34d03a39f"
+        },
+        {
+          "name": "Cargo.lock",
+          "type": "blob",
+          "oid": "9e92e77bc59856195479b16e94c2556399fc750a"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "1dbf2c9a30a6e79807dfdf9df74784deb39f4d4f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f7a430bc2bbedc61177bb5837a858ea0fcff348b"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "d54453183d2e260c7b7bf5625d9619ad5401a7f2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5ebf5cab08a845d2ddf1828ccddfb0061754c9a1"
+        },
+        {
+          "name": "croaring-sys",
+          "type": "tree",
+          "oid": "edad993c5306169dde5dffb8fd9b9299b34d17d4"
+        },
+        {
+          "name": "croaring",
+          "type": "tree",
+          "oid": "abdec5f9bcc571163dd9fde264ebba4243a5b8ea"
+        },
+        {
+          "name": "fuzz",
+          "type": "tree",
+          "oid": "a4aa4453e399b262c18c64485e345cdbc6bb641c"
+        },
+        {
+          "name": "rustfmt.toml",
+          "type": "blob",
+          "oid": "3501136812cb639f6f93412fc9ef5bb7ce177a64"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release-plz.yml",
+          "type": "blob",
+          "oid": "33272a0d1fabf1da9c9aea16db5161b1c16ee5c1",
+          "object": {
+            "text": "name: Release-plz\n\non:\n  push:\n    branches:\n      - master\n\njobs:\n  release-plz-release:\n    name: Release-plz release\n    runs-on: ubuntu-latest\n    if: ${{ github.repository_owner == 'RoaringBitmap' }}\n    permissions:\n      contents: write\n      id-token: write\n    steps:\n      - &checkout\n        name: Checkout repository\n        uses: actions/checkout@v6\n        with:\n          fetch-depth: 0\n          persist-credentials: true\n          token: ${{ secrets.CROARING_UPDATE_TOKEN }}\n      - &install-rust\n        name: Install Rust toolchain\n        uses: dtolnay/rust-toolchain@stable\n      - name: Run release-plz\n        uses: release-plz/action@v0.5\n        with:\n          command: release\n        env:\n          GITHUB_TOKEN: ${{ secrets.CROARING_UPDATE_TOKEN }}\n\n  release-plz-pr:\n    name: Release-plz PR\n    runs-on: ubuntu-latest\n    if: ${{ github.repository_owner == 'RoaringBitmap' }}\n    permissions:\n      pull-requests: write\n      contents: write\n    concurrency:\n      group: release-plz-${{ github.ref }}\n      cancel-in-progress: false\n    steps:\n      - *checkout\n      - *install-rust\n      - name: Run release-plz\n        uses: release-plz/action@v0.5\n        with:\n          command: release-pr\n        env:\n          GITHUB_TOKEN: ${{ secrets.CROARING_UPDATE_TOKEN }}\n",
+            "byteSize": 1302
+          }
+        },
+        {
+          "name": "rust.yml",
+          "type": "blob",
+          "oid": "b2fa17c4302423dcb115c26a0c2325b095deea95",
+          "object": {
+            "text": "name: Rust\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n    branches:\n      - master\n\njobs:\n  test:\n    name: Test on ${{ matrix.os }} using Rust ${{ matrix.rust }} with features '${{ matrix.cargo_features }}'\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest, macos-latest]\n        rust: [\"1.95\", stable, nightly]\n        cargo_features: ['', 'alloc', 'default']\n\n    env:\n      CARGO_TERM_COLOR: always\n\n    steps:\n    - uses: dtolnay/rust-toolchain@master\n      with:\n        toolchain: ${{ matrix.rust }}\n        components: 'rustfmt, clippy'\n\n    - uses: Swatinem/rust-cache@v2\n      with:\n        env-vars: ROARING\n        # Allow us to cache croaring-sys when it doesn't change\n        cache-workspace-crates: true\n\n    - name: Install cargo tools\n      uses: taiki-e/install-action@v2\n      with:\n        tool: cargo-hack,cargo-minimal-versions${{ matrix.os == 'ubuntu-latest' && ',cargo-fuzz' || '' }}\n      if: matrix.rust == 'nightly' && matrix.cargo_features == 'default'\n\n    - uses: actions/checkout@v6\n      with:\n        persist-credentials: false\n\n    - name: Cargo fmt\n      run: cargo +${{ matrix.rust }} fmt --all -- --check\n      if: matrix.os == 'ubuntu-latest' && matrix.rust == 'nightly'\n\n    - name: Cargo clippy\n      run: cargo +${{ matrix.rust }} clippy --all-targets --workspace --no-default-features --features \"${{ matrix.cargo_features }}\"\n      if: matrix.os == 'ubuntu-latest' && matrix.rust == 'nightly' && matrix.cargo_features == 'default'\n\n    - name: Test\n      run: cargo +${{ matrix.rust }} test --no-default-features --features \"${{ matrix.cargo_features }}\" --all-targets\n\n    - name: Doc tests\n      # `--all-targets` does not run doctests. Limited to croaring, since the doc comments copied\n      # from the C headers into croaring-sys are not valid doctests.\n      run: cargo +${{ matrix.rust }} test --doc -p croaring --no-default-features --features \"${{ matrix.cargo_features }}\"\n\n    - name: Feature combinations\n      run: cargo +${{ matrix.rust }} hack test --feature-powerset --exclude-features default -p croaring\n      if: matrix.rust == 'nightly' && matrix.cargo_features == 'default' && matrix.os == 'ubuntu-latest'\n\n    - name: Minimal versions\n      # cargo-minimal-versions won't detach the path deps if we're using dev dependencies\n      # so we won't catch the case where we compile but fail tests because of path dependencies\n      run: |\n        cargo +${{ matrix.rust }} minimal-versions check --detach-path-deps --direct --workspace\n        cargo +${{ matrix.rust }} minimal-versions test --direct --workspace\n      if: matrix.rust == 'nightly' && matrix.cargo_features == 'default'\n\n    - name: Updated versions\n      run: cargo update && cargo +${{ matrix.rust }} test --no-default-features --features \"${{ matrix.cargo_features }}\"\n      if: matrix.rust == 'stable' && matrix.cargo_features == 'default'\n\n    - name: Short Fuzz\n      run: |\n        cargo +${{ matrix.rust }} install cargo-fuzz --locked\n        cd fuzz || exit 1\n        # Build the C code with the same sanitizer (and runtime) as the Rust code, like `make fuzz`\n        export CC=clang\n        export CFLAGS=\"-fsanitize=address -g -fno-omit-frame-pointer\"\n        targets=( $(cargo metadata --format-version 1 --no-deps | jq -r \".packages[].targets[].name\") )\n        target_triple=$(cargo --version --verbose | grep 'host:' | cut -d ' ' -f 2)\n        for target in \"${targets[@]}\"; do\n          # https://github.com/rust-fuzz/cargo-fuzz/issues/355\n          cargo +${{ matrix.rust }} fuzz run \"$target\" --target \"${target_triple}\" -- -max_total_time=10\n        done\n      if: matrix.rust == 'nightly' && matrix.cargo_features == 'default' && matrix.os == 'ubuntu-latest'\n\n    - name: Release Test\n      run: |\n        cargo +${{ matrix.rust }} test --no-default-features --features \"${{ matrix.cargo_features }}\" --release --all-targets\n      if: matrix.rust == 'nightly' && matrix.cargo_features == 'default'\n\n",
+            "byteSize": 4012
+          }
+        },
+        {
+          "name": "update-croaring.yml",
+          "type": "blob",
+          "oid": "9713244d80ccb71f56c7e6fb676fc7d9594ff3c3",
+          "object": {
+            "text": "name: Update CRoaring\n\non:\n  schedule:\n    - cron: '0 6 * * 1'\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  update:\n    runs-on: ubuntu-latest\n    env:\n      CARGO_TERM_COLOR: always\n    steps:\n    - uses: actions/checkout@v6\n      with:\n        token: ${{ secrets.CROARING_UPDATE_TOKEN }}\n\n    - name: Check for new CRoaring release\n      id: check\n      env:\n        GH_TOKEN: ${{ github.token }}\n      run: |\n        latest=$(gh api repos/RoaringBitmap/CRoaring/releases/latest --jq '.tag_name' | sed 's/^v//')\n        current=$(sed -n -E 's/^version = \"(.*)\"/\\1/p' croaring-sys/Cargo.toml)\n        echo \"Latest CRoaring: $latest, current croaring-sys: $current\"\n        newest=$(printf '%s\\n%s\\n' \"$current\" \"$latest\" | sort -V | tail -n1)\n        if [ -n \"$latest\" ] && [ \"$latest\" != \"$current\" ] && [ \"$newest\" = \"$latest\" ]; then\n          echo \"version=$latest\" >> \"$GITHUB_OUTPUT\"\n        fi\n\n    - uses: dtolnay/rust-toolchain@stable\n      if: steps.check.outputs.version\n\n    - name: Install bindgen\n      if: steps.check.outputs.version\n      uses: taiki-e/install-action@v2\n      with:\n        tool: bindgen-cli\n\n    # bindgen loads whichever libclang it finds first, which can be older than the clang resource\n    # headers of the runner's default clang and then fails to parse the x86 intrinsics.\n    - name: Install libclang matching the runner's default clang\n      if: steps.check.outputs.version\n      run: |\n        major=$(clang -dumpversion | cut -d. -f1)\n        sudo apt-get update\n        sudo apt-get install -y \"libclang-$major-dev\"\n        echo \"LIBCLANG_PATH=/usr/lib/llvm-$major/lib\" >> \"$GITHUB_ENV\"\n\n    - name: Update CRoaring\n      if: steps.check.outputs.version\n      run: make update_croaring version=${{ steps.check.outputs.version }}\n\n    - name: Create pull request\n      if: steps.check.outputs.version\n      env:\n        GH_TOKEN: ${{ secrets.CROARING_UPDATE_TOKEN }}\n        VERSION: ${{ steps.check.outputs.version }}\n      run: |\n        branch=update-croaring\n        title=\"chore: update to croaring-sys $VERSION\"\n        git config user.name 'github-actions[bot]'\n        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'\n        git switch -C \"$branch\"\n        git add -A\n        git commit -m \"$title\"\n        git push --force origin \"$branch\"\n        if [ \"$(gh pr list --head \"$branch\" --state open --json number --jq length)\" = 0 ]; then\n          gh pr create --head \"$branch\" --title \"$title\" \\\n            --body \"Updates vendored CRoaring to [v$VERSION](https://github.com/RoaringBitmap/CRoaring/releases/tag/v$VERSION).\"\n        else\n          gh pr edit \"$branch\" --title \"$title\"\n        fi\n",
+            "byteSize": 2696
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

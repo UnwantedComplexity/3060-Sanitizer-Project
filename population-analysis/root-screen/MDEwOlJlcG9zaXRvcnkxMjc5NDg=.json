@@ -1,0 +1,117 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMjc5NDg=",
+    "nameWithOwner": "monome/libmonome",
+    "url": "https://github.com/monome/libmonome",
+    "stargazerCount": 321,
+    "pushedAt": "2026-08-27T17:18:19Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "ISC"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "9055ea22fd824839be821c10f6e9b13e9d2aa3cd",
+        "tree": {
+          "oid": "7dc63356428335177af8a0a1ded470c0bba579ad"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "de2f3167aa9aec235f47723991beb51f9b93fb1a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "52a5dbdb7c494201f1201f1132c79745a6ba0aa7"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "70862579da1c9bc92716f72e1c6b61f764b18729"
+        },
+        {
+          "name": ".waf",
+          "type": "tree",
+          "oid": "678430c303bc42234c972c580f0dd252c38345c2"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "86f525ebc712f07d75a0b7966844379644bc6efa"
+        },
+        {
+          "name": "COPYRIGHT",
+          "type": "blob",
+          "oid": "f031f2964e4f87ee6c32f0b589f3aa2f41149a0b"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "415739f132649de0927a93633f398e1cda469f1a"
+        },
+        {
+          "name": "bindings",
+          "type": "tree",
+          "oid": "19cff077a19712ad7e1bbca66bd98031416ba2f3"
+        },
+        {
+          "name": "contrib",
+          "type": "tree",
+          "oid": "f31aa0724c7e13e5ad4b843832202f22f492de31"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "4f4896ec6fb8a11c6f9e5fd324e54538c0a41ecf"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "4842d77d15f2749c827bd0a94724d40809c8ce1c"
+        },
+        {
+          "name": "public",
+          "type": "tree",
+          "oid": "aadceffb7e6ca6bd3d35316d780feeb6eda0a2fb"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "80bc5738a9487c1816b0877efb50dc503f6b1eaf"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "edf8085d7ed16549f5cd146d0fde619765c25327"
+        },
+        {
+          "name": "waf",
+          "type": "blob",
+          "oid": "33dfe44b45c81faded617c7e4d9eebe959cdb051"
+        },
+        {
+          "name": "wscript",
+          "type": "blob",
+          "oid": "079db88354e64a1c2f900fa8293e4c6d56925632"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.27)\n\nproject(libmonome VERSION 1.4.11)\n\nset(CMAKE_C_STANDARD 17)\n\noption(BUILD_EXAMPLES \"build libmonome c examples\")\noption(BUILD_PYTHON_EXTENSION \"build cython-based python extension\")\n\ninclude(GNUInstallDirs)\n\nif (MSVC)\n    add_compile_options(/W4)\nelseif (CMAKE_C_COMPILER_ID STREQUAL \"GNU\")\n    add_compile_options(-Wall -Werror)\nelseif (CMAKE_C_COMPILER_ID STREQUAL \"Clang\" OR CMAKE_C_COMPILER_ID STREQUAL \"AppleClang\")\n    add_compile_options(-Wall -Werror -Wno-initializer-overrides)\nendif()\n\nset(libmonome_sources\n    src/libmonome.c\n    src/monobright.c\n    src/rotation.c\n    src/proto/40h.c\n    src/proto/mext.c\n    src/proto/series.c\n    src/platform/embed.c)\n\nset(libmonome_libs)\n\nif(LINUX)\n    include(FindPkgConfig)\n    pkg_check_modules(libudev REQUIRED IMPORTED_TARGET libudev)\n\n    list(APPEND libmonome_sources\n        src/platform/linux_libudev.c\n        src/platform/linux.c\n        src/platform/posix.c)\n    list(APPEND libmonome_libs PkgConfig::libudev)\nendif()\n\nif(APPLE)\n    list(APPEND libmonome_sources\n        src/platform/darwin.c\n        src/platform/posix.c)\nendif()\n\nif(WIN32)\n    list(APPEND libmonome_sources src/platform/windows.c)\n    list(APPEND libmonome_libs setupapi)\nendif()\n\nadd_library(monome_static STATIC ${libmonome_sources})\nset_target_properties(monome_static PROPERTIES OUTPUT_NAME \"monome\")\ntarget_compile_definitions(monome_static PRIVATE EMBED_PROTOS)\ntarget_include_directories(monome_static PRIVATE src/private)\ntarget_include_directories(monome_static PUBLIC\n      $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/public>\n      $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)\ntarget_link_libraries(monome_static PRIVATE ${libmonome_libs})\n\nadd_library(monome SHARED ${libmonome_sources})\ntarget_compile_definitions(monome PRIVATE EMBED_PROTOS)\ntarget_include_directories(monome PRIVATE src/private)\ntarget_include_directories(monome PUBLIC\n      $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/public>\n      $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)\ntarget_link_libraries(monome PRIVATE ${libmonome_libs})\n\nif(BUILD_EXAMPLES)\n    add_subdirectory(examples)\nendif()\n\nif(BUILD_PYTHON_EXTENSION)\n    add_subdirectory(bindings/python)\nendif()\n\ninstall(TARGETS monome_static monome EXPORT libmonomeConfig\n    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}\n    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})\ninstall(EXPORT libmonomeConfig DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/libmonome NAMESPACE libmonome::)\ninstall(DIRECTORY public/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})\n",
+      "byteSize": 2552
+    }
+  }
+}

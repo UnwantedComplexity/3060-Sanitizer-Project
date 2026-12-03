@@ -1,0 +1,101 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMzg3MjU4MjY=",
+    "nameWithOwner": "jhonnold/berserk",
+    "url": "https://github.com/jhonnold/berserk",
+    "stargazerCount": 299,
+    "pushedAt": "2026-11-09T08:53:51Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d7e1f0504589e3b89b43a424fb69d55e63eefda8",
+        "tree": {
+          "oid": "c52ac9850045c719b09bf15c354230ffe0703200"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "60a3e4cdca34416f703adfb8ef62c69c12220955"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "b9f8e9cbb487854be4af7160eb03e374825e8b86"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8f2230e053de10d75a7320078a27a0f68582d381"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a785f329a409d76801a622d208f2eeda6b74dbaf"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "a336f8a291d49af229d1b878e9fc4e7b827f4f99"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "3f807199548a5009c433985046a2cacbf4825348"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "7f239eca4fbe2c47a26d921cc8811e97ddf6951d"
+        },
+        {
+          "name": "resources",
+          "type": "tree",
+          "oid": "d28e921621b1358bb4a3269ec7becdaa76290935"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "f71e51b640667a050163528097488e70ae0b3907"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "de03ad520eb677d97ba819463da9a060be96286c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "berserk.yml",
+          "type": "blob",
+          "oid": "b0f76909c202e1f63460411530eefb8bd57bf8b5",
+          "object": {
+            "text": "name: Berserk Validation\non:\n  push:\n  workflow_dispatch:\n\njobs:\n  engine:\n    name: Berserk on ${{matrix.os}} with clang-${{matrix.version}}\n    runs-on: ${{matrix.os}}\n    strategy:\n      matrix:\n        os: [ubuntu-26.04]\n        version: [21]\n\n    steps:\n    - name: Clone Berserk\n      uses: actions/checkout@v4\n\n    - name: Compile\n      run: cd src && make build ARCH=avx2 CC=clang-${{matrix.version}}\n\n    - name: Strict warnings\n      run: |\n        cd src\n        clang-${{matrix.version}} -std=gnu11 -march=x86-64-v3 -fsyntax-only -Werror \\\n          -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wmissing-variable-declarations \\\n          -Wwrite-strings -Wvla -Wcast-qual -DVERSION='\"ci\"' -DEVALFILE='\"none\"' *.c nn/*.c\n\n    - name: Bench\n      run: |\n        bench=$(git show --summary | grep -Po '(?<=Bench: )[0-9]+?(?=$)')\n        ./src/berserk bench > output\n        real=$(grep 'Results:' output | grep -Po '(?<=[\\s]{5})[0-9]+?(?= nodes)')\n        if [[ \"$bench\" != \"$real\" ]]; then echo \"got $real, expected $bench\" && exit 1; fi\n\n    - name: Install Expect\n      run: sudo apt-get install -y expect\n\n    - name: Perft Test\n      run: ./tests/perft.sh 1>/dev/null\n\n  clang-format-checking:\n    runs-on: ubuntu-26.04\n    steps:\n      - uses: actions/checkout@v4\n\n      # Pinned: the previous action ran clang-format 12, which cannot parse .clang-format and passed everything.\n      # pyrrhic and incbin.h are vendored.\n      - name: Check formatting\n        run: |\n          python3 -m venv /tmp/cf && /tmp/cf/bin/pip install -q clang-format==21.1.8\n          /tmp/cf/bin/clang-format --dry-run --Werror \\\n            $(git ls-files 'src/*.c' 'src/*.h' | grep -v -e '^src/pyrrhic/' -e '^src/incbin.h$')\n",
+            "byteSize": 1740
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

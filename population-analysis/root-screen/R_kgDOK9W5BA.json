@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "R_kgDOK9W5BA",
+    "nameWithOwner": "hrvach/deskhop",
+    "url": "https://github.com/hrvach/deskhop",
+    "stargazerCount": 7954,
+    "pushedAt": "2026-09-28T19:07:04Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "7c1e7b2171849115a1e2062cd810a8de6c370083",
+        "tree": {
+          "oid": "59a31182ce1a5d4ff7fb91c693628c1dc93f4a6b"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "67fdf439257a2aa585ac03dce8763f20b57e9334"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "489c9bc722b7be1e79817391944d85aab2f77207"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "a83f8f2e861746816deed21dbac7d4377e674d7b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "Pico-PIO-USB",
+          "type": "tree",
+          "oid": "929c4be828853ca9739502495bd9ef43548a0468"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d9281508c86ad2445d57c22a555f160b8e3f74bc"
+        },
+        {
+          "name": "case",
+          "type": "tree",
+          "oid": "b197980ddf8b6d6be9dabc752a594c2085340784"
+        },
+        {
+          "name": "disk",
+          "type": "tree",
+          "oid": "0a7fbf02068c32183be78b1c19c595a1ce84d6af"
+        },
+        {
+          "name": "img",
+          "type": "tree",
+          "oid": "f10a99afdde3863c784f9de7b475d10223693c89"
+        },
+        {
+          "name": "misc",
+          "type": "tree",
+          "oid": "ed71bc5c3c0871768328221e8b280cda198bd666"
+        },
+        {
+          "name": "pcb",
+          "type": "tree",
+          "oid": "fba2115a786f0ee4b28439cfd834568d8bd968dd"
+        },
+        {
+          "name": "pico-sdk",
+          "type": "tree",
+          "oid": "e1477787b9fb15e69bdbe6fe1b300b3952788013"
+        },
+        {
+          "name": "schematics",
+          "type": "tree",
+          "oid": "bc388335da193f9e23f7a7c05d631719de3db76e"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "251247d35ea640b53c2c3e2051b1f35138d954ae"
+        },
+        {
+          "name": "webconfig",
+          "type": "tree",
+          "oid": "1b65b4d70b7a5dadb0c8f4a288107978c532947e"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "61cbf5afc6cb011f7ee13cdc6b195cef3c21c616",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches:\n      - main\n  pull_request:\n    branches: \n      - main\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n\n    - name: Install build deps\n      shell: bash\n      run: |\n        sudo apt-get install -y \\\n          gcc-arm-none-eabi \\\n          libnewlib-arm-none-eabi \\\n          dosfstools\n\n    - name: Checkout\n      uses: actions/checkout@v4\n\n    - name: Render webconfig\n      shell: bash\n      working-directory: webconfig\n      run: make\n    \n    - name: Build disk image\n      shell: bash\n      working-directory: disk\n      run: ./create.sh\n\n    - name: Build firmware\n      shell: bash\n      run: |\n        cmake -S . -B build\n        cmake --build build\n\n    - name: Publish artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: deskhop-gha-${{ github.run_number }}\n        path: build/deskhop.uf2\n",
+            "byteSize": 893
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.6)\n\n## Version Configuration.\n## Define e.g. 0.72 as major 0 and minor 72\nset(VERSION_MAJOR 0)\nset(VERSION_MINOR 80)\n\n## Release Type Selection\noption(DH_DEBUG \"Build a debug version\" OFF)\noption(DH_DEBUG_CDC_FLASH \"Enable CDC command to trigger bootloader mode\" OFF)\n\n## Hardware Configuration\nset(DP_PIN_DEFAULT 14 CACHE STRING \"Default USB D+ Pin Number\")\nset(PIO_USE_TINYUSB 1 CACHE STRING \"Make TinyUSB Manage the PIO USB Port\")\nset(PICO_BOARD \"pico\")\n\n## Pico SDK Configuration\nset(PICO_SDK_FETCH_FROM_GIT off)\nset(PICO_SDK_PATH ${CMAKE_CURRENT_LIST_DIR}/pico-sdk)\nset(SRC_DIR ${CMAKE_CURRENT_LIST_DIR}/src)\ninclude(${PICO_SDK_PATH}/pico_sdk_import.cmake)\n\n## Project Setup\nproject(deskhop_project C CXX ASM)\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_CXX_STANDARD 17)\nset(PICO_COPY_TO_RAM 1)\n\n## Compiler Flags\nset(CMAKE_C_FLAGS \"-Ofast -Wall -mcpu=cortex-m0plus -mtune=cortex-m0plus -fstack-usage\")\n\n## Initialize Pico SDK\npico_sdk_init()\n\n## PIO USB Library Setup\nset(PICO_PIO_USB_DIR ${CMAKE_CURRENT_LIST_DIR}/Pico-PIO-USB)\n\nadd_library(Pico-PIO-USB STATIC\n  ${PICO_PIO_USB_DIR}/src/pio_usb.c\n  ${PICO_PIO_USB_DIR}/src/pio_usb_host.c\n  ${PICO_PIO_USB_DIR}/src/usb_crc.c\n)\npico_generate_pio_header(Pico-PIO-USB ${PICO_PIO_USB_DIR}/src/usb_tx.pio)\npico_generate_pio_header(Pico-PIO-USB ${PICO_PIO_USB_DIR}/src/usb_rx.pio)\n\ntarget_link_libraries(Pico-PIO-USB PRIVATE\n  pico_stdlib\n  pico_multicore\n  hardware_pio\n  hardware_dma\n)\ntarget_include_directories(Pico-PIO-USB PRIVATE ${PICO_PIO_USB_DIR})\n\n## Source Files\nset(COMMON_SOURCES\n  ${SRC_DIR}/usb_descriptors.c\n  ${SRC_DIR}/defaults.c\n  ${SRC_DIR}/constants.c\n  ${SRC_DIR}/protocol.c\n  ${SRC_DIR}/hid_parser.c\n  ${SRC_DIR}/hid_report.c\n  ${SRC_DIR}/utils.c\n  ${SRC_DIR}/handlers.c\n  ${SRC_DIR}/setup.c\n  ${SRC_DIR}/keyboard.c\n  ${SRC_DIR}/mouse.c\n  ${SRC_DIR}/tasks.c\n  ${SRC_DIR}/led.c\n  ${SRC_DIR}/uart.c\n  ${SRC_DIR}/usb.c\n  ${SRC_DIR}/main.c\n  ${SRC_DIR}/ramdisk.c\n  ${PICO_TINYUSB_PATH}/src/portable/raspberrypi/pio_usb/dcd_pio_usb.c\n  ${PICO_TINYUSB_PATH}/src/portable/raspberrypi/pio_usb/hcd_pio_usb.c\n)\n\n## Include Directories\nset(COMMON_INCLUDES\n  ${SRC_DIR}/include\n  ${PICO_PIO_USB_DIR}/src\n)\n\n## Library Dependencies\nset(COMMON_LINK_LIBRARIES\n  pico_stdlib\n  hardware_flash\n  hardware_uart\n  hardware_gpio\n  hardware_pio\n  hardware_dma\n\n  tinyusb_device \n  tinyusb_host\n  pico_multicore\n  pico_unique_id\n  Pico-PIO-USB\n)\nset(binary deskhop)\n\n## Disk Image Configuration\n# This assembles disk.S, then updates the elf section in post-build\n# With the disk FAT image binary in /disk/disk.img \n\nset(DISK_ASM \"${CMAKE_CURRENT_LIST_DIR}/disk/disk.S\")\nset(DISK_BIN \"${CMAKE_CURRENT_LIST_DIR}/disk/disk.img\")\nset_property(SOURCE ${DISK_ASM} APPEND PROPERTY COMPILE_OPTIONS \"-x\" \"assembler-with-cpp\")\n\nadd_executable(${binary} ${DISK_ASM})\n\ntarget_sources(${binary} PUBLIC ${COMMON_SOURCES})\ntarget_compile_definitions(${binary} \n    PRIVATE\n    VERSION_MAJOR=${VERSION_MAJOR}\n    VERSION_MINOR=${VERSION_MINOR}\n    PIO_USB_USE_TINYUSB=${PIO_USE_TINYUSB}\n    PIO_USB_DP_PIN_DEFAULT=${DP_PIN_DEFAULT}\n    __disk_file_path__=\"${DISK_BIN}\"\n)\n\n## Support building a debug version\nif (DH_DEBUG)\n  add_definitions(-DDH_DEBUG)  \nendif()\n\nif (DH_DEBUG_CDC_FLASH)\n  add_definitions(-DDH_DEBUG_CDC_FLASH)\nendif()\n  \ntarget_include_directories(${binary} PUBLIC ${COMMON_INCLUDES})\ntarget_link_libraries(${binary} PUBLIC ${COMMON_LINK_LIBRARIES})\n\n## Configure Pico Library\npico_enable_stdio_usb(${binary} 0)\npico_enable_stdio_uart(${binary} 0)\npico_set_linker_script(${binary} ${CMAKE_SOURCE_DIR}/misc/memory_map.ld)\n\n## Build other file formats as well\npico_add_extra_outputs(${binary})\n\n# For internal firmware use, to simplify comparison: 0.72 -> 172\nmath(EXPR FIRMWARE_VERSION \"${VERSION_MAJOR} * 1000 + ${VERSION_MINOR} + 100\")\n\n## Post-Build Commands\nadd_custom_command(\n    TARGET ${binary} POST_BUILD\n    COMMAND python3 ${CMAKE_SOURCE_DIR}/misc/crc32.py ${binary}.bin ${binary}.crc ${FIRMWARE_VERSION}\n    COMMAND ${CMAKE_OBJCOPY} --update-section .section_metadata=${binary}.crc ${binary}.elf\n    COMMAND ${CMAKE_OBJCOPY} -O binary ${binary}.elf ${binary}.bin\n    COMMAND ${CMAKE_BINARY_DIR}/elf2uf2/elf2uf2 ${binary}.elf ${binary}.uf2\n    COMMENT \"Update CRC32 section to match the actual binary\"  \n)\n\n## Linker Options\ntarget_link_options(${binary} PRIVATE\n  -Xlinker\n  --print-memory-usage\n)\n\n",
+      "byteSize": 4385
+    }
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "repository": {
+    "id": "R_kgDOOgS0-w",
+    "nameWithOwner": "Outfluencer/Minecraft-XDP-eBPF",
+    "url": "https://github.com/Outfluencer/Minecraft-XDP-eBPF",
+    "stargazerCount": 226,
+    "pushedAt": "2026-11-10T04:23:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a2b4e6ed530cc2ee32f3d0e256cd625a173f4733",
+        "tree": {
+          "oid": "aba95fd43eee96cb52943416df7cb476c3f4a1d0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f162b8e6fa63503f135ae2fc4a378747db1e948f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "35739ec0cf1fce62993a9bae4b02d0c9f0876742"
+        },
+        {
+          "name": "Cargo.lock",
+          "type": "blob",
+          "oid": "e44c668ef4f6b887d2ea3a5e5a8760fa56fe220a"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "30a5e62e7a9662e5d2d4445aa285e8af0d86ccb9"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "965ec51392deb6789e60aded5082241cea0b5de6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "93926ff87ee26339ba3f31a9fa52ca07be16d68b"
+        },
+        {
+          "name": "build.rs",
+          "type": "blob",
+          "oid": "4bdbe7e605a0e438bdb2176ff14c86198659b2f5"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "a027f41ad780520a099bdc5effa9ed43d105fef4"
+        },
+        {
+          "name": "loader",
+          "type": "tree",
+          "oid": "deae704f78805914efbb381424438be192980e42"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "6a5d1e6179efe59cf5eb635c8cea48c2b34cbddc"
+        },
+        {
+          "name": "xdp",
+          "type": "tree",
+          "oid": "33b7f297e7652444223cf43d032d74bc9a9eb0cb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "a7cc00b2fc5b0e98a2685196d3c30b6018693d74",
+          "object": {
+            "text": "name: Release\non:\n  push:\n    branches: [ \"main\" ]\n# needed to push the version-bump commit and to create the GitHub release\npermissions:\n  contents: write\nenv:\n  CARGO_TERM_COLOR: always\n# serialize releases so two pushes can not race on the version/tag\nconcurrency:\n  group: release\n  cancel-in-progress: false\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v7\n    - name: Install Dependencies\n      run: |\n        sudo apt update\n        sudo apt install -y gcc-multilib wget gnupg software-properties-common git libbpf-dev musl-tools\n        wget https://apt.llvm.org/llvm.sh\n        chmod +x llvm.sh\n        sudo ./llvm.sh 23 all\n        sudo update-alternatives --install /usr/bin/clang clang /usr/lib/llvm-23/bin/clang 100\n        sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/lib/llvm-23/bin/clang++ 100\n        sudo update-alternatives --set clang /usr/lib/llvm-23/bin/clang\n        sudo update-alternatives --set clang++ /usr/lib/llvm-23/bin/clang++\n        sudo update-alternatives --install /usr/bin/llvm-strip llvm-strip /usr/lib/llvm-23/bin/llvm-strip 100\n        sudo update-alternatives --set llvm-strip /usr/lib/llvm-23/bin/llvm-strip\n    - name: Install musl target\n      run: rustup target add x86_64-unknown-linux-musl\n    - name: Read version\n      id: version\n      run: |\n        VERSION=$(grep -m1 '^version = ' Cargo.toml | cut -d'\"' -f2)\n        echo \"current=$VERSION\" >> \"$GITHUB_OUTPUT\"\n    - name: Skip if release already exists\n      id: check\n      env:\n        GH_TOKEN: ${{ github.token }}\n      run: |\n        if gh release view \"v${{ steps.version.outputs.current }}\" >/dev/null 2>&1; then\n          echo \"exists=true\" >> \"$GITHUB_OUTPUT\"\n          echo \"Release v${{ steps.version.outputs.current }} already exists, skipping.\"\n        else\n          echo \"exists=false\" >> \"$GITHUB_OUTPUT\"\n        fi\n    - name: Run tests\n      if: steps.check.outputs.exists == 'false'\n      run: cargo test --verbose\n    - name: Build\n      if: steps.check.outputs.exists == 'false'\n      # the binary embeds CARGO_PKG_VERSION at compile time, so building\n      # before the bump makes it report the version it is released under\n      run: cargo build --release --target x86_64-unknown-linux-musl\n    - name: Create release\n      if: steps.check.outputs.exists == 'false'\n      env:\n        GH_TOKEN: ${{ github.token }}\n      run: |\n        gh release create \"v${{ steps.version.outputs.current }}\" \\\n          target/x86_64-unknown-linux-musl/release/xdp-loader \\\n          xdp/minecraft_filter.o \\\n          --title \"v${{ steps.version.outputs.current }}\" \\\n          --generate-notes\n    - name: Bump patch version\n      if: steps.check.outputs.exists == 'false'\n      run: |\n        IFS=. read -r MAJOR MINOR PATCH <<< \"${{ steps.version.outputs.current }}\"\n        NEXT=\"$MAJOR.$MINOR.$((PATCH + 1))\"\n        sed -i -E \"0,/^version = \\\"[0-9]+\\.[0-9]+\\.[0-9]+\\\"/s//version = \\\"$NEXT\\\"/\" Cargo.toml\n        sed -i -E \"/^name = \\\"xdp-loader\\\"/{n;s/^version = \\\".*\\\"/version = \\\"$NEXT\\\"/}\" Cargo.lock\n        git config user.name \"github-actions[bot]\"\n        git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n        git commit -am \"chore: release v${{ steps.version.outputs.current }}, bump to v$NEXT [skip ci]\"\n        git push\n",
+            "byteSize": 3340
+          }
+        },
+        {
+          "name": "rust.yml",
+          "type": "blob",
+          "oid": "4c7e8e6be4660b13d5f88c7a42e8a62b64e373fd",
+          "object": {
+            "text": "name: Rust\non:\n  # releases (incl. tests + build) for main are handled by release.yml;\n  # this workflow is the CI signal for pull requests\n  pull_request:\n    branches: [ \"main\" ]\npermissions:\n  contents: read\nenv:\n  CARGO_TERM_COLOR: always\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v7\n    - name: Install Dependencies\n      run: |\n        sudo apt update\n        sudo apt install -y gcc-multilib wget gnupg software-properties-common git libbpf-dev musl-tools\n        wget https://apt.llvm.org/llvm.sh\n        chmod +x llvm.sh\n        sudo ./llvm.sh 23 all\n        sudo update-alternatives --install /usr/bin/clang clang /usr/lib/llvm-23/bin/clang 100\n        sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/lib/llvm-23/bin/clang++ 100\n        sudo update-alternatives --set clang /usr/lib/llvm-23/bin/clang\n        sudo update-alternatives --set clang++ /usr/lib/llvm-23/bin/clang++\n        sudo update-alternatives --install /usr/bin/llvm-strip llvm-strip /usr/lib/llvm-23/bin/llvm-strip 100\n        sudo update-alternatives --set llvm-strip /usr/lib/llvm-23/bin/llvm-strip\n    - name: Install musl target\n      run: rustup target add x86_64-unknown-linux-musl\n    - name: Run tests\n      run: cargo test --verbose\n    - name: Build\n      run: |\n        cargo build --release --target x86_64-unknown-linux-musl\n    - name: Upload xdp_loader artifact\n      uses: actions/upload-artifact@v7\n      with:\n        archive: false\n        name: xdp_loader\n        path: ./target/x86_64-unknown-linux-musl/release/xdp-loader\n    - name: Upload bpf object artifact\n      uses: actions/upload-artifact@v7\n      with:\n        archive: false\n        name: minecraft_filter.o\n        path: ./xdp/minecraft_filter.o\n",
+            "byteSize": 1764
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDE5MDc3NjQ=",
+    "nameWithOwner": "klaussilveira/qengine",
+    "url": "https://github.com/klaussilveira/qengine",
+    "stargazerCount": 891,
+    "pushedAt": "2026-08-24T23:41:08Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "4bbbb604e5ce578541c8ed8c9f1f428d4fbf6c32",
+        "tree": {
+          "oid": "fb8835594af6396afce4e7d1ea9fc035cc06fe9d"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "2c72679c780393353cdf797f73d4610a39253dbb"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e23378d927fdc7c120951b77eb106d58c7465be3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0e1d2c1a28ef53623c190a42c9bee7637369f268"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "5eeaf1c776065e6b0ed2f1fe305a7274207cc521"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f179396ffb42fe2ef5bfdd19d90c17c560e114fb"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "bd82ced827323b87bfb24da890cf3b0ed955738b"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "704994aa283f5de2f50bcffff60a34219b9874d9"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "d1c049d01e476583e63bb68e752e9d45d5012581"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "24b20323e96716af890b59af9031cb093b231094"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "b874a4debd053f47782caf05c065abfb459fd82f"
+        },
+        {
+          "name": "vendor",
+          "type": "tree",
+          "oid": "2518eaae702dff8fed10bb08819fac48fb09cdfd"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "991527e3e0d4decb221fd68ce4030f49e78d5495",
+          "object": {
+            "text": "name: Build\non:\n  push:\n  pull_request:\n  workflow_call:\n\njobs:\n  linux:\n    name: Linux (${{ matrix.cc }})\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - cc: gcc\n            cxx: g++\n          - cc: clang\n            cxx: clang++\n    env:\n      CC: ${{ matrix.cc }}\n      CXX: ${{ matrix.cxx }}\n      CCACHE_DIR: ${{ github.workspace }}/.ccache\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y \\\n            build-essential clang cmake ninja-build ccache \\\n            doxygen graphviz zip\n\n      - name: Setup ccache\n        uses: actions/cache@v4\n        with:\n          path: ${{ github.workspace }}/.ccache\n          key: ${{ runner.os }}-${{ matrix.cc }}-ccache-${{ github.sha }}\n          restore-keys: |\n            ${{ runner.os }}-${{ matrix.cc }}-ccache-\n\n      - name: Configure\n        run: |\n          cmake -B build -G Ninja \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DBUILD_DOCS=1 \\\n            -DCMAKE_C_COMPILER_LAUNCHER=ccache \\\n            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache\n\n      - name: Build\n        run: cmake --build build\n\n      - name: Package\n        if: matrix.cc == 'gcc'\n        run: |\n          if [ \"$GITHUB_REF_TYPE\" = \"tag\" ]; then\n            VERSION=\"$GITHUB_REF_NAME\"\n          else\n            VERSION=\"${GITHUB_SHA::8}\"\n          fi\n          PKG=\"qengine-${VERSION}-linux-x86_64\"\n          mkdir -p \"$PKG/tools\" dist\n          cp build/client build/server \"$PKG/\"\n          cp build/tools/* \"$PKG/tools/\"\n          cp -R src/tools/assetgen \"$PKG/tools/\"\n          cp -R assets \"$PKG/\"\n          cp -R build/docs/html \"$PKG/docs\"\n          tar -czf \"dist/${PKG}.tar.gz\" \"$PKG\"\n          ls -lh dist/\n\n      - name: Upload artifact\n        if: matrix.cc == 'gcc'\n        uses: actions/upload-artifact@v4\n        with:\n          name: qengine-linux-x86_64\n          path: dist/*\n          if-no-files-found: error\n\n  windows:\n    name: Windows (mingw-w64)\n    runs-on: ubuntu-latest\n    env:\n      CCACHE_DIR: ${{ github.workspace }}/.ccache\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y \\\n            cmake ninja-build ccache \\\n            gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 \\\n            doxygen graphviz zip\n\n      - name: Setup ccache\n        uses: actions/cache@v4\n        with:\n          path: ${{ github.workspace }}/.ccache\n          key: ${{ runner.os }}-mingw-ccache-${{ github.sha }}\n          restore-keys: |\n            ${{ runner.os }}-mingw-ccache-\n\n      - name: Configure\n        run: |\n          cmake -B build -G Ninja \\\n            -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake \\\n            -DCMAKE_BUILD_TYPE=Release \\\n            -DBUILD_DOCS=1 \\\n            -DCMAKE_C_COMPILER_LAUNCHER=ccache \\\n            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache\n\n      - name: Build\n        run: cmake --build build\n\n      - name: Package\n        run: |\n          if [ \"$GITHUB_REF_TYPE\" = \"tag\" ]; then\n            VERSION=\"$GITHUB_REF_NAME\"\n          else\n            VERSION=\"${GITHUB_SHA::8}\"\n          fi\n          PKG=\"qengine-${VERSION}-windows-x86_64\"\n          mkdir -p \"$PKG/tools\" dist\n          cp build/client.exe build/server.exe build/SDL2.dll \"$PKG/\"\n          cp build/tools/*.exe \"$PKG/tools/\"\n          cp -R src/tools/assetgen \"$PKG/tools/\"\n          cp -R assets \"$PKG/\"\n          cp -R build/docs/html \"$PKG/docs\"\n          zip -r \"dist/${PKG}.zip\" \"$PKG\"\n          ls -lh dist/\n\n      - name: Upload artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: qengine-windows-x86_64\n          path: dist/*\n          if-no-files-found: error\n\n  release:\n    name: Release\n    if: startsWith(github.ref, 'refs/tags/')\n    needs: [linux, windows]\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: dist\n          merge-multiple: true\n\n      - name: Release\n        uses: softprops/action-gh-release@v2\n        with:\n          generate_release_notes: true\n          files: dist/*\n",
+            "byteSize": 4351
+          }
+        },
+        {
+          "name": "lint.yml",
+          "type": "blob",
+          "oid": "15e3f46d73c8d7fcda24de4c9a346c3de6e9d532",
+          "object": {
+            "text": "name: Lint\non: [push, pull_request]\n\njobs:\n  lint:\n    name: Lint\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n\n      - name: Lint\n        uses: cpp-linter/cpp-linter-action@v1.4.4\n        with:\n          style: file\n",
+            "byteSize": 267
+          }
+        },
+        {
+          "name": "nightly.yml",
+          "type": "blob",
+          "oid": "6f5fa76d20f0ff235d9c335dbe1534905a195f86",
+          "object": {
+            "text": "name: Nightly Build\non:\n  workflow_dispatch: ~\n  schedule:\n    - cron: '0 0 * * *'\n\njobs:\n  build:\n    uses: ./.github/workflows/build.yml\n\n  release:\n    name: Release\n    needs: build\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n\n    steps:\n      - name: Download artifacts\n        uses: actions/download-artifact@v4\n        with:\n          path: dist\n          merge-multiple: true\n\n      - name: Release\n        uses: softprops/action-gh-release@v2\n        with:\n          name: nightly\n          tag_name: nightly\n          prerelease: true\n          body: Nightly release generated from `master` at 12 AM UTC.\n          files: dist/*\n",
+            "byteSize": 661
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.4...4.1.2)\nproject(qengine VERSION 0.1.0)\n\noption(BUILD_TOOLS \"Build tools\" ON)\noption(BUILD_SDL \"Build SDL platform\" ON)\noption(VENDOR_SDL \"Vendor SDL library\" ON)\noption(BUILD_DOCS \"Build documentation\" OFF)\n\nif(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n  set(CMAKE_BUILD_TYPE Release CACHE STRING \"Build type\" FORCE)\nendif()\n\nadd_definitions(-DENGINE_VERSION=\"${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -std=gnu99 -Wall -Wextra -Wno-missing-field-initializers -Wno-unused-parameter -fno-strict-aliasing -fwrapv -fcommon\")\nstring(REPLACE \"-O3\"\n               \"-O2\"\n               CMAKE_C_FLAGS_RELEASE\n               \"${CMAKE_C_FLAGS_RELEASE}\")\n\n# Variables\nset(SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/src)\nset(PROJECT_INCLUDE_DIRS)\nset(PROJECT_LINK_DIRS)\nset(COMMON_LINKER_FLAGS)\nset(PLATFORM_LIBRARIES)\n\nif(${CMAKE_SYSTEM_NAME} MATCHES \"Windows\")\n  list(APPEND COMMON_LINKER_FLAGS -lm -static-libgcc)\n  list(APPEND PLATFORM_LIBRARIES ws2_32 winmm)\nelse()\n  list(APPEND COMMON_LINKER_FLAGS -lm -rdynamic)\nendif()\n\n# If we're building with gcc for i386 let's define -ffloat-store. This helps the old and crappy x87 FPU to produce\n# correct values. Would be nice if Clang had something comparable.\nif(\"${ARCH}\" STREQUAL \"i386\")\n  if(\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"GNU\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -ffloat-store\")\n  endif()\nendif()\n\n# Force SSE math on x86_64. All sane compilers should do this anyway, just to protect us from broken Linux distros.\nif(\"${ARCH}\" STREQUAL \"x86_64\")\n  set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -mfpmath=sse\")\nendif()\n\nset(SERVER_PLATFORM_SOURCE ${SOURCE_DIR}/platform/generic/misc.c)\n\nset(CLIENT_PLATFORM_SOURCE ${SOURCE_DIR}/platform/generic/misc.c ${SOURCE_DIR}/platform/generic/vid.c)\n\nset(CLIENT_PLATFORM_HEADER\n    ${SOURCE_DIR}/platform/graphics.h\n    ${SOURCE_DIR}/platform/input.h\n    ${SOURCE_DIR}/platform/sound.h\n    ${SOURCE_DIR}/platform/thread.h)\n\nset(SDL_SOURCE\n    ${SOURCE_DIR}/platform/sdl/graphics.c\n    ${SOURCE_DIR}/platform/sdl/input.c\n    ${SOURCE_DIR}/platform/sdl/sound.c\n    ${SOURCE_DIR}/platform/sdl/thread.c)\n\nset(UNIX_SOURCE\n    ${SOURCE_DIR}/platform/unix/main.c\n    ${SOURCE_DIR}/platform/unix/network.c\n    ${SOURCE_DIR}/platform/unix/signalhandler.c\n    ${SOURCE_DIR}/platform/unix/system.c\n    ${SOURCE_DIR}/platform/unix/memory.c)\n\nset(UNIX_HEADER ${SOURCE_DIR}/platform/unix/header/unix.h)\n\nset(WINDOWS_SOURCE\n    ${SOURCE_DIR}/platform/windows/network.c\n    ${SOURCE_DIR}/platform/windows/system.c\n    ${SOURCE_DIR}/platform/windows/memory.c)\n\nset(WINDOWS_HEADER ${SOURCE_DIR}/platform/windows/header/resource.h ${SOURCE_DIR}/platform/windows/header/winquake.h)\n\nif(${CMAKE_SYSTEM_NAME} MATCHES \"Windows\")\n  set(CLIENT_PLATFORM_SOURCE ${CLIENT_PLATFORM_SOURCE} ${WINDOWS_SOURCE})\n  set(CLIENT_PLATFORM_HEADER ${CLIENT_PLATFORM_HEADER} ${WINDOWS_HEADER})\n\n  set(SERVER_PLATFORM_SOURCE ${SERVER_PLATFORM_SOURCE} ${WINDOWS_SOURCE})\n  set(SERVER_PLATFORM_HEADER ${SERVER_PLATFORM_HEADER} ${WINDOWS_HEADER})\nelse()\n  set(CLIENT_PLATFORM_SOURCE ${CLIENT_PLATFORM_SOURCE} ${UNIX_SOURCE})\n  set(CLIENT_PLATFORM_HEADER ${CLIENT_PLATFORM_HEADER} ${UNIX_HEADER})\n\n  set(SERVER_PLATFORM_SOURCE ${SERVER_PLATFORM_SOURCE} ${UNIX_SOURCE})\n  set(SERVER_PLATFORM_HEADER ${SERVER_PLATFORM_HEADER} ${UNIX_HEADER})\nendif()\n\n# Dependencies\nif(BUILD_SDL)\n  if(VENDOR_SDL)\n    add_subdirectory(vendor/SDL2-2.32.10 EXCLUDE_FROM_ALL)\n  else()\n    find_package(SDL2 REQUIRED CONFIG REQUIRED COMPONENTS SDL2)\n  endif()\n\n  set(CLIENT_PLATFORM_SOURCE ${CLIENT_PLATFORM_SOURCE} ${SDL_SOURCE})\nendif()\n\nset(GAME_SOURCE\n    ${SOURCE_DIR}/common/shared/flash.c\n    ${SOURCE_DIR}/common/shared/rand.c\n    ${SOURCE_DIR}/common/shared/shared.c\n    ${SOURCE_DIR}/game/g_ai.c\n    ${SOURCE_DIR}/game/g_chase.c\n    ${SOURCE_DIR}/game/g_cmds.c\n    ${SOURCE_DIR}/game/g_combat.c\n    ${SOURCE_DIR}/game/g_func.c\n    ${SOURCE_DIR}/game/g_items.c\n    ${SOURCE_DIR}/game/g_main.c\n    ${SOURCE_DIR}/game/g_misc.c\n    ${SOURCE_DIR}/game/g_monster.c\n    ${SOURCE_DIR}/game/g_phys.c\n    ${SOURCE_DIR}/game/g_spawn.c\n    ${SOURCE_DIR}/game/g_svcmds.c\n    ${SOURCE_DIR}/game/g_target.c\n    ${SOURCE_DIR}/game/g_trigger.c\n    ${SOURCE_DIR}/game/g_utils.c\n    ${SOURCE_DIR}/game/g_weapon.c\n    ${SOURCE_DIR}/game/monster/infantry/infantry.c\n    ${SOURCE_DIR}/game/monster/misc/move.c\n    ${SOURCE_DIR}/game/monster/soldier/soldier.c\n    ${SOURCE_DIR}/game/player/client.c\n    ${SOURCE_DIR}/game/player/hud.c\n    ${SOURCE_DIR}/game/player/trail.c\n    ${SOURCE_DIR}/game/player/view.c\n    ${SOURCE_DIR}/game/player/weapon.c)\n\nset(GAME_HEADER\n    ${SOURCE_DIR}/game/header/game.h\n    ${SOURCE_DIR}/game/monster/infantry/infantry.h\n    ${SOURCE_DIR}/game/monster/misc/player.h\n    ${SOURCE_DIR}/game/monster/soldier/soldier.h)\n\nset(CLIENT_SOURCE\n    ${SOURCE_DIR}/client/cl_console.c\n    ${SOURCE_DIR}/client/cl_effects.c\n    ${SOURCE_DIR}/client/cl_entities.c\n    ${SOURCE_DIR}/client/cl_input.c\n    ${SOURCE_DIR}/client/cl_inventory.c\n    ${SOURCE_DIR}/client/cl_keyboard.c\n    ${SOURCE_DIR}/client/cl_lights.c\n    ${SOURCE_DIR}/client/cl_main.c\n    ${SOURCE_DIR}/client/cl_network.c\n    ${SOURCE_DIR}/client/cl_parse.c\n    ${SOURCE_DIR}/client/cl_particles.c\n    ${SOURCE_DIR}/client/cl_prediction.c\n    ${SOURCE_DIR}/client/cl_screen.c\n    ${SOURCE_DIR}/client/cl_tempentities.c\n    ${SOURCE_DIR}/client/cl_view.c\n    ${SOURCE_DIR}/client/menu/menu.c\n    ${SOURCE_DIR}/client/menu/qmenu.c\n    ${SOURCE_DIR}/client/menu/videomenu.c\n    ${SOURCE_DIR}/client/sound/sound.c\n    ${SOURCE_DIR}/client/sound/wave.c\n    ${SOURCE_DIR}/common/argproc.c\n    ${SOURCE_DIR}/common/clientserver.c\n    ${SOURCE_DIR}/common/collision.c\n    ${SOURCE_DIR}/common/crc.c\n    ${SOURCE_DIR}/common/cmdparser.c\n    ${SOURCE_DIR}/common/cvar.c\n    ${SOURCE_DIR}/common/filesystem.c\n    ${SOURCE_DIR}/common/glob.c\n    ${SOURCE_DIR}/common/md4.c\n    ${SOURCE_DIR}/common/movemsg.c\n    ${SOURCE_DIR}/common/frame.c\n    ${SOURCE_DIR}/common/netchan.c\n    ${SOURCE_DIR}/common/pmove.c\n    ${SOURCE_DIR}/common/szone.c\n    ${SOURCE_DIR}/common/zone.c\n    ${SOURCE_DIR}/common/shared/flash.c\n    ${SOURCE_DIR}/common/shared/rand.c\n    ${SOURCE_DIR}/common/shared/shared.c\n    ${SOURCE_DIR}/server/sv_cmd.c\n    ${SOURCE_DIR}/server/sv_conless.c\n    ${SOURCE_DIR}/server/sv_entities.c\n    ${SOURCE_DIR}/server/sv_game.c\n    ${SOURCE_DIR}/server/sv_init.c\n    ${SOURCE_DIR}/server/sv_main.c\n    ${SOURCE_DIR}/server/sv_send.c\n    ${SOURCE_DIR}/server/sv_user.c\n    ${SOURCE_DIR}/server/sv_world.c\n    ${SOURCE_DIR}/client/renderer/sw_aclip.c\n    ${SOURCE_DIR}/client/renderer/sw_alias.c\n    ${SOURCE_DIR}/client/renderer/sw_bsp.c\n    ${SOURCE_DIR}/client/renderer/sw_draw.c\n    ${SOURCE_DIR}/client/renderer/sw_edge.c\n    ${SOURCE_DIR}/client/renderer/sw_image.c\n    ${SOURCE_DIR}/client/renderer/sw_light.c\n    ${SOURCE_DIR}/client/renderer/sw_main.c\n    ${SOURCE_DIR}/client/renderer/sw_misc.c\n    ${SOURCE_DIR}/client/renderer/sw_model.c\n    ${SOURCE_DIR}/client/renderer/sw_part.c\n    ${SOURCE_DIR}/client/renderer/sw_poly.c\n    ${SOURCE_DIR}/client/renderer/sw_polyse.c\n    ${SOURCE_DIR}/client/renderer/sw_rast.c\n    ${SOURCE_DIR}/client/renderer/sw_scan.c\n    ${SOURCE_DIR}/client/renderer/sw_sprite.c\n    ${SOURCE_DIR}/client/renderer/sw_surf.c)\n\nset(CLIENT_HEADER\n    ${SOURCE_DIR}/client/header/client.h\n    ${SOURCE_DIR}/client/header/console.h\n    ${SOURCE_DIR}/client/header/keyboard.h\n    ${SOURCE_DIR}/client/header/ref.h\n    ${SOURCE_DIR}/client/header/screen.h\n    ${SOURCE_DIR}/client/header/vid.h\n    ${SOURCE_DIR}/client/menu/header/qmenu.h\n    ${SOURCE_DIR}/client/sound/header/local.h\n    ${SOURCE_DIR}/client/sound/header/sound.h\n    ${SOURCE_DIR}/common/header/common.h\n    ${SOURCE_DIR}/common/header/crc.h\n    ${SOURCE_DIR}/common/header/files.h\n    ${SOURCE_DIR}/common/header/glob.h\n    ${SOURCE_DIR}/common/header/shared.h\n    ${SOURCE_DIR}/common/header/zone.h\n    ${SOURCE_DIR}/server/header/server.h\n    ${SOURCE_DIR}/client/renderer/constants/adivtab.h\n    ${SOURCE_DIR}/client/renderer/header/local.h\n    ${SOURCE_DIR}/client/renderer/header/model.h)\n\nset(SERVER_SOURCE\n    ${SOURCE_DIR}/common/argproc.c\n    ${SOURCE_DIR}/common/clientserver.c\n    ${SOURCE_DIR}/common/collision.c\n    ${SOURCE_DIR}/common/crc.c\n    ${SOURCE_DIR}/common/cmdparser.c\n    ${SOURCE_DIR}/common/cvar.c\n    ${SOURCE_DIR}/common/filesystem.c\n    ${SOURCE_DIR}/common/glob.c\n    ${SOURCE_DIR}/common/md4.c\n    ${SOURCE_DIR}/common/frame.c\n    ${SOURCE_DIR}/common/movemsg.c\n    ${SOURCE_DIR}/common/netchan.c\n    ${SOURCE_DIR}/common/pmove.c\n    ${SOURCE_DIR}/common/szone.c\n    ${SOURCE_DIR}/common/zone.c\n    ${SOURCE_DIR}/common/shared/rand.c\n    ${SOURCE_DIR}/common/shared/shared.c\n    ${SOURCE_DIR}/server/sv_cmd.c\n    ${SOURCE_DIR}/server/sv_conless.c\n    ${SOURCE_DIR}/server/sv_entities.c\n    ${SOURCE_DIR}/server/sv_game.c\n    ${SOURCE_DIR}/server/sv_init.c\n    ${SOURCE_DIR}/server/sv_main.c\n    ${SOURCE_DIR}/server/sv_send.c\n    ${SOURCE_DIR}/server/sv_user.c\n    ${SOURCE_DIR}/server/sv_world.c)\n\nset(SERVER_HEADER\n    ${SOURCE_DIR}/common/header/common.h\n    ${SOURCE_DIR}/common/header/crc.h\n    ${SOURCE_DIR}/common/header/files.h\n    ${SOURCE_DIR}/common/header/glob.h\n    ${SOURCE_DIR}/common/header/shared.h\n    ${SOURCE_DIR}/common/header/zone.h\n    ${SOURCE_DIR}/server/header/server.h)\n\ninclude_directories(${PROJECT_INCLUDE_DIRS})\nlink_directories(${PROJECT_LINK_DIRS})\n\n# Client\nadd_executable(client\n               ${CLIENT_PLATFORM_SOURCE}\n               ${CLIENT_PLATFORM_HEADER}\n               ${CLIENT_SOURCE}\n               ${CLIENT_HEADER}\n               ${GAME_SOURCE}\n               ${GAME_HEADER})\nset_target_properties(client PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})\ntarget_link_options(client PRIVATE ${COMMON_LINKER_FLAGS})\ntarget_link_libraries(client PRIVATE m ${PLATFORM_LIBRARIES})\nif(BUILD_SDL)\n  target_link_libraries(client PRIVATE SDL2::SDL2)\n\n  if(VENDOR_SDL AND ${CMAKE_SYSTEM_NAME} MATCHES \"Windows\")\n    add_custom_command(TARGET client POST_BUILD\n                       COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:client>)\n  endif()\nendif()\n\n# Dedicated Server\nadd_executable(server\n               ${SERVER_PLATFORM_SOURCE}\n               ${SERVER_PLATFORM_HEADER}\n               ${SERVER_SOURCE}\n               ${SERVER_HEADER}\n               ${GAME_SOURCE}\n               ${GAME_HEADER})\nset_target_properties(server\n                      PROPERTIES COMPILE_DEFINITIONS\n                                 \"DEDICATED_ONLY\"\n                                 RUNTIME_OUTPUT_DIRECTORY\n                                 ${CMAKE_BINARY_DIR})\ntarget_link_options(server PRIVATE ${COMMON_LINKER_FLAGS})\ntarget_link_libraries(server PRIVATE m ${PLATFORM_LIBRARIES})\n\nif(BUILD_TOOLS)\n  add_subdirectory(src/tools)\nendif()\n\nif(BUILD_DOCS)\n  find_package(Doxygen REQUIRED dot)\n  if(NOT DOXYGEN_FOUND)\n    message(FATAL_ERROR \"Doxygen is needed to build the docs.\")\n  endif()\n\n  set(DOXYGEN_IN ${CMAKE_CURRENT_SOURCE_DIR}/docs/Doxyfile.in)\n  set(DOXYGEN_OUT ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile)\n  configure_file(${DOXYGEN_IN} ${DOXYGEN_OUT} @ONLY)\n\n  add_custom_target(docs ALL\n                    COMMAND ${DOXYGEN_EXECUTABLE} ${DOXYGEN_OUT}\n                    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}\n                    COMMENT \"Generating docs\"\n                    VERBATIM)\nendif()\n\n# QA\nadd_custom_target(lint_check\n  COMMAND find ${SOURCE_DIR} -iname *.h -o -iname *.c | xargs clang-format -output-replacements-xml | grep -c \"<replacement \" > /dev/null && echo \"clang-format detected issues\" && exit 1 || echo \"No clang-format issues detected\" && exit 0\n  WORKING_DIRECTORY \"${CMAKE_SOURCE_DIR}\"\n  VERBATIM\n)\n\nadd_custom_target(lint\n  COMMAND find ${SOURCE_DIR} -iname *.h -o -iname *.c | xargs clang-format -i\n  WORKING_DIRECTORY \"${CMAKE_SOURCE_DIR}\"\n  VERBATIM\n)\n",
+      "byteSize": 11998
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "repository": {
+    "id": "R_kgDOVEOPhQ",
+    "nameWithOwner": "RokkuDayo/ForzaHorizon2_ExtraOptions",
+    "url": "https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions",
+    "stargazerCount": 470,
+    "pushedAt": "2026-11-11T22:57:02Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "691afd48b2b90069c63bf7e6909c2af896303978",
+        "tree": {
+          "oid": "02a42440a62cddb84dd7d057f9bd28efdf8d30e0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "4f0e82031ec58f0f3545f0ae013d4527f9d87d3d"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2b219a5149ea6bb8f3928287bacccb64841dcf94"
+        },
+        {
+          "name": "__pycache__",
+          "type": "tree",
+          "oid": "b2e376b215dbe7385b98ad80dd46548ee7e908e5"
+        },
+        {
+          "name": "build.py",
+          "type": "blob",
+          "oid": "a99782458b01a1b3e9c8b8e7b4410bc2ea081bfb"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "2fcc068f0b346682f5b9d5f8adbc8fb3cbe41252"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b2b91d0b1c5d3c8192723f1f5d8b016a7ecc799d"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "f57811ec255f89948a32db7483ab993859132f47"
+        },
+        {
+          "name": "fh2",
+          "type": "tree",
+          "oid": "a2b5ea3d8ebed845070be65d4466b99f5cd11353"
+        },
+        {
+          "name": "fh3",
+          "type": "tree",
+          "oid": "f4285b03bdb34a962360bf75e86333d2836e7aff"
+        },
+        {
+          "name": "fm5",
+          "type": "tree",
+          "oid": "b9c328dbd6d555c1527240e240a9b06e61351118"
+        },
+        {
+          "name": "generate_data.py",
+          "type": "blob",
+          "oid": "e86b84b0935c327cfaebe96e40fe91b3720357c7"
+        },
+        {
+          "name": "licenses",
+          "type": "tree",
+          "oid": "7e559fba161fe40529b874dbf0aef80ef844f193"
+        },
+        {
+          "name": "release",
+          "type": "tree",
+          "oid": "ee24c9dda85bf0ae69e5c936306442e4888c44ca"
+        },
+        {
+          "name": "shared",
+          "type": "tree",
+          "oid": "8b341d603cc78280611f4bc2777553bbd4b42f70"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "214b2f048aa69f8bd301e81f514512d41f5bfb1d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "b9d3960106eb934d35aa67f080ef9de6cd28e54b",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n    branches: [main]\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\njobs:\n  azimuth:\n    name: Azimuth (FH2, FM5, FH3)\n    runs-on: windows-latest\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n\n      - name: Install Zig 0.15.2\n        run: |\n          $archive = Join-Path $env:RUNNER_TEMP 'zig.zip'\n          Invoke-WebRequest 'https://ziglang.org/download/0.15.2/zig-x86_64-windows-0.15.2.zip' -OutFile $archive\n          if ((Get-FileHash $archive).Hash -ne '3a0ed1e8799a2f8ce2a6e6290a9ff22e6906f8227865911fb7ddedc3cc14cb0c') {\n            throw 'Zig archive checksum mismatch'\n          }\n          Expand-Archive $archive $env:RUNNER_TEMP\n          Join-Path $env:RUNNER_TEMP 'zig-x86_64-windows-0.15.2' >> $env:GITHUB_PATH\n\n      - name: Install LLVM-MinGW for FH3 plugins\n        run: |\n          $archive = Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip'\n          Invoke-WebRequest 'https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/llvm-mingw-20261020-ucrt-x86_64.zip' -OutFile $archive\n          if ((Get-FileHash $archive).Hash -ne 'fd5462b7f5d93b2ff981fcd3f9c7e427e47f3203c64ea91c27bcc444eebd74cd') {\n            throw 'LLVM-MinGW archive checksum mismatch'\n          }\n          Expand-Archive $archive $env:RUNNER_TEMP\n          Join-Path $env:RUNNER_TEMP 'llvm-mingw-20261020-ucrt-x86_64/bin' >> $env:GITHUB_PATH\n\n      - name: Build Extra Options and FH2 plugins\n        run: |\n          $zig = (Get-Command zig.exe).Source\n          python build.py $zig --azimuth --fm5 --fh3 --build-dir \"$env:RUNNER_TEMP/extra-options-build\" --output dist/package/winmm.dll\n          if ($LASTEXITCODE -ne 0) { throw 'Extra Options build failed' }\n          python fh2/plugins/garage-engine-rev/build.py $zig\n          if ($LASTEXITCODE -ne 0) { throw 'Garage Revving build failed' }\n          python fh2/plugins/weather-control/build.py $zig\n          if ($LASTEXITCODE -ne 0) { throw 'Weather Control build failed' }\n\n          Copy-Item config/FH2_ExtraOptions.ini,config/FM5_ExtraOptions.ini,config/FH3_ExtraOptions.ini dist/package\n          Copy-Item release/mods dist/package -Recurse\n          $mods = 'dist/package/mods/Forza Horizon 2'\n          Copy-Item fh2/plugins/garage-engine-rev/dist/EO_GarageEngineRev.dll \"$mods/Extra Options - Garage Revving/plugins\"\n          $weatherBuild = 'fh2/plugins/weather-control/dist/Extra Options - Weather Control/plugins'\n          $weatherPackage = \"$mods/Extra Options - Weather Control/plugins\"\n          Copy-Item \"$weatherBuild/EO_WeatherControl.dll\" $weatherPackage\n          Copy-Item \"$weatherBuild/EO_WeatherControl\" $weatherPackage -Recurse\n\n      - name: Build FH3 plugins\n        shell: bash\n        run: |\n          mods=\"$PWD/dist/package/mods/Forza Horizon 3\"\n          mkdir -p \"$mods/NoPause/plugins\" \"$mods/GrooveMusicRadio/plugins\"\n          sh fh3/plugins/NoPause/build.sh \"$mods/NoPause/plugins/NoPause.dll\"\n          sh fh3/plugins/GrooveMusicRadio/build.sh \"$mods/GrooveMusicRadio/plugins/GrooveMusicRadio.dll\"\n          cp fh3/plugins/NoPause/NoPause.ini \"$mods/NoPause/\"\n          cp fh3/plugins/GrooveMusicRadio/GrooveMusicRadio.ini \"$mods/GrooveMusicRadio/\"\n\n      - name: Create Azimuth ZIP\n        working-directory: dist/package\n        run: |\n          python -m zipfile -c ../ExtraOptions-Azimuth.zip winmm.dll FH2_ExtraOptions.ini FM5_ExtraOptions.ini FH3_ExtraOptions.ini mods\n          if ($LASTEXITCODE -ne 0) { throw 'Azimuth ZIP creation failed' }\n          python -m zipfile -t ../ExtraOptions-Azimuth.zip\n\n      - uses: actions/upload-artifact@v7\n        with:\n          path: dist/ExtraOptions-Azimuth.zip\n          archive: false\n          if-no-files-found: error\n",
+            "byteSize": 3856
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

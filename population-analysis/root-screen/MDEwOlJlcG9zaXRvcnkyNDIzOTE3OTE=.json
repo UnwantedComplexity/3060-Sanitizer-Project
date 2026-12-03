@@ -1,0 +1,144 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNDIzOTE3OTE=",
+    "nameWithOwner": "opentyrian/opentyrian",
+    "url": "https://github.com/opentyrian/opentyrian",
+    "stargazerCount": 612,
+    "pushedAt": "2026-11-02T00:17:04Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "26e40a2012903812f16aae5dd6af2be50b96b5cb",
+        "tree": {
+          "oid": "ebf50b4d5115a52827edec29119da908fe86f844"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "8d2d98a7e6f9af8164cf073c1e948f4fb6fa467b"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bf44a3adba589811dd0302b23064c33d69082177"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "16fe0d6bf008cecb6198853da18d2648228699f3"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "d511905c1647a1e311e8b20d5930a37a9c2531cd"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "d2f27c06f16d2c8932042ac7b4eb2a8efd1bc996"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "62fb03c8119d7bfd88f7b11de28dc31308fe6d1d"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5efbd92e7ccd1a22004b0c0e232012a749ca7818"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "42f9adb11d3fa20e82d3b202d4fb3e31f000d018"
+        },
+        {
+          "name": "get_data.sh",
+          "type": "blob",
+          "oid": "0278e87a793cee7bbff5cee68463e32b68612473"
+        },
+        {
+          "name": "linux",
+          "type": "tree",
+          "oid": "c1a48b0ee469c83ac7d36f9003952ba96d9d0b0b"
+        },
+        {
+          "name": "lower-script.sh",
+          "type": "blob",
+          "oid": "06fad0492ba4ef661624aa83f1acb5668ac5c183"
+        },
+        {
+          "name": "make_icon.py",
+          "type": "blob",
+          "oid": "cc2a7e4b02dbcdedec7a1c926a9b849147cf4fbd"
+        },
+        {
+          "name": "make_linux.sh",
+          "type": "blob",
+          "oid": "571ecadb77c0aa8b686ac19f76717fbeef005b9e"
+        },
+        {
+          "name": "make_macos.sh",
+          "type": "blob",
+          "oid": "09a7b3dc307ba55ab5c9650641c810111e7192f7"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "079ef29e3500641d87be1238951f75e79e8e0145"
+        },
+        {
+          "name": "visualc",
+          "type": "tree",
+          "oid": "851a770ae7aaeb1f4205cac28da7bb3950044057"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "linux.yml",
+          "type": "blob",
+          "oid": "fa35c898f5531e738a36f10a62a13b078043b7b3",
+          "object": {
+            "text": "name: Linux\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n  release:\n    types: [published]\n\npermissions:\n  contents: write        # needed to attach assets on release events\n\njobs:\n  build:\n    name: Linux (${{ matrix.arch }})\n    # 22.04 on purpose: the binary needs a glibc no newer than the one it was\n    # built against, so building on the oldest supported runner is what lets\n    # it run on more machines.\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false     # one arch failing must not cancel the other\n      matrix:\n        include:\n          - { runner: ubuntu-22.04,     arch: x86_64 }\n          - { runner: ubuntu-22.04-arm, arch: arm64 }\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0   # git describe --tags for the version string\n      - name: Install dependencies\n        # The distro libsdl2-dev is only for the -Werror compile check.  The\n        # release links a static SDL2 built from source (make_linux.sh), so\n        # the -dev packages after it are HEADERS for SDL's dlopen'ed backends\n        # - nothing from them is linked into the binary.\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends \\\n            build-essential cmake pkg-config curl unzip libsdl2-dev libsdl2-net-dev \\\n            libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev \\\n            libxcursor-dev libxfixes-dev libxi-dev libxss-dev libwayland-dev \\\n            libxkbcommon-dev libdecor-0-dev libegl1-mesa-dev libgl1-mesa-dev \\\n            libgles2-mesa-dev libgbm-dev libdrm-dev libdbus-1-dev libudev-dev \\\n            wayland-protocols libpipewire-0.3-dev\n      - name: Compile check (debug, -Werror, distro SDL2)\n        run: make -j\"$(nproc)\" debug\n      - name: Smoke test\n        run: ./opentyrian --help\n      - name: Test install/uninstall\n        run: |\n          DESTDIR=$(mktemp -d)\n          make install DESTDIR=\"$DESTDIR\"\n          make uninstall DESTDIR=\"$DESTDIR\"\n          find \"$DESTDIR\" -type f | grep . && exit 1\n          rm -rf \"$DESTDIR\"\n      - name: Cache game data\n        uses: actions/cache@v6\n        with:\n          path: data\n          key: tyrian21-data-v1\n      - name: Cache static SDL2 build\n        uses: actions/cache@v6\n        with:\n          path: build/sdl\n          key: sdl2-static-${{ matrix.arch }}-${{ hashFiles('make_linux.sh') }}\n      - name: Build (make_linux.sh, static SDL2)\n        run: ./make_linux.sh\n      - name: Package (binary + game data)\n        run: |\n          mkdir -p dist/opentyrian/licenses\n          cp opentyrian dist/opentyrian/\n          cp -r data dist/opentyrian/data\n          cp COPYING dist/opentyrian/\n          cp doc/tyrian-freeware-license.txt dist/opentyrian/licenses/Tyrian.txt\n          # SDL2 and SDL2_net are linked in statically, so their licenses ship too\n          cp build/sdl/share/licenses/SDL2.txt dist/opentyrian/licenses/\n          cp build/sdl/share/licenses/SDL2_net.txt dist/opentyrian/licenses/\n          tar -czf \"opentyrian-linux-${{ matrix.arch }}.tar.gz\" -C dist opentyrian\n      - name: Extract the package\n        run: mkdir -p pkgtest && tar -xzf \"opentyrian-linux-${{ matrix.arch }}.tar.gz\" -C pkgtest\n      - name: Verify the package is self-contained\n        # In a bare Debian container: no SDL, no libdecor, nothing installed.\n        # The runner itself proves nothing here - it has all of those, and a\n        # missing dependency would be silently satisfied.\n        run: docker run --rm -v \"$PWD/pkgtest:/pkg:ro\" -w / debian:bookworm-slim /pkg/opentyrian/opentyrian --help\n      - uses: actions/upload-artifact@v7\n        with:\n          name: opentyrian-linux-${{ matrix.arch }}\n          path: opentyrian-linux-${{ matrix.arch }}.tar.gz\n      - name: Attach to release\n        if: github.event_name == 'release'\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          tag=\"${{ github.event.release.tag_name }}\"\n          asset=\"opentyrian-$tag-linux-${{ matrix.arch }}.tar.gz\"\n          mv \"opentyrian-linux-${{ matrix.arch }}.tar.gz\" \"$asset\"\n          gh release upload \"$tag\" \"$asset\" --clobber\n",
+            "byteSize": 4168
+          }
+        },
+        {
+          "name": "macos.yml",
+          "type": "blob",
+          "oid": "5e73d7c6936331567e6e9219195d1774b6338d75",
+          "object": {
+            "text": "name: macOS\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n  release:\n    types: [published]\n\npermissions:\n  contents: write        # needed to attach assets on release events\n\njobs:\n  build:\n    name: macOS (universal .app)\n    runs-on: macos-15\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0   # git describe --tags for the version string\n      - name: Install build dependencies\n        run: brew install pkgconf sdl2 sdl2_net\n      - name: Compile check (debug, -Werror, Homebrew SDL2)\n        run: make -j\"$(sysctl -n hw.ncpu)\" debug\n      - name: Smoke test\n        run: ./opentyrian --help\n      - name: Cache game data\n        uses: actions/cache@v6\n        with:\n          path: data\n          key: tyrian21-data-v1\n      - name: Build OpenTyrian.app (universal, bundled SDL2 + game data)\n        run: ./make_macos.sh\n      - name: Verify the bundle\n        run: |\n          lipo -archs build/OpenTyrian.app/Contents/MacOS/opentyrian | grep -q \"x86_64 arm64\"\n          test -f build/OpenTyrian.app/Contents/Resources/data/tyrian1.lvl\n          test -d build/OpenTyrian.app/Contents/Frameworks/SDL2.framework\n          # the binary must not reference Homebrew - only the bundled framework\n          if otool -L build/OpenTyrian.app/Contents/MacOS/opentyrian | grep -q /opt/homebrew; then exit 1; fi\n      - name: Smoke test the bundle\n        run: build/OpenTyrian.app/Contents/MacOS/opentyrian --help\n      - name: Zip app (preserving symlinks)\n        run: cd build && zip -r -y opentyrian-macos-universal.zip OpenTyrian.app\n      - uses: actions/upload-artifact@v7\n        with:\n          name: opentyrian-macos-universal\n          path: build/opentyrian-macos-universal.zip\n      - name: Attach to release\n        if: github.event_name == 'release'\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          tag=\"${{ github.event.release.tag_name }}\"\n          asset=\"opentyrian-$tag-macos-universal.zip\"\n          mv build/opentyrian-macos-universal.zip \"$asset\"\n          gh release upload \"$tag\" \"$asset\" --clobber\n",
+            "byteSize": 2089
+          }
+        },
+        {
+          "name": "windows.yml",
+          "type": "blob",
+          "oid": "38133e7351fe212c34c552fdec805ad783bcf602",
+          "object": {
+            "text": "name: Windows\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n  release:\n    types: [published]\n\npermissions:\n  contents: write        # needed to attach assets on release events\n\njobs:\n  build:\n    name: Windows (${{ matrix.arch }})\n    runs-on: ${{ matrix.runner }}\n    strategy:\n      fail-fast: false     # one arch failing must not cancel the other\n      matrix:\n        include:\n          - { runner: windows-latest, arch: x86_64, msystem: UCRT64,     prefix: mingw-w64-ucrt-x86_64 }\n          - { runner: windows-11-arm, arch: arm64,  msystem: CLANGARM64, prefix: mingw-w64-clang-aarch64 }\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0   # git describe --tags for the version string\n      - uses: msys2/setup-msys2@v2\n        with:\n          msystem: ${{ matrix.msystem }}\n          # no `update:` \u2014 the pinned base install is fine for CI and much\n          # faster; the action's built-in cache (default on) does the rest\n          install: >-\n            make git curl unzip zip\n            ${{ matrix.prefix }}-cc\n            ${{ matrix.prefix }}-pkgconf\n            ${{ matrix.prefix }}-SDL2\n            ${{ matrix.prefix }}-SDL2_net\n      - name: Compile check (debug, -Werror)\n        run: make -j\"$(nproc)\" debug\n      - name: Smoke test\n        run: ./opentyrian.exe --help\n      - name: Cache game data\n        uses: actions/cache@v6\n        with:\n          path: data\n          key: tyrian21-data-v1\n      - name: Fetch game data\n        run: ./get_data.sh data\n      - name: Build (release)\n        run: |\n          make clean\n          make -j\"$(nproc)\"\n      - name: Smoke test\n        run: ./opentyrian.exe --help\n      - name: Package (exe + DLLs + game data)\n        run: |\n          mkdir -p dist/opentyrian/licenses\n          cp opentyrian.exe dist/opentyrian/\n          # bundle every non-system DLL the exe needs (SDL2, SDL2_net, compiler runtime)\n          ldd opentyrian.exe | grep -iv \"system32\\|/c/windows\" | awk '{print $3}' | sort -u | xargs -I{} cp {} dist/opentyrian/\n          cp -r data dist/opentyrian/data\n          cp COPYING dist/opentyrian/COPYING.txt\n          cp doc/tyrian-freeware-license.txt dist/opentyrian/licenses/Tyrian.txt\n          for pkg in SDL2 SDL2_net; do\n            cp \"$MINGW_PREFIX/share/licenses/$pkg/LICENSE.txt\" \"dist/opentyrian/licenses/$pkg.txt\"\n          done\n          cd dist && zip -r \"../opentyrian-windows-${{ matrix.arch }}.zip\" opentyrian\n      - name: Extract the package\n        run: mkdir -p /tmp/pkgtest && unzip -q \"opentyrian-windows-${{ matrix.arch }}.zip\" -d /tmp/pkgtest\n      - name: Verify the package runs from a clean directory\n        run: cd / && /tmp/pkgtest/opentyrian/opentyrian.exe --help\n      - uses: actions/upload-artifact@v7\n        with:\n          name: opentyrian-windows-${{ matrix.arch }}\n          path: opentyrian-windows-${{ matrix.arch }}.zip\n      - name: Attach to release\n        if: github.event_name == 'release'\n        shell: bash          # runner's own bash \u2014 gh isn't on the MSYS2 PATH\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          tag=\"${{ github.event.release.tag_name }}\"\n          asset=\"opentyrian-$tag-windows-${{ matrix.arch }}.zip\"\n          mv \"opentyrian-windows-${{ matrix.arch }}.zip\" \"$asset\"\n          gh release upload \"$tag\" \"$asset\" --clobber\n",
+            "byteSize": 3403
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

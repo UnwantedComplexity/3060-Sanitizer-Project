@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNDkwODczNTk=",
+    "nameWithOwner": "nimaltd/spif",
+    "url": "https://github.com/nimaltd/spif",
+    "stargazerCount": 728,
+    "pushedAt": "2026-11-10T16:18:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e717b7aa6269859d95504ddc5de1970ee2f059fe",
+        "tree": {
+          "oid": "c3f28ec371acc7512546cae6a580b3f8701d312a"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "0252acadc397d675f53dbd2de88a7dfe2a163dd2"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "b5e50a8b474e5242773c2b3859c5d049f9bd6319"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0e0092d74aee3e4a293dab2d4f077435c55ebf5f"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c78c8e0b7344b3d2a7eca32bf50bd3756a2d46a3"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "10d4cb8cf72e3834fa3a2c259c75515b53988c71"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "030ed6f9acf1ac3737a097413ebcaa0a8a85c9cb"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "5cd7f0de45415099c21485178c97562cde452ca3"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "6dbb6eba975aaaf42248bcd483e568e26894f74b"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "5de60d825978375b62f3931c96c251d15c7b7b77"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "216ccd5b4acc9f1962712bee1d8b35743af4f117"
+        },
+        {
+          "name": "libnima.yml",
+          "type": "blob",
+          "oid": "d0038fa7a40ac9de7c25e0c6c573967c66639003"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "b0680fa3688c0fabc851e33f4101c4b852d690db"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "f209eae0db8296a541a29e8b442767b171072a05"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "c6503ae7269a08af98ed3667dd83048dd486935c",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [main, master]\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  test:\n    name: Host unit tests\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      # The same command a developer runs locally. One definition of \"run the\n      # tests\", so CI and a workstation cannot drift apart.\n      - name: Build and test\n        run: python3 test/run_tests.py\n\n  arm-build:\n    name: Cross compile for Cortex-M\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n\n      # spif waits and locks through osal, so it is built here against the real\n      # one, from its default branch, which is also what the installer fetches.\n      - name: Fetch osal\n        uses: actions/checkout@v7\n        with:\n          repository: nimaltd/osal\n          path: osal\n\n      # Third party action, pinned to the v1.13.0 commit rather than the tag, so\n      # the code that runs here cannot change without this line changing.\n      - name: Install arm-none-eabi-gcc\n        uses: carlosperate/arm-none-eabi-gcc-action@98c40e51546516419841748d3210c290df0d2c6c\n\n      # Proves the library builds for the target it is written for. The test\n      # stubs stand in for the application's main.h, and osal's own stubs for\n      # the RTOS headers. Once with both configuration files as they ship, then\n      # for every RTOS with polling and with DMA. Defining a file's include\n      # guard skips it, and the setting is given on the command line instead.\n      - name: Compile\n        run: |\n          flags=\"-mcpu=cortex-m4 -mthumb -std=c11 -Wall -Wextra -Wpedantic -Werror -Wundef -Os\"\n          include=\"-Itest/stub -Iosal/src -Iosal/test/stub\"\n          timeouts=\"-DSPIF_POLL_CHUNK=4096U -DSPIF_TIMEOUT_MUTEX_MS=HAL_MAX_DELAY -DSPIF_TIMEOUT_TRANSFER_MS=400U \\\n            -DSPIF_TIMEOUT_PAGE_MS=5U -DSPIF_TIMEOUT_SECTOR_MS=600U -DSPIF_TIMEOUT_BLOCK32_MS=2400U \\\n            -DSPIF_TIMEOUT_BLOCK_MS=3000U -DSPIF_TIMEOUT_CHIP_PER_MB_MS=18750U\"\n          arm-none-eabi-gcc -c src/spif.c -o /tmp/spif.o $include $flags\n          for rtos in NONE CMSIS_V1 CMSIS_V2 THREADX; do\n            for transfer in POLLING DMA; do\n              arm-none-eabi-gcc -c src/spif.c -o /tmp/spif_${rtos}_$transfer.o $include $flags \\\n                -DOSAL_CONFIG_H -DOSAL_RTOS=OSAL_RTOS_$rtos \\\n                -DSPIF_CONFIG_H -DSPIF_TRANSFER=SPIF_TRANSFER_$transfer $timeouts\n            done\n          done\n          # The LittleFS port, against the littlefs the tests use, for every\n          # RTOS without LFS_THREADSAFE and with it.\n          for rtos in NONE CMSIS_V1 CMSIS_V2 THREADX; do\n            for safe in \"\" -DLFS_THREADSAFE; do\n              arm-none-eabi-gcc -c src/spif_lfs.c -o /tmp/spif_lfs_$rtos.o $include -Itest/littlefs $flags \\\n                -DOSAL_CONFIG_H -DOSAL_RTOS=OSAL_RTOS_$rtos $safe\n            done\n          done\n",
+            "byteSize": 2880
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\n\nproject(spif\n    VERSION     3.0.0\n    LANGUAGES   C\n    DESCRIPTION \"Driver for SPI NOR flash, W25Qxx and compatible, on the STM32 HAL\"\n    HOMEPAGE_URL \"https://github.com/nimaltd/spif\")\n\noption(SPIF_BUILD_TESTS \"Build the host unit tests\" OFF)\noption(SPIF_LITTLEFS \"Build the LittleFS port, src/spif_lfs.c, with nimaltd::littlefs\" OFF)\n\n# spif.h includes the platform main.h, which it does not ship, for the HAL's\n# SPI and GPIO types. Point SPIF_CONFIG_DIR at the folder holding it, normally\n# Core/Inc in a CubeMX project. The tests supply a stub instead.\nif(SPIF_BUILD_TESTS AND NOT DEFINED SPIF_CONFIG_DIR)\n    set(SPIF_CONFIG_DIR \"${CMAKE_CURRENT_SOURCE_DIR}/test/stub\")\nendif()\n\nadd_library(spif STATIC src/spif.c)\nadd_library(nimaltd::spif ALIAS spif)\n\ntarget_include_directories(spif PUBLIC\n    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>)\n\ntarget_compile_features(spif PUBLIC c_std_11)\n\nif(DEFINED SPIF_CONFIG_DIR)\n    target_include_directories(spif PUBLIC ${SPIF_CONFIG_DIR})\nendif()\n\n# spif waits and locks through osal. Add nimaltd/osal to the build as well, with\n# add_subdirectory(osal), before or after this one. The tests use a fake osal\n# instead, which lets them hold or refuse the mutex.\nif(SPIF_BUILD_TESTS)\n    target_include_directories(spif PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/test/fake)\nelse()\n    target_link_libraries(spif PUBLIC nimaltd::osal)\nendif()\n\n# The LittleFS port, what the installer's littlefs option brings. Add\n# nimaltd/littlefs to the build as well, with add_subdirectory(littlefs): it\n# brings lfs.h and the LFS_DEFINES every file using it is built with.\nif(SPIF_LITTLEFS)\n    target_sources(spif PRIVATE src/spif_lfs.c)\n    target_link_libraries(spif PUBLIC nimaltd::littlefs)\nendif()\n\nif(SPIF_BUILD_TESTS)\n    enable_testing()\n    add_subdirectory(test)\nendif()\n",
+      "byteSize": 1854
+    }
+  }
+}

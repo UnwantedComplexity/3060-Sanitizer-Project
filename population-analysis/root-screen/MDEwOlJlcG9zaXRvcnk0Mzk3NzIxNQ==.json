@@ -1,0 +1,202 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0Mzk3NzIxNQ==",
+    "nameWithOwner": "nats-io/nats.c",
+    "url": "https://github.com/nats-io/nats.c",
+    "stargazerCount": 513,
+    "pushedAt": "2026-11-11T13:44:38Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "f2c7db8bd960e4690d5d29ccb80c0179f1941170",
+        "tree": {
+          "oid": "4b36c05c76d80abe2c52e83ff52a2227bf31f573"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "314b9c5cff91e1a493ad7dd3e3eeaeb5c3b8cfcb"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4cab3abe841f056cd84851141cf83becbf4af4e3"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "db3a3d0ffe8f6a35c1d52f44afc93adf880b89ba"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "57f3b99090e02d55170a878e38ab092ca2ec0108"
+        },
+        {
+          "name": "CODE-OF-CONDUCT.md",
+          "type": "blob",
+          "oid": "b850d49ee6c70f32e032a1b71d50d3d3c1c7e278"
+        },
+        {
+          "name": "GOVERNANCE.md",
+          "type": "blob",
+          "oid": "3052ff780bbdde5dd49b0d34c309e373309ca320"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f49a4e16e68b128803cc2dcea614603632b04eac"
+        },
+        {
+          "name": "MAINTAINERS.md",
+          "type": "blob",
+          "oid": "ff763fdd0c41753cdbf1921713c298ca8d91940e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c5a9acec1d6aeab523364179eeb58e38d35033e2"
+        },
+        {
+          "name": "codecov.yml",
+          "type": "blob",
+          "oid": "23773bfe09e3909a282c36f12a14dbaa724d63c1"
+        },
+        {
+          "name": "dependencies.md",
+          "type": "blob",
+          "oid": "d284d83081af397b7370ce43ad273d4de8aca0ad"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "a1391993dc00d45f31b95e6db2a2b133fa3b8ed9"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "bfdc76e9676e5eeaf022deed2be64bca6b25a7c0"
+        },
+        {
+          "name": "install_deps.sh",
+          "type": "blob",
+          "oid": "0909f216a7639aaf5c6717cdb53c7bcb20e43c5d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "945c563a51843341ae367a3bef1f61e65e613649"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "f2705365dd5eba48dc87e7f0136271a1371b0779"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "6b40375e89ad0bf3fa5c053952143f2568e122e3"
+        },
+        {
+          "name": "vcpkg.json",
+          "type": "blob",
+          "oid": "2c4ff052e18a01f43fa7d1151e19917b587895fc"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "bench.yml",
+          "type": "blob",
+          "oid": "212b904f191160fbd76ca8ff61e6abb2f7b07d22",
+          "object": {
+            "text": "name: \"Benchmark\"\n\non:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\ndefaults:\n  run:\n    shell: bash --noprofile --norc -x -eo pipefail {0}\n\njobs:\n  do:\n    runs-on: ubuntu-latest\n    name: \"Benchmark with latest server version\"\n    steps:\n      - name: Checkout nats.c\n        uses: actions/checkout@v6\n        with: ${{ github.ref }}\n\n      - name: \"Checkout dependencies (nats.c.deps)\"\n        uses: actions/checkout@v6\n        with:\n          repository: nats-io/nats.c.deps\n          path: deps\n\n      # Configure the cmake flags and NATS_... environment variables\n      - id: cmake-flags\n        name: Configure cmake flags\n        env:\n          flags: -DNATS_BUILD_ARCH=64\n            -DCMAKE_BUILD_TYPE=Release\n            -DNATS_BUILD_STREAMING=ON\n            -DNATS_BUILD_USE_SODIUM=ON\n            -DNATS_PROTOBUF_DIR=${{ github.workspace}}/deps/pbuf\n            -DNATS_SODIUM_DIR=${{ github.workspace}}/deps/sodium\n        run: |\n          flags=\"$flags -DNATS_BUILD_WITH_TLS=ON\"\n          flags=\"$flags -DNATS_BUILD_TLS_FORCE_HOST_VERIFY=ON\"\n          flags=\"$flags -DNATS_WITH_EXPERIMENTAL=ON\"\n          echo \"flags=$flags\" >> $GITHUB_OUTPUT\n\n      # Install build dependencies\n      - name: Install gcc\n        run: |\n          sudo apt-get -q update\n          sudo apt-get -y install gcc\n\n      # Build\n      - name: CMake\n        run: |\n          mkdir -p build\n          cd build\n          cmake .. ${{ steps.cmake-flags.outputs.flags }}\n          make rebuild_cache && make\n\n      - name: \"Download nats-server version main\"\n        working-directory: ./build\n        run: |\n          for c in 1 2 3 4 5\n          do\n              echo \"Attempt $c to download binary for main\"\n              rm -f ./nats-server\n              curl -sf \"https://binaries.nats.dev/nats-io/nats-server/v2@$rel\" | PREFIX=. sh\n              # We are sometimes getting nats-server of size 0. Make sure we have a\n              # working nats-server by making sure we get a version number.\n              v=\"$(./nats-server -v)\"\n              if [ \"$v\" != \"\" ]; then\n              break\n              fi\n          done\n          mv ./nats-server ../deps/nats-server/nats-server\n\n      - name: \"Cache for base benchmark for main\"\n        id: cache-base-bench\n        uses: actions/cache@v4\n        with:\n          key: bench-main\n          path: ./build/bench-main.log\n\n      - name: \"Benchmark the branch\"\n        working-directory: ./build\n        run: |\n          export PATH=../deps/nats-server:../deps/nats-streaming-server:$PATH\n          export NATS_TEST_SERVER_VERSION=\"$(nats-server -v)\"\n          flags=\"\"\n          ctest -L 'bench' --timeout 600 -VV | tee bench.log\n\n      - name: \"Checkout nats.c for main\"\n        if: steps.cache-base-bench.outputs.cache-hit != 'true'\n        uses: actions/checkout@v6\n        with:\n          ref: main\n          clean: false\n\n      - name: \"Benchmark main for comparison\"\n        if: steps.cache-base-bench.outputs.cache-hit != 'true'\n        run: |\n          mkdir -p build\n          cd build\n          rm -rf CMakeFiles CMakeCache.txt\n          cmake .. ${{ steps.cmake-flags.outputs.flags }}\n          make rebuild_cache && make\n          export PATH=../deps/nats-server:../deps/nats-streaming-server:$PATH\n          export NATS_TEST_SERVER_VERSION=\"$(nats-server -v)\"\n          flags=\"\"\n          ctest -L 'bench' --timeout 600 -VV | tee bench-main.log\n\n      - name: \"Checkout branch\"\n        uses: actions/checkout@v6\n        with:\n          ref: ${{ github.ref }}\n          clean: false\n\n      - name: \"Compare benchmark to main\"\n        run: |\n          cd build\n          go run ../tools/bench_diff/main.go bench-main.log bench.log\n",
+            "byteSize": 3688
+          }
+        },
+        {
+          "name": "build-test.yml",
+          "type": "blob",
+          "oid": "5d52b787fa473a0b3fddb5907be48a1bee415b05",
+          "object": {
+            "text": "on:\n  workflow_call:\n    inputs:\n      arch:\n        type: string\n        default: \"64\"\n      compiler:\n        type: string\n        default: \"gcc\"\n      coverage:\n        type: string\n        default: \"OFF\"\n      dev_mode:\n        type: string\n        default: \"OFF\"\n      experimental:\n        type: string\n        default: \"OFF\"\n      pool_dispatch:\n        type: string\n        default: \"NO-pool\"\n      repeat:\n        type: string\n        default: \"1\"\n      sanitize:\n        type: string\n        description: \"sanitize option to use, 'address' or 'thread'\"\n      server_version:\n        type: string\n        description: \"nats-server version to test with\"\n        default: \"latest\"\n      streaming:\n        type: string\n        default: \"ON\"\n      tls:\n        type: string\n        default: \"TLS\"\n      type:\n        type: string\n        description: \"Debug or Release.\"\n        default: \"Release\"\n      ubuntu_version:\n        type: string\n        description: \"Ubuntu version to use, e.g. '22.04'\"\n        default: \"latest\"\n      verbose_make_output:\n        type: string\n        default: \"OFF\"\n      verbose_test_output:\n        type: string\n        default: \"OFF\"\n      verify_host:\n        type: string\n        default: \"verify_host\"\n      write_deadline:\n        type: string\n        default: \"NO-write_deadline\"\n\n    secrets:\n      CODECOV_TOKEN:\n        description: \"Codecov repo token\"\n\npermissions:\n  contents: write # to comment on coverage.\n\ndefaults:\n  run:\n    shell: bash --noprofile --norc -x -eo pipefail {0}\n\njobs:\n  do:\n    runs-on: ubuntu-${{ inputs.ubuntu_version }}\n    name: \"${{ inputs.ubuntu_version }} - nats:${{ inputs.server_version }}\"\n    steps:\n      - name: Checkout nats.c\n        uses: actions/checkout@v6\n\n      - name: \"Checkout dependencies (nats.c.deps)\"\n        uses: actions/checkout@v6\n        with:\n          repository: nats-io/nats.c.deps\n          path: deps\n\n      # configure the cmake flags and NATS_... environment variables\n      - id: cmake-flags\n        name: Configure cmake flags\n        env:\n          flags: -DNATS_BUILD_ARCH=${{ inputs.arch }}\n            -DCMAKE_BUILD_TYPE=${{ inputs.type }}\n            -DNATS_BUILD_STREAMING=${{ inputs.streaming }}\n            -DNATS_BUILD_USE_SODIUM=ON\n            -DNATS_PROTOBUF_DIR=${{ github.workspace}}/deps/pbuf\n            -DNATS_SODIUM_DIR=${{ github.workspace}}/deps/sodium\n        run: |\n          if [[ \"${{ inputs.tls }}\" == \"TLS\" ]]; then\n            flags=\"$flags -DNATS_BUILD_WITH_TLS=ON\"\n            if [[ \"${{ inputs.verify_host }}\" == \"verify_host\" ]]; then\n              flags=\"$flags -DNATS_BUILD_TLS_FORCE_HOST_VERIFY=ON\"\n            else\n              flags=\"$flags -DNATS_BUILD_TLS_FORCE_HOST_VERIFY=OFF\"\n            fi\n          else\n            flags=\"$flags -DNATS_BUILD_WITH_TLS=OFF\"\n          fi\n          if [[ \"${{ inputs.coverage }}\" == \"ON\" ]]; then\n            flags=\"$flags -DNATS_COVERAGE=ON\"\n          fi\n          if [[ \"${{ inputs.dev_mode }}\" == \"ON\" ]]; then\n            flags=\"$flags -DNATS_BUILD_DEV_MODE=ON\"\n          fi\n          if [[ \"${{ inputs.experimental }}\" == \"ON\" ]]; then\n            flags=\"$flags -DNATS_WITH_EXPERIMENTAL=ON\"\n          fi\n          if [[ -n \"${{ inputs.sanitize }}\" ]]; then\n            flags=\"$flags -DNATS_SANITIZE=ON -DCMAKE_C_FLAGS=-fsanitize=${{ inputs.sanitize }}\"\n          fi\n          if [[ \"${{ inputs.verbose_make_output }}\" == \"ON\" ]]; then\n            flags=\"$flags -DCMAKE_VERBOSE_MAKEFILE=ON\"\n          fi\n          echo \"flags=$flags\" >> $GITHUB_OUTPUT\n\n      - id: nats-vars\n        name: Configure NATS_ environment variables\n        run: |\n          if [[ -n \"${{ inputs.sanitize }}\" ]]; then\n            echo \"NATS_TEST_VALGRIND=yes\" >> $GITHUB_ENV\n          fi\n          if [[ \"${{ inputs.pool_dispatch }}\" == \"pool\" ]]; then\n            echo \"NATS_DEFAULT_TO_LIB_MSG_DELIVERY=yes\" >> $GITHUB_ENV\n            echo \"NATS_DEFAULT_LIB_MSG_DELIVERY_POOL_SIZE=4\" >> $GITHUB_ENV\n          fi\n          if [[ \"${{ inputs.write_deadline }}\" == \"write_deadline\" ]]; then\n            echo \"NATS_DEFAULT_LIB_WRITE_DEADLINE=2000\" >> $GITHUB_ENV\n          fi\n          echo \"CC=${{ inputs.compiler }}\" >> $GITHUB_ENV\n\n      # install build dependencies\n      - name: Install ${{ inputs.compiler }} if needed\n        if: startsWith(inputs.compiler, 'clang-') || startsWith(inputs.compiler, 'gcc-')\n        run: |\n          sudo apt-get -q update\n          sudo apt-get -y install ${{ inputs.compiler }}\n\n      # otherwise, configure cmake, build, archive and upload\n      - name: CMake\n        run: |\n          mkdir -p build\n          cd build\n          cmake .. ${{ steps.cmake-flags.outputs.flags }}\n          make rebuild_cache && make\n\n      # testing\n\n      - name: \"Download nats-server version ${{ inputs.server_version }}\"\n        if: inputs.server_version\n        working-directory: ./build\n        run: |\n          rel=${{ inputs.server_version }}\n          if [ \"$rel\" = \"latest\" ]; then\n            rel=$(curl -s https://api.github.com/repos/nats-io/nats-server/releases/latest | jq -r '.tag_name')\n          fi\n          if [ \"$rel\" != \"${rel#v}\" ] && wget https://github.com/nats-io/nats-server/releases/download/$rel/nats-server-$rel-linux-amd64.tar.gz; then\n            tar -xzf nats-server-$rel-linux-amd64.tar.gz\n            cp nats-server-$rel-linux-amd64/nats-server ../deps/nats-server/nats-server\n          else\n            for c in 1 2 3 4 5\n            do\n              echo \"Attempt $c to download binary for main\"\n              rm -f ./nats-server\n              curl -sf \"https://binaries.nats.dev/nats-io/nats-server/v2@$rel\" | PREFIX=. sh\n              # We are sometimes getting nats-server of size 0. Make sure we have a\n              # working nats-server by making sure we get a version number.\n              v=\"$(./nats-server -v)\"\n              if [ \"$v\" != \"\" ]; then\n                break\n              fi\n            done\n            mv ./nats-server ../deps/nats-server/nats-server\n          fi\n\n      - name: \"Test\"\n        working-directory: ./build\n        run: |\n          export PATH=../deps/nats-server:../deps/nats-streaming-server:$PATH\n          export NATS_TEST_SERVER_VERSION=\"$(nats-server -v)\"\n          flags=\"\"\n          # Test app using dynamic library does not crash if no NATS call is made\n          bin/nonats\n          # Test C++ compiler compatibility\n          bin/check_cpp\n          # Test no crash on thread exit while nats_CloseAndWait in progress\n          ../test/no_crash_on_exit/run.sh\n          # Rest of the test suite\n          ctest -L 'test' --timeout 60 --output-on-failure --repeat-until-fail ${{ inputs.repeat }}\n\n      - name: Upload coverage reports to Codecov\n        # PRs from external contributors fail: https://github.com/codecov/feedback/issues/301\n        # Only upload coverage reports for PRs from the same repo (not forks)\n        if: inputs.coverage == 'ON' && github.event.pull_request.head.repo.full_name == github.repository\n        uses: codecov/codecov-action@v4\n        with:\n          fail_ci_if_error: true\n          token: ${{ secrets.CODECOV_TOKEN }}\n          # verbose: true\n",
+            "byteSize": 7159
+          }
+        },
+        {
+          "name": "claude.yml",
+          "type": "blob",
+          "oid": "f3a5c57c44e151d8fce4b8eba16f982bed682984",
+          "object": {
+            "text": "name: Claude Code\n\n# GITHUB_TOKEN needs contents:read and actions:read \u2014 required by\n# claude-code-action for restoring trusted config files from the base branch.\n# All other GitHub API access uses the App token.\npermissions:\n  contents: read\n  actions: read\n\non:\n  issue_comment:\n    types: [created]\n  pull_request_review_comment:\n    types: [created]\n  pull_request_target:\n    types: [opened, reopened]\n\njobs:\n  claude:\n    name: Claude Review\n    uses: synadia-io/ai-workflows/.github/workflows/claude.yml@v2\n    if: contains(\n      fromJson('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'),\n      github.event.comment.author_association || github.event.pull_request.author_association\n      )\n    with:\n      gh_app_id: ${{ vars.CLAUDE_GH_APP_ID }}\n      checkout_mode: 'base'\n      review_focus: |\n        Additionally focus on:\n        - Memory safety (buffer overflows, use-after-free, double-free, null dereferences)\n        - Resource leaks (malloc/free pairing, file descriptors, mutex lifecycle)\n        - Thread safety and correct locking patterns\n        - Cross-platform compatibility (Windows, macOS, Linux)\n    secrets:\n      claude_oauth_token: ${{ secrets.CLAUDE_OAUTH_TOKEN }}\n      gh_app_private_key: ${{ secrets.CLAUDE_GH_APP_PRIVATE_KEY }}\n",
+            "byteSize": 1255
+          }
+        },
+        {
+          "name": "on-nightly.yml",
+          "type": "blob",
+          "oid": "842c1fbfcec02ddce6668529a6da9b20f02800e2",
+          "object": {
+            "text": "name: \"Nightly\"\non:\n  schedule:\n    # * is a special character in YAML so you have to quote this string\n    - cron: \"37 4 * * *\"\n\npermissions:\n  contents: write # required by build-test to comment on coverage but not used here.\n\ndefaults:\n  run:\n    shell: bash --noprofile --norc -x -eo pipefail {0}\n\njobs:\n  quick:\n    name: \"DefaultR\"\n    strategy:\n      fail-fast: false\n      matrix:\n        server_version: [main, latest]\n    uses: ./.github/workflows/build-test.yml\n    with:\n      server_version: ${{ matrix.server_version }}\n      repeat: 3\n",
+            "byteSize": 550
+          }
+        },
+        {
+          "name": "on-pr-debug.yml",
+          "type": "blob",
+          "oid": "8242c20999ba654cf3845998e9be983cf77a43ec",
+          "object": {
+            "text": "name: \"PR\"\non:\n  pull_request:\n\npermissions:\n  contents: write # so it can comment\n\njobs:\n  Ubuntu:\n    name: \"Ubuntu\"\n    strategy:\n      fail-fast: false\n      matrix:\n        compiler: [gcc, clang]\n    uses: ./.github/workflows/build-test.yml\n    with:\n      compiler: ${{ matrix.compiler }}\n      server_version: main\n      type: Debug\n      experimental: ON\n\n  dev-mode:\n    name: \"DEV_MODE\"\n    uses: ./.github/workflows/build-test.yml\n    with:\n      dev_mode: ON\n      server_version: main\n      type: Debug\n      verbose_test_output: ON\n      verbose_make_output: ON\n      experimental: ON\n\n  sanitize:\n    name: \"Sanitize\"\n    strategy:\n      fail-fast: false\n      matrix:\n        compiler: [gcc, clang]\n        sanitize: [address, thread]\n        pooled_dispatch: [pool, NO-pool]\n    uses: ./.github/workflows/build-test.yml\n    with:\n      server_version: main\n      type: RelWithDebInfo\n      compiler: ${{ matrix.compiler }}\n      sanitize: ${{ matrix.sanitize }}\n      pool_dispatch: ${{ matrix.pooled_dispatch }}\n      experimental: ON\n\n  coverage-TLS:\n    name: \"Coverage: TLS\"\n    strategy:\n      fail-fast: false\n      matrix:\n        pooled_dispatch: [pool, NO-pool]\n        write_deadline: [write_deadline, NO-write_deadline]\n    uses: ./.github/workflows/build-test.yml\n    with:\n      coverage: ON\n      type: RelWithDebInfo\n      server_version: main\n      compiler: gcc\n      tls: TLS\n      verify_host: verify_host\n      pool_dispatch: ${{ matrix.pooled_dispatch }}\n      write_deadline: ${{ matrix.write_deadline }}\n      experimental: ON\n    secrets:\n      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}\n\n  coverage-NO-verify_host:\n    name: \"Coverage: NO-verify_host\"\n    uses: ./.github/workflows/build-test.yml\n    with:\n      coverage: ON\n      type: RelWithDebInfo\n      server_version: main\n      compiler: gcc\n      tls: TLS\n      verify_host: NO-verify_host\n      experimental: ON\n    secrets:\n      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}\n\n  coverage-NO-TLS:\n    name: \"Coverage NO-TLS\"\n    uses: ./.github/workflows/build-test.yml\n    with:\n      coverage: ON\n      type: RelWithDebInfo\n      server_version: main\n      compiler: gcc\n      tls: NO-TLS\n      verify_host: NO-verify_host\n    secrets:\n      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}\n\n  Windows:\n    name: \"Windows\"\n    runs-on: windows-latest\n    steps:\n      - name: Export GitHub Actions cache environment variables\n        uses: actions/github-script@v7\n        with:\n          script: |\n            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');\n            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');\n\n      - name: Checkout nats.c\n        uses: actions/checkout@v6\n\n      - name: Build\n        env:\n          VCPKG_BINARY_SOURCES: \"clear;x-gha,readwrite\"\n        run: |\n          cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug -DNATS_BUILD_STREAMING=OFF -DNATS_WITH_EXPERIMENTAL=ON\n          cmake --build build\n\n      - name: Test\n        shell: bash\n        run: |\n          cd build\n          # Download latest nats-server\n          rel=\"main\" # TODO: parameterize\n          if [ \"$rel\" = \"latest\" ]; then\n            rel=$(curl -s https://api.github.com/repos/nats-io/nats-server/releases/latest | jq -r '.tag_name')\n          fi\n          if [ \"$rel\" != \"${rel#v}\" ] && wget https://github.com/nats-io/nats-server/releases/download/$rel/nats-server-$rel-windows-amd64.tar.gz; then\n            tar -xzf nats-server-$rel-linux-amd64.tar.gz\n            cp nats-server-$rel-windows-amd64/nats-server.exe ../deps/nats-server/nats-server.exe\n          else\n            for c in 1 2 3 4 5\n            do\n              echo \"Attempt $c to download binary for main\"\n              rm -f ./nats-server\n              curl -sf \"https://binaries.nats.dev/nats-io/nats-server/v2@$rel\" | PREFIX=. sh\n              # We are sometimes getting nats-server of size 0. Make sure we have a\n              # working nats-server by making sure we get a version number.\n              mv ./nats-server ./nats-server.exe\n              v=\"$(./nats-server.exe -v)\"\n              if [ \"$v\" != \"\" ]; then\n                break\n              fi\n            done\n            mkdir -p ../deps/nats-server\n            mv ./nats-server.exe ../deps/nats-server/nats-server.exe\n          fi\n          export PATH=../deps/nats-server:$PATH\n          export NATS_TEST_SERVER_VERSION=\"$(nats-server -v)\"\n          ctest -L test -C Debug --timeout 60 --output-on-failure --repeat until-pass:3\n",
+            "byteSize": 4540
+          }
+        },
+        {
+          "name": "on-push-release-extra.yml",
+          "type": "blob",
+          "oid": "af42efc7166c63eebad6ce6da216d018a27f3097",
+          "object": {
+            "text": "name: \"Build & Tests\"\non:\n  push:\n    branches:\n      - main\n      - release_*\n\npermissions:\n  contents: write # required by build-test to comment on coverage but not used here.\n\ndefaults:\n  run:\n    shell: bash --noprofile --norc -x -eo pipefail {0}\n\njobs:\n  server-versions:\n    strategy:\n      fail-fast: false\n      matrix:\n        server_version: [latest, v2.11.15]\n    uses: ./.github/workflows/build-test.yml\n    name: \"Other servers\"\n    with:\n      server_version: ${{ matrix.server_version }}\n\n  TLS-OFF:\n    strategy:\n      fail-fast: false\n      matrix:\n        compiler: [gcc, clang]\n    uses: ./.github/workflows/build-test.yml\n    name: \"No TLS\"\n    with:\n      tls: OFF\n\n  no-streaming:\n    uses: ./.github/workflows/build-test.yml\n    name: \"No Streaming\"\n    with:\n      streaming: OFF\n\n  coverage:\n    name: \"Coverage\"\n    uses: ./.github/workflows/build-test.yml\n    with:\n      coverage: ON\n      server_version: main\n      type: Debug\n    secrets:\n      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}\n",
+            "byteSize": 1020
+          }
+        },
+        {
+          "name": "on-push-release.yml",
+          "type": "blob",
+          "oid": "a26b80970ba7fa02def62038ebcc63d5e217486b",
+          "object": {
+            "text": "name: \"Release\"\non:\n  push:\n\npermissions:\n  contents: write # required by build-test to comment on coverage but not used here.\n\ndefaults:\n  run:\n    shell: bash --noprofile --norc -x -eo pipefail {0}\n\njobs:\n  quick:\n    name: \"Ubuntu\"\n    strategy:\n      fail-fast: false\n      matrix:\n        compiler: [gcc, clang]\n        ubuntu_version: [latest, 22.04]\n    uses: ./.github/workflows/build-test.yml\n    with:\n      server_version: main\n      ubuntu_version: ${{ matrix.ubuntu_version }}\n      compiler: ${{ matrix.compiler }}\n",
+            "byteSize": 529
+          }
+        },
+        {
+          "name": "update-docs.yml",
+          "type": "blob",
+          "oid": "6f489198da8e06210ff82cde0f7436bb98bcdd67",
+          "object": {
+            "text": "name: Update Docs\n\non:\n  push:\n    branches:\n      - main\n      - release_*\n\njobs:\n  update-docs:\n    runs-on: ubuntu-latest\n\n    permissions:\n      contents: write # to push branches\n      pull-requests: write # to create pull requests\n\n    steps:\n      - name: Checkout Repository\n        uses: actions/checkout@v6\n\n      - name: Set up Doxygen\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y doxygen\n\n      - name: Generate Documentation\n        id: update\n        run: |\n          cd doc\n          rm -rf ./html/*\n          doxygen DoxyFile.NATS.Client\n          git diff --quiet || echo \"CHANGES=true\" >> $GITHUB_OUTPUT\n          echo \"SOURCE_TITLE=$(git log -1 --pretty=%s)\" >> $GITHUB_OUTPUT\n          echo \"SOURCE_SHA=$(git log -1 --pretty=%h)\" >> $GITHUB_OUTPUT\n\n      - name: Create Pull Request\n        uses: peter-evans/create-pull-request@v8\n        if: steps.update.outputs.CHANGES == 'true'\n        with:\n          token: ${{ secrets.GITHUB_TOKEN }}\n          commit-message: \"[skip ci] Update docs: ${{ steps.update.outputs.SOURCE_SHA }}: ${{ steps.update.outputs.SOURCE_TITLE }}\"\n          branch: update-docs-${{ github.ref_name }}\n          title: Auto-generated documentation update for ${{ github.ref_name }}\n          body: Documentation changes were detected. Please review and merge.\n          labels: documentation\n          delete-branch: true\n",
+            "byteSize": 1401
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.13)\n\nproject(cnats)\ninclude(CTest)\ninclude(FindPackageHandleStandardArgs)\ninclude(CMakePackageConfigHelpers)\n\n# Uncomment to have the build process verbose\n# set(CMAKE_VERBOSE_MAKEFILE TRUE)\n\nset(CMAKE_C_STANDARD 99)\nset(CMAKE_C_STANDARD_REQUIRED ON)\n\n# Set output directories for libraries and executables.\n# This is important for Windows builds to have the DLLs in the same directory as the executables.\nset(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)\nset(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)\nset(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)\n\n# Set a default build type if none was specified\nset(default_build_type \"Release\")\n\nif(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)\n  message(STATUS \"Setting build type to '${default_build_type}' as none was specified.\")\n  set(CMAKE_BUILD_TYPE \"${default_build_type}\" CACHE\n      STRING \"Choose the type of build.\" FORCE)\n  # Set the possible values of build type for cmake-gui\n  set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS\n    \"Release\" \"Debug\" \"MinSizeRel\" \"RelWithDebInfo\")\nendif()\n\noption(NATS_UPDATE_VERSION \"Update the version file\" OFF)\noption(NATS_UPDATE_DOC \"Update the doc template file\" OFF)\noption(NATS_COVERAGE \"Code coverage\" OFF)\noption(NATS_BUILD_DEV_MODE \"Enable type safety checks\" OFF)\noption(NATS_BUILD_NO_SPIN \"Enable if spin code does not compile on your arch\" OFF)\noption(NATS_BUILD_WITH_TLS \"Build with TLS support\" ON)\noption(NATS_BUILD_TLS_FORCE_HOST_VERIFY \"Forces hostname verification\" ON)\noption(NATS_BUILD_USE_SODIUM \"Build using libsodium library\" OFF)\noption(NATS_BUILD_EXAMPLES \"Build examples\" ON)\noption(NATS_BUILD_LIBUV_EXAMPLE \"Build libuv examples\" OFF)\noption(NATS_BUILD_LIBEVENT_EXAMPLE \"Build libevent examples\" OFF)\noption(NATS_BUILD_STATIC_EXAMPLES \"Statically link examples\" OFF)\n\n# Streaming is deprecated, but we still support it for now.\n# We will remove it in the future. If you are starting a new project,\n# please use JetStream. Another reason for disabling this is that\n# building with streaming requires protobuf-c and building on Windows\n# is not as straightforward as building without it.\noption(NATS_BUILD_STREAMING \"Build NATS Streaming\" OFF)\n\noption(NATS_BUILD_NO_PREFIX_CONNSTS \"No prefix for connection status enum\" OFF)\noption(NATS_BUILD_LIB_STATIC \"Build static library\" ON)\noption(NATS_BUILD_LIB_SHARED \"Build shared library\" ON)\noption(NATS_COMPILER_HARDENING \"Compiler hardening flags\" OFF)\noption(NATS_WITH_EXPERIMENTAL \"Build with EXPERIMENTAL API support\" OFF)\nif(UNIX AND APPLE)\n  option(CMAKE_MACOSX_RPATH \"Build with macOS RPath\" ON)\nendif()\n\nif(DEFINED ENV{NATS_SANITIZE})\n  set(NATS_STANITIZE \"$ENV{NATS_SANITIZE}\")\n  mark_as_advanced(NATS_SANITIZE)\nendif()\n\nset(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_BINARY_DIR})\n\nif(NATS_COVERAGE)\n  message(\"-- Coverage Enabled\")\n  set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} --coverage -fprofile-arcs -ftest-coverage\")\nendif(NATS_COVERAGE)\n\nfind_package(Threads REQUIRED)\n\nif(NATS_BUILD_WITH_TLS)\n  set(OPENSSL_USE_STATIC_LIBS ${NATS_BUILD_OPENSSL_STATIC_LIBS})\n  find_package(OpenSSL 1.1.1 REQUIRED)\nendif(NATS_BUILD_WITH_TLS)\n\nset(LIBUV_DIR \"\" CACHE PATH \"Libuv install directory\")\nset(LIBEVENT_DIR \"\" CACHE PATH \"Libevent install directory\")\n\nset(NATS_DOC_PROJECT_NAME \"NATS C Client with JetStream support\")\nif(NATS_BUILD_STREAMING)\n  IF(DEFINED ENV{NATS_PROTOBUF_DIR})\n    SET(NATS_PROTOBUF_DIR \"$ENV{NATS_PROTOBUF_DIR}\")\n  ENDIF()\n  FIND_PATH(\n    NATS_PROTOBUF_INCLUDE_DIR\n      protobuf-c/protobuf-c.h\n    HINTS\n      ${NATS_PROTOBUF_DIR}\n  )\n  FIND_LIBRARY(NATS_PROTOBUF_LIBRARY\n    NAMES libprotobuf-c.so libprotobuf-c.dylib libprotobuf-c.a protobuf-c.lib protobuf-c.dll\n    HINTS ${NATS_PROTOBUF_DIR}\n  )\n  FIND_PACKAGE_HANDLE_STANDARD_ARGS(libprotobuf-c DEFAULT_MSG\n    NATS_PROTOBUF_INCLUDE_DIR\n    NATS_PROTOBUF_LIBRARY\n  )\n  IF(libprotobuf-c_FOUND)\n    SET(NATS_PROTOBUF_INCLUDE_DIRS ${NATS_PROTOBUF_INCLUDE_DIR})\n    SET(NATS_PROTOBUF_LIBRARIES ${NATS_PROTOBUF_LIBRARY})\n    MARK_AS_ADVANCED(\n      NATS_PROTOBUF_LIBRARY\n      NATS_PROTOBUF_INCLUDE_DIR\n      NATS_PROTOBUF_DIR\n    )\n  ELSE()\n    SET(NATS_PROTOBUF_DIR \"\" CACHE STRING\n      \"An optional hint to a directory for finding `libprotobuf-c`\"\n    )\n    MESSAGE(FATAL_ERROR\n      \"Could not find libprotobuf-c package. Check build instructions: https://github.com/nats-io/nats.c#building-with-streaming\")\n  ENDIF()\n  add_definitions(-DNATS_HAS_STREAMING)\n  set(NATS_DOC_INCLUDE_STREAMING \"NATS_HAS_STREAMING\")\n  set(NATS_DOC_PROJECT_NAME \"NATS C Client with JetStream and Streaming support\")\nendif(NATS_BUILD_STREAMING)\n\nif(NATS_BUILD_USE_SODIUM)\n  IF(DEFINED ENV{NATS_SODIUM_DIR})\n    SET(NATS_SODIUM_DIR \"$ENV{NATS_SODIUM_DIR}\")\n  ENDIF()\n  FIND_PATH(\n    NATS_SODIUM_INCLUDE_DIR\n      sodium.h\n    HINTS\n      ${NATS_SODIUM_DIR}\n  )\n  FIND_LIBRARY(NATS_SODIUM_LIBRARY\n    NAMES libsodium.so libsodium.dylib libsodium.a libsodium.lib libsodium.dll\n    HINTS ${NATS_SODIUM_DIR}\n  )\n  FIND_PACKAGE_HANDLE_STANDARD_ARGS(libsodium DEFAULT_MSG\n    NATS_SODIUM_INCLUDE_DIR\n    NATS_SODIUM_LIBRARY\n  )\n  IF(libsodium_FOUND)\n    SET(NATS_SODIUM_INCLUDE_DIRS ${NATS_SODIUM_INCLUDE_DIR})\n    SET(NATS_SODIUM_LIBRARIES ${NATS_SODIUM_LIBRARY})\n    MARK_AS_ADVANCED(\n      NATS_SODIUM_LIBRARY\n      NATS_SODIUM_INCLUDE_DIR\n      NATS_SODIUM_DIR\n    )\n  ELSE()\n    SET(NATS_SODIUM_DIR \"\" CACHE STRING\n      \"An optional hint to a directory for finding `libsodium`\"\n    )\n    MESSAGE(FATAL_ERROR\n      \"Could not find libsodium package. Check build instructions: https://github.com/nats-io/nats.c#building-with-libsodium\")\n  ENDIF()\n  add_definitions(-DNATS_USE_LIBSODIUM)\nendif(NATS_BUILD_USE_SODIUM)\n\nif(NATS_BUILD_NO_PREFIX_CONNSTS)\n  add_definitions(-DNATS_CONN_STATUS_NO_PREFIX)\nendif(NATS_BUILD_NO_PREFIX_CONNSTS)\n\nif(NATS_WITH_EXPERIMENTAL)\n  add_definitions(-DNATS_WITH_EXPERIMENTAL)\nendif(NATS_WITH_EXPERIMENTAL)\n\nif (NATS_BUILD_DEV_MODE)\n  add_definitions(-DDEV_MODE)\nendif(NATS_BUILD_DEV_MODE)\n\n# Platform specific settings\nif(UNIX)\n  #---------------------------------------------------------------------------\n  # Define NATS cache variables that override the CMAKE and MEMCHECK variables\n  #---------------------------------------------------------------------------\n  include(GNUInstallDirs)\n\n  set(NATS_LIBDIR ${CMAKE_INSTALL_LIBDIR})\n  set(NATS_INCLUDE_DIR ${CMAKE_INSTALL_INCLUDEDIR})\n\n  set(NATS_BUILD_ARCH \"64\" CACHE STRING \"32 for 32bits builds\")\n\n  find_program(MEMORYCHECK_COMMAND valgrind)\n  set(NATS_MEMCHECK_CMD_OPTS \"--leak-check=full --track-fds=yes --show-reachable=yes --num-callers=50\" CACHE STRING \"Memcheck options\")\n  set(MEMORYCHECK_COMMAND_OPTIONS ${NATS_MEMCHECK_CMD_OPTS} CACHE INTERNAL \"\")\n\n  set(NATS_COMMON_C_FLAGS \"-std=c99 -pedantic\")\n\n  # Some compiler hardening flags.\n  if(NATS_COMPILER_HARDENING)\n     set(NATS_COMMON_C_FLAGS \"${NATS_COMMON_C_FLAGS} -fPIE -fstack-protector-all -D_FORTIFY_SOURCE=2 -O1\")\n     # Works only with GCC.\n     if(\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"GNU\")\n       set(NATS_COMMON_C_FLAGS \"${NATS_COMMON_C_FLAGS} -Wl,-z,relro,-z,now -pie\")\n     endif(\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"GNU\")\n  endif(NATS_COMPILER_HARDENING)\n\n  set(NATS_WARNINGS \"-fstrict-aliasing -Wall -W -Wno-unused-parameter -Wno-unused-function -Wstrict-prototypes -Wwrite-strings\")\n  set(NATS_PLATFORM_INCLUDE \"unix\")\n\n  if(APPLE)\n    set(NATS_OS \"DARWIN\")\n  else(APPLE)\n    set(NATS_OS \"LINUX\")\n    if(NOT ANDROID)\n      set(NATS_EXTRA_LIB \"rt\")\n    endif()\n  endif(APPLE)\n  if (${NATS_BUILD_ARCH} MATCHES \"32\")\n    if(NOT APPLE)\n      message(\"-----------------------------------------------------------\")\n      message(\"If build fails, you probably need to install libc6-dev-i386\")\n      message(\"apt-get install libc6-dev-i386\")\n      message(\"-----------------------------------------------------------\")\n    endif(NOT APPLE)\n\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -m32\")\n    set(CMAKE_C_LINKER_FLAGS \"${CMAKE_C_LINKER_FLAGS} -m32\")\n  endif(${NATS_BUILD_ARCH} MATCHES \"32\")\n\nelseif(WIN32)\n  set(NATS_LIBDIR \"lib\")\n  set(NATS_INCLUDE_DIR \"include\")\n  set(NATS_EXTRA_LIB \"ws2_32\")\n  set(NATS_OS \"_WIN32\")\n  set(NATS_PLATFORM_INCLUDE \"win\")\n\n  # Warning control.\n  if(MSVC)\n    # Set warning level to maximum, then disable:\n    # /wd4100 unreferenced formal parameter\n    # /wd4200 nonstandard extension used: zero-sized array in struct/union\n    # /wd4130 logical operation on address of string constant\n    # /wd4127 conditional expression is constant\n    add_compile_options(/W4 /wd4100 /wd4200 /wd4130 /wd4127)\n  else()\n    add_compile_options(-Wall -Wextra -Wno-unused-parameter -Wno-pedantic -Wno-address -Wno-constant-conditional)\n  endif()\n\n  if(sodium_USE_STATIC_LIBS)\n    add_definitions(\n      -DSODIUM_STATIC\n      -DSODIUM_EXPORT=\n    )\n  endif(sodium_USE_STATIC_LIBS)\nendif(UNIX)\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} ${NATS_COMMON_C_FLAGS} ${NATS_WARNINGS}\")\nif(NATS_SANITIZE)\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -fno-omit-frame-pointer -fno-optimize-sibling-calls\")\nendif(NATS_SANITIZE)\n\nif(UNIX)\n  if(APPLE)\n  else(APPLE)\n    add_definitions(-D_GNU_SOURCE)\n    if(NATS_BUILD_NO_SPIN)\n      add_definitions(-DNATS_NO_SPIN)\n    endif(NATS_BUILD_NO_SPIN)\n  endif(APPLE)\nendif(UNIX)\nadd_definitions(-D${NATS_OS})\nadd_definitions(-D_REENTRANT)\nif(NATS_BUILD_WITH_TLS)\n  add_definitions(-DNATS_HAS_TLS)\n  if(NATS_BUILD_TLS_FORCE_HOST_VERIFY)\n    add_definitions(-DNATS_FORCE_HOST_VERIFICATION)\n  endif(NATS_BUILD_TLS_FORCE_HOST_VERIFY)\n  set(NATS_DOC_INCLUDE_TLS \"NATS_HAS_TLS\")\nendif(NATS_BUILD_WITH_TLS)\n\n\n#------------\n# Versionning and Doc\n\nset(NATS_VERSION_MAJOR  3)\nset(NATS_VERSION_MINOR  15)\nset(NATS_VERSION_PATCH  0)\nset(NATS_VERSION_SUFFIX \"-beta\")\n\nset(NATS_VERSION_REQUIRED_NUMBER 0x030F00)\n\nwrite_basic_package_version_file(\n  \"${PROJECT_BINARY_DIR}/cnats-config-version.cmake\"\n  COMPATIBILITY SameMinorVersion\n  VERSION ${NATS_VERSION_MAJOR}.${NATS_VERSION_MINOR}.${NATS_VERSION_PATCH}${NATS_VERSION_SUFFIX})\n\nif(NATS_UPDATE_VERSION OR NATS_UPDATE_DOC)\nconfigure_file(\n\t${CMAKE_CURRENT_SOURCE_DIR}/src/version.h.in\n\t${CMAKE_CURRENT_SOURCE_DIR}/src/version.h\n\t@ONLY)\n\nconfigure_file(\n\t${CMAKE_SOURCE_DIR}/doc/DoxyFile.NATS.Client.in\n\t${CMAKE_SOURCE_DIR}/doc/DoxyFile.NATS.Client\n\t@ONLY)\nendif(NATS_UPDATE_VERSION OR NATS_UPDATE_DOC)\n#------------\n\n#------------\n# pkg-config\nif(UNIX)\n  # Handle absolute vs relative install dirs for pkg-config.\n  # GNUInstallDirs may produce absolute paths (e.g. on NixOS), in which case\n  # we must not prepend ${prefix}/.\n  if(IS_ABSOLUTE \"${CMAKE_INSTALL_LIBDIR}\")\n    set(PKGCONFIG_LIBDIR \"${CMAKE_INSTALL_LIBDIR}\")\n  else()\n    set(PKGCONFIG_LIBDIR \"\\${prefix}/${CMAKE_INSTALL_LIBDIR}\")\n  endif()\n  if(IS_ABSOLUTE \"${CMAKE_INSTALL_INCLUDEDIR}\")\n    set(PKGCONFIG_INCLUDEDIR \"${CMAKE_INSTALL_INCLUDEDIR}\")\n  else()\n    set(PKGCONFIG_INCLUDEDIR \"\\${prefix}/${CMAKE_INSTALL_INCLUDEDIR}\")\n  endif()\n\n  configure_file(\n    ${PROJECT_SOURCE_DIR}/src/libnats.pc.in\n    ${PROJECT_BINARY_DIR}/libnats.pc\n    @ONLY\n  )\n  install (\n    FILES \"${PROJECT_BINARY_DIR}/libnats.pc\"\n    DESTINATION \"${CMAKE_INSTALL_LIBDIR}/pkgconfig\")\nendif(UNIX)\n#------------\n\n#----------------------------\n# Add the project directories\n\nadd_subdirectory(src)\nadd_subdirectory(examples)\nadd_subdirectory(examples/getstarted)\nadd_subdirectory(examples/docs)\nif(NATS_BUILD_STREAMING)\n  add_subdirectory(examples/stan)\nendif()\nadd_subdirectory(test)\nadd_subdirectory(test/dylib)\nadd_subdirectory(test/check_cpp)\nif(NOT WIN32)\n  add_subdirectory(test/no_crash_on_exit)\nendif()\n#----------------------------\n",
+      "byteSize": 11598
+    }
+  }
+}

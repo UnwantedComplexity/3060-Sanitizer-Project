@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0MjMwMDIzNw==",
+    "nameWithOwner": "VirusTotal/yara-python",
+    "url": "https://github.com/VirusTotal/yara-python",
+    "stargazerCount": 758,
+    "pushedAt": "2026-07-28T07:14:16Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c1cdca5a1b1413f68d7af008bf43ab310d6f19a7",
+        "tree": {
+          "oid": "a4c0f704cdb98aa36efc8a40450d1df625b26c0c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "acf6a93f0ff9589911258ec03d3404e47190855d"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "1dc8be89b845b06a6ca737a62fec243b2ce75304"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8f71f43fee3f78649d238238cbde51e6d7055c82"
+        },
+        {
+          "name": "MANIFEST.in",
+          "type": "blob",
+          "oid": "5d1009155547d8f3c4a3bd96ab873655ea6bcd97"
+        },
+        {
+          "name": "README.rst",
+          "type": "blob",
+          "oid": "8d75a13df693fef28078cca43769469cebd281cf"
+        },
+        {
+          "name": "appveyor.yml",
+          "type": "blob",
+          "oid": "7629fa330445af6360b2d8212566305f1d2c83e1"
+        },
+        {
+          "name": "appveyor",
+          "type": "tree",
+          "oid": "722abd48c1a55330681891e96829a4b0845aff46"
+        },
+        {
+          "name": "setup.cfg",
+          "type": "blob",
+          "oid": "02a93d2840b1037085c535ea896161c67589cf85"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "0e8cfc4e19e775553d037fbd3d27f05a6def1a92"
+        },
+        {
+          "name": "tests.py",
+          "type": "blob",
+          "oid": "3a694bdaebbd493f7073f715d501bb6e9782de79"
+        },
+        {
+          "name": "yara",
+          "type": "commit",
+          "oid": "84b0e3cc0e42f8f8e6b84d19c97ec3ac6ff8aee8"
+        },
+        {
+          "name": "yara-python.c",
+          "type": "blob",
+          "oid": "25566e0b6bf08d71d792a3e08788fe384fd4574a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "publish-to-pypi.yml",
+          "type": "blob",
+          "oid": "d87db554519e7629237c823868dbfaa684815b82",
+          "object": {
+            "text": "name: Publish Python distribution to PyPI\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n  workflow_dispatch:\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true\n\njobs:\n  build:\n    name: Build wheels on ${{ matrix.os }} (${{ matrix.arch }})\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        include:\n          - os: ubuntu-24.04\n            arch: x86_64\n            build-sdist: true\n          - os: ubuntu-24.04\n            arch: i686\n          - os: ubuntu-24.04\n            arch: aarch64\n          - os: macos-15\n            arch: x86_64 arm64\n            env: MACOSX_DEPLOYMENT_TARGET=15.0\n          - os: macos-14\n            arch: x86_64 arm64\n            env: MACOSX_DEPLOYMENT_TARGET=14.0\n          - os: windows-2022\n            arch: x86\n            before: vcpkg install openssl:x86-windows-static\n            env: LIB=\"C:\\\\vcpkg\\\\packages\\\\openssl_x86-windows-static\\\\lib\" INCLUDE=\"C:\\\\vcpkg\\\\packages\\\\openssl_x86-windows-static\\\\include\"\n          - os: windows-2022\n            arch: AMD64\n            before: vcpkg install openssl:x64-windows-static\n            env: LIB=\"C:\\\\vcpkg\\\\packages\\\\openssl_x64-windows-static\\\\lib\" INCLUDE=\"C:\\\\vcpkg\\\\packages\\\\openssl_x64-windows-static\\\\include\"\n\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          submodules: true\n\n      - name: Set up QEMU\n        if: runner.os == 'Linux'\n        uses: docker/setup-qemu-action@v3\n        with:\n          platforms: all\n\n      - name: Build wheels\n        uses: pypa/cibuildwheel@v2.23.3\n        with:\n          output-dir: dist\n        env:\n          CIBW_ARCHS: ${{ matrix.arch }}\n          CIBW_BUILD: \"cp39-* cp310-* cp311-* cp312-* cp313-*\"\n          CIBW_BEFORE_ALL_LINUX: |\n            if [[ ! -z \"$(which yum)\" ]]; then\n              yum install -y make gcc perl-core pcre-devel wget zlib-devel git automake\n              wget https://github.com/openssl/openssl/releases/download/OpenSSL_1_1_1w/openssl-1.1.1w.tar.gz\n              tar xf openssl*.gz\n              cd openssl*\n              ./config --prefix=/usr --openssldir=/etc/ssl zlib-dynamic\n              make -j$(nproc)\n              make install\n            elif [[ ! -z \"$(which apk)\" ]]; then\n              apk add openssl-dev\n            fi\n          CIBW_BEFORE_ALL_WINDOWS: ${{ matrix.before }}\n          CIBW_BUILD_FRONTEND: \"build; args: --config-setting=--enable-openssl\"  \n          CIBW_ENVIRONMENT: ${{ matrix.env }}\n          CIBW_TEST_SKIP: \"*-macosx_arm64 *-macosx_x86_64\"\n          CIBW_TEST_COMMAND: python {package}/tests.py\n\n      - name: Store the distribution packages\n        uses: actions/upload-artifact@v4\n        with:\n          name: python-package-distributions-${{ matrix.os }}-${{ matrix.arch }}\n          path: dist/*.whl\n\n      - name: Build Sdist\n        if: ${{ matrix.build-sdist }}\n        run: pipx run build --sdist\n\n      - name: Store the source distribution package\n        if: ${{ matrix.build-sdist }}\n        uses: actions/upload-artifact@v4\n        with:\n          name: python-package-distributions-source\n          path: dist/*.tar.gz\n\n  publish-to-pypi:\n    needs: [build]\n    runs-on: ubuntu-latest\n\n    # Only publish to PyPI on tag pushes\n    if: startsWith(github.ref, 'refs/tags/')\n\n    environment:\n      name: pypi\n      url: https://pypi.org/p/yara-python\n    permissions:\n      id-token: write  # IMPORTANT: mandatory for trusted publishing\n\n    steps:\n      - name: Download all the dists\n        uses: actions/download-artifact@v4\n        with:\n          pattern: python-package-distributions-*\n          merge-multiple: true\n          path: dist/\n\n      - name: Publish distribution to PyPI\n        uses: pypa/gh-action-pypi-publish@release/v1\n",
+            "byteSize": 3790
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

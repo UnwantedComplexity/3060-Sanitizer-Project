@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDcyNDY5Mjk=",
+    "nameWithOwner": "jovanbulck/sgx-step",
+    "url": "https://github.com/jovanbulck/sgx-step",
+    "stargazerCount": 479,
+    "pushedAt": "2026-11-10T09:58:16Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "f08f79db6508ebf60a1dbffadb2fc574f2e77fca",
+        "tree": {
+          "oid": "29ca957d3b39804c70aca65cabedfb274a4d5a3c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "c1b8353b15e0bbd11763437d43c0c77c0491acb3"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f769206e32fd085bdc9fef621917e7ca336755cb"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "56df11e2aa67ae430d19505646acb1ce1da4af1f"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "94a9ed024d3859793618152ea559a168bbcbb5e2"
+        },
+        {
+          "name": "README-m32.md",
+          "type": "blob",
+          "oid": "eaab1a0c9339c73fb6cecb76548445ce10ccda5b"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f88f9c040cb02f2b76dbfe8cad1236dfa7348f60"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "21706015ae3af5893d2ef0f319f54fdf5bd01b9f"
+        },
+        {
+          "name": "check_sys.sh",
+          "type": "blob",
+          "oid": "bf7197b45e798e05101cb0a050b253278242b2d5"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "9f683106b5405750d51a2979e3f19614ff46330d"
+        },
+        {
+          "name": "kernel",
+          "type": "tree",
+          "oid": "e1ec749690437326628546521137cf51c65fef7d"
+        },
+        {
+          "name": "libsgxstep",
+          "type": "tree",
+          "oid": "8bdbb0ca6d79a8eab1ca00d04bdbda59369dce2b"
+        },
+        {
+          "name": "sdk",
+          "type": "tree",
+          "oid": "7a35d6585e4dfcdbc7493ee1cf212afcb4a268ba"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "302b6ac8151dc475525f3b30696be78a6b15f6c1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yaml",
+          "type": "blob",
+          "oid": "6784529095451263ebe49d3e9a1c330033633b19",
+          "object": {
+            "text": "name: CI\non:\n  push:\n  pull_request:\n\njobs:\n  selftest:\n    strategy:\n      matrix:\n        os:\n          - ubuntu-22.04\n    runs-on: ${{ matrix.os }}\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v2\n\n      - name: Fetch submodules\n        run: |\n          git submodule init\n          git submodule update\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get -yqq install build-essential libelf-dev\n\n      - name: Build and load /dev/sgx-step\n        run: |\n          cd $GITHUB_WORKSPACE/kernel/\n          #./install_SGX_driver.sh\n          make clean load\n\n      - name: Build SGX-Step selftest applications\n        run: |\n          for d in $GITHUB_WORKSPACE/app/selftest/*/ ; do \\\n            echo -e \"\\n**** $d ****\\n\" ; cd \"$d\" ; make clean all ; ldd ./app ; \\\n          done\n          for d in $GITHUB_WORKSPACE/app/baresgx/ ; do \\\n            echo -e \"\\n**** $d ****\\n\" ; cd \"$d\" ; make clean all ; ldd ./app ; \\\n          done\n\n  intel-sdk:\n    strategy:\n      matrix:\n        os:\n          - ubuntu-22.04\n    runs-on: ${{ matrix.os }}\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v2\n\n      - name: Fetch submodules\n        run: |\n          git submodule init\n          git submodule update\n\n      - name: Patch and install Intel SGX SDK\n        run: |\n          cd $GITHUB_WORKSPACE/sdk/intel-sdk/\n          sudo apt-get update\n          bash -x ./install_SGX_SDK.sh\n          source /opt/intel/sgxsdk/environment\n          sudo service aesmd status\n\n      - name: Run Intel SGX SDK sample code in simulator\n        run: |\n          source /opt/intel/sgxsdk/environment\n          cd $GITHUB_WORKSPACE/sdk/intel-sdk/linux-sgx/SampleCode/LocalAttestation\n          make SGX_MODE=SIM\n          cd bin\n          ldd ./app\n          ./app\n\n      - name: Build SGX-Step Intel SGX SDK applications\n        run: |\n          source /opt/intel/sgxsdk/environment\n          for d in $GITHUB_WORKSPACE/app/{aep-redirect,bench,foreshadow,lvi,memcmp}/ ; do \\\n            echo -e \"\\n**** $d ****\\n\" ; cd \"$d\" ; make; ldd ./app ; \\\n          done\n\n  oe-sdk:\n    strategy:\n      matrix:\n        os:\n          - ubuntu-22.04\n    runs-on: ${{ matrix.os }}\n\n    steps:\n      - name: Free Disk Space (Ubuntu)\n        uses: jlumbroso/free-disk-space@v1.3.1\n\n      - name: Check out repository\n        uses: actions/checkout@v2\n\n      - name: Fetch submodules\n        run: |\n          git submodule init\n          git submodule update\n\n      - name: Patch and install OE SDK\n        run: |\n          cd $GITHUB_WORKSPACE/sdk/oe/\n          bash -x ./install_oe_sdk.sh\n          source /opt/openenclave/share/openenclave/openenclaverc\n\n      - name: Run OE sample code in simulator\n        run: |\n          source /opt/openenclave/share/openenclave/openenclaverc\n          cd $GITHUB_WORKSPACE/sdk/oe/openenclave/samples/helloworld\n          make\n          ldd ./host/helloworld_host\n          ./host/helloworld_host ./enclave/enclave.signed --simulate\n\n      - name: Build SGX-Step oe applications\n        run: |\n          source /opt/openenclave/share/openenclave/openenclaverc\n          make -C libsgxstep/\n          for d in $GITHUB_WORKSPACE/app/oe/ ; do \\\n            echo -e \"\\n**** $d ****\\n\" ; cd \"$d\" ; make; ldd host/helloworld_host ; \\\n          done\n",
+            "byteSize": 3365
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5MTk3MTAyOA==",
+    "nameWithOwner": "nikita36078/J2ME-Loader",
+    "url": "https://github.com/nikita36078/J2ME-Loader",
+    "stargazerCount": 2744,
+    "pushedAt": "2026-11-08T20:10:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "afffdde4e677b3d5ef516e713732abc488f19fc0",
+        "tree": {
+          "oid": "d0ef4cc9a9f3cb864a7f3c6e54942ca16b13b3c5"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "ab0c3423ca990660bcb7af896c8370052a9603ba"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "bcf61c6dd3f4cd91f536f331cfac0d6636e91b32"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "02351c0915cc6156e2707dd204b801022bba3a88"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "b6c33265ada4d911a7c88409ceae216087c2134e"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "61ee3f37bb3595fc82abbe950e3822d7ede122a3"
+        },
+        {
+          "name": "app",
+          "type": "tree",
+          "oid": "2a9d519ccdbcd041aaa83690c2737f640e9d21d4"
+        },
+        {
+          "name": "build.gradle",
+          "type": "blob",
+          "oid": "868fa07d21f8aebe553bc139ebea9d5a86092494"
+        },
+        {
+          "name": "crowdin.yml",
+          "type": "blob",
+          "oid": "77b23db72ae6b61c804cd6fe7f11ad0887369a03"
+        },
+        {
+          "name": "dexlib",
+          "type": "tree",
+          "oid": "a0c33d4c545986c7e7c13ffca0ac5a40d8a3a33e"
+        },
+        {
+          "name": "gradle.properties",
+          "type": "blob",
+          "oid": "6ccb7587f47a59f3ed0a2e0022d93ca8a081b388"
+        },
+        {
+          "name": "gradle",
+          "type": "tree",
+          "oid": "8b6813d7f158c85048ce699a3c21e472bc244d8f"
+        },
+        {
+          "name": "gradlew",
+          "type": "blob",
+          "oid": "9d82f78915133e1c35a6ea51252590fb38efac2f"
+        },
+        {
+          "name": "gradlew.bat",
+          "type": "blob",
+          "oid": "8a0b282aa6885fb573c106b3551f7275c5f17e8e"
+        },
+        {
+          "name": "metadata",
+          "type": "tree",
+          "oid": "6ef00be1ea57133382076cacdc03b62b2076e5aa"
+        },
+        {
+          "name": "screenshots",
+          "type": "tree",
+          "oid": "47db609fe948f48f3488c01e1c1ec652177183c5"
+        },
+        {
+          "name": "settings.gradle",
+          "type": "blob",
+          "oid": "503510f963590bf303962d1eb3864b5d8cd56a23"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "bcfe13ef8f58fb51d34bebe704f865276b29157f",
+          "object": {
+            "text": "name: Automated CI builds\n\non:\n  push:\n    branches:\n      - master\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  build-release:\n    name: Build release APK\n    runs-on: ubuntu-latest\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          submodules: 'true'\n          fetch-depth: 0\n\n      - name: Set up JDK 21\n        uses: actions/setup-java@v6\n        with:\n          distribution: temurin\n          java-version: '21'\n\n      - name: Cache Gradle\n        uses: actions/cache@v4\n        with:\n          path: |\n            ~/.gradle/caches\n            ~/.gradle/wrapper\n          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}\n          restore-keys: ${{ runner.os }}-gradle-\n\n      - name: Decode Android keystore\n        env:\n          ENCODED_KEYSTORE: ${{ secrets.SIGNING_KEY }}\n          ENCODED_PROPS: ${{ secrets.KEYSTORE_PROPERTIES }}\n        run: |\n          if [ -z \"$ENCODED_KEYSTORE\" ] || [ -z \"$ENCODED_PROPS\" ]; then\n            echo \"::error::Set repository secrets SIGNING_KEY and KEYSTORE_PROPERTIES\"\n            exit 1\n          fi\n          printf '%s' \"$ENCODED_KEYSTORE\" | base64 -di > app/keystore.jks\n          printf '%s' \"$ENCODED_PROPS\" | base64 -di > keystore.properties\n\n      - name: Build release APKs\n        run: |\n          chmod +x gradlew\n          ./gradlew assembleDevRelease\n\n      - name: Collect APK\n        run: |\n          mkdir -p dist\n          cp app/build/outputs/apk/dev/release/*.apk dist/\n\n      - name: Upload APK artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: apks\n          path: dist/*.apk\n\n      - name: Move continuous tag\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          base=\"repos/$GITHUB_REPOSITORY/git\"\n          if gh api \"$base/ref/tags/continuous\" >/dev/null 2>&1; then\n            gh api -X PATCH \"$base/refs/tags/continuous\" \\\n              -f sha=\"$GITHUB_SHA\" -F force=true >/dev/null\n          else\n            gh api -X POST \"$base/refs\" \\\n              -f ref=\"refs/tags/continuous\" -f sha=\"$GITHUB_SHA\" >/dev/null\n          fi\n\n      - name: Update GitHub release\n        uses: ncipollo/release-action@v1\n        with:\n          tag: continuous\n          commit: ${{ github.sha }}\n          name: Automated CI builds\n          body: Automated builds from the latest commits on master.\n          prerelease: true\n          allowUpdates: true\n          removeArtifacts: true\n          artifactErrorsFailBuild: true\n          artifacts: dist/*.apk\n",
+            "byteSize": 2594
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

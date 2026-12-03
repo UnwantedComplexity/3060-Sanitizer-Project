@@ -1,0 +1,161 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2ODA2MzUxMQ==",
+    "nameWithOwner": "tsl0922/ttyd",
+    "url": "https://github.com/tsl0922/ttyd",
+    "stargazerCount": 12616,
+    "pushedAt": "2026-08-12T03:39:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "2922cb89f518bae4d0fcf4d757a7419638fc71fc",
+        "tree": {
+          "oid": "7445845d98f9e6e46ecf13973ae74a6546ee3723"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "938dda83355b9af443cd928c488b6747a03ea1e1"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "698f599cb056057e3a75aada96449ea9909c73cc"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "292fb309403acdba3553a58ac209f95038679cb1"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "635cf3f806beaaa7b7a64212754b5943029965ea"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "669a65b8a1ee7da7e698a785379ee512642d2efa"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "e4a95585e5c98d908fdd595eea241f245f607235"
+        },
+        {
+          "name": "Dockerfile.alpine",
+          "type": "blob",
+          "oid": "141d56fe4a151284b74cb1329cf98d6167d39495"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "3f951af70a55831671a764143645d040b6a001b4"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "d473388c14a0a78a0132b57c15b3e3270fe505bf"
+        },
+        {
+          "name": "app.rc.in",
+          "type": "blob",
+          "oid": "eb7095fbf9699d245f95f1efe53251045c91331a"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "6996ee252cdb65329995231a0d00d224312efa30"
+        },
+        {
+          "name": "html",
+          "type": "tree",
+          "oid": "dc92cbf9842ef46bfa51616c91086e02aff7d064"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "42c37b909ef671f07808e9037fd5a0252ce6c2b5"
+        },
+        {
+          "name": "screenshot.gif",
+          "type": "blob",
+          "oid": "503c51523038d41adf853813a9fbad8a69d79e43"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "8a1456217cd7322cf7f76e782c6ceda58c51de3e"
+        },
+        {
+          "name": "snap",
+          "type": "tree",
+          "oid": "ed243904fa668fb49b33f289a5090f9a6614c587"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "391f283edac673937febd7f7982f0895d0a2cc3d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "backend.yml",
+          "type": "blob",
+          "oid": "7766306a781c6595c43fe80336e9901ef3e227a8",
+          "object": {
+            "text": "name: backend\n\non:\n  push:\n    paths:\n    - \".github/workflows/backend.yml\"\n    - \"CMakeLists.txt\"\n    - \"src/*\"\n    - \"scripts/*\"\n  pull_request:\n    paths:\n    - \".github/workflows/backend.yml\"\n    - \"CMakeLists.txt\"\n    - \"src/*\"\n    - \"scripts/*\"\n  workflow_call:\n\njobs:\n  msvc:\n    runs-on: windows-latest\n    env:\n      VCPKG_ROOT: ${{ github.workspace }}/vcpkg\n      VCPKG_EXE: ${{ github.workspace }}/vcpkg/vcpkg.exe\n      VCPKG_TRIPLET: x64-windows-static\n      TOOLCHAIN_FILE: ${{ github.workspace }}/vcpkg/scripts/buildsystems/vcpkg.cmake\n    steps:\n      - uses: actions/checkout@v6\n      - name: Checkout vcpkg\n        uses: actions/checkout@v6\n        with:\n          repository: microsoft/vcpkg\n          path: vcpkg\n      - name: Bootstrap vcpkg\n        shell: pwsh\n        run: ${{ github.workspace }}/vcpkg/bootstrap-vcpkg.bat\n      - name: Install dependencies\n        shell: pwsh\n        run: |\n          $env:VCPKG_ROOT = \"${{ env.VCPKG_ROOT }}\"\n          ${{ env.VCPKG_EXE }} install --triplet ${{ env.VCPKG_TRIPLET }} libwebsockets libuv json-c zlib openssl getopt-win32\n      - name: Build with MSVC\n        shell: pwsh\n        run: |\n          $env:VCPKG_ROOT = \"${{ env.VCPKG_ROOT }}\"\n          cmake -S . -B build -G \"Visual Studio 18 2026\" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=\"${{ env.TOOLCHAIN_FILE }}\" -DVCPKG_TARGET_TRIPLET=${{ env.VCPKG_TRIPLET }}\n          cmake --build build --config Release\n      - uses: actions/upload-artifact@v7\n        with:\n          name: ttyd.msvc\n          path: build/Release/ttyd.exe\n  cross:\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        target: [i686, x86_64, arm, armhf, aarch64, mips, mipsel, mips64, mips64el, ppc64, ppc64le, s390x, win32]\n    steps:\n      - uses: actions/checkout@v6\n      - name: Install packages\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y autoconf automake build-essential cmake curl file libtool\n      - name: Cross build (${{ matrix.target }})\n        env:\n          BUILD_TARGET: ${{ matrix.target }}\n        run: ./scripts/cross-build.sh\n      - uses: actions/upload-artifact@v7\n        with:\n          name: ttyd.${{ matrix.target }}\n          path: build/ttyd*\n\n",
+            "byteSize": 2245
+          }
+        },
+        {
+          "name": "docker.yml",
+          "type": "blob",
+          "oid": "7ce951dc77aa6ee4170fd37849ed71c569b3bd3b",
+          "object": {
+            "text": "name: docker\n\non:\n  push:\n    branches: main\n    tags: [\"*\"]\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    permissions:\n      packages: write\n      contents: read\n    steps:\n      - uses: actions/checkout@v6\n      - name: Install packages\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y autoconf automake build-essential cmake curl file libtool\n      - name: Cross build multi-arch binary\n        run: |\n          mkdir dist\n          for arch in amd64 armv7 arm64 s390x; do\n            env BUILD_TARGET=$arch ./scripts/cross-build.sh\n            [ \"$arch\" = \"armv7\" ] && arch=\"arm\" \n            mkdir -p dist/$arch && cp build/ttyd dist/$arch/ttyd\n          done\n      - uses: docker/setup-qemu-action@v4\n      - uses: docker/setup-buildx-action@v4\n      - uses: docker/login-action@v4\n        with:\n          username: ${{ secrets.DOCKER_HUB_USER }}\n          password: ${{ secrets.DOCKER_HUB_TOKEN }}\n      - uses: docker/login-action@v4\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      - name: Determine docker tags\n        id: docker_tag\n        run: |\n          case $GITHUB_REF in\n            refs/tags/*)\n              TAG_NAME=${GITHUB_REF#refs/tags/}\n              echo \"DOCKER_TAG=tsl0922/ttyd:${TAG_NAME}\" >> $GITHUB_ENV\n              echo \"ALPINE_TAG=tsl0922/ttyd:${TAG_NAME}-alpine\" >> $GITHUB_ENV\n              ;;\n            *)\n              echo \"DOCKER_TAG=tsl0922/ttyd:latest\" >> $GITHUB_ENV\n              echo \"ALPINE_TAG=tsl0922/ttyd:alpine\" >> $GITHUB_ENV\n          esac\n      - name: build/push docker image\n        uses: docker/build-push-action@v7\n        with:\n          context: .\n          file: ./Dockerfile\n          platforms: linux/amd64,linux/arm/v7,linux/arm64,linux/s390x\n          push: true\n          tags: |\n            ${{ env.DOCKER_TAG }}\n            ghcr.io/${{ env.DOCKER_TAG }}\n      - name: build/push docker image (alpine)\n        uses: docker/build-push-action@v7\n        with:\n          context: .\n          file: ./Dockerfile.alpine\n          platforms: linux/amd64,linux/arm/v7,linux/arm64,linux/s390x\n          push: true\n          tags: |\n            ${{ env.ALPINE_TAG }}\n            ghcr.io/${{ env.ALPINE_TAG }}\n",
+            "byteSize": 2285
+          }
+        },
+        {
+          "name": "frontend.yml",
+          "type": "blob",
+          "oid": "1463cba7fc265de4be0248114bc6306de099938f",
+          "object": {
+            "text": "name: frontend\n\non:\n  push:\n    paths:\n    - \".github/workflows/frontend.yml\"\n    - \"html/*\"\n  pull_request:\n    paths:\n    - \".github/workflows/frontend.yml\"\n    - \"html/*\"\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v6\n      - uses: actions/setup-node@v6\n        with:\n          node-version: 18\n      - name: Run yarn install, check and build\n        run: |\n          corepack enable\n          corepack prepare yarn@stable --activate\n          yarn install\n          yarn run check\n          yarn run build\n        working-directory: html\n",
+            "byteSize": 582
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "638052bc55e360094295ce5285220481126ec6f9",
+          "object": {
+            "text": "name: release\n\non:\n  push:\n    tags: [\"*\"]\n\njobs:\n  build:\n    uses: ./.github/workflows/backend.yml\n  publish:\n    needs: [build]\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v6\n      - name: Check version bump\n        run: |\n          TAG=$(git describe --tags --match \"[0-9]*.[0-9]*.[0-9]*\" --abbrev=8)\n          VERSION=$(grep project CMakeLists.txt| awk '{print $3}')\n          if [ \"$TAG\" != \"$VERSION\" ]; then\n            echo \"=== Version in CMakeLists.txt and git tag does not match!\"\n            echo \"=== Git Tag: $TAG, Version: $VERSION\"\n            exit 1\n          fi\n      - uses: actions/download-artifact@v8\n        \n      - run: |\n          mkdir build\n          for file in ttyd.*/*; do\n            target=$(echo $file | awk -F/ '{print $1}')\n            [[ $file == *.exe ]] && target=\"$target.exe\"\n            mv $file build/$target\n          done\n          pushd build; sha256sum ttyd.* > SHA256SUMS; popd\n      - uses: ncipollo/release-action@v1\n        with:\n          artifacts: build/*\n          allowUpdates: true\n          draft: true\n",
+            "byteSize": 1086
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.12.0)\n\nlist(APPEND CMAKE_MODULE_PATH \"${CMAKE_CURRENT_SOURCE_DIR}/cmake\")\n\nproject(ttyd VERSION 1.7.7 LANGUAGES C)\n\nset(TTYD_VERSION \"${PROJECT_VERSION}\")\n\ninclude(GetGitVersion)\nget_git_version(GIT_VERSION SEM_VER)\nget_git_head(GIT_COMMIT)\nif(\"${SEM_VER}\" VERSION_GREATER \"${TTYD_VERSION}\")\n    set(TTYD_VERSION \"${SEM_VER}\")\nendif()\nif(NOT \"${GIT_COMMIT}\" STREQUAL \"\")\n    set(TTYD_VERSION \"${TTYD_VERSION}-${GIT_COMMIT}\")\nendif()\n\nif(NOT MSVC)\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -D_GNU_SOURCE\")\n    if(CMAKE_VERSION VERSION_LESS \"3.1\")\n        if (\"${CMAKE_C_COMPILER_ID}\" STREQUAL \"GNU\")\n            set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -std=gnu99\")\n        else()\n            set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -std=c99\")\n        endif()\n    else()\n        set(CMAKE_C_STANDARD 99)\n    endif()\nelse()\n    # MSVC: suppress common warnings for C99 code\n    add_compile_options(/W3 /wd4996 /wd4267 /wd4244)\n    add_compile_definitions(_CRT_SECURE_NO_WARNINGS _GNU_SOURCE)\nendif()\n\nset(SOURCE_FILES src/utils.c src/pty.c src/protocol.c src/http.c src/server.c)\n\ninclude(FindPackageHandleStandardArgs)\n\nfind_path(LIBUV_INCLUDE_DIR NAMES uv.h)\nfind_library(LIBUV_LIBRARY NAMES uv libuv)\nfind_package_handle_standard_args(LIBUV REQUIRED_VARS LIBUV_LIBRARY LIBUV_INCLUDE_DIR)\nmark_as_advanced(LIBUV_INCLUDE_DIR LIBUV_LIBRARY)\nif(LIBUV_FOUND)\n    SET(LIBUV_INCLUDE_DIRS \"${LIBUV_INCLUDE_DIR}\")\n    SET(LIBUV_LIBRARIES \"${LIBUV_LIBRARY}\")\nendif()\n\nfind_path(JSON-C_INCLUDE_DIR NAMES json.h PATH_SUFFIXES json-c)\nfind_library(JSON-C_LIBRARY NAMES json-c)\nfind_package_handle_standard_args(JSON-C REQUIRED_VARS JSON-C_LIBRARY JSON-C_INCLUDE_DIR)\nmark_as_advanced(JSON-C_INCLUDE_DIR JSON-C_LIBRARY)\nif(JSON-C_FOUND)\n    SET(JSON-C_INCLUDE_DIRS \"${JSON-C_INCLUDE_DIR}\")\n    SET(JSON-C_LIBRARIES \"${JSON-C_LIBRARY}\")\nendif()\n\nfind_package(ZLIB REQUIRED)\nfind_package(Libwebsockets 3.2.0 REQUIRED)\n\nset(INCLUDE_DIRS ${ZLIB_INCLUDE_DIR} ${LIBWEBSOCKETS_INCLUDE_DIRS} ${JSON-C_INCLUDE_DIRS} ${LIBUV_INCLUDE_DIRS})\nif(MSVC)\n    # vcpkg's LIBWEBSOCKETS_LIBRARIES lists both 'websockets' and 'websockets_shared'\n    # but only one target exists per triplet, so resolve the correct one.\n    if(TARGET websockets_shared)\n        set(LINK_LIBS ${ZLIB_LIBRARIES} websockets_shared ${JSON-C_LIBRARIES} ${LIBUV_LIBRARIES})\n    elseif(TARGET websockets)\n        set(LINK_LIBS ${ZLIB_LIBRARIES} websockets ${JSON-C_LIBRARIES} ${LIBUV_LIBRARIES})\n    endif()\nelse()\n    set(LINK_LIBS ${ZLIB_LIBRARIES} ${LIBWEBSOCKETS_LIBRARIES} ${JSON-C_LIBRARIES} ${LIBUV_LIBRARIES})\nendif()\n\nset (CMAKE_REQUIRED_INCLUDES ${INCLUDE_DIRS})\ninclude(CheckSymbolExists)\ncheck_symbol_exists(LWS_WITH_LIBUV \"lws_config.h\" LWS_WITH_LIBUV)\ncheck_symbol_exists(LWS_OPENSSL_SUPPORT \"lws_config.h\" LWS_OPENSSL_ENABLED)\ncheck_symbol_exists(LWS_WITH_MBEDTLS \"lws_config.h\" LWS_MBEDTLS_ENABLED)\nif(NOT LWS_WITH_LIBUV)\n    message(FATAL_ERROR \"libwebsockets was not build with libuv support (-DLWS_WITH_LIBUV=ON)\")\nendif()\nif(LWS_OPENSSL_ENABLED AND NOT LWS_MBEDTLS_ENABLED)\n    find_package(OpenSSL REQUIRED)\n    list(APPEND INCLUDE_DIRS ${OPENSSL_INCLUDE_DIR})\n    list(APPEND LINK_LIBS ${OPENSSL_LIBRARIES})\nendif()\n\nif(WIN32)\n    # libuv static requires dbghelp for MiniDumpWriteDump/Sym* APIs\n    list(APPEND LINK_LIBS shell32 ws2_32 dbghelp)\n    if(MSVC)\n        find_package(getopt CONFIG)\n        if(getopt_FOUND)\n            if(TARGET getopt::getopt_shared)\n                list(APPEND LINK_LIBS getopt::getopt_shared)\n            elseif(TARGET getopt::getopt_static)\n                list(APPEND LINK_LIBS getopt::getopt_static)\n            endif()\n        endif()\n    endif()\n    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/app.rc.in ${CMAKE_CURRENT_BINARY_DIR}/app.rc @ONLY)\n    list(APPEND SOURCE_FILES ${CMAKE_CURRENT_BINARY_DIR}/app.rc)\nelse()\n    find_library(LIBUTIL NAMES util)\n    if(LIBUTIL)\n        list(APPEND LINK_LIBS util)\n    endif()\nendif()\n\nadd_executable(${PROJECT_NAME} ${SOURCE_FILES})\ntarget_include_directories(${PROJECT_NAME} PUBLIC ${INCLUDE_DIRS})\ntarget_link_libraries(${PROJECT_NAME} ${LINK_LIBS})\ntarget_compile_definitions(${PROJECT_NAME} PUBLIC\n    TTYD_VERSION=\"${TTYD_VERSION}\"\n    $<$<PLATFORM_ID:Windows>:_WIN32_WINNT=0xa00 WINVER=0xa00>\n)\n\ninclude(GNUInstallDirs)\n\ninstall(TARGETS ${PROJECT_NAME} DESTINATION \"${CMAKE_INSTALL_BINDIR}\" COMPONENT prog)\ninstall(FILES man/ttyd.1 DESTINATION \"${CMAKE_INSTALL_MANDIR}/man1\" COMPONENT doc)\n",
+      "byteSize": 4461
+    }
+  }
+}

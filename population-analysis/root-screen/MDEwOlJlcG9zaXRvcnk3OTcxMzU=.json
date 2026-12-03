@@ -1,0 +1,149 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3OTcxMzU=",
+    "nameWithOwner": "troglobit/watchdogd",
+    "url": "https://github.com/troglobit/watchdogd",
+    "stargazerCount": 219,
+    "pushedAt": "2026-10-20T12:58:02Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "ISC"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "297f1ffb11ba696f1bf8e80bb96a35e736cd6566",
+        "tree": {
+          "oid": "41a5199f38333500c2de6200c20c9b1c1e6403fd"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".codedocs",
+          "type": "blob",
+          "oid": "134c15918c51bccd3bda8a9f3feaa00a6516d4ae"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "95596bda3256b7635631c6f3b665fa02fb804461"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "36198bd5c1ce23b04972beaa6e1e03e46506daac"
+        },
+        {
+          "name": "ChangeLog.md",
+          "type": "blob",
+          "oid": "2eb4c6b194a257a747dd803d2813dd24547079e2"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8ac09f1decf23ceb4ad1981418a01b1ddcaf5482"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "be1b676d9a9d01837f7ac63028411cb821519f65"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a459886047b7d3ca7d254fd2789089dc6853d180"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "dbbcad3b9f6b7a4b768692fdc4b23390ba98df4f"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "b545bbdc9028996cf1b0646c38a786f21515a4e1"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "48903c311ce7725a37a9580aaafc4b3b0662a8c9"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "d4da7e3a4f4aab6f33720cf2fc26aab6332aa57c"
+        },
+        {
+          "name": "m4",
+          "type": "tree",
+          "oid": "17c5b9fa63657f8c8f02c4a874494e8a9d14bb11"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "2c94567d1935aff6f1e61cb80591412d534e299b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "53c727f85232bd7a46baef13da0d1de5c96aa611"
+        },
+        {
+          "name": "utils",
+          "type": "tree",
+          "oid": "b8046ec9d24ce6c0a0d063333374919ef5afc2ea"
+        },
+        {
+          "name": "watchdogd.conf",
+          "type": "blob",
+          "oid": "bcd7b2a8a2773d01612e0b2e2ed0ea7029814d14"
+        },
+        {
+          "name": "watchdogd.service.in",
+          "type": "blob",
+          "oid": "c7154fae5b4d985662d96ea56ed1625dd8213a82"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "f821c13617d202d47e378fd6f948857ca42cf4f9",
+          "object": {
+            "text": "name: Bob the Builder\n\n# Run on all branches, including all pull requests, except the 'dev'\n# branch since that's where we run Coverity Scan (limited tokens/day)\non:\n  push:\n    branches:\n      - '**'\n      - '!dev'\n  pull_request:\n    branches:\n      - '**'\n\njobs:\n  build:\n    # Verify we can build on latest Ubuntu with both gcc and clang\n    name: ${{ matrix.compiler }}\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        compiler: [gcc, clang]\n      fail-fast: false\n    env:\n      MAKEFLAGS: -j3\n      CC: ${{ matrix.compiler }}\n      CPPFLAGS: -DTEST_MODE\n    steps:\n      - name: Install dependencies\n        run: |\n          sudo apt-get -y update\n          sudo apt-get -y install pkg-config libsystemd-dev libconfuse-dev \\\n                                  libuev-dev libite-dev\n      - uses: actions/checkout@v4\n      - name: Configure\n        # Build in a sub-directory so we can safely set a+w on all\n        # directories.  Needed for `make check` since it runs with\n        # root dropped and wants to write .trs and .log files.\n        run: |\n          ./autogen.sh\n          ./configure --prefix=/tmp/wdog --sysconfdir=/etc \\\n                      --localstatedir=/var --enable-examples --with-pressure\n      - name: Build\n        run: |\n          make V=1 distcheck\n          make V=1\n      - name: Install\n        run: |\n          sudo make install-strip\n          tree /tmp/wdog\n          ldd /tmp/wdog/sbin/watchdogd\n          LD_LIBRARY_PATH=/tmp/wdog/lib /tmp/wdog/sbin/watchdogd -h\n          LD_LIBRARY_PATH=/tmp/wdog/lib /tmp/wdog/bin/watchdogctl -h\n      - name: Test\n        run: |\n          LD_LIBRARY_PATH=/tmp/wdog/lib ./src/testit.sh\n",
+            "byteSize": 1678
+          }
+        },
+        {
+          "name": "coverity.yml",
+          "type": "blob",
+          "oid": "b124e13b457a7f300d88a13b8eb1c06975c133c5",
+          "object": {
+            "text": "name: Coverity Scan\n\non:\n  push:\n    branches:\n      - 'dev'\n\nenv:\n  PROJECT_NAME: watchdogd\n  CONTACT_EMAIL: troglobit@gmail.com\n  COVERITY_NAME: troglobit-watchdogd\n  COVERITY_PROJ: troglobit%2Fwatchdogd\n\njobs:\n  coverity:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Fetch latest Coverity Scan MD5\n        id: var\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          wget -q https://scan.coverity.com/download/cxx/linux64         \\\n               --post-data \"token=$TOKEN&project=${COVERITY_PROJ}&md5=1\" \\\n               -O coverity-latest.tar.gz.md5\n          echo \"md5=$(cat coverity-latest.tar.gz.md5)\" | tee -a $GITHUB_OUTPUT\n      - uses: actions/cache@v3\n        id: cache\n        with:\n          path: coverity-latest.tar.gz\n          key: ${{ runner.os }}-coverity-${{ steps.var.outputs.md5 }}\n          restore-keys: |\n            ${{ runner.os }}-coverity-${{ steps.var.outputs.md5 }}\n            ${{ runner.os }}-coverity-\n            ${{ runner.os }}-coverity\n      - name: Download Coverity Scan\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          if [ ! -f coverity-latest.tar.gz ]; then\n            wget -q https://scan.coverity.com/download/cxx/linux64   \\\n                 --post-data \"token=$TOKEN&project=${COVERITY_PROJ}\" \\\n                 -O coverity-latest.tar.gz\n          else\n            echo \"Latest Coverity Scan available from cache :-)\"\n            md5sum coverity-latest.tar.gz\n          fi\n          mkdir coverity\n          tar xzf coverity-latest.tar.gz --strip 1 -C coverity\n      - name: Install dependencies\n        run: |\n          sudo apt-get -y update\n          sudo apt-get -y install pkg-config libsystemd-dev libconfuse-dev \\\n                                  libuev-dev libite-dev\n      - name: Configure\n        run: |\n          ./autogen.sh\n          ./configure --with-generic --with-loadavg --with-filenr --with-fsmon \\\n                      --with-meminfo --with-pressure --enable-examples --enable-compat\n      - name: Build\n        run: |\n          export PATH=`pwd`/coverity/bin:$PATH\n          cov-build --dir cov-int make\n      - name: Submit results to Coverity Scan\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n        run: |\n          tar czvf ${PROJECT_NAME}.tgz cov-int\n          curl \\\n            --form project=${COVERITY_NAME} \\\n            --form token=$TOKEN \\\n            --form email=${CONTACT_EMAIL} \\\n            --form file=@${PROJECT_NAME}.tgz \\\n            --form version=trunk \\\n            --form description=\"${PROJECT_NAME} $(git rev-parse HEAD)\" \\\n            https://scan.coverity.com/builds?project=${COVERITY_PROJ}\n      - name: Upload build.log\n        uses: actions/upload-artifact@v4\n        with:\n          name: coverity-build.log\n          path: cov-int/build-log.txt\n",
+            "byteSize": 2895
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "94f6dd0ea7c637e1aaca857816984a0418f2910d",
+          "object": {
+            "text": "name: Release General\n\non:\n  push:\n    tags:\n      - '[0-9]+.[0-9]+*'\n\njobs:\n  release:\n    name: Build and upload release tarball\n    if: startsWith(github.ref, 'refs/tags/')\n    runs-on: ubuntu-latest\n    env:\n      MAKEFLAGS: -j3\n    steps:\n      - uses: actions/checkout@v4\n      - name: Installing dependencies ...\n        run: |\n          sudo apt-get -y update\n          sudo apt-get -y install pkg-config libsystemd-dev libconfuse-dev \\\n                                  libuev-dev libite-dev\n      - name: Setting release variables ...\n        id: build\n        run: |\n          ver=${GITHUB_REF#refs/tags/}\n          echo \"ver=${ver}\" >> $GITHUB_OUTPUT\n          if echo $ver | grep -qE '^[0-9]+\\.[0-9]+(\\.[0-9]+)?(-alpha|-beta|-rc)[0-9]*$'; then\n            echo \"pre=true\"  >> $GITHUB_OUTPUT\n          else\n            echo \"pre=false\" >> $GITHUB_OUTPUT\n          fi\n          if echo $ver | grep -qE '^[0-9.]+\\.[0-9.]+(\\.[0-9]+)?$'; then\n            echo \"latest=true\"  >> $GITHUB_OUTPUT\n          else\n            echo \"latest=false\" >> $GITHUB_OUTPUT\n          fi\n      - name: Creating Makefiles ...\n        run: |\n          ./autogen.sh\n          ./configure\n      - name: Build release ...\n        run: |\n          make release\n          ls -lF ../\n          mkdir -p artifacts/\n          mv ../*.tar.* artifacts/\n      - name: Extract ChangeLog entry ...\n        run: |\n          awk '/-----*/{if (x == 1) exit; x=1;next}x' ChangeLog.md \\\n              |head -n -1 > release.md\n          cat release.md\n      - uses: ncipollo/release-action@v1\n        with:\n          name: watchdogd v${{ github.ref_name }}\n          prerelease: ${{ steps.build.outputs.pre }}\n          makeLatest: ${{ steps.build.outputs.latest }}\n          bodyFile: \"release.md\"\n          artifacts: \"artifacts/*\"\n",
+            "byteSize": 1804
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

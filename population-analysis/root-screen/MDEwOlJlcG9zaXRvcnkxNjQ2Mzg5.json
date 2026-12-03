@@ -1,0 +1,141 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNjQ2Mzg5",
+    "nameWithOwner": "chaos/diod",
+    "url": "https://github.com/chaos/diod",
+    "stargazerCount": 413,
+    "pushedAt": "2026-06-23T21:18:16Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "de51d1ee1bd5ccf1d8c16b96227c8bb03ec50106",
+        "tree": {
+          "oid": "8afcfc950c19010c04b68c663268e93423d94534"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a70626c359df7ff7d27f69ee61d0d900a0facb19"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "18396aa99ee890c30e6587bb958a327b7ccee156"
+        },
+        {
+          "name": ".mergify.yml",
+          "type": "blob",
+          "oid": "15ddfdd48c785487c0b330a074a4173bc8bbf506"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "623b6258a134210f0b0ada106fdaab7f0370d9c5"
+        },
+        {
+          "name": "DISCLAIMER.LLNS",
+          "type": "blob",
+          "oid": "9cf5a1846b547477317a3e12416bcce3fa792ce9"
+        },
+        {
+          "name": "MAINTAINERS.md",
+          "type": "blob",
+          "oid": "39533605554a15553893ae6d897ac1a3b118ad67"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "e5e8297e2672dcd81d9eaa2290cfa4605f12cd4f"
+        },
+        {
+          "name": "NEWS.md",
+          "type": "blob",
+          "oid": "5a15d1da9ad342097eeff63b7df454c7dfd5c271"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "0f8b4fa522f98cb72351373367cc34958fe0025f"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "9d5457eb03013fe34f733fcdcf5e4e2cc9213171"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "4b62b488bb77df96c5b598d791240b1c576016a6"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "b687b4d01d38c91e3bb20788173348ef53713c38"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "91e3faed089f06d80bcb9adae22d941fb874c760"
+        },
+        {
+          "name": "etc",
+          "type": "tree",
+          "oid": "d370592ded9436f276490aa23de683292172f449"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "cccdce6a0f5015ec275bfa7f3dae2ec375bd499a"
+        },
+        {
+          "name": "protocol.md",
+          "type": "blob",
+          "oid": "2ec02c8b40921b0257f8a5d7a8b935e74eb64d3a"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "5bd2a0570e7749af903f955639fd1db6b137dda6"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "222cd68681d842f800e1b9d5b55ca96e4f77fd8f"
+        },
+        {
+          "name": "t",
+          "type": "tree",
+          "oid": "e4941c5e3a7449ee0a5b9968fbda705fa08ae94b"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "b726977625a7ed1b73f36f7a72950281d3364c7d",
+          "object": {
+            "text": "name: ci\n\non: [ pull_request, push ]\n\njobs:\n  build:\n    runs-on: ${{matrix.os}}\n\n    strategy:\n      matrix:\n        cc: [gcc, clang]\n        os: [ubuntu-latest]\n\n    steps:\n    - uses: actions/checkout@v2\n    - name: Install dependencies\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y \\\n            ncurses-dev automake autoconf pkgconf \\\n            lua5.3 liblua5.3-dev libmunge-dev libcap-dev \\\n            libattr1-dev rsync dbench attr scrub postmark valgrind \\\n            ${{matrix.cc}}\n    - name: Display configuration\n      run: |\n        echo \"C compiler:\"\n        ${CC} --version\n        echo \"Kernel:\"\n        uname -r\n        echo \"/tmp file system:\"\n        df /tmp\n      env:\n        CC: ${{matrix.cc}}\n    - name: allow nobody user into home\n      run: sudo chmod go+rx ~\n    - name: autogen\n      run: ./autogen.sh\n    - name: configure\n      run: ./configure\n    - name: make\n      run: make\n    - name: make check\n      run: verbose=t make check\n    - name: valgrind some unit tests\n      run: scripts/check-valgrind.sh\n    - name: sudo some unit tests\n      run: scripts/check-root.sh\n    - name: make distcheck\n      run: make distcheck\n    - name: get test results on failure\n      if: failure()\n      run: find . -name test-suite.log | xargs cat >&2\n\n\n  build-rdma:\n    name: build-only check for RDMA (experimental)\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v2\n    - name: Install dependencies\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y \\\n            ncurses-dev automake autoconf pkgconf \\\n            lua5.3 liblua5.3-dev libmunge-dev libcap-dev \\\n            libattr1-dev libibverbs-dev librdmacm-dev gcc\n    - name: autogen\n      run: ./autogen.sh\n    - name: configure\n      run: ./configure --enable-rdma\n    - name: make\n      run: make\n\n\n  build-minimal:\n    name: check minimal configuration\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v2\n    - name: Install dependencies\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y \\\n            ncurses-dev automake autoconf pkgconf \\\n            libcap-dev libattr1-dev\n    - name: allow nobody user into home\n      run: sudo chmod go+rx ~\n    - name: autogen\n      run: ./autogen.sh\n    - name: configure without auth, config, multiuser\n      run: ./configure --disable-auth --disable-config --disable-multiuser\n    - name: make\n      run: make\n    - name: make check\n      run: verbose=t make check\n    - name: get test results on failure\n      if: failure()\n      run: find . -name test-suite.log | xargs cat >&2\n",
+            "byteSize": 2621
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMDM0OTgyOQ==",
+    "nameWithOwner": "AndreRenaud/PDFGen",
+    "url": "https://github.com/AndreRenaud/PDFGen",
+    "stargazerCount": 636,
+    "pushedAt": "2026-10-27T16:55:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Unlicense"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "17e72faaa69814ed824359908339c8fd7c852e00",
+        "tree": {
+          "oid": "927d37b88dd92f3fd0d32b47faca8f4517ebc3d5"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "13e9e5d425506f5b2095a1880832e6994a60a013"
+        },
+        {
+          "name": ".dockerignore",
+          "type": "blob",
+          "oid": "b09794cc22402e94e7edc90fc6e87315c73b9048"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "ba54b1bad067e6095674e81b7edc5c36caf43985"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ed1587ccf7f32b61ceeef9069b65f70242fb9ca0"
+        },
+        {
+          "name": "Dockerfile",
+          "type": "blob",
+          "oid": "0bd9059a62672c9afcbd6f5892df075d7a147bef"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "cf1ab25da0349f84a3fdd40032f0ce99db813b8b"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "e6c7ae199b8fb242871bfada08828a535cb88efd"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "28e360ded27215ed01b7e4c7ba9f23103b46679f"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "f54b6449edc33cf84cc6e94452461f4331282996"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "40369499e91c5b38f036e1d5e557051246f805a4"
+        },
+        {
+          "name": "package.json",
+          "type": "blob",
+          "oid": "1b2aadb864fb6cc53d5cfd6c3f125d44309d4910"
+        },
+        {
+          "name": "pdfgen.c",
+          "type": "blob",
+          "oid": "4b381addd35a6eb393d8c2d9810df05e6d5aeb0b"
+        },
+        {
+          "name": "pdfgen.h",
+          "type": "blob",
+          "oid": "8e31c2f64e23f6862f20e9726b2b912b48b0dd82"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "dfff108d8b0b3936aaf7dcde5e6f292e05788fa0"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build_and_test.yml",
+          "type": "blob",
+          "oid": "e4051281ae6fe1583d007275d21e7098b25866ef",
+          "object": {
+            "text": "name: Build and Test\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v6\n      - name: Build Win32\n        run: make podman-build-win32\n      - name: Infer\n        run: make podman-infer\n      - name: Build\n        run: make podman-build\n      - name: Test\n        run: make podman-test\n      - name: Fuzz Test\n        run: make podman-fuzz-check -j8\n      - name: Docs\n        run: make podman-docs\n      - name: Coverage\n        env:\n          COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}\n          GITHUB_REF: ${{ github.ref }}\n        run: make podman-coverage\n      - name: Upload artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: pdfgen-main-artifacts\n          path: |\n            output.pdf\n            output_encrypted.pdf\n            pdfgen.h\n            pdfgen.o\n            doc/html/\n            testprog\n            testprog.exe\n            coverage-html/\n\n  build-windows:\n    runs-on: windows-latest\n\n    steps:\n    - uses: actions/checkout@v6\n    - uses: ilammy/msvc-dev-cmd@v1\n      with:\n        arch: x64\n    - name: make x64\n      shell: cmd\n      run: |\n        make clean\n        make testprog.exe CC=cl\n        cp testprog.exe testprog-64.exe\n        testprog-64\n        cp output.pdf output-win64.pdf\n        cp output_encrypted.pdf output_encrypted-win64.pdf\n    - uses: ilammy/msvc-dev-cmd@v1\n      with:\n        arch: x86\n    - name: make x86\n      shell: cmd\n      run: |\n        make clean\n        make testprog.exe CC=cl\n        cp testprog.exe testprog-32.exe\n        testprog-32\n        cp output.pdf output-win32.pdf\n        cp output_encrypted.pdf output_encrypted-win32.pdf\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: pdfgen-win32-artifacts\n        path: |\n          output-win32.pdf\n          output-win64.pdf\n          output_encrypted-win32.pdf\n          output_encrypted-win64.pdf\n          testprog-32.exe\n          testprog-64.exe\n\n  build-macos:\n    runs-on: macos-latest\n    steps:\n    - uses: actions/checkout@v6\n    - name: make\n      run: |\n        make\n        make testprog\n        ./testprog\n        cp output.pdf output-macos.pdf\n        cp output_encrypted.pdf output_encrypted-macos.pdf\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v4\n      with:\n        name: pdfgen-macos-artifacts\n        path: |\n          output-macos.pdf\n          output_encrypted-macos.pdf\n          testprog\n",
+            "byteSize": 2544
+          }
+        },
+        {
+          "name": "coverity_scan.yml",
+          "type": "blob",
+          "oid": "dc4f86539daa1ccf8d5d6c7d5e65194c13c7309b",
+          "object": {
+            "text": "name: Submit to Coverity\n\non:\n push:\n    branches:\n      - master\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v1\n      - name: Install Coverity Tool\n        run: |\n          wget https://scan.coverity.com/download/cxx/linux64 --post-data \"token=$TOKEN&project=AndreRenaud/PDFGen\" -O cov-analysis-linux64.tar.gz\n          mkdir cov-analysis-linux64\n          tar xfz cov-analysis-linux64.tar.gz --strip 1 -C cov-analysis-linux64\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n      - name: Build\n        run: ./cov-analysis-linux64/bin/cov-build --dir cov-int make\n      - name: Submit to Coverity\n        run: |\n          tar czvf pdfgen.tgz cov-int\n          curl \\\n            --form project=AndreRenaud/PDFGen \\\n            --form token=$TOKEN \\\n            --form email=andre@ignavus.net \\\n            --form file=@pdfgen.tgz \\\n            --form version=master \\\n            --form description=\"$GITHUB_SHA\" \\\n            https://scan.coverity.com/builds?project=AndreRenaud/PDFGen\n        env:\n          TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}\n",
+            "byteSize": 1112
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

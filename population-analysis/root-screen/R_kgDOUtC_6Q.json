@@ -1,0 +1,159 @@
+{
+  "repository": {
+    "id": "R_kgDOUtC_6Q",
+    "nameWithOwner": "Mason363/NumPlay",
+    "url": "https://github.com/Mason363/NumPlay",
+    "stargazerCount": 245,
+    "pushedAt": "2026-11-11T18:01:39Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "babfc4b84785c842617581bb8944b6ee66b0a785",
+        "tree": {
+          "oid": "951169ae7ec90d300a838578296e036b01fe4094"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "06fa012d70029654b02a47fe3a46cf348c15bf41"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0661637c5d1c7b36040794eb8dd26c98c745e0b8"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "045c272681646b15acb800f363134a48b475d513"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "75f3b4a11f1b7228475ab2da356fbba7acd54cae"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "LICENSES",
+          "type": "tree",
+          "oid": "830507b13939e0a10005e136351263c4eaaaf265"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "7f6788d932f8048ca75cd6e49a18b913c1e8325e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a19f358472ee8f923966620afb60ad21c12b73f9"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "5553cb301b8bf4acd326e78dae4ce0f9f422b66d"
+        },
+        {
+          "name": "_config.yml",
+          "type": "blob",
+          "oid": "73637b589807a98e888c5f447139fd744cfd0121"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "bd9e8df37efad49f02ba8e5beb93feca0188c0ce"
+        },
+        {
+          "name": "customize",
+          "type": "tree",
+          "oid": "59887033dfb390294a83f026eaa49fd5ebc4cb54"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b69e8c3c4fc6107ae9526af69e69563fd319fad6"
+        },
+        {
+          "name": "games",
+          "type": "tree",
+          "oid": "027933a99010de643d2b5e171a60605e765edaef"
+        },
+        {
+          "name": "launcher",
+          "type": "tree",
+          "oid": "47af06496b986eb77214d9a38fa83847018252a3"
+        },
+        {
+          "name": "platform",
+          "type": "tree",
+          "oid": "e31d346fc516c6a428e8debbda8a29287962841c"
+        },
+        {
+          "name": "sdk",
+          "type": "tree",
+          "oid": "32dc4414011b9e6cab13248f07bdfc466ededbe5"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "a922785f734d53c14b10f52252bdc6588cbb1e40"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "336067562eb97239f0bdbc14a350044c3759fed8"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "598b39162772cce6c63b5a4f8f97ec7836c78fb7",
+          "object": {
+            "text": "name: Build\n\n# Builds NumPlay.nwa, its discreet versions and every game on its own, tests them in eight parts side by side,\n# then gives NumPlay Studio the new kit and publishes a GitHub release when main reaches a version (VERSION) not\n# released yet. Pushing a tag like v1.2.0 does too.\n\non:\n  push:\n    branches: [main]\n    tags: [\"v*\"]\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: write\n  actions: write\n\n# One run of main at a time: a push waits for the run before it, and a newer push replaces one still waiting\n# (tags and pull requests each have their own)\nconcurrency:\n  group: build-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - uses: ./.github/actions/setup\n\n      - name: Build\n        run: python3 tools/build.py -j 4 && make kit-langs NWLINK=nwlink\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: nwa\n          path: |\n            build/compiled/NumPlay*.nwa\n            build/compiled/games/*.nwa\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: release\n          path: |\n            build/compiled\n            build/data/site-kit\n\n  # Each part builds again (faster than handing over the whole build) and runs its share: tests/ci.py\n  test:\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4, 5, 6, 7, 8]\n    steps:\n      - uses: actions/checkout@v4\n      - uses: ./.github/actions/setup\n\n      - name: Build\n        run: python3 tools/build.py -j 4\n\n      - name: Test\n        run: python3 tests/ci.py --shard ${{ matrix.shard }} --of 8\n\n  publish:\n    needs: [build, test]\n    if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event_name != 'pull_request'\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n\n      - uses: actions/download-artifact@v4\n        with:\n          name: release\n          path: build\n\n      - name: Kit for the website\n        env:\n          GH_TOKEN: ${{ github.token }}\n        # NumPlay Studio (customize/) links a NumPlay of your own from the kit (make kit): it goes on the\n        # branch \"kit\", one commit, and the site is deployed again with it. Any run of a commit newer than the\n        # kit's makes it, so the Studio has every game as soon as one build of it ends; a run of an older commit\n        # that ends last leaves the newer kit alone\n        run: |\n          kit=$(gh api \"repos/$GITHUB_REPOSITORY/commits/kit\" --jq .commit.message 2>/dev/null | grep -o '[0-9a-f]\\{40\\}' | tail -1)\n          if [ -n \"$kit\" ]; then\n            how=$(gh api \"repos/$GITHUB_REPOSITORY/compare/$kit...$GITHUB_SHA\" --jq .status 2>/dev/null || echo unknown)\n            if [ \"$how\" != ahead ]; then\n              echo \"(the kit is from $kit, which this commit isn't newer than: $how)\"\n              exit 0\n            fi\n          fi\n          cd build/data/site-kit\n          git init -q -b kit\n          git add -A\n          git -c user.name=\"github-actions[bot]\" -c user.email=\"41898282+github-actions[bot]@users.noreply.github.com\" \\\n            commit -q -m \"Kit of NumPlay $(tr -d '[:space:]' < ../../../VERSION), from $GITHUB_SHA\"\n          git push -q -f \"https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git\" kit\n          gh workflow run pages.yml --ref main --repo \"$GITHUB_REPOSITORY\" || echo \"(the site was not deployed again)\"\n\n      - name: Release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        # The tag pushed, or on main v + VERSION (made here if it isn't released yet). GitHub lists the\n        # files A to Z: the notes list them in order, and each file gets a label\n        run: |\n          if [[ \"$GITHUB_REF\" == refs/tags/* ]]; then tag=\"$GITHUB_REF_NAME\"; else tag=\"v$(tr -d '[:space:]' < VERSION)\"; fi\n          if gh release view \"$tag\" > /dev/null 2>&1; then\n            echo \"$tag is already released\"\n            exit 0\n          fi\n          python3 tools/release.py --tag \"$tag\" --notes build/data/release-notes.md --title build/data/release-title.txt \\\n            --build build/compiled > build/data/release-files.txt\n          mapfile -t files < build/data/release-files.txt\n          gh release create \"$tag\" \"${files[@]}\" --target \"$GITHUB_SHA\" \\\n            --title \"$(cat build/data/release-title.txt)\" --notes-file build/data/release-notes.md\n          # the README's version and downloads badges come from the site (docs/badges): deploy it again\n          gh workflow run pages.yml --ref main --repo \"$GITHUB_REPOSITORY\" || echo \"(the site was not deployed again)\"\n",
+            "byteSize": 4735
+          }
+        },
+        {
+          "name": "pages.yml",
+          "type": "blob",
+          "oid": "796b59f5b6a19f268b53ae9449ed98eab013dafa",
+          "object": {
+            "text": "name: Pages\n\n# Builds the site (mason363.github.io/NumPlay: the README and docs, with Jekyll, as GitHub Pages\n# did on its own) and deploys it, with the README's downloads, stars and version badges made from\n# GitHub's numbers (tools/badges.py), and NumPlay Studio (customize/) with the kit Build leaves on\n# the branch \"kit\". On each push to main, every six hours so the numbers stay fresh, and after each\n# release or new kit (Build starts it).\n\non:\n  push:\n    branches: [main]\n  schedule:\n    - cron: \"17 */6 * * *\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: false\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - name: Badges\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          stars=$(gh api \"repos/$GITHUB_REPOSITORY\" --jq .stargazers_count)\n          downloads=$(gh api --paginate \"repos/$GITHUB_REPOSITORY/releases?per_page=100\" --jq '.[].assets[].download_count' | awk '{s += $1} END {print s + 0}')\n          version=$(gh api \"repos/$GITHUB_REPOSITORY/releases/latest\" --jq .tag_name)\n          python3 tools/badges.py --downloads \"$downloads\" --stars \"$stars\" --version \"$version\" --out docs/badges\n          cat docs/badges/*.json\n      - name: NumPlay Studio's kit\n        run: |\n          mkdir -p customize/kit\n          if git fetch -q --depth 1 origin kit; then git archive FETCH_HEAD | tar -x -C customize/kit; ls customize/kit\n          else echo \"(no kit yet)\"; fi\n      - uses: actions/configure-pages@v5\n      - uses: actions/jekyll-build-pages@v1\n        with:\n          source: ./\n          destination: ./_site\n      - uses: actions/upload-pages-artifact@v3\n\n  deploy:\n    needs: build\n    runs-on: ubuntu-24.04\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - id: deployment\n        uses: actions/deploy-pages@v4\n",
+            "byteSize": 1969
+          }
+        },
+        {
+          "name": "ports.yml",
+          "type": "blob",
+          "oid": "0d9846e182364ba924c703b329e963d0583fbd2f",
+          "object": {
+            "text": "name: Ports\n\n# NumPlay's games on its other targets (platform/README.md): each target builds the games whose \"ports\" (games.json)\n# list it, with its toolchain from the cache or made by platform/<target>/toolchain.sh (again only when the script\n# changes), and packs them. The computer builds are played for a few seconds each. NumPlay Studio gets each calculator\n# game's file in the kit (ports/ on the branch \"kit\"), and on a v* tag the calculators' zips go on its release.\n\non:\n  push:\n    branches: [main]\n    tags: [\"v*\"]\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ports-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  calculator:\n    name: ${{ matrix.target }}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 300\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - target: ti84ce\n            zip: NumPlay-TI84CE.zip\n            toolchain: CEDEV=$HOME/toolchains/ti84ce\n          - target: nspire\n            zip: NumPlay-Nspire.zip\n            toolchain: NDLESS_SDK=$HOME/toolchains/nspire/ndless-sdk\n            apt: >-\n              build-essential git curl libgmp-dev libmpfr-dev libmpc-dev zlib1g-dev libboost-program-options-dev\n              texinfo flex bison\n            # (genzehn runs with Boost's library)\n            runtime: libboost-program-options-dev\n          - target: casio-cg\n            zip: NumPlay-CasioCG.zip\n            toolchain: FXCG=$HOME/toolchains/casio-cg\n            apt: build-essential git curl libgmp-dev libmpfr-dev libmpc-dev zlib1g-dev texinfo\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n\n      - uses: actions/cache/restore@v4\n        id: cache\n        with:\n          path: ~/toolchains/${{ matrix.target }}\n          key: ${{ matrix.target }}-ubuntu-24.04-${{ hashFiles(format('platform/{0}/toolchain.sh', matrix.target)) }}\n\n      - name: Toolchain\n        if: steps.cache.outputs.cache-hit != 'true'\n        env:\n          APT: ${{ matrix.apt }}\n          TARGET: ${{ matrix.target }}\n        run: |\n          # shellcheck disable=SC2086\n          if [ -n \"$APT\" ]; then sudo apt-get update -q && sudo apt-get install -yq $APT; fi\n          bash \"platform/$TARGET/toolchain.sh\" \"$HOME/toolchains/$TARGET\"\n\n      # (saved as soon as it's made, so a game that fails to build doesn't cost the next run the toolchain)\n      - uses: actions/cache/save@v4\n        if: steps.cache.outputs.cache-hit != 'true'\n        with:\n          path: ~/toolchains/${{ matrix.target }}\n          key: ${{ steps.cache.outputs.cache-primary-key }}\n\n      - name: Build\n        env:\n          RUNTIME: ${{ matrix.runtime }}\n          TARGET: ${{ matrix.target }}\n          ZIP: ${{ matrix.zip }}\n        run: |\n          # shellcheck disable=SC2086\n          if [ -n \"$RUNTIME\" ]; then sudo apt-get update -q && sudo apt-get install -yq $RUNTIME; fi\n          pip install -q pillow numpy zopfli\n          export ${{ matrix.toolchain }}\n          python3 tools/ports.py build \"$TARGET\" -j 4\n          python3 tools/ports.py pack \"$TARGET\" \"build/ports/$ZIP\"\n\n      # (and pack's list of which file is whose, for the kit)\n      - uses: actions/upload-artifact@v4\n        with:\n          name: ${{ matrix.zip }}\n          path: |\n            build/ports/${{ matrix.zip }}\n            build/ports/*.json\n          if-no-files-found: error\n\n  web:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 90\n    env:\n      EMSDK_VERSION: 6.0.13\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n\n      - uses: actions/cache/restore@v4\n        id: cache\n        with:\n          path: ~/emsdk\n          key: emsdk-${{ env.EMSDK_VERSION }}-ubuntu-24.04\n\n      - name: Emscripten\n        if: steps.cache.outputs.cache-hit != 'true'\n        # emsdk at the same version, then SDL 3 and the libraries a game links, made once for the cache\n        run: |\n          git clone -q --depth 1 --branch \"$EMSDK_VERSION\" https://github.com/emscripten-core/emsdk.git ~/emsdk\n          ~/emsdk/emsdk install \"$EMSDK_VERSION\"\n          ~/emsdk/emsdk activate \"$EMSDK_VERSION\"\n          # shellcheck source=/dev/null\n          source ~/emsdk/emsdk_env.sh\n          cd \"$RUNNER_TEMP\"\n          printf '#include <SDL3/SDL.h>\\nint f(void);\\nint main(void) { return SDL_Init(0) ? f() : 1; }\\n' > t.c\n          printf 'struct A { virtual int g() { return 0; } };\\nextern \"C\" int f(void) { A a; return a.g(); }\\n' > t.cpp\n          em++ -g0 -O2 -std=gnu++11 -fno-exceptions -fno-rtti -fno-threadsafe-statics -c t.cpp -o t.o\n          emcc -g0 -O2 --use-port=sdl3 -sASYNCIFY -sALLOW_MEMORY_GROWTH -sENVIRONMENT=web t.c t.o -o t.html\n          rm -rf ~/emsdk/downloads\n\n      - uses: actions/cache/save@v4\n        if: steps.cache.outputs.cache-hit != 'true'\n        with:\n          path: ~/emsdk\n          key: ${{ steps.cache.outputs.cache-primary-key }}\n\n      - name: Build\n        run: |\n          # shellcheck source=/dev/null\n          source ~/emsdk/emsdk_env.sh\n          pip install -q pillow numpy zopfli\n          python3 tools/ports.py build web -j 4\n          python3 tools/ports.py pack web build/ports/NumPlay-Web.zip\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: NumPlay-Web.zip\n          path: build/ports/NumPlay-Web.zip\n          if-no-files-found: error\n\n  sdl:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60\n    env:\n      SDL_VERSION: 3.4.16\n      SDL_SHA256: 7322236cd12090c3eb40b9728be4d49c76f66ad17d04369584d4ecad5cf77c68\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n\n      - uses: actions/cache/restore@v4\n        id: cache\n        with:\n          path: ~/sdl3\n          key: sdl3-${{ env.SDL_VERSION }}-ubuntu-24.04\n\n      - name: SDL 3\n        if: steps.cache.outputs.cache-hit != 'true'\n        # (Ubuntu 24.04 has no SDL 3: its release, built with the offscreen video and the software renderer the tests\n        # use, without X11 or Wayland)\n        run: |\n          cd \"$RUNNER_TEMP\"\n          curl -fsSL -o sdl.tar.gz \"https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz\"\n          echo \"$SDL_SHA256  sdl.tar.gz\" | sha256sum -c -\n          tar -xzf sdl.tar.gz\n          cmake -S \"SDL3-$SDL_VERSION\" -B sdl-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=\"$HOME/sdl3\" \\\n            -DCMAKE_INSTALL_LIBDIR=lib -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF \\\n            -DSDL_WAYLAND=OFF -DSDL_OFFSCREEN=ON -DSDL_RENDER_SW=ON\n          cmake --build sdl-build --parallel 4\n          cmake --install sdl-build\n\n      - uses: actions/cache/save@v4\n        if: steps.cache.outputs.cache-hit != 'true'\n        with:\n          path: ~/sdl3\n          key: ${{ steps.cache.outputs.cache-primary-key }}\n\n      - name: Build\n        run: |\n          echo \"PKG_CONFIG_PATH=$HOME/sdl3/lib/pkgconfig\" >> \"$GITHUB_ENV\"\n          echo \"LD_LIBRARY_PATH=$HOME/sdl3/lib\" >> \"$GITHUB_ENV\"\n          export PKG_CONFIG_PATH=\"$HOME/sdl3/lib/pkgconfig\"\n          pkg-config --modversion sdl3\n          pip install -q pillow numpy zopfli\n          python3 tools/ports.py build sdl -j 4\n\n      - name: Run\n        # each game headless for 7 seconds: it must draw, and save and quit when Home is held\n        run: python3 tools/ports.py run -j 4\n\n      - name: Run in a window\n        # one game in a window again, on SDL's offscreen video with the software renderer\n        run: |\n          g=$(python3 tools/ports.py list sdl | sed -n 1p)\n          cd \"games/$g\"\n          SDL_VIDEO_DRIVER=offscreen SDL_RENDER_DRIVER=software NP_SAVES=\"$RUNNER_TEMP\" NP_QUIT_MS=4000 \\\n            NP_SHOTS=\"3000:$RUNNER_TEMP/window.ppm\" timeout 30 \"build/sdl/$g\"\n          test -s \"$RUNNER_TEMP/window.ppm\"\n\n      - uses: actions/upload-artifact@v4\n        if: always()\n        with:\n          name: shots\n          path: build/ports/shots.png\n          if-no-files-found: ignore\n\n  release:\n    needs: calculator\n    if: startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-24.04\n    timeout-minutes: 45\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          pattern: NumPlay-*\n          merge-multiple: true\n          path: zips\n\n      - name: Attach to the release\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GH_REPO: ${{ github.repository }}\n        # Build makes the release once its tests pass: this waits for it, 30 minutes at most\n        run: |\n          tag=\"$GITHUB_REF_NAME\"\n          for i in $(seq 60); do\n            [ \"$(gh release view \"$tag\" --json isDraft --jq .isDraft 2>/dev/null)\" = false ] && break\n            if [ \"$i\" = 60 ]; then echo \"no release $tag after 30 minutes\"; exit 1; fi\n            sleep 30\n          done\n          n() { unzip -Z1 \"zips/$1\" | grep -vc '^README.txt$'; }\n          for _ in 1 2 3; do\n            gh release upload \"$tag\" --clobber \\\n              \"zips/NumPlay-TI84CE.zip#NumPlay-TI84CE.zip \u00b7 $(unzip -Z1 zips/NumPlay-TI84CE.zip | grep -c '\\.8xp$') games for the TI-84 Plus CE and TI-83 Premium CE\" \\\n              \"zips/NumPlay-Nspire.zip#NumPlay-Nspire.zip \u00b7 $(n NumPlay-Nspire.zip) games for the TI-Nspire CX and CX II, with Ndless\" \\\n              \"zips/NumPlay-CasioCG.zip#NumPlay-CasioCG.zip \u00b7 $(n NumPlay-CasioCG.zip) games for the Casio fx-CG50 and Graph 90+E\" \\\n              && exit 0\n            sleep 30\n          done\n          exit 1\n\n  kit:\n    needs: calculator\n    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-24.04\n    timeout-minutes: 90\n    permissions:\n      contents: write\n      actions: write\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/download-artifact@v4\n        with:\n          pattern: NumPlay-*\n          merge-multiple: true\n          path: build/zips\n\n      - name: The ports in the kit\n        env:\n          GH_TOKEN: ${{ github.token }}\n          GH_REPO: ${{ github.repository }}\n        # NumPlay Studio's files: ports/<target>/<file> and ports/ports.json on the branch \"kit\". Build replaces the kit\n        # (one commit) for each newer commit of main, so this waits for the kit of this commit (an hour at most) and\n        # adds ports/ on top. Its message ends with the kit's commit, the one Build reads.\n        run: |\n          mkdir -p build/kit\n          unzip -q build/zips/NumPlay-TI84CE.zip -x README.txt -d build/kit/ti84ce\n          unzip -q build/zips/NumPlay-Nspire.zip -x README.txt -d build/kit/nspire\n          unzip -q build/zips/NumPlay-CasioCG.zip -x README.txt -d build/kit/casio-cg\n          python3 tools/ports.py kit build/kit build/zips\n          for _ in $(seq 60); do\n            kit=$(gh api \"repos/$GH_REPO/commits/kit\" --jq .commit.message 2>/dev/null | grep -o '[0-9a-f]\\{40\\}' | tail -1 || true)\n            how=none\n            if [ -n \"$kit\" ]; then how=$(gh api \"repos/$GH_REPO/compare/$kit...$GITHUB_SHA\" --jq .status 2>/dev/null || echo unknown); fi\n            if [ \"$how\" = identical ]; then break; fi\n            if [ \"$how\" = behind ]; then echo \"(the kit is from $kit, newer: its own run adds its ports)\"; exit 0; fi\n            left=$(gh run list --workflow build.yml --commit \"$GITHUB_SHA\" --json status --jq 'map(select(.status != \"completed\")) | length' || echo 1)\n            if [ \"$left\" = 0 ]; then echo \"(Build made no kit of this commit: the kit is from $kit)\"; break; fi\n            sleep 60\n          done\n          url=\"https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git\"\n          if ! git ls-remote --exit-code --heads \"$url\" kit > /dev/null; then echo \"(no kit yet)\"; exit 0; fi\n          version=$(tr -d '[:space:]' < VERSION)\n          for _ in 1 2 3 4 5; do\n            rm -rf build/site-kit\n            git clone -q --depth 1 --branch kit \"$url\" build/site-kit\n            base=$(git -C build/site-kit log -1 --format=%B | grep -o '[0-9a-f]\\{40\\}' | tail -1 || true)\n            rm -rf build/site-kit/ports\n            cp -R build/kit build/site-kit/ports\n            git -C build/site-kit add -A ports\n            if git -C build/site-kit diff --cached --quiet; then echo \"(the kit has these ports)\"; exit 0; fi\n            git -C build/site-kit -c user.name=\"github-actions[bot]\" \\\n              -c user.email=\"41898282+github-actions[bot]@users.noreply.github.com\" \\\n              commit -q -m \"Ports of NumPlay $version, from $GITHUB_SHA, on the kit from $base\"\n            if git -C build/site-kit push -q origin HEAD:kit; then\n              gh workflow run pages.yml --ref main || echo \"(the site was not deployed again)\"\n              exit 0\n            fi\n            sleep 20\n          done\n          exit 1\n",
+            "byteSize": 12851
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

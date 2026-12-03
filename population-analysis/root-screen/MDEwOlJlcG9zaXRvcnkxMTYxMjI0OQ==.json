@@ -1,0 +1,143 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMTYxMjI0OQ==",
+    "nameWithOwner": "0cch/0cchext",
+    "url": "https://github.com/0cch/0cchext",
+    "stargazerCount": 115,
+    "pushedAt": "2026-11-11T01:55:36Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "5524e82b8692d76feef23b5e116e8c470cc5a1f9",
+        "tree": {
+          "oid": "256c89e0d3c5257131b23d186c2c286f6035f0b8"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".agents",
+          "type": "tree",
+          "oid": "fd96672df9b4105de987a0979649a8313e2dcff3"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "412eeda78dc9de1186c2e0e1526764af82ab3431"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "fb1a99aa5109aa59d39846a1ce604239241fca11"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e9907b308860d9dcc4adcf518f9129422f848fcd"
+        },
+        {
+          "name": "0cchext",
+          "type": "tree",
+          "oid": "4298a8f5a21e7e95676e77154dac2be5157db6d3"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "61a27cce23e3bbd3d5fc2641960034633d1619c4"
+        },
+        {
+          "name": "CMakePresets.json",
+          "type": "blob",
+          "oid": "d7c58b0c166a6caa52d43efb257c168475afb295"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "20d40b6bceca3a6c0237d7455ebf1820aeff3680"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e4d2e6a7089330169fd55df44b1101550444b2eb"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "1065da410286afe65c542a9ff2863b3344cc4f70"
+        },
+        {
+          "name": "agent",
+          "type": "tree",
+          "oid": "ce0ce1bb71c86f794a2e85dfa869437809591839"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "073c9693b5322fa89843a5e4032761ca2abe72b3"
+        },
+        {
+          "name": "compat",
+          "type": "tree",
+          "oid": "2439a0f30f1ed8e515e2f6d324dab454922ba07e"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "16dd4e4e4669273d64f473ca1cc635a90779cafd"
+        },
+        {
+          "name": "extensions",
+          "type": "tree",
+          "oid": "63a419eb4499f5739acaf8f1eaef4e302fed61f9"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "cfd64912a5f42916c1001805fcd3a1e936d04257"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "b8e7e1e98e7383014de9554f36c90668d921702a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "a154b4ae6104e235d684b57389f3c5860f327917",
+          "object": {
+            "text": "name: ci\n\non:\n  pull_request:\n  workflow_dispatch:\n\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    name: Build ${{ matrix.arch }}\n    runs-on: windows-2022\n    timeout-minutes: 30\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: x86\n            preset: vs2022-x86\n            test_preset: vs2022-x86-release-tests\n          - arch: x64\n            preset: vs2022-x64\n            test_preset: vs2022-x64-release-tests\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Resolve version\n        id: version\n        shell: pwsh\n        run: |\n          $parts = (Get-Content -LiteralPath VERSION -Raw).Trim().Split('.')\n          if ($parts.Count -ne 4 -or ($parts | Where-Object { $_ -notmatch '^\\d+$' })) {\n            throw \"VERSION must contain four numeric components.\"\n          }\n          if (${{ github.run_number }} -gt 65535) {\n            throw \"Build revision exceeds the Windows file-version limit.\"\n          }\n          \"value=$($parts[0]).$($parts[1]).$($parts[2]).${{ github.run_number }}\" >> $env:GITHUB_OUTPUT\n\n      - name: Configure\n        shell: pwsh\n        run: cmake --preset ${{ matrix.preset }} \"-D0CCHEXT_USE_INSTALLED_ENGEXTCPP=OFF\" \"-D0CCHEXT_VERSION=${{ steps.version.outputs.value }}\"\n\n      - name: Build\n        shell: pwsh\n        run: cmake --build --preset ${{ matrix.preset }}-relwithdebinfo --parallel 4\n\n      - name: Test\n        shell: pwsh\n        run: ctest --preset ${{ matrix.test_preset }} --output-on-failure\n\n      - name: Smoke test extension\n        shell: pwsh\n        run: ./tests/integration/cdb-smoke.ps1 -Architecture ${{ matrix.arch }} -BuildDirectory \"${{ github.workspace }}/build/${{ matrix.arch }}/bin\"\n\n      - name: Upload binaries\n        uses: actions/upload-artifact@v7\n        with:\n          name: 0cchext-${{ matrix.arch }}\n          path: |\n            build/${{ matrix.arch }}/bin/0cchext.dll\n            build/${{ matrix.arch }}/bin/0cchext.pdb\n            build/${{ matrix.arch }}/bin/luadbg.dll\n            build/${{ matrix.arch }}/bin/luadbg.pdb\n            build/${{ matrix.arch }}/bin/0cchext-agent.exe\n            build/${{ matrix.arch }}/bin/0cchext-agent.pdb\n          if-no-files-found: error\n          retention-days: 14\n",
+            "byteSize": 2345
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "4aea3d0f855b5fd2760b7b3528a8ef89c7903bd8",
+          "object": {
+            "text": "name: release\n\non:\n  push:\n    tags:\n      - '*'\n  workflow_dispatch:\n    inputs:\n      version:\n        description: \"Release base version, for example 1.20.3 or 1.20.3.8\"\n        required: true\n        type: string\n\npermissions:\n  contents: read\n\njobs:\n  build:\n    name: Build ${{ matrix.arch }}\n    runs-on: windows-2022\n    timeout-minutes: 30\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: x86\n            preset: vs2022-x86\n            test_preset: vs2022-x86-release-tests\n          - arch: x64\n            preset: vs2022-x64\n            test_preset: vs2022-x64-release-tests\n\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n\n      - name: Resolve version\n        id: version\n        shell: pwsh\n        run: |\n          $tag = if (\"${{ github.event_name }}\" -eq \"workflow_dispatch\") { \"${{ inputs.version }}\" } else { \"${{ github.ref_name }}\" }\n          $version = (& ./scripts/Resolve-ReleaseVersion.ps1 -Tag $tag).Trim()\n          \"value=$version\" >> $env:GITHUB_OUTPUT\n\n      - name: Configure\n        shell: pwsh\n        run: cmake --preset ${{ matrix.preset }} \"-D0CCHEXT_USE_INSTALLED_ENGEXTCPP=OFF\" \"-D0CCHEXT_VERSION=${{ steps.version.outputs.value }}\"\n\n      - name: Build\n        shell: pwsh\n        run: cmake --build --preset ${{ matrix.preset }}-relwithdebinfo --parallel 4\n\n      - name: Test\n        shell: pwsh\n        run: ctest --preset ${{ matrix.test_preset }} --output-on-failure\n\n      - name: Smoke test extension\n        shell: pwsh\n        run: ./tests/integration/cdb-smoke.ps1 -Architecture ${{ matrix.arch }} -BuildDirectory \"${{ github.workspace }}/build/${{ matrix.arch }}/bin\"\n\n      - name: Upload binaries\n        uses: actions/upload-artifact@v7\n        with:\n          name: release-${{ matrix.arch }}\n          path: |\n            build/${{ matrix.arch }}/bin/0cchext.dll\n            build/${{ matrix.arch }}/bin/0cchext.pdb\n            build/${{ matrix.arch }}/bin/luadbg.dll\n            build/${{ matrix.arch }}/bin/luadbg.pdb\n            build/${{ matrix.arch }}/bin/0cchext-agent.exe\n            build/${{ matrix.arch }}/bin/0cchext-agent.pdb\n          if-no-files-found: error\n\n  publish:\n    name: Publish GitHub Release\n    runs-on: windows-2022\n    needs: build\n    permissions:\n      contents: write\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v7\n\n      - name: Download binaries\n        uses: actions/download-artifact@v8\n        with:\n          path: artifacts\n\n      - name: Package\n        shell: pwsh\n        run: |\n          $runtime = Join-Path $env:GITHUB_WORKSPACE \"runtime\"\n          $symbols = Join-Path $env:GITHUB_WORKSPACE \"symbols\"\n          New-Item -ItemType Directory -Force -Path \"$runtime/x86\", \"$runtime/x64\", \"$symbols/x86\", \"$symbols/x64\" | Out-Null\n          Copy-Item artifacts/release-x86/0cchext.dll, artifacts/release-x86/luadbg.dll, artifacts/release-x86/0cchext-agent.exe \"$runtime/x86\" -Force\n          Copy-Item artifacts/release-x64/0cchext.dll, artifacts/release-x64/luadbg.dll, artifacts/release-x64/0cchext-agent.exe \"$runtime/x64\" -Force\n          Copy-Item artifacts/release-x86/*.pdb \"$symbols/x86\" -Force\n          Copy-Item artifacts/release-x64/*.pdb \"$symbols/x64\" -Force\n          Copy-Item LICENSE, README.md \"$runtime\" -Force\n          Compress-Archive -Path \"$runtime/*\" -DestinationPath \"0cchext-runtime-${{ github.ref_name }}.zip\"\n          Compress-Archive -Path \"$symbols/*\" -DestinationPath \"0cchext-symbols-${{ github.ref_name }}.zip\"\n          Get-FileHash \"0cchext-runtime-${{ github.ref_name }}.zip\", \"0cchext-symbols-${{ github.ref_name }}.zip\" -Algorithm SHA256 |\n            ForEach-Object { \"$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)\" } |\n            Set-Content \"0cchext-${{ github.ref_name }}.sha256\"\n\n      - name: Publish\n        if: github.event_name == 'push'\n        shell: pwsh\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh release create \"${{ github.ref_name }}\" `\n            \"0cchext-runtime-${{ github.ref_name }}.zip\" `\n            \"0cchext-symbols-${{ github.ref_name }}.zip\" `\n            \"0cchext-${{ github.ref_name }}.sha256\" `\n            --generate-notes\n",
+            "byteSize": 4254
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.25)\n\nfile(READ \"${CMAKE_CURRENT_SOURCE_DIR}/VERSION\" _0CCHEXT_VERSION_FILE)\nstring(STRIP \"${_0CCHEXT_VERSION_FILE}\" _0CCHEXT_DEFAULT_VERSION)\nif(NOT _0CCHEXT_DEFAULT_VERSION MATCHES \"^[0-9]+\\\\.[0-9]+\\\\.[0-9]+\\\\.[0-9]+$\")\n    message(FATAL_ERROR \"VERSION must contain four numeric components: ${_0CCHEXT_DEFAULT_VERSION}\")\nendif()\n\nset(0CCHEXT_VERSION \"${_0CCHEXT_DEFAULT_VERSION}\" CACHE STRING \"0cchext version in dotted form\")\n\nproject(0cchext VERSION ${0CCHEXT_VERSION} LANGUAGES C CXX)\n\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nset(CMAKE_CXX_EXTENSIONS OFF)\n\noption(0CCHEXT_BUILD_LUADBG \"Build the luadbg extension\" ON)\noption(0CCHEXT_WARNINGS_AS_ERRORS \"Treat warnings in project code as errors\" OFF)\n\ninclude(cmake/WinDbg.cmake)\ninclude(cmake/Xed.cmake)\n\nset(CMAKE_MSVC_RUNTIME_LIBRARY \"MultiThreaded$<$<CONFIG:Debug>:Debug>\")\n\nforeach(_config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)\n    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${_config} \"${CMAKE_BINARY_DIR}/bin\")\n    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${_config} \"${CMAKE_BINARY_DIR}/bin\")\n    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${_config} \"${CMAKE_BINARY_DIR}/lib\")\n    set(CMAKE_PDB_OUTPUT_DIRECTORY_${_config} \"${CMAKE_BINARY_DIR}/bin\")\nendforeach()\n\nfunction(cchext_configure_project_target target_name)\n    target_compile_features(${target_name} PRIVATE cxx_std_17)\n    target_compile_definitions(${target_name} PRIVATE UNICODE _UNICODE NOMINMAX)\n    target_compile_options(${target_name} PRIVATE /W4 /permissive- /Zc:__cplusplus /utf-8 /guard:cf /wd4702 /wd5040)\n    if(0CCHEXT_WARNINGS_AS_ERRORS)\n        target_compile_options(${target_name} PRIVATE /WX)\n    endif()\n    target_link_options(${target_name} PRIVATE /guard:cf /DYNAMICBASE /NXCOMPAT)\n    if(WINDBG_ARCH STREQUAL \"x64\")\n        target_link_options(${target_name} PRIVATE /HIGHENTROPYVA)\n    endif()\n    set_target_properties(${target_name} PROPERTIES\n        MSVC_RUNTIME_LIBRARY \"MultiThreaded$<$<CONFIG:Debug>:Debug>\"\n    )\nendfunction()\n\nadd_subdirectory(0cchext/xed/src)\nadd_subdirectory(0cchext)\n\nif(0CCHEXT_BUILD_LUADBG)\n    add_subdirectory(extensions/luadbg)\nendif()\n\nadd_executable(0cchext-agent\n    agent/main.cpp\n    agent/debug_session.cpp\n    agent/debug_session.h\n    agent/json_value.cpp\n    agent/json_value.h\n    agent/mcp_server.cpp\n    agent/mcp_server.h\n)\ntarget_include_directories(0cchext-agent PRIVATE\n    \"${CMAKE_CURRENT_SOURCE_DIR}/agent\"\n    \"${WINDOWS_SDK_INCLUDE_DIR}\"\n    \"${WINDBG_ENGEXTCPP_INCLUDE_DIR}\"\n)\ntarget_link_libraries(0cchext-agent PRIVATE\n    \"${DBGENG_LIBRARY}\"\n    \"${DBGHELP_LIBRARY}\"\n    ole32\n)\ncchext_configure_project_target(0cchext-agent)\n\ninclude(CTest)\nadd_subdirectory(tests)\n\ninstall(TARGETS 0cchext RUNTIME DESTINATION \"bin/${WINDBG_ARCH}\")\nif(TARGET luadbg)\n    install(TARGETS luadbg RUNTIME DESTINATION \"bin/${WINDBG_ARCH}\")\nendif()\ninstall(TARGETS 0cchext-agent RUNTIME DESTINATION \"bin/${WINDBG_ARCH}\")\ninstall(FILES LICENSE README.md DESTINATION \".\")\n",
+      "byteSize": 2993
+    }
+  }
+}

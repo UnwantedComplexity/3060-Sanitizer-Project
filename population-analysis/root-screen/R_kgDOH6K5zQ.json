@@ -1,0 +1,105 @@
+{
+  "repository": {
+    "id": "R_kgDOH6K5zQ",
+    "nameWithOwner": "uACPI/uACPI",
+    "url": "https://github.com/uACPI/uACPI",
+    "stargazerCount": 364,
+    "pushedAt": "2026-10-16T23:36:44Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "c0edecef62bcac6ce3f783540099190bafadadda",
+        "tree": {
+          "oid": "57c2a2315c50569a74001c61fcf7deb0fe0030b3"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "017f9d1db7eafeed60159729b67e660a182e98a0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "343bcc8d299ef11da19f0fa7129561fedd3a7d7c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e4df4a0f004da926e657e94418bd0f7e62d8524e"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9fc7825caf43747088b3c864f34eaac345669dfb"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "253f0b5138c945ebb3940d30a659d4f6cf981be9"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "4c0432c857fe6ea52a66c0e22f5d60b136ecda8c"
+        },
+        {
+          "name": "meson.options",
+          "type": "blob",
+          "oid": "b3149d4a519bbe1bf889616a142cdc1e6407f5cf"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "b90fec1023c71180ef013d71e996400455f29f93"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "b9738dc17ba6244d2b1da92b129a61549e83eca0"
+        },
+        {
+          "name": "uacpi.cmake",
+          "type": "blob",
+          "oid": "01cc611c730543955d8e14bf27018949c6284881"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "acpica-pre-regression.zip",
+          "type": "blob",
+          "oid": "6cc08dc21e7824a4d397de4ba292fffddba8aa1d",
+          "object": {
+            "text": null,
+            "byteSize": 1371972
+          }
+        },
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "26f3f6f4340f14bdccfc7cf72cdfc256863048d1",
+          "object": {
+            "text": "name: CI\non:\n  push:\n    branches: [master]\n  pull_request:\n\njobs:\n  lint-python-scripts:\n    runs-on: ubuntu-latest\n\n    strategy:\n      fail-fast: true\n\n    steps:\n      - uses: actions/checkout@v3\n\n      - name: Install flake8 & mypy\n        run: |\n          sudo apt update\n          sudo apt install python3 python3-pip\n          export PIP_BREAK_SYSTEM_PACKAGES=1\n          pip install flake8 mypy\n\n      - name: Run flake8 on the project\n        run: flake8 --ignore=E743 tests/*.py tests/utilities/*.py tests/generated_test_cases/*.py\n\n      - name: Run mypy on the project\n        run: mypy --disallow-incomplete-defs --no-implicit-optional tests/*.py tests/utilities/*.py tests/generated_test_cases/*.py\n  lint-library-sources:\n    runs-on: ubuntu-latest\n\n    steps:\n      - uses: actions/checkout@v3\n\n      - name: Ensure only UACPI_NULL is used in library code\n        run: |\n          for f in source/*.c; do\n              gcc -c -o /dev/null -Iinclude -Itests/types-override \\\n                  -DUACPI_OVERRIDE_TYPES \"$f\"\n          done\n  build-and-run-tests:\n    runs-on: ${{ matrix.os }}\n\n    strategy:\n      fail-fast: true\n      matrix:\n        # MacOS is temporarily removed due to https://github.com/acpica/acpica/issues/1154\n        os: [ubuntu-latest, windows-latest]\n    steps:\n      - uses: actions/checkout@v3\n        with:\n          submodules: true\n      - if: ${{ matrix.os != 'macos-latest' }}\n        name: Set up OpenWatcom\n        uses: open-watcom/setup-watcom@v0\n        with:\n          version: '2.0'\n      - if: ${{ matrix.os == 'ubuntu-latest' }}\n        name: Install tools & libraries (Ubuntu)\n        run: |\n          sudo apt update\n          sudo apt install python3 python3-pytest acpica-tools cmake gcc-multilib g++-multilib\n          # https://github.com/actions/runner-images/issues/9491#issuecomment-1989718917\n          sudo sysctl vm.mmap_rnd_bits=28\n      - if: ${{ matrix.os == 'macos-latest' }}\n        name: Install tools & libraries (MacOS)\n        run: |\n          export PIP_BREAK_SYSTEM_PACKAGES=1\n          brew install python3 acpica cmake\n          python3 -m pip install pytest\n      - if: ${{ matrix.os == 'windows-latest' }}\n        name: Install tools & libraries (Windows)\n        run: |\n          # Hardcode ACPICA version due to a regression in https://github.com/acpica/acpica/issues/1154\n          # We use a locally committed ZIP because Intel blocks GitHub Actions from downloading stuff\n          $ZIP_PATH = \".\\.github\\workflows\\acpica-pre-regression.zip\"\n          $DEST_DIR = \"C:\\iasl-20251212\"\n\n          Write-Host \"Extracting local iASL to $DEST_DIR...\"\n          Expand-Archive -Path $ZIP_PATH -DestinationPath $DEST_DIR -Force\n\n          Write-Host \"Adding $DEST_DIR to GITHUB_PATH...\"\n          \"$DEST_DIR\" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append\n\n          choco install python3 cmake llvm\n          python3 -m pip install pytest\n\n      - name: Ensure reduced-hardware/unsized-frees/fmt-logging/no-kernel-init/builtin-string/native-mmio build compiles\n        run: |\n          cd ${{ github.workspace}}/tests/runner\n          mkdir reduced-hw-build && cd reduced-hw-build\n          cmake .. -DREDUCED_HARDWARE_BUILD=1 -DSIZED_FREES_BUILD=0 -DFORMATTED_LOGGING_BUILD=1 -DNATIVE_ALLOC_ZEROED=1 -DKERNEL_INITIALIZATION=0 -DBUILTIN_STRING=1 -DNATIVE_MMIO=1\n          cmake --build .\n\n      - name: Run tests (64-bit)\n        run: python3 ${{ github.workspace }}/tests/run_tests.py --bitness=64 --large --barebones\n\n      # MacOS doesn't want to compile i386 (at least easily) so just ignore it:\n      #     ld: warning: The i386 architecture is deprecated for macOS\n      #     ld: dynamic executables or dylibs must link with libSystem.dylib for architecture i386\n      #     clang: error: linker command failed with exit code 1 (use -v to see invocation)\n      - if: ${{ matrix.os != 'macos-latest' }}\n        name: Run tests (32-bit)\n        run: python3 ${{ github.workspace }}/tests/run_tests.py --bitness=32 --large --barebones\n\n      - if: ${{ matrix.os != 'macos-latest' }}\n        name: Run tests (OpenWatcom)\n        run: python3 ${{ github.workspace }}/tests/run_tests.py --large --barebones --watcom\n",
+            "byteSize": 4212
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

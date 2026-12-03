@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNjU1MjEwMDc=",
+    "nameWithOwner": "lvgl/lv_port_linux",
+    "url": "https://github.com/lvgl/lv_port_linux",
+    "stargazerCount": 478,
+    "pushedAt": "2026-11-11T08:52:51Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "b08f63ae92ca6e6f884f7fb8ee8a507ab14c8368",
+        "tree": {
+          "oid": "a2fa9d1f76fce1555af01836a280f85e1c2fbaef"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "a8674b33f240a71cba2d47d755bbd9f05a4d5013"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b1b31023ed5ec8196022897b99d49a4743985adf"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "e1a0d6eadbe877e98cb281b8aa08d80dfd5384b7"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "83e7cf6fcad1a2d13e77d9df7e40ad71483ac5ee"
+        },
+        {
+          "name": "3d",
+          "type": "tree",
+          "oid": "6f3c24094c3a88507c9aa4afc205c1789cf8a490"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "76595fdc1a16f3bdf9dc2e22c0add12ccc13faef"
+        },
+        {
+          "name": "Kconfig",
+          "type": "blob",
+          "oid": "749156e0166e3f2502d018857d14ad75a410fa7c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "e418490bf397b92781a66203bffdb29ddead0cda"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "df4991c57ae0776ad778636d037fb330b00a2513"
+        },
+        {
+          "name": "boards",
+          "type": "tree",
+          "oid": "7daba5dc506e8e96849c25ddbf2aba93a74ea0b3"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "4bb1b1f8228ba92aaa9e8ba676dce8a960b7d0f5"
+        },
+        {
+          "name": "configs",
+          "type": "tree",
+          "oid": "0133591512c8972f574d4f1bc973a39cf32ca018"
+        },
+        {
+          "name": "demos",
+          "type": "tree",
+          "oid": "83c52a42ce6c2cb917c97b78eb26c86c5616b7da"
+        },
+        {
+          "name": "docker",
+          "type": "tree",
+          "oid": "ed793b72defe20c983ac8decdf1da052069610f8"
+        },
+        {
+          "name": "example",
+          "type": "tree",
+          "oid": "e24a9b1c4dd8996b2624bf75ec33bd61c60b3bb1"
+        },
+        {
+          "name": "lvgl",
+          "type": "commit",
+          "oid": "9373f7cd196b365c23b5370240d3db02251e1203"
+        },
+        {
+          "name": "manifest.json",
+          "type": "blob",
+          "oid": "d4bcd824c96b23e49dd20bbfebefe38f617bb064"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "33af5b002419f237da276d3de935b7819476d1e3"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "get_started.yml",
+          "type": "blob",
+          "oid": "d01d3deb30e885ce856789df544bd5ee3566b03b",
+          "object": {
+            "text": "name: Build get-started defconfig\non: [push, pull_request]\njobs:\n  build:\n    strategy:\n      matrix:\n        os:\n          - { image: \"ubuntu:24.04\", dockerfile: \"Dockerfile_debian\" }\n          - { image: \"archlinux:base-devel\", dockerfile: \"Dockerfile_arch\" }\n          - { image: \"fedora:44\", dockerfile: \"Dockerfile_fedora\" }\n      fail-fast: false\n\n    runs-on: ubuntu-24.04\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v6\n        with:\n          submodules: recursive\n        \n      - name: Set up Docker Buildx\n        uses: docker/setup-buildx-action@v3\n\n      - name: Build the Docker image\n        run: |\n          docker build \\\n            --build-arg BASE_OS=${{ matrix.os.image }} \\\n            -f docker/${{ matrix.os.dockerfile }} \\\n            -t test_${{ matrix.os.image }} .\n\n      - name: Create virtual env\n        run: |\n          docker run --rm -v \"$(pwd)\":/workdir -t test_${{ matrix.os.image }} \\\n          /bin/bash -ec \"\n            python3 -m venv env\n            source env/bin/activate\n            pip install pcpp kconfiglib\n          \"\n\n      - name: Build with \"Get Started\" config\n        run: |\n          docker run --rm -v \"$(pwd)\":/workdir -t test_${{ matrix.os.image }} \\\n          /bin/bash -ec \"\n            source env/bin/activate\n            defconfig configs/get_started.defconfig\n            cmake -DWERROR=ON -B /tmp/build -GNinja && \\\n            cmake --build /tmp/build && \\\n            ldd /tmp/build/bin/lvglsim\n          \"\n\n      - name: Build with \"Get Started 3D\" config\n        run: |\n          docker run --rm -v \"$(pwd)\":/workdir -t test_${{ matrix.os.image }} \\\n          /bin/bash -ec \"\n            source env/bin/activate\n            defconfig configs/get_started_3d.defconfig\n            cmake -DWERROR=ON -B /tmp/build -GNinja && \\\n            cmake --build /tmp/build && \\\n            ldd /tmp/build/bin/lvglsim\n          \"\n\n",
+            "byteSize": 1920
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.11)\nproject(lvgl)\n\noption(WERROR \"Treat warnings as errors for LVGL targets\" OFF)\noption(ASAN \"Enable Sanitizer Options\" OFF)\noption(LVGL_USE_INSTALLED \"Use installed version of LVGL\" OFF)\noption(LVGL_USE_CONF_H \"Use an lv_conf.h instead of kconfig\" OFF)\n\nset(CMAKE_EXPORT_COMPILE_COMMANDS ON)\nset(CMAKE_C_STANDARD 99)\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nset(EXECUTABLE_OUTPUT_PATH ${CMAKE_BINARY_DIR}/bin)\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wall -Wextra -Wpedantic\")\n\nif(ASAN)\n    message(STATUS \"Enabling Sanitizer\")\n    add_compile_options(-fsanitize=address,undefined,null)\n    add_link_options(-fsanitize=address,undefined,null,leak)\nendif()\n\nif(LVGL_USE_INSTALLED)\n    find_package(lvgl REQUIRED)\nelseif(LVGL_USE_CONF_H)\n    set(LV_BUILD_SET_CONFIG_OPTS ON CACHE BOOL \"parse lv_conf.h\" FORCE)\n    add_subdirectory(lvgl)\nelse()\n    set(LV_BUILD_USE_KCONFIG ON CACHE BOOL \"use kconfig\" FORCE)\n    set(DOTCONFIG \"${CMAKE_CURRENT_LIST_DIR}/.config\")\n    set(DEFCONFIG \"${CMAKE_CURRENT_LIST_DIR}/configs/get_started.defconfig\")\n    set(LV_BUILD_KCONFIG_ROOT \"${CMAKE_CURRENT_LIST_DIR}/Kconfig\" CACHE PATH \"path to root kconfig\" FORCE)\n\n    if(EXISTS \"${DOTCONFIG}\")\n        message(STATUS \"Using .config found to build LVGL\")\n        set(LV_BUILD_DOTCONFIG_PATH \"${DOTCONFIG}\" CACHE PATH \"path to .config\" FORCE)\n        unset(LV_BUILD_DEFCONFIG_PATH)\n    else()\n        message(STATUS \"No .config found, using ${DEFCONFIG} to build LVGL\")\n        set(LV_BUILD_DEFCONFIG_PATH \"${DEFCONFIG}\" CACHE PATH \"path to defconfig\" FORCE)\n        unset(LV_BUILD_DOTCONFIG_PATH)\n    endif()\n\n    add_subdirectory(lvgl)\nendif()\n\nif(CONFIG_LV_USE_DEMO_TRUCK)\n    add_subdirectory(demos/lv_demo_truck)\n    set(EXTRA_LIBS lv_demo_truck_ui)\nendif()\n\nfile(GLOB LV_LINUX_SRC src/lib/*.c)\nset(LV_LINUX_INC src/lib)\nset_property(GLOBAL PROPERTY LV_LINUX_BACKEND_SRC \"\")\nset(DISPLAY_BACKENDS src/lib/display_backends)\nset(INDEV_BACKENDS src/lib/indev_backends)\n\nfunction(lv_linux_add_backend dir file)\n    set_property(GLOBAL APPEND PROPERTY LV_LINUX_BACKEND_SRC ${dir}/${file})\nendfunction()\n\nfunction(lv_linux_add_backend_if)\n    if(ARGC LESS 3)\n        message(FATAL_ERROR \"lv_linux_add_backend_if: expected <condition...> <folder> <file>, got: ${ARGV}\")\n    endif()\n    set(condition ${ARGV})\n    list(POP_BACK condition file)\n    list(POP_BACK condition folder)\n    if(${condition})\n        lv_linux_add_backend(${folder} ${file})\n    endif()\nendfunction()\n\n# Add every backend in case we're using an installed version of LVGL to avoid having to parse installed lv_conf.h\nlv_linux_add_backend_if(LVGL_USE_INSTALLED OR CONFIG_LV_USE_WAYLAND     ${DISPLAY_BACKENDS} wayland.c)\nlv_linux_add_backend_if(LVGL_USE_INSTALLED OR CONFIG_LV_USE_LINUX_DRM   ${DISPLAY_BACKENDS} drm.c)\nlv_linux_add_backend_if(LVGL_USE_INSTALLED OR CONFIG_LV_USE_LINUX_FBDEV ${DISPLAY_BACKENDS} fbdev.c)\nlv_linux_add_backend_if(LVGL_USE_INSTALLED OR CONFIG_LV_USE_SDL         ${DISPLAY_BACKENDS} sdl.c)\nlv_linux_add_backend_if(LVGL_USE_INSTALLED OR CONFIG_LV_USE_X11         ${DISPLAY_BACKENDS} x11.c)\nlv_linux_add_backend_if(LVGL_USE_INSTALLED OR CONFIG_LV_USE_GLFW        ${DISPLAY_BACKENDS} glfw3.c)\nlv_linux_add_backend_if(LVGL_USE_INSTALLED OR CONFIG_LV_USE_EVDEV       ${INDEV_BACKENDS}   evdev.c)\n\nget_property(BACKEND_SRC GLOBAL PROPERTY LV_LINUX_BACKEND_SRC)\n\n# Library type is determined by BUILD_SHARED_LIBS (shared if ON, static if OFF)\nadd_library(lvgl_linux ${LV_LINUX_SRC} ${BACKEND_SRC})\n\nset(LIBS lvgl::lvgl)\n\nif(CONFIG_LV_BUILD_DEMOS)\nlist(APPEND LIBS lvgl::demos)\nendif()\n\nif(CONFIG_LV_BUILD_EXAMPLES)\nlist(APPEND LIBS lvgl::examples)\nendif()\n\ntarget_link_libraries(lvgl_linux PUBLIC ${LIBS})\nadd_executable(lvglsim src/main.c)\ntarget_link_libraries(lvglsim PUBLIC lvgl_linux ${EXTRA_LIBS})\n\nif(CONFIG_LV_USE_DEMO_TRUCK)\n    target_compile_definitions(lvglsim PUBLIC CONFIG_LV_USE_DEMO_TRUCK)\nendif()\n\nif(WERROR)\n    target_compile_options(lvglsim PRIVATE -Werror)\n    target_compile_options(lvgl_linux PRIVATE -Werror)\n    if(TARGET lvgl)\n        target_compile_options(lvgl PRIVATE -Werror)\n    endif()\nendif()\n\n\n# Install the lvgl_linux library and its headers\ninstall(DIRECTORY src/lib/\n    DESTINATION include/lvgl\n    FILES_MATCHING\n    PATTERN \"backends*\" EXCLUDE\n    PATTERN \"*.h\")\n\ninstall(TARGETS lvgl_linux\n    LIBRARY DESTINATION lib\n    ARCHIVE DESTINATION lib\n)\n\nadd_custom_target(run COMMAND ${EXECUTABLE_OUTPUT_PATH}/lvglsim DEPENDS lvglsim)\n",
+      "byteSize": 4495
+    }
+  }
+}

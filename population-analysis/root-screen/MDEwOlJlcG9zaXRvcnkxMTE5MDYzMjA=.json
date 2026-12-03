@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxMTE5MDYzMjA=",
+    "nameWithOwner": "fossasia/pslab-bootloader",
+    "url": "https://github.com/fossasia/pslab-bootloader",
+    "stargazerCount": 1477,
+    "pushedAt": "2026-08-16T06:05:32Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "94929466b2b8d0e5f8c5895f66934ec631fd900a",
+        "tree": {
+          "oid": "3e295e165289794a17741f957f1ddfe98af5aceb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "665f7f7a86200efea9c27c9f9d651404941c7acb"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a740568c657491393457dfb2dd6c783dfb01625f"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "bb76ef3211c4c79f9b931f4443bd3800c246527c"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "14f7477fa4861a47427f22abc8919e9c59949eaa"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e188f2c8b293d164626750e116a47e9112f8c009"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8dada3edaf50dbc082c9a125058f25def75e625a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e74baab322b5c37115f4c3c1073bc2f804460259"
+        },
+        {
+          "name": "combine_hex.sh",
+          "type": "blob",
+          "oid": "b0739ec9a30873e73c94ac5690057073e841806e"
+        },
+        {
+          "name": "external",
+          "type": "tree",
+          "oid": "22ae751baad421af5a3c86876033511c4ce7ccb6"
+        },
+        {
+          "name": "flash.mdbscript",
+          "type": "blob",
+          "oid": "03508a30d23f021b50bbec47c1be30de3324aba1"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "465713695d0113a50f3eac0d3b86866f3b926545"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main-builder.yml",
+          "type": "blob",
+          "oid": "4add4974b76eb1adb29e2fa9ce77e1205d831f02",
+          "object": {
+            "text": "name: pslab-bootloader\n\non:\n    push:\n        branches: [ main ]\n    pull_request:\n        branches: [ main ]\n\njobs:\n    build:\n        runs-on: ubuntu-latest\n        steps:\n            - name: Download project files\n              uses: actions/checkout@v3\n\n            - name: Cache XC-16 Compiler\n              id: cache-compiler\n              uses: actions/cache@v3\n              with:\n                path: ~/.cache/mplab-xc\n                key: xc16-v2.10-cache\n\n            - name: Download XC16 Compiler\n              if: steps.cache-compiler.outputs.cache-hit != 'true'\n              run: |\n                mkdir -p ~/.cache/mplab-xc\n                cd ~/.cache/mplab-xc\n                wget https://ww1.microchip.com/downloads/aemDocuments/documents/DEV/ProductDocuments/SoftwareTools/xc16-v2.10-full-install-linux64-installer.run\n                chmod +x xc16-v2.10-full-install-linux64-installer.run\n\n            - name: Install XC16 Compiler\n              run: |\n                cd ~/.cache/mplab-xc\n                sudo ./xc16-v2.10-full-install-linux64-installer.run --mode unattended --netservername dontknow\n\n            - name: Set up cmake-microchip submodules\n              run: |\n                git submodule init\n                git submodule update\n\n            - name: Build bootloader\n              run: |\n                mkdir build\n                cd build\n                cmake ..\n                make\n\n            - name: Publish build files\n              uses: actions/upload-artifact@v7\n              with:\n                name: production-file\n                path: build/pslab-bootloader.hex\n",
+            "byteSize": 1625
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.16)\nset(CMAKE_TOOLCHAIN_FILE external/cmake-microchip/toolchain.cmake)\nset(MICROCHIP_MCU PIC24EP256GP204)\n\nproject(PSLAB_BOOTLOADER LANGUAGES C ASM)\n\nadd_executable(pslab-bootloader.elf)\n\nadd_subdirectory(src)\n\ntarget_compile_options(pslab-bootloader.elf PRIVATE\n  -Wall\n  -Wextra\n  -mno-eds-warn)\n\ntarget_link_options(pslab-bootloader.elf PRIVATE\n  \"-Wl,-Map=pslab-bootloader.map,--report-mem\")\n\nbin2hex(pslab-bootloader.elf)\n",
+      "byteSize": 460
+    }
+  }
+}

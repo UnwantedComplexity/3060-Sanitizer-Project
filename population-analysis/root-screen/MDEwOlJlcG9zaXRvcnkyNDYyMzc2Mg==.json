@@ -1,0 +1,130 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNDYyMzc2Mg==",
+    "nameWithOwner": "neutrinolabs/xorgxrdp",
+    "url": "https://github.com/neutrinolabs/xorgxrdp",
+    "stargazerCount": 538,
+    "pushedAt": "2026-10-05T03:58:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "devel",
+      "target": {
+        "oid": "59d0735c4321b5baff3feaa980a01f78a1c1e96f",
+        "tree": {
+          "oid": "cb82e45ddec5f160fa9e079f0fd92e54cbb9fc59"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "65239544139e3a5b9c2b3a37b63043a5f3a5c8c7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ce91cc7478f609c339cdd1df8801c18862b7544f"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "d1a5a1083ed79b87d28086c9038459bcc0d13663"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "eb93fdcd4dc00eb1d14f2aa981c5f5474275cbfb"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "19a654a04be505e445c58520ceafd70754d2fa54"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "84054d0d393fa061e681a0a1b818ae043ad0c75b"
+        },
+        {
+          "name": "bootstrap",
+          "type": "blob",
+          "oid": "73e2c2d5537549b9216c8166c44a4cedf84a63d8"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "70977ecd0e2cbc7a8572d166b766614bb4ed4891"
+        },
+        {
+          "name": "m4",
+          "type": "tree",
+          "oid": "c2b871be2bac1218be43e7c6b7cb769666bc05c4"
+        },
+        {
+          "name": "module",
+          "type": "tree",
+          "oid": "274be4bb3dd8c6463009fb2b4464af013b25d337"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "a8088bdf62ab5acac423a8e481fc0767db048ad6"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "486899c552780e42062db93b08799381b4d7a271"
+        },
+        {
+          "name": "xrdpdev",
+          "type": "tree",
+          "oid": "0f81f391d97727ff846f6b325d2be63d18c549c7"
+        },
+        {
+          "name": "xrdpkeyb",
+          "type": "tree",
+          "oid": "39c59916e4bebf92b7b87c5a978c1553fe607d15"
+        },
+        {
+          "name": "xrdpmouse",
+          "type": "tree",
+          "oid": "93127de9963b811d710ddc8e518647c9c54f010c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "a0c21eba1234e29b463ea7f8de7673dbdd65099e",
+          "object": {
+            "text": "name: build and test\non:\n  push:\n    branches-ignore:\n      - \"gh-pages\"\n    tags-ignore:\n      - \"v0.[0-9]**\"\n  pull_request:\n    branches-ignore:\n      - \"gh-pages\"\n\njobs:\n  build_and_test:\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n\n          # GCC builds\n          - CC: gcc\n            CONF_FLAGS:\n            CHECK: 1\n            DISTCHECK: 1\n            name_extra: Basic build and dist check\n\n          - CC: gcc\n            CONF_FLAGS: --without-simd\n            name_extra: Without simd\n\n          - CC: gcc\n            CONF_FLAGS: --enable-glamor\n            CHECK: 1\n            name_extra: With glamor\n\n          - CC: gcc\n            CONF_FLAGS: --host=i686-linux\n            CFLAGS: -m32\n            arch: i386\n            name_extra: 32-bit build\n\n          # clang builds\n          - CC: clang\n            CONF_FLAGS:\n            CHECK: 1\n            DISTCHECK: 1\n            name_extra: Basic build and dist check\n\n          - CC: clang\n            CONF_FLAGS: --without-simd\n            name_extra: Without simd\n\n          - CC: clang\n            CONF_FLAGS: --enable-glamor\n            CHECK: 1\n            name_extra: With glamor\n\n          - CC: clang\n            CONF_FLAGS: --host=i686-linux\n            CFLAGS: -m32\n            arch: i386\n            name_extra: 32-bit build\n\n    name: ${{ matrix.name_extra }} (${{ matrix.CC }})\n    runs-on: ubuntu-latest\n    env:\n      CC: ${{ matrix.CC }}\n      CFLAGS: ${{matrix.CFLAGS }}\n      XRDP_CFLAGS: -I${{ github.workspace }}/xrdp/common\n    steps:\n      - uses: actions/checkout@v6\n      - run: sudo scripts/install_xorgxrdp_build_dependencies_with_apt.sh ${{ matrix.arch }} --allow-downgrades --allow-remove-essential --allow-change-held-packages\n      - run: git clone --depth 1 --branch=devel https://github.com/neutrinolabs/xrdp.git ${{ github.workspace}}/xrdp\n      - run: ./bootstrap\n      - run: ./configure ${{ matrix.CONF_FLAGS }}\n      - run: make CFLAGS=\"$CFLAGS -O2 -Wall -Wwrite-strings -Werror\"\n      - if: ${{ matrix.CHECK }}\n        run: make check\n      - if: ${{ matrix.DISTCHECK }}\n        run: make distcheck\n      - if: ${{ always() }}\n        name: Display test logs (make check only)\n        run: scripts/display_test_logs\n\n  build_with_latest_xorg:\n    name: Build with latest xorg\n    runs-on: ubuntu-latest\n    env:\n      CC: gcc\n      CONF_FLAGS: --enable-glamor\n      XRDP_CFLAGS: -I${{ github.workspace }}/xrdp/common\n      # Use a PKG_CONFIG_PATH to pick up the pkg-config file for Xorg.\n      # share/pkgconfig is needed as well: xorgproto is architecture\n      # independent and installs xproto.pc there, and without it pkg-config\n      # falls back to the OS copy, which is older than the xserver wants.\n      PKG_CONFIG_PATH: ${{ github.workspace }}/xorg-build/lib/pkgconfig:${{ github.workspace }}/xorg-build/share/pkgconfig\n      # This is used for the tests\n      XORG: ${{ github.workspace }}/xorg-build/bin/Xorg\n\n    steps:\n      # Set steps.os.outputs.image to the specific OS (e.g. 'ubuntu24')\n      - name: Get operating system name and version.\n        id: os\n        run: echo \"image=$ImageOS\" >>$GITHUB_OUTPUT\n        shell: sh\n      - uses: actions/checkout@v6\n      - run: sudo scripts/install_xorgxrdp_build_dependencies_with_apt.sh ${{ matrix.arch }} --allow-downgrades --allow-remove-essential --allow-change-held-packages\n      - run: git clone --depth 1 --branch=devel https://github.com/neutrinolabs/xrdp.git ${{ github.workspace}}/xrdp\n      - name: Cache xorg-build\n        uses: actions/cache@v5\n        env:\n          cache-name: cache-xorg-build\n        with:\n          path: ${{ github.workspace }}/xorg-build\n          key: ${{ steps.os.outputs.image }}-${{ env.cache-name }}\n      - name: Remove OS xserver-xorg-dev package\n        run: sudo apt-get remove -y xserver-xorg-dev\n      - name: Build latest xorg-build\n        run: scripts/build_latest_xorg_apt.sh ${{ github.workspace }}/xorg-build\n      - run: ./bootstrap\n      - run: ./configure $CONF_FLAGS\n      - run: make CFLAGS=\"$CFLAGS -O2 -Wall -Wwrite-strings -Werror\"\n      - run: make check\n\n  build_on_freebsd:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        freebsd-version: [\"15.0\", \"14.4\"]\n        xorg-server: [\"xorg-server\"]\n    name: FreeBSD ${{ matrix.freebsd-version }} Build (${{ matrix.xorg-server }})\n    env:\n      CPPFLAGS: \"-I/usr/local/include\"\n      LDFLAGS: \"-L/usr/local/lib \"\n      BUILD_TOOLS: \"git autoconf automake libtool pkgconf\"\n      BUILD_DEPS: \"nasm\"\n      TEST_DEPS: \"xdpyinfo\"\n      XRDP_REPO: \"https://github.com/neutrinolabs/xrdp\"\n      XORG_SERVER: ${{ matrix.xorg-server }}\n    steps:\n    - name: checkout sources\n      uses: actions/checkout@v6\n      with:\n        submodules: recursive\n    - name: Build xorgxrdp\n      uses: vmactions/freebsd-vm@v1\n      with:\n        release: ${{ matrix.freebsd-version }}\n        envs: 'CPPFLAGS LDFLAGS BUILD_TOOLS BUILD_DEPS TEST_DEPS XRDP_REPO XORG_SERVER'\n        prepare: |\n          pkg install -y $BUILD_TOOLS $BUILD_DEPS $TEST_DEPS $XORG_SERVER\n          git clone --depth 1 $XRDP_REPO\n        run: |\n          ./bootstrap\n          ./configure --localstatedir=/var --enable-strict-locations --enable-glamor XRDP_CFLAGS=-I`pwd`/xrdp/common\n          make -j $(nproc || echo 4)\n          make check\n",
+            "byteSize": 5336
+          }
+        },
+        {
+          "name": "release-tarball.yml",
+          "type": "blob",
+          "oid": "71c4ad83b10908564c2a6610d860608d56c9266f",
+          "object": {
+            "text": "name: Generate release tarball\n\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        description: 'Tag to build'\n        required: true\n      xrdp_branch:\n        description: 'xrdp branch to build with'\n        required: false\n        default: 'v0.10'\n\njobs:\n  build:\n    name: Generate release tarball (${{ github.event.repository.name }} ${{ github.event.inputs.tag }})\n    runs-on: ubuntu-latest\n\n    env:\n      XRDP_CFLAGS: -I${{ github.workspace }}/xrdp/common\n\n    steps:\n      - name: Set timestamp\n        run: echo \"timestamp=$(date +'%Y%m%d-%H%M%S')\" >> $GITHUB_ENV\n\n      - name: Checkout repository\n        uses: actions/checkout@v6\n        with:\n          ref: ${{ github.event.inputs.tag }}\n\n      - name: Checkout xrdp source\n        run: |\n          git clone --depth 1 --branch=${{ github.event.inputs.xrdp_branch }} https://github.com/neutrinolabs/xrdp.git ${{ github.workspace }}/xrdp\n\n      - name: Install dependencies\n        run: |\n          sudo scripts/install_xorgxrdp_build_dependencies_with_apt.sh amd64\n\n      - name: Run make distcheck\n        run: |\n          ./bootstrap\n          ./configure\n          make distcheck\n\n      - name: Find generated tarball\n        id: find_tarball\n        run: |\n          TARBALL=$(find . -maxdepth 1 -name \"*.tar.gz\" | head -n 1)\n          if [ -z \"$TARBALL\" ]; then\n            echo \"Error: No tarball found\" >&2\n            exit 1\n          fi\n          echo \"tarball=$TARBALL\" >> $GITHUB_ENV\n\n      - name: Upload Artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name:  ${{ github.event.repository.name }}-${{ github.event.inputs.tag }}-${{ env.timestamp }}\n          path: \"${{ env.tarball }}\"\n          if-no-files-found: error\n          compression-level: 0\n          retention-days: 7\n\n",
+            "byteSize": 1789
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

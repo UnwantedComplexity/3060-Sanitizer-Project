@@ -1,0 +1,111 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyNjMxODg3NA==",
+    "nameWithOwner": "ice/framework",
+    "url": "https://github.com/ice/framework",
+    "stargazerCount": 349,
+    "pushedAt": "2026-09-16T12:08:14Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-3-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "dev",
+      "target": {
+        "oid": "82f687c10a4fa1604360a3fd97500a3e02cef56a",
+        "tree": {
+          "oid": "2d06f9470e6d233a64aec2d1d243f365e2dbf4c6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "32d963eb29f27d95ef43c0997849da6fe73538a6"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "d58b718d043f7de72d60f8832c25c2603bdfa42f"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "d6c24a556bdc22586255cd53d919df7f6821539a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "1cf7ee58392eedb574dfc72fdd56ce7cfcee75f2"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "8cd44d1c0069562304e84d2436d6664e3fbbc583"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "58b55adccf8390103f28158062583a502009ff6b"
+        },
+        {
+          "name": "composer.json",
+          "type": "blob",
+          "oid": "d78e2e49b3831884e8eca895e434e80a7cb7d8c7"
+        },
+        {
+          "name": "config.json",
+          "type": "blob",
+          "oid": "d2372240c497c1283c056230241385f53a1f8410"
+        },
+        {
+          "name": "ice",
+          "type": "tree",
+          "oid": "4a8f03e79669afc53373e814b0c95b7391e0dfcd"
+        },
+        {
+          "name": "install",
+          "type": "blob",
+          "oid": "89ea944616cbe7467a3b152a60c9defb20222683"
+        },
+        {
+          "name": "prototypes",
+          "type": "tree",
+          "oid": "d5d4511585f5231dca9b8718357bed801ab4d322"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "02b1a9296d5d6a0e1526cc4092167bfd8d183d0b"
+        },
+        {
+          "name": "vendor",
+          "type": "tree",
+          "oid": "0fdd52995b5301ea8e028222ae7d7e7578a9f8e8"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "1cd9282668bb47f5afcc665d8c661c6e8381f4e2",
+          "object": {
+            "text": "name: Ice Framework CI\n\non:\n  push:\n  pull_request:\n\njobs:\n  build:\n    name: Build PHP ${{ matrix.php }}\n    runs-on: ${{ matrix.os }}\n    permissions:\n      contents: write\n    strategy:\n      fail-fast: false\n      matrix:\n        php: ['8.1', '8.2', '8.3', '8.4', '8.5']\n        include:\n          - name: focal\n            os: ubuntu-24.04\n    services:\n      mysql:\n        image: mysql:5.7\n        ports:\n          - 3306:3306\n        env:\n          MYSQL_ALLOW_EMPTY_PASSWORD: yes\n          MYSQL_DATABASE: ice_test\n          MYSQL_USER: ice\n          MYSQL_PASSWORD: ice\n      mongodb:\n        image: mongo\n        env:\n          MONGO_INITDB_ROOT_USERNAME: root\n          MONGO_INITDB_ROOT_PASSWORD: password\n          MONGO_INITDB_DATABASE: ice_test\n        ports:\n          - 27017:27017\n\n    steps:\n      - uses: actions/checkout@v3\n\n      - name: Setup PHP\n        uses: shivammathur/setup-php@v2\n        with:\n          php-version: ${{ matrix.php }}\n          extensions: gettext, gd, intl, json, mbstring, pdo, mysql, mongodb\n          tools: pecl, phpize, php-config\n        env:\n          COMPOSER_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n\n      - name: Apt install\n        run: |\n          sudo apt-get update\n          for i in 1 2 3; do\n            sudo apt-get install -y gdb re2c && break\n            echo \"apt-get install failed (attempt $i), retrying...\"\n            sleep 5\n          done\n\n      - name: Composer install\n        run: composer install --prefer-source --no-scripts\n\n      - name: Compile Zephir Parser\n        shell: bash\n        run: cd vendor/iceframework/zephir-parser; ./install; sudo cp tests/ci/zephir_parser.ini /etc/php/${{ matrix.php }}/cli/conf.d/\n\n      - name: Generate Ice\n        shell: bash\n        run: php -d memory_limit=512M ./vendor/bin/zephir generate; mkdir $GITHUB_WORKSPACE/../generated; cp -a ext/. $GITHUB_WORKSPACE/../generated\n\n      - name: Compile Ice\n        shell: bash\n        run: cd ext; export CFLAGS=\"-g3 -O1 -fno-delete-null-pointer-checks -Wall -fvisibility=hidden -DZEPHIR_RELEASE=1\"; phpize && ./configure --enable-ice && make -j2 && sudo make install && sudo cp ../tests/ci/ice.ini /etc/php/${{ matrix.php }}/cli/conf.d/\n\n      - name: Create test databases\n        shell: bash\n        run: |\n          echo \"source tests/ci/ice_test.sql;\" | mysql -h 127.0.0.1 -u ice -pice ice_test\n\n      - name: Test Ice\n        shell: bash\n        run: ./vendor/bin/phpunit --configuration tests/phpunit.xml --testsuite=all\n\n      - uses: actions/checkout@v3\n        if: github.repository_owner == 'ice'\n        with:\n          ref: dev\n          clean: false\n\n      - name: Create artifacts\n        shell: bash\n        if: success() && github.repository_owner == 'ice' && github.ref == 'refs/heads/dev'\n        run: |\n          if [[ \"${{ matrix.php }}\" = \"8.5\" ]]; then\n            git config push.default simple\n            git config user.email \"info@iceframework.org\"\n            git config user.name \"Ice Framework\"\n\n            export ZEPHIR_TARGET=\"php8\"\n            export SHORT_SHA=`echo ${GITHUB_SHA} | cut -c1-7`\n            rm -rf build/$ZEPHIR_TARGET/\n            mkdir -p build/$ZEPHIR_TARGET\n            cp -a $GITHUB_WORKSPACE/../generated/. build/$ZEPHIR_TARGET\n\n            git add -A build/$ZEPHIR_TARGET\n            git commit -m \"$ZEPHIR_TARGET, $SHORT_SHA: regenerate ice sources [ci skip]\" build/$ZEPHIR_TARGET\n            git fetch\n            git rebase --autostash FETCH_HEAD\n            git push\n          fi\n",
+            "byteSize": 3502
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "repository": {
+    "id": "R_kgDOVIVAmg",
+    "nameWithOwner": "gasb07/NeoEnabler",
+    "url": "https://github.com/gasb07/NeoEnabler",
+    "stargazerCount": 218,
+    "pushedAt": "2026-11-11T08:14:56Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "fad11bcdeb2ceb9ae02f980b9c2e2bdcfa36db7d",
+        "tree": {
+          "oid": "d6e7ac105af7235416ad2e7c34ddab86d97d6eaf"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1f41dafa2c5a0475169ee15c4f1c678d2215cc3a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "99ef132702adc62c4442a8453e9fdbdc4ac7da29"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "f1c616e422d2d439d6e1fc2a609c66171ba9a53a"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "378c000c8783db3828821540eceb8beb253e7e7c"
+        },
+        {
+          "name": "VALIDATION-0.3.0.md",
+          "type": "blob",
+          "oid": "a22e56edc35fabae7740f70f399a526970501e36"
+        },
+        {
+          "name": "assets",
+          "type": "tree",
+          "oid": "c8ce10dd50d3b431f843f29585ddbc38996d5402"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "e865ac81e5610c9151e3f951a9dd9f5c1adf6f0d"
+        },
+        {
+          "name": "diagnostics",
+          "type": "tree",
+          "oid": "076989f0eb5267e0d193b5e5b6f1dda0d142ad9f"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "2d5de40f353bd0d0515b7293123acae681cfae20"
+        },
+        {
+          "name": "neoenabler.json",
+          "type": "blob",
+          "oid": "3e2d2862be293122ae4a4742060fb5bf936aa37d"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "1f9c39d68a33a3214f45e4c25c5b88055d115451"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "e1527356655e45a7babc8b0e9f485b7e7da32536"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "b149627c665cd0e56bfdd75393fa4049ccdfbb2d"
+        },
+        {
+          "name": "xml",
+          "type": "tree",
+          "oid": "4369dc25d40da6f81eda8bcf45c24f897484340a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "5f0550248e9af757ae048ad6954a5c71804aecde",
+          "object": {
+            "text": "name: Build and release\n\non:\n  push:\n    branches: [main]\n    tags: ['v*']\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nenv:\n  # PS5 Payload SDK release used for the build (https://github.com/ps5-payload-dev/sdk/releases)\n  SDK_VERSION: v0.44\n  # Pin the SDK wrappers as well as the installed compiler and linker.\n  LLVM_CONFIG: /usr/bin/llvm-config-19\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install host tools\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y clang-19 lld-19 llvm-19-dev xxd unzip python3\n\n      - name: Cache PS5 Payload SDK\n        id: sdk-cache\n        uses: actions/cache@v4\n        with:\n          path: ~/ps5-payload-sdk\n          key: ps5-payload-sdk-${{ env.SDK_VERSION }}\n\n      - name: Install PS5 Payload SDK\n        if: steps.sdk-cache.outputs.cache-hit != 'true'\n        run: |\n          curl -fsSL -o sdk.zip \"https://github.com/ps5-payload-dev/sdk/releases/download/${SDK_VERSION}/ps5-payload-sdk.zip\"\n          unzip -q sdk.zip -d \"$HOME\"\n\n      - name: Verify the SDK uses LLVM 19\n        run: |\n          sdk_bin=\"$HOME/ps5-payload-sdk/bin\"\n          llvm_version=$(\"$sdk_bin/prospero-llvm-config\" --version)\n          [[ \"$llvm_version\" == 19.* ]]\n          \"$sdk_bin/prospero-clang\" --version\n          \"$sdk_bin/ld.lld\" --version\n\n      - name: Check that the tag matches the version\n        if: startsWith(github.ref, 'refs/tags/v')\n        run: |\n          version=$(sed -n 's/^#define VERSION \"NeoEnabler \\(.*\\)\"$/\\1/p' src/manager.c)\n          if [ \"v${version}\" != \"${GITHUB_REF_NAME}\" ]; then\n            echo \"::error::Tag ${GITHUB_REF_NAME} does not match VERSION \\\"${version}\\\" in src/manager.c\"\n            exit 1\n          fi\n\n      - name: Release notes from CHANGELOG.md\n        if: startsWith(github.ref, 'refs/tags/v')\n        run: |\n          mkdir -p build\n          awk -v v=\"## ${GITHUB_REF_NAME#v}\" '$0 == v {f = 1; next} /^## / {f = 0} f' CHANGELOG.md > build/release-notes.md\n          if ! grep -q '[^[:space:]]' build/release-notes.md; then\n            echo \"::error::CHANGELOG.md has no \\\"## ${GITHUB_REF_NAME#v}\\\" section describing the release\"\n            exit 1\n          fi\n\n      - name: Test memory guards and controls (host only)\n        run: |\n          cc -O2 -Wall -Wextra -Werror tests/firmware_version_test.c -o /tmp/neo-firmware-version-test\n          /tmp/neo-firmware-version-test\n          cc -O2 -Wall -Wextra -Werror tests/budget_test.c -o /tmp/neo-budget-test\n          /tmp/neo-budget-test\n          cc -O2 -Wall -Wextra -Werror tests/budget_data_test.c -o /tmp/neo-budget-data-test\n          /tmp/neo-budget-data-test\n          cc -O2 -Wall -Wextra -Werror -Wno-unused-function tests/budget_mount_control_test.c -o /tmp/neo-budget-control-test\n          /tmp/neo-budget-control-test\n          bash tools/test_budget_shim.sh\n          cc -O2 -Wall -Wextra -Werror -Ibuild/budget-shim-tests tests/budget_mount_hook_test.c -o /tmp/neo-budget-hook-test\n          /tmp/neo-budget-hook-test\n\n      - name: Test firmware diagnostic toolkit\n        run: python3 -m unittest discover -s tests -p 'test_firmware_report.py' -v\n\n      - name: Test GPU policy, settings and HTTP forms (host only)\n        run: |\n          cc -O2 -Wall -Wextra -Werror tests/gpu_test.c -o /tmp/neo-gpu-test\n          /tmp/neo-gpu-test\n          cc -O2 -Wall -Wextra -Werror tests/http_test.c -o /tmp/neo-http-test\n          /tmp/neo-http-test\n          cc -O2 -Wall -Wextra -Werror tests/log_mirror_test.c -o /tmp/neo-log-mirror-test\n          /tmp/neo-log-mirror-test\n\n      - name: Test XML merge and patch sync (host only)\n        run: |\n          cc -O2 -Wall -Wextra -Werror tests/xml_merge_test.c -o /tmp/neo-xml-merge-test\n          /tmp/neo-xml-merge-test\n          cc -O2 -Wall -Wextra -Werror tests/game_patches_test.c -o /tmp/neo-game-patches-test\n          /tmp/neo-game-patches-test\n          cc -O2 -Wall -Wextra -Werror tests/module_patches_test.c -o /tmp/neo-module-patches-test\n          /tmp/neo-module-patches-test\n          cc -O2 -Wall -Wextra -Werror tests/patch_sync_test.c -o /tmp/neo-patch-sync-test\n          /tmp/neo-patch-sync-test xml\n          cc -O2 -Wall -Wextra -Werror tests/games_8gib_test.c -o /tmp/neo-games-8gib-test\n          /tmp/neo-games-8gib-test xml\n          cc -O2 -Wall -Wextra -Werror tests/attr_detect_test.c -o /tmp/neo-attr-detect-test\n          /tmp/neo-attr-detect-test\n\n      - name: Build\n        # Panel behavior tests use the Node runtime supplied on the hosted runner.\n        run: |\n          node tests/panel_test.js\n          node tests/panel_search_test.js\n          node tests/panel_patches_test.js\n          node tests/panel_games_test.js\n\n      - name: Build payload\n        run: PS5_PAYLOAD_SDK=\"$HOME/ps5-payload-sdk\" bash build.sh\n\n      - name: Checksum\n        run: cd build && sha256sum neo-manager.elf > neo-manager.elf.sha256\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: neo-manager\n          path: |\n            build/neo-manager.elf\n            build/neo-manager.elf.sha256\n            build/release-notes.md\n          if-no-files-found: error\n\n  release:\n    needs: build\n    if: startsWith(github.ref, 'refs/tags/v')\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          name: neo-manager\n\n      - name: Publish release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          # A tag with a suffix (v0.3.4-experimental) is published as a pre-release, so it never becomes \"Latest\".\n          prerelease=()\n          if [[ \"${GITHUB_REF_NAME}\" == *-* ]]; then prerelease=(--prerelease); fi\n          gh release create \"${GITHUB_REF_NAME}\" neo-manager.elf neo-manager.elf.sha256 \"${prerelease[@]}\" \\\n            --repo \"${GITHUB_REPOSITORY}\" \\\n            --title \"NeoEnabler ${GITHUB_REF_NAME#v}\" \\\n            --notes-file release-notes.md\n",
+            "byteSize": 6025
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "9f533102750a24371cea5f99723176319f739fb5",
+          "object": {
+            "text": "name: CodeQL\n\non:\n  push:\n    branches: [main]\n  pull_request:\n  schedule:\n    - cron: '41 4 * * 1'\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nenv:\n  SDK_VERSION: v0.44\n  # Pin the SDK wrappers as well as the installed compiler and linker.\n  LLVM_CONFIG: /usr/bin/llvm-config-19\n\njobs:\n  analyze:\n    name: CodeQL (C/C++)\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: read\n      security-events: write\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install host tools and the PS5 Payload SDK\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y clang-19 lld-19 llvm-19-dev xxd unzip python3\n          curl -fsSL -o sdk.zip \"https://github.com/ps5-payload-dev/sdk/releases/download/${SDK_VERSION}/ps5-payload-sdk.zip\"\n          unzip -q sdk.zip -d \"$HOME\"\n\n      - name: Verify the SDK uses LLVM 19\n        run: |\n          sdk_bin=\"$HOME/ps5-payload-sdk/bin\"\n          llvm_version=$(\"$sdk_bin/prospero-llvm-config\" --version)\n          [[ \"$llvm_version\" == 19.* ]]\n          \"$sdk_bin/prospero-clang\" --version\n          \"$sdk_bin/ld.lld\" --version\n\n      - uses: github/codeql-action/init@v3\n        with:\n          languages: c-cpp\n          build-mode: manual\n          queries: security-extended\n\n      - name: Build the payload\n        run: PS5_PAYLOAD_SDK=\"$HOME/ps5-payload-sdk\" bash build.sh\n\n      - uses: github/codeql-action/analyze@v3\n        with:\n          category: /language:c-cpp\n",
+            "byteSize": 1461
+          }
+        },
+        {
+          "name": "tests.yml",
+          "type": "blob",
+          "oid": "382266c82b0cbef54bed67ecdb91457fe97ab54a",
+          "object": {
+            "text": "name: Tests\n\non:\n  push:\n    branches: [main]\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: tests-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  host:\n    name: Host tests (${{ matrix.cc }}${{ matrix.sanitize == '1' && ', ASan+UBSan' || '' }})\n    runs-on: ubuntu-24.04\n    strategy:\n      fail-fast: false\n      matrix:\n        cc: [gcc, clang]\n        sanitize: ['0', '1']\n    steps:\n      - uses: actions/checkout@v4\n      - name: Unit tests (budget guards, memory control, rollback)\n        env:\n          CC: ${{ matrix.cc }}\n        run: |\n          flags=\"-O2 -Wall -Wextra -Werror\"\n          if [ \"${{ matrix.sanitize }}\" = \"1\" ]; then\n            flags=\"$flags -fsanitize=address,undefined -fno-sanitize-recover=all\"\n          fi\n          $CC $flags tests/firmware_version_test.c -o /tmp/neo-firmware-version-test\n          /tmp/neo-firmware-version-test\n          $CC $flags tests/budget_test.c -o /tmp/neo-budget-test\n          /tmp/neo-budget-test\n          $CC $flags tests/budget_data_test.c -o /tmp/neo-budget-data-test\n          /tmp/neo-budget-data-test\n          $CC $flags -Wno-unused-function tests/budget_mount_control_test.c -o /tmp/neo-budget-control-test\n          /tmp/neo-budget-control-test\n          bash tools/test_budget_shim.sh\n          $CC $flags -Ibuild/budget-shim-tests tests/budget_mount_hook_test.c -o /tmp/neo-budget-hook-test\n          /tmp/neo-budget-hook-test\n      - name: Unit tests (XML merge, game patches and settings, patch sync against a fake GitHub serving xml/, ATTRIBUTE offset)\n        env:\n          CC: ${{ matrix.cc }}\n        run: |\n          flags=\"-O2 -Wall -Wextra -Werror\"\n          if [ \"${{ matrix.sanitize }}\" = \"1\" ]; then\n            flags=\"$flags -fsanitize=address,undefined -fno-sanitize-recover=all\"\n          fi\n          $CC $flags tests/xml_merge_test.c -o /tmp/neo-xml-merge-test\n          /tmp/neo-xml-merge-test\n          $CC $flags tests/game_patches_test.c -o /tmp/neo-game-patches-test\n          /tmp/neo-game-patches-test\n          $CC $flags tests/patch_sync_test.c -o /tmp/neo-patch-sync-test\n          /tmp/neo-patch-sync-test xml\n          $CC $flags tests/log_mirror_test.c -o /tmp/neo-log-mirror-test\n          /tmp/neo-log-mirror-test\n          $CC $flags tests/games_8gib_test.c -o /tmp/neo-games-8gib-test\n          /tmp/neo-games-8gib-test xml\n          $CC $flags tests/attr_detect_test.c -o /tmp/neo-attr-detect-test\n          /tmp/neo-attr-detect-test\n\n  patch-sync-github:\n    name: Patch sync with the GitHub download\n    # The payload downloads from gasb07/NeoEnabler, so forks cannot run this against their own copy.\n    if: github.repository == 'gasb07/NeoEnabler'\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - name: Download xml/ the way the payload does (API listing, then each download_url)\n        env:\n          GH_TOKEN: ${{ github.token }}\n          REF: ${{ github.event.pull_request.head.sha || github.sha }}\n        run: |\n          mkdir -p /tmp/gh/dl\n          curl -fsSL -H \"Authorization: Bearer ${GH_TOKEN}\" \\\n            \"https://api.github.com/repos/gasb07/NeoEnabler/contents/xml?ref=${REF}\" -o /tmp/gh/listing.json\n          python3 -c 'import json, sys; print(\"\\n\".join(e[\"download_url\"] for e in json.load(open(sys.argv[1])) if e[\"name\"].endswith(\".xml\")))' \\\n            /tmp/gh/listing.json > /tmp/gh/urls\n          (cd /tmp/gh/dl && xargs -n1 curl -fsSLO < /tmp/gh/urls)\n      - name: Downloaded files match xml/\n        run: diff -r xml /tmp/gh/dl -x '*.md'\n      - name: Sync with the real listing and downloaded files\n        run: |\n          cc -O2 -Wall -Wextra -Werror tests/patch_sync_test.c -o /tmp/neo-patch-sync-test\n          /tmp/neo-patch-sync-test /tmp/gh/dl /tmp/gh/listing.json\n\n  diagnostic-toolkit:\n    name: Diagnostic toolkit tests\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - name: Firmware report tests\n        run: python3 -m unittest discover -s tests -p 'test_firmware_report.py' -v\n\n  static:\n    name: Static and security checks\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n      - name: Install tools\n        run: sudo apt-get update && sudo apt-get install -y cppcheck shellcheck\n      - name: cppcheck\n        run: |\n          cppcheck --enable=warning,portability --inline-suppr --error-exitcode=1 --std=c11 \\\n            --suppress=missingIncludeSystem -I src src diagnostics\n      - name: shellcheck\n        run: shellcheck --severity=warning build.sh diagnostics/build.sh\n      - name: Secret scan (gitleaks)\n        env:\n          GITLEAKS_VERSION: 8.30.1\n          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb\n        run: |\n          curl -fsSL -o gitleaks.tgz \\\n            \"https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\"\n          echo \"${GITLEAKS_SHA256}  gitleaks.tgz\" | sha256sum -c -\n          tar -xzf gitleaks.tgz gitleaks\n          ./gitleaks git --redact --no-banner -v .\n",
+            "byteSize": 5139
+          }
+        },
+        {
+          "name": "update-neoenabler.yml",
+          "type": "blob",
+          "oid": "5be52ed1c9e88fb448354872b45f469c7c34c031",
+          "object": {
+            "text": "name: Update NeoEnabler entry\n\non:\n  schedule:\n    - cron: \"0 * * * *\"      # every hour\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  update:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Fetch latest NeoEnabler release\n        id: rel\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          gh api repos/gasb07/NeoEnabler/releases/latest > release.json\n          echo \"tag=$(jq -r .tag_name release.json)\" >> \"$GITHUB_OUTPUT\"\n          echo \"url=$(jq -r '.assets[] | select(.name==\"neo-manager.elf\") | .browser_download_url' release.json)\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Rewrite neoenabler.json\n        run: |\n          jq --arg v \"${{ steps.rel.outputs.tag }}\" --arg u \"${{ steps.rel.outputs.url }}\" '\n            .payloads[0].version = $v | .payloads[0].url = $u\n          ' neoenabler.json > tmp.json && mv tmp.json neoenabler.json\n\n      - name: Commit if changed\n        run: |\n          if ! git diff --quiet; then\n            git config user.name \"github-actions\"\n            git config user.email \"github-actions@users.noreply.github.com\"\n            git add neoenabler.json\n            git commit -m \"NeoEnabler ${{ steps.rel.outputs.tag }}\"\n            git push\n          fi\n",
+            "byteSize": 1278
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

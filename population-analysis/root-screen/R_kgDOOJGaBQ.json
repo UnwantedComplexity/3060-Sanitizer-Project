@@ -1,0 +1,143 @@
+{
+  "repository": {
+    "id": "R_kgDOOJGaBQ",
+    "nameWithOwner": "RHAdvance/RhythmHeavenAdvance",
+    "url": "https://github.com/RHAdvance/RhythmHeavenAdvance",
+    "stargazerCount": 159,
+    "pushedAt": "2026-11-09T15:01:58Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a3fb5ee550a85de16b67742b2fc4824f5f9fb36e",
+        "tree": {
+          "oid": "b3957df8404ab7a426113d69475822050461bcce"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "4f32eb033b0d9fc334cb1c05f4165bbfadb9c533"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f9847078ba185ccdd8f40df6f8d80ef9ffbeeff5"
+        },
+        {
+          "name": "CREDITS.md",
+          "type": "blob",
+          "oid": "32ad0ad316e25e8ecddd7e90bb540cd9547211ce"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "c59561e9d077b2d89a02113595d7becd78102607"
+        },
+        {
+          "name": "Nightly_Disclaimer.txt",
+          "type": "blob",
+          "oid": "185326c3e7664e710ce49d73a9b4cf58568bd316"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "4d8866de1638170dd3ed541c05046917883639ba"
+        },
+        {
+          "name": "advance.ld",
+          "type": "blob",
+          "oid": "994b6a86e9cb7cf9d04044d8c78193e94c276265"
+        },
+        {
+          "name": "asm",
+          "type": "tree",
+          "oid": "7bb122ff93397059cc3bb2392e3cec69f9ac60d5"
+        },
+        {
+          "name": "audio",
+          "type": "tree",
+          "oid": "3d643a4029139ccc145eb317605e00b6ba2ca81d"
+        },
+        {
+          "name": "bin",
+          "type": "tree",
+          "oid": "06ddc9d69f89edc9027db0c27f69cabed4b816db"
+        },
+        {
+          "name": "build_all_patches.sh",
+          "type": "blob",
+          "oid": "6ac453248ba20e3fa4bb8a509bbdf690097cc017"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "f76d4606465d9a1064fd6a0300ef541bd9a99774"
+        },
+        {
+          "name": "games",
+          "type": "tree",
+          "oid": "086620a3eb89777d16f97f646a6b48c7fb7dc84b"
+        },
+        {
+          "name": "graphics",
+          "type": "tree",
+          "oid": "b82e8a2e29f27b175ad37cc8938a3a051d705923"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "1757ef2f44f863e0f1899ee5143f8572bc29241f"
+        },
+        {
+          "name": "media",
+          "type": "tree",
+          "oid": "4db2b2c1e39ab5344539f1048d8a8301e5ba0850"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "cbf24344c7af31b68cf723d7b536abd8a638d308"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "fc02221b7f907405f6980a9958c47e618f6a6112"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build-all-patches.yml",
+          "type": "blob",
+          "oid": "f47bbe6b83e3ef4c50a6700475d8271f2fb5cf8a",
+          "object": {
+            "text": "name: Build All Patches\n\n'on':\n  workflow_dispatch:\n    inputs:\n      make_output_mode:\n        description: \"quiet or verbose builds\"\n        required: false\n        default: \"quiet\"\n\njobs:\n  build-all-patches:\n    runs-on: ubuntu-latest\n    container: devkitpro/devkitarm:latest\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      - name: Update and install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y build-essential binutils-arm-none-eabi git libpng-dev ffmpeg wget g++ libgtk-3-dev pkg-config\n\n      - name: Set DEVKITPRO environment variables\n        run: |\n          echo \"DEVKITPRO=/opt/devkitpro\" >> \"$GITHUB_ENV\"\n          echo \"DEVKITARM=/opt/devkitpro/devkitARM\" >> \"$GITHUB_ENV\"\n          echo \"DEVKITPPC=/opt/devkitpro/devkitPPC\" >> \"$GITHUB_ENV\"\n\n      - name: Clone agbcc repository\n        run: git clone https://github.com/pret/agbcc\n\n      - name: Build and install agbcc\n        run: |\n          cd agbcc\n          ./build.sh\n          ./install.sh ../\n\n      - name: Get file from thin air\n        env:\n          FILE_PW: ${{ secrets.TOKEN }}\n        run: |\n          openssl enc -aes-256-cbc -d -pbkdf2 -iter 100000 \\\n            -in tools/make.build \\\n            -out baserom.gba \\\n            -pass env:FILE_PW\n\n      - name: Compile Flips\n        run: |\n          git clone https://github.com/Alcaro/Flips\n          cd Flips\n          ./make-linux.sh\n\n      - name: Add flips to PATH\n        run: echo \"$GITHUB_WORKSPACE/Flips\" >> \"$GITHUB_PATH\"\n\n      - name: Build all patch combinations\n        env:\n          MAKE_OUTPUT_MODE: ${{ github.event.inputs.make_output_mode }}\n        run: |\n          chmod +x ./build_all_patches.sh\n          ./build_all_patches.sh\n\n      - name: Remove decrypted baserom\n        if: always()\n        run: rm -f baserom.gba\n\n      - name: Upload patches artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: rhythmheavenadvance-all-patches\n          path: patches/rhythmheavenadvance_*.bps\n          if-no-files-found: error\n",
+            "byteSize": 2093
+          }
+        },
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "0cf724996dde8c990296749294277c331608d2d2",
+          "object": {
+            "text": "name: 'Build Rhythm Heaven Advance'\n\non: \n  workflow_dispatch:\n  push:\n      branches:\n         - main\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: devkitpro/devkitarm:latest\n\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v4\n\n    - name: Update and install dependencies\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y build-essential binutils-arm-none-eabi git libpng-dev ffmpeg wget g++ libgtk-3-dev pkg-config\n\n    - name: Set DEVKITPRO environment variables\n      run: |\n        echo \"DEVKITPRO=/opt/devkitpro\" >> $GITHUB_ENV\n        echo \"DEVKITARM=/opt/devkitpro/devkitARM\" >> $GITHUB_ENV\n        echo \"DEVKITPPC=/opt/devkitpro/devkitPPC\" >> $GITHUB_ENV\n\n    - name: Clone agbcc repository\n      run: git clone https://github.com/pret/agbcc\n\n    - name: Build and install agbcc\n      run: |\n        cd agbcc\n        ./build.sh\n        ./install.sh ../\n        \n    - name: Get file from thin air\n      env:\n        FILE_PW: ${{ secrets.TOKEN }}\n      run: |\n        openssl enc -aes-256-cbc -d -pbkdf2 -iter 100000 \\\n          -in tools/make.build \\\n          -out baserom.gba \\\n          -pass env:FILE_PW\n\n    - name: Compile Flips\n      run: |\n        git clone https://github.com/Alcaro/Flips\n        cd Flips\n        ./make-linux.sh\n        cd ..\n\n    - name: Fix git safe directory\n      run: git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n    - name: Build rhythmheavenadvance (PLAYTEST PLUS)\n      run: |\n        HASH=$(git rev-parse --short=7 HEAD)\n        make -j$(nproc) FEATURES=\"PLAYTEST PLUS\" GIT_COMMIT=\"$HASH\"\n    \n    - name: Make BPS patch (PLUS)\n      run: |\n        Flips/flips --create baserom.gba build/rhythmheavenadvance.gba rhythmheavenadvance-plus.bps\n\n    - name: Clean build directory\n      run: |\n        make distclean\n\n    - name: Build rhythmheavenadvance (PLAYTEST Vanilla)\n      run: |\n        HASH=$(git rev-parse --short=7 HEAD)\n        make -j$(nproc) FEATURES=\"PLAYTEST\" GIT_COMMIT=\"$HASH\"\n    \n    - name: Make BPS patch (Vanilla)\n      run: |\n        Flips/flips --create baserom.gba build/rhythmheavenadvance.gba rhythmheavenadvance-vanilla.bps\n        rm baserom.gba \n\n    - name: Upload both patches\n      uses: actions/upload-artifact@v4\n      with:\n        name: rhythmheavenadvance-nightly\n        path: |\n          rhythmheavenadvance-plus.bps\n          rhythmheavenadvance-vanilla.bps\n          Nightly_Disclaimer.txt\n",
+            "byteSize": 2450
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

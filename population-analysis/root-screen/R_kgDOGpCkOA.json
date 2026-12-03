@@ -1,0 +1,115 @@
+{
+  "repository": {
+    "id": "R_kgDOGpCkOA",
+    "nameWithOwner": "mjakeman/extension-manager",
+    "url": "https://github.com/mjakeman/extension-manager",
+    "stargazerCount": 1412,
+    "pushedAt": "2026-11-10T19:58:37Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "07fa3c852ef2038cd969a5519496695045aff54a",
+        "tree": {
+          "oid": "9774ef2f55f180dbd01aa82ca39cb7e0e6ff12ba"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "2eb926badbbe6f00767866ab1e406110b848e393"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "46e5d9d13f1986d6249d5b48d6904529855f13e8"
+        },
+        {
+          "name": ".pre-commit-config.yaml",
+          "type": "blob",
+          "oid": "e3f3ed7b417f94f179b1da666cdb5110f65b4e66"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "10926e87f113fb026c366866d6fa466061562870"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "397ff71f11f779237853b9ff16641be0fef91b78"
+        },
+        {
+          "name": "build-aux",
+          "type": "tree",
+          "oid": "edabcb4d1873619118018857b77569bc4e53aee4"
+        },
+        {
+          "name": "data",
+          "type": "tree",
+          "oid": "04cb954ecb4cf6de61fb68fd3ec3047f3e90bea9"
+        },
+        {
+          "name": "extension-manager.doap",
+          "type": "blob",
+          "oid": "471060088e588d295605ea22831d9c59ad3374c0"
+        },
+        {
+          "name": "meson.build",
+          "type": "blob",
+          "oid": "cfa61a2214f3b2bfb34800f3b79bab78f964f912"
+        },
+        {
+          "name": "meson_options.txt",
+          "type": "blob",
+          "oid": "3f54b77b0f108d1b8775e29b8ac2a4d0f20c8c69"
+        },
+        {
+          "name": "po",
+          "type": "tree",
+          "oid": "59cad4efb2261c494d61e311d350e83d40a5a465"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "0847dd64a30f5f54c0074bccd860229f5791c83d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "main.yml",
+          "type": "blob",
+          "oid": "e9648e8b35ca2ecd1edac0daa37ebc382541e303",
+          "object": {
+            "text": "on:\n  push:\n    branches: [master]\n  pull_request:\n  workflow_dispatch:\nname: CI\njobs:\n  flatpak:\n    name: \"Flatpak\"\n    runs-on: ubuntu-latest\n    container:\n      image: bilelmoussaoui/flatpak-github-actions:gnome-nightly\n      options: --privileged\n    steps:\n    - uses: actions/checkout@v4.2.2\n    - uses: flatpak/flatpak-github-actions/flatpak-builder@v6\n      with:\n        bundle: extension-manager.flatpak\n        manifest-path: build-aux/com.mattjakeman.ExtensionManager.Devel.json\n        cache-key: flatpak-builder-${{ github.sha }}\n        run-tests: true\n",
+            "byteSize": 570
+          }
+        },
+        {
+          "name": "update-pot.yml",
+          "type": "blob",
+          "oid": "312666ba46722a469ce3cde0ece36458195598c1",
+          "object": {
+            "text": "on:\n  push:\n    branches:\n      - master\n    paths:\n      - 'data/com.mattjakeman.ExtensionManager.desktop.in.in'\n      - 'data/com.mattjakeman.ExtensionManager.metainfo.xml.in.in'\n      - 'po/POTFILES'\n      - 'src/*.c'\n      - 'src/*.blp'\n  workflow_dispatch:\n  workflow_call:\n\nname: Translations\n\nconcurrency:\n    group: ${{ github.workflow }}-${{ github.ref }}\n    cancel-in-progress: true\n\njobs:\n  update_pot:\n    name: Update Template\n    runs-on: ubuntu-latest\n    container: debian:sid\n    steps:\n      - name: Install Dependencies\n        run: |\n          apt update\n          apt install -y git meson gcc gettext cmake appstream desktop-file-utils \\\n            libadwaita-1-dev libglycin-2-dev libglycin-gtk4-2-dev libgtk-4-dev \\\n            libjson-glib-dev libsoup-3.0-dev libxml2-dev blueprint-compiler\n\n      - name: Setup Repository\n        run: |\n          git clone -b ${GITHUB_HEAD_REF:-${GITHUB_REF#refs/heads/}} \\\n            ${{ github.server_url }}/${{ github.repository }} .\n\n      - uses: actions/checkout@v4.2.2\n        with:\n          ssh-key: ${{ secrets.SSH_PRIVATE_KEY }}\n\n      - name: Update POTFILES\n        run: |\n          cd po\n          bash ./print-source-files.sh > ./POTFILES\n          cd ..\n\n      - name: Update Translation Template\n        run: |\n          meson setup _build -Dbacktrace=false\n          meson compile -C _build extension-manager-pot\n\n      - name: Create Pull Request\n        uses: peter-evans/create-pull-request@v7.0.8\n        with:\n          commit-message: 'po: Update template'\n          title: 'po: Update template'\n          branch: update-pot\n          base: master\n          delete-branch: true",
+            "byteSize": 1663
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

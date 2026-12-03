@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDOGICW3w",
+    "nameWithOwner": "projectPiki/pikmin",
+    "url": "https://github.com/projectPiki/pikmin",
+    "stargazerCount": 334,
+    "pushedAt": "2026-10-06T19:49:07Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "CC0-1.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "9a2163626a269ae7c699fc195cf91a5ca791044d",
+        "tree": {
+          "oid": "f2933f6efc9220f11deb670a9c2ff2260995e4a6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "77cea7138f603d414cc0543636f4e0c3a76a754c"
+        },
+        {
+          "name": ".flake8",
+          "type": "blob",
+          "oid": "3dd31e6e91374afb055d5fccfdbe844f6b1f2b2d"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "fba536faf127ae984b67eeb0cace3a83e5ff2636"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "604259ebeca6bf4626fa08886e2e94664997be71"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ceac6ddce2d26b75610b553a24b52863ec1e6684"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "d6710a2087f64bea5b704c633f451c8b2aaafee9"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "0c7e1795c382114fdcd6401b0c5a4c127f929a36"
+        },
+        {
+          "name": "LICENSE.MD",
+          "type": "blob",
+          "oid": "0e259d42c996742e9e3cba14c677129b2c1b6311"
+        },
+        {
+          "name": "README.MD",
+          "type": "blob",
+          "oid": "e8b297a443fa8080f6a130e7cfcd45a3b59caabf"
+        },
+        {
+          "name": "clang-format.exe",
+          "type": "blob",
+          "oid": "9ffa3543bc9d5525905d2f851ed7b21cbdfb4ab2"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "3cabbdb304a15944d8d8d6c75920f21f7a1bf37e"
+        },
+        {
+          "name": "configure.py",
+          "type": "blob",
+          "oid": "f161f8307abce758654b216dbd0f40a347f83e5f"
+        },
+        {
+          "name": "format-files.py",
+          "type": "blob",
+          "oid": "ac0cabfbf17db18c119655891dd785f5741be284"
+        },
+        {
+          "name": "format-files.sh",
+          "type": "blob",
+          "oid": "0a25a4aa0b0cb98fbf58e937313d1a717195f7c9"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "4946204f46b9c20d8f6225d55b6b7792de61c40b"
+        },
+        {
+          "name": "orig",
+          "type": "tree",
+          "oid": "fdb86a2939dd4f4cad04f9e7cfed3042c0ea4e11"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "f32daeaa03d44f00bec139bd024d58079730c103"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "414611096dc6447175359913d72cbc6bb6fa6820"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "d5ca488c37d4c0f5937233245e7a9e25ebe01415",
+          "object": {
+            "text": "name: Build\n\non:\n  push:\n  pull_request:\n\njobs:\n  build:\n    container: ghcr.io/projectpiki/build:main\n\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        version: [GPIE01_01, G98E01_PIKIDEMO, GPIE01_00, GPIP01_00, GPIJ01_01, GPIJ01_02, DPIJ01_PIKIDEMO, G98P01_PIKIDEMO]\n\n    steps:\n    # Checkout the repository (shallow clone)\n    - name: Checkout\n      uses: actions/checkout@v6\n      with:\n        fetch-depth: 0\n        submodules: recursive\n\n    # Set Git config\n    - name: Git config\n      run: git config --global --add safe.directory \"$GITHUB_WORKSPACE\"\n\n    # Copy the original files to the workspace\n    - name: Prepare\n      run: cp -R /orig .\n\n    # Build the project\n    - name: Build\n      run: |\n        python configure.py --map --version ${{ matrix.version }} \\\n            --binutils /binutils --compilers /compilers\n        ninja all_source progress build/${{ matrix.version }}/report.json\n\n    # Upload progress if we're on the main branch\n    - name: Upload progress\n      if: github.ref == 'refs/heads/main'\n      continue-on-error: true\n      env:\n        PROGRESS_SLUG: pikmin\n        PROGRESS_API_KEY: ${{ secrets.PROGRESS_API_KEY }}\n      run: |\n        python tools/upload_progress.py -b https://progress.decomp.club/ \\\n          -p $PROGRESS_SLUG -v ${{ matrix.version }} \\\n          build/${{ matrix.version }}/report.json\n\n    # Upload map files\n    - name: Upload map\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ matrix.version }}_maps\n        path: build/${{ matrix.version }}/**/*.MAP\n\n    # Upload progress report\n    - name: Upload report\n      uses: actions/upload-artifact@v7\n      with:\n        name: ${{ matrix.version }}_report\n        path: build/${{ matrix.version }}/report.json\n",
+            "byteSize": 1783
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

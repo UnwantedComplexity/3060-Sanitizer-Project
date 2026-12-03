@@ -1,0 +1,148 @@
+{
+  "repository": {
+    "id": "R_kgDONfhubQ",
+    "nameWithOwner": "earlephilhower/BackgroundAudio",
+    "url": "https://github.com/earlephilhower/BackgroundAudio",
+    "stargazerCount": 155,
+    "pushedAt": "2026-10-08T18:32:01Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "e5d6008bef0cb3f7053707e8a25ab62838dbf8b9",
+        "tree": {
+          "oid": "48783974fab8434f4d7c87ec79204abceba024ac"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "f32d8296b6f8d8ef444d7ba83382978e58f48836"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "c485a134c14f92fd4725b5f7592c0e4ea1f1413b"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "ed76456ce0c16de82fba2345c6bbca742c595a82"
+        },
+        {
+          "name": "Doxyfile",
+          "type": "blob",
+          "oid": "7da84eb94522571a847997a08eafb8abbab22b40"
+        },
+        {
+          "name": "LANGUAGES.md",
+          "type": "blob",
+          "oid": "b589a86e81e0281242614ef9a8a7111f547605ed"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "de7108ba27ac0eec5c99ed817a088d42cfdbfa78"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "b87ab347d0b10d2a503dd81f2d6c76f2199b1bb3"
+        },
+        {
+          "name": "keywords.txt",
+          "type": "blob",
+          "oid": "54838ae062c84707d91a5fae099d6d04bd5c0ae2"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "b9da21c2a7bf2a7384b0f035cae582bd4f67a0be"
+        },
+        {
+          "name": "library.json",
+          "type": "blob",
+          "oid": "8262909438a23bf6ea788730685bc4ffbb63988a"
+        },
+        {
+          "name": "library.properties",
+          "type": "blob",
+          "oid": "dadfc9357ef93905da4fb94cb1a26f705cf9b5ab"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "9bba51f0c6d128cf042f98539967805126ee78d6"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "df226dd1f7ffd0b842069e0a93c6bb352a8a67dc"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "e2aaf1af8d6fd466616bba87e249ee6816953539"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "3d86ffca9b07f9c6097871c0e79190fd8eccbd28",
+          "object": {
+            "text": "name: CodeQL Analysis\n\non:\n  workflow_dispatch:\n  push:\n    branches:\n      - master\n  pull_request:\n    paths:\n      - \"**/*.c\"\n      - \"**/*.cpp\"\n      - \"**/*.h\"\n      - \"**/*.ino\"\n      - \"**/*.py\"\n      - \".github/workflows/*.yml\"\n      - \".github/workflows/*.yaml\"\n\npermissions:\n  actions: read\n  contents: read\n  pull-requests: read\n  security-events: write\n\njobs:\n  codeql-analysis:\n    name: CodeQL ${{ matrix.language }} analysis\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        language: [python, actions, cpp]\n\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v7 #11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2\n\n      - name: Process .ino files\n        if: matrix.language == 'cpp'\n        run: |\n          # Create a mapping file to track renamed files\n          echo \"{}\" > renamed_files.json\n\n          # Find all .ino files and process them\n          find . -name \"*.ino\" -type f | while read -r file; do\n            echo \"Processing $file\"\n\n            # Get the relative path from repository root\n            rel_path=$(realpath --relative-to=. \"$file\")\n            cpp_path=\"${rel_path%.ino}.cpp\"\n\n            # Create new .cpp file with Arduino.h include\n            echo \"#include <Arduino.h>\" > \"$cpp_path\"\n\n            # Append the original content\n            cat \"$file\" >> \"$cpp_path\"\n\n            # Update the mapping file\n            jq --arg ino \"$rel_path\" --arg cpp \"$cpp_path\" '. += {($cpp): $ino}' renamed_files.json > temp.json && mv temp.json renamed_files.json\n\n            # Remove the original .ino file\n            rm \"$file\"\n\n            echo \"Converted $file to $cpp_path\"\n          done\n\n          echo \"Renamed files mapping:\"\n          cat renamed_files.json\n\n      - name: Initialize CodeQL\n        uses: github/codeql-action/init@v4 #181d5eefc20863364f96762470ba6f862bdef56b # v3.29.2\n        with:\n          build-mode: none\n          languages: ${{ matrix.language }}\n          config-file: ./.github/codeql/codeql-config.yml\n\n      - name: Run CodeQL Analysis\n        uses: github/codeql-action/analyze@v4 #181d5eefc20863364f96762470ba6f862bdef56b # v3.29.2\n        with:\n          category: \"/language:${{ matrix.language }}\"\n          output: sarif-results\n          upload: failure-only\n\n      - name: Process SARIF file\n        if: matrix.language == 'cpp'\n        run: |\n          sarif_file=\"sarif-results/${{ matrix.language }}.sarif\"\n\n          # Run the Python script to process the SARIF file\n          python3 .github/scripts/process_sarif.py \"$sarif_file\" \"renamed_files.json\"\n\n      - name: Upload SARIF file\n        uses: github/codeql-action/upload-sarif@v4 #181d5eefc20863364f96762470ba6f862bdef56b # v3.29.2\n        with:\n          sarif_file: sarif-results/${{ matrix.language }}.sarif\n          category: \"/language:${{ matrix.language }}\"\n",
+            "byteSize": 2852
+          }
+        },
+        {
+          "name": "doxygen.yml",
+          "type": "blob",
+          "oid": "76d946ffa35017ddbd15ac8cd9b793e9949a5cfa",
+          "object": {
+            "text": "name: Generate and Deploy Doxygen GitHub Pages\n\non:\n  push:\n    tags:\n    - '*'\n  workflow_dispatch:\n\njobs:\n  deploy:\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n      - uses: DenverCoder1/doxygen-github-pages-action@a30f9538f8ef1305aeceb563018f452c7a62d200 # v2.0.0\n        with:\n          github_token: ${{ secrets.GITHUB_TOKEN }}\n          branch: gh-pages\n          folder: docs/html\n          config_file: Doxyfile\n          doxygen_version: 1.9.8\n",
+            "byteSize": 485
+          }
+        },
+        {
+          "name": "make-release.yml",
+          "type": "blob",
+          "oid": "8301db32faa4e774887b0fec5eaf25c4bbbed962",
+          "object": {
+            "text": "name: Build all and make release on tag\n\non:\n  workflow_dispatch:\n  push:\n    tags:\n    - '*'\n\njobs:\n  make-release:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n\n    steps:\n\n    - uses: actions/checkout@v7\n      with:\n        submodules: true\n\n    - name: Drafting release\n      uses: ncipollo/release-action@b7eabc95ff50cbeeedec83973935c8f306dfcd0b # v1.20.0\n      with:\n        draft: true\n        generateReleaseNotes: true\n",
+            "byteSize": 449
+          }
+        },
+        {
+          "name": "pr-or-master-push.yml",
+          "type": "blob",
+          "oid": "8de4a0867b4820b1f25a5be321b5d2dcd0842e21",
+          "object": {
+            "text": "# Run whenever a PR is generated or updated.\nname: BackgroundAudio\n\non:\n  push:\n    branches:\n      - master\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pull-requests: write\n\njobs:\n\n  lint:\n    name: Arduino library linter\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: arduino/arduino-lint-action@9a3603836c75e41753e531167395edeb90ba5dae # v3.0.0 for CodeQL\n        with:\n          library-manager: 'update'\n\n# Validate orthography, formatting\n  code-spell-astyle:\n    name: Check spelling and formatting\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        shell: bash\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        submodules: true\n    - name: Run codespell\n      uses: codespell-project/actions-codespell@406322ec52dd7b488e48c1c4b82e2a8b3a1bf630 # v2.1\n      with:\n        skip: ./src/libmad,./src/libhelix-aac,./lib/espeak-ng-arduino,./src/libespeak-ng,./LANGUAGES.md\n        ignore_words_list: ESP8266,esp8266,esp,dout,DOUT,ser,ans,inout,numer,hist,aache,TYE\n    - name: Run astyle on all code/examples\n      run: |\n        echo \"::group::Install\"\n        sudo apt update\n        sudo apt install astyle\n        echo \"::endgroup::\"\n        ./tests/restyle.sh\n        # If anything changed, GIT should return an error and fail the test\n        git diff --exit-code\n\n# Build all examples\n  build-all-rp2040:\n    name: Build all examples on RP2040 Arduino-Pico latest release\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        shell: bash\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        submodules: true\n    - name: Install Arduino-CLI, RP2040 core, this library\n      run: |\n        wget https://downloads.arduino.cc/arduino-cli/nightly/arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        tar xf arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        ./arduino-cli config init\n        ./arduino-cli config add board_manager.additional_urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json\n        ./arduino-cli config set library.enable_unsafe_install true\n        ./arduino-cli core update-index\n        ./arduino-cli core install rp2040:rp2040\n        sed -i 's/-Wextra/-Wextra -Werror/' ~/.arduino*/packages/rp2040/hardware/rp2040/*/platform.txt # Enable -Werror\n        sed -i 's/-std=gnu++23/-std=gnu++23 -Wno-overloaded-virtual/' ~/.arduino*/packages/rp2040/hardware/rp2040/*/platform.txt # Disable overloaded virtual warning in HTTPS WiFi\n        mkdir -p ~/Arduino/libraries\n        cp -a /home/runner/work/BackgroundAudio/BackgroundAudio ~/Arduino/libraries/.\n    - name: Build examples RP2040\n      run: |\n        mkdir rp2040\n        rm -f *.elf\n        find ~/Arduino/libraries/BackgroundAudio/examples -name \\*.ino -print0 | xargs -0 -L1 bash ./tests/build-ci.sh rp2040:rp2040:rpipico rp2040\n        size ./*.elf\n\n# Build all examples\n  build-all-rp2350:\n    name: Build all examples on RP2350 Arduino-Pico latest release\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        shell: bash\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        submodules: true\n    - name: Install Arduino-CLI, RP2040 core, this library\n      run: |\n        wget https://downloads.arduino.cc/arduino-cli/nightly/arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        tar xf arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        ./arduino-cli config init\n        ./arduino-cli config add board_manager.additional_urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json\n        ./arduino-cli config set library.enable_unsafe_install true\n        ./arduino-cli core update-index\n        ./arduino-cli core install rp2040:rp2040\n        sed -i 's/-Wextra/-Wextra -Werror/' ~/.arduino*/packages/rp2040/hardware/rp2040/*/platform.txt # Enable -Werror\n        sed -i 's/-std=gnu++23/-std=gnu++23 -Wno-overloaded-virtual/' ~/.arduino*/packages/rp2040/hardware/rp2040/*/platform.txt # Disable overloaded virtual warning in HTTPS WiFi\n        mkdir -p ~/Arduino/libraries\n        cp -a /home/runner/work/BackgroundAudio/BackgroundAudio ~/Arduino/libraries/.\n    - name: Build examples RP2350\n      run: |\n        mkdir rp2350\n        rm -f *.elf\n        find ~/Arduino/libraries/BackgroundAudio/examples -name \\*.ino -print0 | xargs -0 -L1 bash ./tests/build-ci.sh rp2040:rp2040:rpipico2 rp2350\n        size ./*.elf\n\n\n\n# Build all ESP32\n  build-all-esp32:\n    name: Build all examples on Arduino-ESP32 latest release\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        shell: bash\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        submodules: true\n    - name: Install Arduino-CLI, ESP32 core, this library\n      run: |\n        wget https://downloads.arduino.cc/arduino-cli/nightly/arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        tar xf arduino-cli_nightly-latest_Linux_64bit.tar.gz\n        ./arduino-cli config init\n        ./arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json\n        ./arduino-cli config set library.enable_unsafe_install true\n        ./arduino-cli core update-index\n        ./arduino-cli core install esp32:esp32\n        mkdir -p ~/Arduino/libraries\n        cp -a /home/runner/work/BackgroundAudio/BackgroundAudio ~/Arduino/libraries/.\n    - name: Build examples ESP32C6\n      run: |\n        mkdir esp32c6\n        rm -f *.elf\n        find ~/Arduino/libraries/BackgroundAudio/examples -name \\*.ino -print0 | xargs -0 -L1 bash ./tests/build-ci-esp32.sh esp32:esp32:esp32c6:PartitionScheme=huge_app esp32c6\n        size ./*.elf\n",
+            "byteSize": 5651
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

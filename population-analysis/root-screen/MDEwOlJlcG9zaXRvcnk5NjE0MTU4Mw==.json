@@ -1,0 +1,118 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5NjE0MTU4Mw==",
+    "nameWithOwner": "introlab/odas",
+    "url": "https://github.com/introlab/odas",
+    "stargazerCount": 1090,
+    "pushedAt": "2026-10-26T12:18:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "004cb824c6073771cb23cf9139f01e9d8581025b",
+        "tree": {
+          "oid": "149bf777eec4e56a561fe31eb6629ab56b031f1c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "669161980d238cb2fefbfab3401750fb4bc2ce49"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2cbf751d59cad25b020398df6e14bdf7b0c58035"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "cc7806e7a10a44d1d8183a1ddf94e6c41a5a4620"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d5a6cb64f9f52b2892bd48f88194ae514bf38751"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ecf1f4e41b5116da4161eaf1b05e432493437bed"
+        },
+        {
+          "name": "config",
+          "type": "tree",
+          "oid": "5f0fceb06fa5da4a465fd217f8168559a3d5b552"
+        },
+        {
+          "name": "demo",
+          "type": "tree",
+          "oid": "4722c55578390e52dacec57357c8f54bf9f7b83d"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "47bc2e990a056c41334129ad6eb3cbddc298b617"
+        },
+        {
+          "name": "odas_loop.sh",
+          "type": "blob",
+          "oid": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "name": "re6_sockets.cfg",
+          "type": "blob",
+          "oid": "32c4d6b9e4300889a4b98240292c1e221829798a"
+        },
+        {
+          "name": "re6_vr.cfg",
+          "type": "blob",
+          "oid": "e48b3287bc788d085266e5c685973abaaee05c33"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "205f0e4a2073ac5978c60a9f0a0941d07c5e80a4"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "compilation.yaml",
+          "type": "blob",
+          "oid": "bd869c340cfe04e56a651020be933b5e53ffeff2",
+          "object": {
+            "text": "name: compilation\n\non:\n  pull_request:\n    branches: [master]\n  push:\n    branches: [master]\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-20.04, ubuntu-22.04]\n        build-type: [Debug, Release]\n\n    steps:\n      - uses: actions/checkout@v3\n        with:\n          submodules: recursive\n\n      - name: Install system dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install cmake gcc build-essential libfftw3-dev libconfig-dev libasound2-dev gfortran texinfo pulseaudio libpulse-dev\n\n      - name: Create build directory\n        run: |\n          mkdir build\n\n      - name: Run CMake and build odas\n        working-directory: build\n        run: |\n          cmake ../ -DCMAKE_BUILD_TYPE=${{ matrix.build-type }} -DCMAKE_INSTALL_PREFIX=install\n          make -j2\n          make install\n",
+            "byteSize": 886
+          }
+        },
+        {
+          "name": "scheduled-stats.yml",
+          "type": "blob",
+          "oid": "c773a65649915158a16bf51f32867c89d228b489",
+          "object": {
+            "text": "name: ODAS Scheduled Stats Extraction From GitHub\n\non:\n    workflow_dispatch:\n    schedule:\n        - cron: '0 5 * * *'\njobs:\n    get_stats:\n        runs-on: ubuntu-latest\n        steps:\n            - name: Update Stats\n              uses: introlab/github-stats-action@v2\n              with:\n                  github-stats-token: ${{ secrets.STATS_TOKEN }}\n                  google-application-credentials: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}\n                  spreadsheet-id: ${{ secrets.SPREADSHEET_ID }}\n",
+            "byteSize": 517
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "project(ODAS)\ncmake_minimum_required(VERSION 2.4.6..3.16)\n\nif(COMMAND cmake_policy)\n    cmake_policy(SET CMP0003 NEW)\nendif(COMMAND cmake_policy)\n\noption(ODAS_INSTALL_EXECUTABLES \"Install the odaslive and odasserver executables along with the odas library\" OFF)\noption(ODAS_FORCE_BIN_AND_LIB_DIRS \"Force the installation of the odas library and executables in the bin and lib directories\" ON)\noption(ODAS_DISABLE_INSTALL \"Disable the installation of the odas library and executables\" OFF)\n\n\nfind_package(PkgConfig REQUIRED)\npkg_check_modules(PC_FFTW3 REQUIRED fftw3f)\npkg_check_modules(PC_ALSA REQUIRED alsa)\npkg_check_modules(PC_LIBCONFIG REQUIRED libconfig)\npkg_check_modules(PC_PULSEAUDIO REQUIRED libpulse-simple)\n\ninclude_directories(\"${PROJECT_SOURCE_DIR}/include\")\n\n# Compile in release mode if not set\nif(NOT CMAKE_BUILD_TYPE)\n    SET(CMAKE_BUILD_TYPE \"Release\")\nendif(NOT CMAKE_BUILD_TYPE)\n\nif(ODAS_FORCE_BIN_AND_LIB_DIRS)\n    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY \"${PROJECT_BINARY_DIR}/bin\")\n    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY \"${PROJECT_BINARY_DIR}/lib\")\nendif()\n\n#Add base directory for includes (global)\ninclude_directories(include/odas)\n\nset(SRC\n\n    src/general/format.c\n    src/general/interface.c\n    src/general/link.c\n    src/general/mic.c\n    src/general/samplerate.c\n    src/general/soundspeed.c\n    src/general/spatialfilter.c\n    src/general/thread.c\n\n    src/init/combining.c\n    src/init/delay.c\n    src/init/directivity.c\n    src/init/hit.c\n    src/init/linking.c\n    src/init/scanning.c\n    src/init/space.c\n    src/init/windowing.c\n\n    src/signal/acorr.c\n    src/signal/aimg.c\n    src/signal/area.c\n    src/signal/assignation.c\n    src/signal/beampattern.c\n    src/signal/category.c\n    src/signal/coherence.c\n    src/signal/delta.c\n    src/signal/demixing.c\n    src/signal/env.c\n    src/signal/frame.c\n    src/signal/freq.c\n    src/signal/gain.c\n    src/signal/hop.c\n    src/signal/index.c\n    src/signal/kalman.c\n    src/signal/map.c\n    src/signal/mask.c\n    src/signal/mixture.c\n    src/signal/pair.c\n    src/signal/particle.c\n    src/signal/pitch.c\n    src/signal/point.c\n    src/signal/postprob.c\n    src/signal/pot.c\n    src/signal/scan.c\n    src/signal/spatialgain.c\n    src/signal/spatialindex.c\n    src/signal/spatialmask.c\n    src/signal/steer.c\n    src/signal/target.c\n    src/signal/tau.c\n    src/signal/tdoa.c\n    src/signal/track.c\n    src/signal/triangle.c\n    src/signal/window.c\n    src/signal/xcorr.c\n\n    src/system/acorr2pitch.c\n    src/system/demixing2env.c\n    src/system/demixing2freq.c\n    src/system/env2env.c\n    src/system/hop2hop.c\n    src/system/hop2frame.c\n    src/system/frame2freq.c\n    src/system/freq2acorr.c\n    src/system/freq2env.c\n    src/system/freq2freq.c\n    src/system/freq2frame.c\n    src/system/freq2xcorr.c\n    src/system/frame2hop.c\n    src/system/gain2mask.c\n    src/system/kalman2coherence.c\n    src/system/kalman2kalman.c\n    src/system/mixture2mixture.c\n    src/system/particle2coherence.c\n    src/system/particle2particle.c\n    src/system/pitch2category.c\n    src/system/steer2demixing.c\n    src/system/track2gain.c\n    src/system/track2steer.c\n    src/system/xcorr2aimg.c\n    src/system/xcorr2xcorr.c\n\n    src/utils/cmatrix.c\n    src/utils/fft.c\n    src/utils/fifo.c\n    src/utils/gaussian.c\n    src/utils/gaussjordan.c\n    src/utils/inverse.c\n    src/utils/matrix.c\n    src/utils/pcm.c\n    src/utils/random.c\n    src/utils/transcendental.c\n\n    src/aconnector/acon_categories.c\n    src/aconnector/acon_hops.c\n    src/aconnector/acon_pots.c\n    src/aconnector/acon_powers.c\n    src/aconnector/acon_spectra.c\n    src/aconnector/acon_targets.c\n    src/aconnector/acon_tracks.c\n    src/ainjector/ainj_targets.c\n    src/amessage/amsg_categories.c\n    src/amessage/amsg_hops.c\n    src/amessage/amsg_pots.c\n    src/amessage/amsg_powers.c\n    src/amessage/amsg_spectra.c\n    src/amessage/amsg_targets.c\n    src/amessage/amsg_tracks.c\n    src/amodule/amod_classify.c\n    src/amodule/amod_istft.c\n    src/amodule/amod_mapping.c\n    src/amodule/amod_noise.c\n    src/amodule/amod_resample.c\n    src/amodule/amod_ssl.c\n    src/amodule/amod_sss.c\n    src/amodule/amod_sst.c\n    src/amodule/amod_stft.c\n    src/amodule/amod_volume.c\n    src/asink/asnk_categories.c\n    src/asink/asnk_hops.c\n    src/asink/asnk_pots.c\n    src/asink/asnk_powers.c\n    src/asink/asnk_spectra.c\n    src/asink/asnk_tracks.c\n    src/asource/asrc_hops.c\n\n    src/connector/con_categories.c\n    src/connector/con_hops.c\n    src/connector/con_pots.c\n    src/connector/con_powers.c\n    src/connector/con_spectra.c\n    src/connector/con_targets.c\n    src/connector/con_tracks.c\n    src/injector/inj_targets.c\n    src/message/msg_categories.c\n    src/message/msg_hops.c\n    src/message/msg_pots.c\n    src/message/msg_powers.c\n    src/message/msg_spectra.c\n    src/message/msg_targets.c\n    src/message/msg_tracks.c\n    src/module/mod_classify.c\n    src/module/mod_istft.c\n    src/module/mod_mapping.c\n    src/module/mod_noise.c\n    src/module/mod_resample.c\n    src/module/mod_ssl.c\n    src/module/mod_sss.c\n    src/module/mod_sst.c\n    src/module/mod_stft.c\n    src/module/mod_volume.c\n    src/sink/snk_categories.c\n    src/sink/snk_hops.c\n    src/sink/snk_pots.c\n    src/sink/snk_powers.c\n    src/sink/snk_spectra.c\n    src/sink/snk_tracks.c\n    src/source/src_hops.c\n\n)\n\nadd_library(odas SHARED\n    ${SRC}\n)\n\ntarget_link_libraries(odas\n    ${PC_FFTW3_LIBRARIES}\n    ${PC_ALSA_LIBRARIES}\n    ${PC_LIBCONFIG_LIBRARIES}\n    ${PC_PULSEAUDIO_LIBRARIES}\n    m\n    pthread\n)\n\nadd_executable(odaslive\n    demo/odaslive/main.c\n    demo/odaslive/configs.c\n    demo/odaslive/objects.c\n    demo/odaslive/parameters.c\n    demo/odaslive/profiler.c\n    demo/odaslive/threads.c\n)\ntarget_link_libraries(odaslive\n    odas\n)\n\nadd_executable(odasserver\n    demo/odasserver/main.c\n)\ntarget_link_libraries(odasserver\n    odas\n)\n\nif (NOT ODAS_DISABLE_INSTALL)\n    install(TARGETS odas LIBRARY DESTINATION lib)\n    install(\n        DIRECTORY include/\n        DESTINATION include\n        FILES_MATCHING\n            PATTERN \"*.h\"\n    )\n\n    if(ODAS_INSTALL_EXECUTABLES)\n        install(TARGETS odaslive DESTINATION bin)\n        install(TARGETS odasserver DESTINATION bin)\n    endif()\nendif()\n\n\nif(ODAS_FORCE_BIN_AND_LIB_DIRS)\n    unset(CMAKE_RUNTIME_OUTPUT_DIRECTORY)\n    unset(CMAKE_LIBRARY_OUTPUT_DIRECTORY)\nendif()\n",
+      "byteSize": 6336
+    }
+  }
+}

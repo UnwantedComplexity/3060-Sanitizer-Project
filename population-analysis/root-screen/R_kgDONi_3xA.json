@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "R_kgDONi_3xA",
+    "nameWithOwner": "peppapighs/libhmk",
+    "url": "https://github.com/peppapighs/libhmk",
+    "stargazerCount": 175,
+    "pushedAt": "2026-10-11T04:16:45Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "1d2b2e2101fa4509700a24152d33335ddfda8240",
+        "tree": {
+          "oid": "aaca27858784e001c88c7acc39083e88711f23dc"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "468ceea01f1a013ceb7c14a6344a8e1dd00d483a"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "248867a955308922e2afca98ef62980e67dd1307"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "dc2f4464e4cb2e0f7fc13fd60e8401a22dd84a18"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "384e3e9e4d9df7ec0a156471f841c41428972431"
+        },
+        {
+          "name": "hardware",
+          "type": "tree",
+          "oid": "11d59734ad93d96e1e2318bed5f71b2b197cee84"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "cd854f8eeac90528cc46e395b5d740f09a689b63"
+        },
+        {
+          "name": "keyboards",
+          "type": "tree",
+          "oid": "25da691775bb0b5f198dadcb12c86b0b8d815e60"
+        },
+        {
+          "name": "linker",
+          "type": "tree",
+          "oid": "c627f4fb8692c76f5eb935adc9a81be267d1c2c8"
+        },
+        {
+          "name": "requirements.txt",
+          "type": "blob",
+          "oid": "a601cbe0ea58a8e510b9b8d08c68b059d39fcc0f"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "f7f1f21305f02c33bb579e8a759cbae214162f6e"
+        },
+        {
+          "name": "setup.py",
+          "type": "blob",
+          "oid": "4998e1fe25a339437bc7f4026bd7bff9fd97151e"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "862d812ec264016f291e568a49e3b19422e0c28b"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "3c7d3bf6e428d4dba6df6c7c7e2492deec25451d"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "9a0c3cfff7adaadaccb033df7de25268b5cc33c2",
+          "object": {
+            "text": "name: Build Workflow\n\non:\n  workflow_dispatch:\n  pull_request:\n    branches: [main, dev]\n    paths:\n      - \"setup.py\"\n      - \"requirements.txt\"\n      - \"hardware/**\"\n      - \"include/**\"\n      - \"keyboards/**\"\n      - \"linker/**\"\n      - \"scripts/**\"\n      - \"src/**\"\n      - \".github/workflows/build.yml\"\n      - \".github/workflows/ci_define_matrix.py\"\n  push:\n    branches: [main, dev]\n    paths:\n      - \"setup.py\"\n      - \"requirements.txt\"\n      - \"hardware/**\"\n      - \"include/**\"\n      - \"keyboards/**\"\n      - \"linker/**\"\n      - \"scripts/**\"\n      - \"src/**\"\n      - \".github/workflows/build.yml\"\n      - \".github/workflows/ci_define_matrix.py\"\n    tags: [\"v*\"]\n\npermissions:\n  contents: write\n\njobs:\n  define-matrix:\n    name: Define Action Matrix\n    runs-on: ubuntu-latest\n    outputs:\n      matrix: ${{ steps.define-matrix.outputs.matrix }}\n    steps:\n      - name: Checkout libhmk\n        uses: actions/checkout@v6\n\n      - name: Generate Matrix\n        id: define-matrix\n        run: |\n          MATRIX_JSON=$(python .github/workflows/ci_define_matrix.py)\n          echo \"matrix=$MATRIX_JSON\"\n          echo \"matrix=$MATRIX_JSON\" >> $GITHUB_OUTPUT\n\n  build:\n    name: Build Firmware\n    needs: define-matrix\n    strategy:\n      matrix:\n        include: ${{ fromJson(needs.define-matrix.outputs.matrix) }}\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout libhmk\n        uses: actions/checkout@v6\n\n      - name: Install Python\n        uses: actions/setup-python@v6\n        with:\n          python-version: \"3.13\"\n\n      - name: Setup PlatformIO Cache\n        uses: actions/cache@v5\n        with:\n          path: |\n            ~/.cache/pip\n            ~/.platformio/.cache\n          key: ${{ runner.os }}-pio\n\n      - name: Install Python Dependencies\n        run: pip install -r requirements.txt\n\n      - name: Install PlatformIO Core\n        run: pip install --upgrade platformio\n\n      - name: Build ${{ matrix.keyboard }}\n        run: |\n          python setup.py -k ${{ matrix.keyboard }}\n          pio run\n\n      - name: Archive Firmware Artifact\n        uses: actions/upload-artifact@v7\n        with:\n          name: firmware-${{ matrix.keyboard }}\n          path: |\n            .pio/build/${{ matrix.keyboard }}/firmware.bin\n            .pio/build/${{ matrix.keyboard }}/firmware.elf\n\n  release:\n    name: Create Releast Draft\n    if: github.ref_type == 'tag'\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - name: Download Firmware Artifacts\n        uses: actions/download-artifact@v8\n        with:\n          pattern: firmware-*\n\n      - name: Zip Firmware Binaries\n        run: zip -r firmware.zip firmware-*\n\n      - name: Create Release Draft\n        uses: softprops/action-gh-release@v2\n        with:\n          draft: true\n          files: firmware.zip\n",
+            "byteSize": 2805
+          }
+        },
+        {
+          "name": "ci_define_matrix.py",
+          "type": "blob",
+          "oid": "c1597f1c0de0844aa28467bd1dabd78ccc84242f",
+          "object": {
+            "text": "import os\nimport json\n\nif __name__ == \"__main__\":\n    matrix = [\n        {\"keyboard\": keyboard}\n        for keyboard in os.listdir(\"keyboards\")\n        if os.path.isdir(os.path.join(\"keyboards\", keyboard))\n    ]\n    print(json.dumps(matrix))\n",
+            "byteSize": 242
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

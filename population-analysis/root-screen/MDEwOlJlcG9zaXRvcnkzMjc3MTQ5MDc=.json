@@ -1,0 +1,109 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkzMjc3MTQ5MDc=",
+    "nameWithOwner": "dernasherbrezon/sdr-server",
+    "url": "https://github.com/dernasherbrezon/sdr-server",
+    "stargazerCount": 234,
+    "pushedAt": "2026-09-05T17:58:44Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "1869ac032f08cc5d489e8c416304ff94d50affb4",
+        "tree": {
+          "oid": "13c6c09498cb7c4479515323405757408f7a90fe"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".DS_Store",
+          "type": "blob",
+          "oid": "af1fa2a9b1ce86f50640f2d315046b9bb707825e"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "e8492bf76ac551d90dff694dfbf28c84feb42db2"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "892a3691d9fa90f31b08cc842ce6ec9e82937ead"
+        },
+        {
+          "name": ".vscode",
+          "type": "tree",
+          "oid": "10ebbb885e040aeca7a748f61f0770ef721ed890"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "63a95f6da29e4d8722a07062bb7a6160acdfff37"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "994d962d5bd4372dd51181151d3d582929abcf96"
+        },
+        {
+          "name": "debian",
+          "type": "tree",
+          "oid": "ef777c4053cb9dd2a8f82baa5015d4bc468a7385"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "802774fdbe6b1cc8d9febc711e4dbb205fa2c3f6"
+        },
+        {
+          "name": "sonar-project.properties",
+          "type": "blob",
+          "oid": "d7598bd80f16b9ba152fef8748a606580d131f05"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "3e6d1f0ff64dab51787647287cfe659481bfbf06"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "baa1cfd21f41deb1294926a1dda85f4cfc070bec"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "cmake.yml",
+          "type": "blob",
+          "oid": "aa68ab55101c856252fcc47ccc9db4406323bdc8",
+          "object": {
+            "text": "name: CMake\n\non:\n  push:\n    branches: [ \"main\" ]\njobs:\n  build:\n    name: Build and analyze\n    runs-on: ubuntu-latest\n    env:\n      BUILD_WRAPPER_OUT_DIR: build_wrapper_output_directory # Directory where build-wrapper output will be placed\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0 # Shallow clones should be disabled for a better relevancy of analysis\n      - name: Cache SonarQube packages\n        uses: actions/cache@v4\n        with:\n          path: ~/.sonar/cache\n          key: ${{ runner.os }}-sonar\n          restore-keys: ${{ runner.os }}-sonar\n      - name: Install Build Wrapper\n        uses: SonarSource/sonarqube-scan-action/install-build-wrapper@v6\n        env:\n          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }} # SonarQube URL is stored in a GitHub secret\n      - name: install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y libconfig-dev valgrind cmake pkg-config libairspy-dev libhackrf-dev librtlsdr-dev libfftw3-dev libpng-dev\n      - name: Run build-wrapper\n        run: |\n          mkdir build\n          cmake -DCMAKE_BUILD_TYPE=Debug -S . -B build\n          build-wrapper-linux-x86-64 --out-dir ${{ env.BUILD_WRAPPER_OUT_DIR }} cmake --build build/ --config Debug\n      - name: run tests & coverage\n        run: |\n          cd build\n          bash ./run_tests.sh\n          make coverage\n          cd ..\n      - name: SonarQube Scan\n        uses: SonarSource/sonarqube-scan-action@v6\n        env:\n          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }} # Put the name of your token here\n          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }} # SonarQube URL is stored in a GitHub secret\n        with:\n          args: >\n            --define sonar.cfamily.compile-commands=${{ env.BUILD_WRAPPER_OUT_DIR }}/compile_commands.json",
+            "byteSize": 1836
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.5)\nproject(sdr-server)\nset(CMAKE_C_STANDARD 11)\nset(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} \"${CMAKE_SOURCE_DIR}/cmake/\")\nset(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE} -ffast-math\")\nset(CMAKE_C_FLAGS_DEBUG \"${CMAKE_C_FLAGS_DEBUG} --coverage -fprofile-arcs -ftest-coverage\")\n\nif(NO_MANUAL_SIMD)\n\tadd_definitions(-DNO_MANUAL_SIMD)\nelse()\n\tremove_definitions(-DNO_MANUAL_SIMD)\nendif()\n\nif(CMAKE_BUILD_TYPE MATCHES Debug)\n\tset(BUILD_COMPILATION_FLAGS \"${CMAKE_C_FLAGS_DEBUG}\")\nelseif(CMAKE_BUILD_TYPE MATCHES Release)\n\tset(BUILD_COMPILATION_FLAGS \"${CMAKE_C_FLAGS_RELEASE}\")\nendif()\nadd_definitions(-D_FILE_OFFSET_BITS=64 -DCMAKE_C_FLAGS=\"${CMAKE_C_FLAGS} ${BUILD_COMPILATION_FLAGS}\")\n\nadd_library(sdr_serverLib\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/config.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/sdr_device.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/dsp_worker.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/lpf.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/queue.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/tcp_server.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/xlating.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/client/tcp_client.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/sdr/airspy_device.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/sdr/rtlsdr_device.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/sdr/hackrf_device.c\n)\n\n# at some point homebrew changed default location\n# so all libraries need an explicit path\nif (APPLE)\n\tinclude_directories(\"/opt/homebrew/include\")\n\tinclude_directories(\"/usr/local/include\")\n\tlink_directories(\"/opt/homebrew/lib\")\n\tlink_directories(\"/usr/local/lib\")\nendif ()\n\n\nfind_package(PkgConfig REQUIRED)\n\npkg_check_modules(PC_RTLSDR REQUIRED librtlsdr>=0.5.4)\ninclude_directories(${PC_RTLSDR_INCLUDE_DIRS})\n\npkg_check_modules(PC_LIBAIRSPY REQUIRED libairspy)\ninclude_directories(${PC_LIBAIRSPY_INCLUDE_DIRS})\n# libairspy pkg config was invalid at some point\ninclude_directories(\"/usr/include/libairspy/\")\n\npkg_check_modules(PC_LIBHACKRF REQUIRED libhackrf)\ninclude_directories(${PC_LIBHACKRF_INCLUDE_DIRS})\n# libhackrf pkg config was invalid at some point\ninclude_directories(\"/usr/include/libhackrf/\")\n\npkg_check_modules(PC_ZLIB REQUIRED zlib)\ninclude_directories(${PC_ZLIB_INCLUDE_DIRS})\nlink_directories(${PC_ZLIB_LIBRARY_DIRS})\ntarget_link_libraries(sdr_serverLib ${PC_ZLIB_LIBRARIES})\n\npkg_check_modules(PC_LIBCONFIG REQUIRED libconfig)\ninclude_directories(${PC_LIBCONFIG_INCLUDE_DIRS})\nlink_directories(${PC_LIBCONFIG_LIBRARY_DIRS})\ntarget_link_libraries(sdr_serverLib ${PC_LIBCONFIG_LIBRARIES})\n\nfind_package(Threads REQUIRED)\ntarget_link_libraries(sdr_serverLib m ${CMAKE_DL_LIBS} ${CMAKE_THREAD_LIBS_INIT})\n\n# link real libraries into final executable so that tests can use mocks\nadd_executable(sdr_server\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/main.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/sdr/rtlsdr_lib.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/sdr/airspy_lib.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/sdr/hackrf_lib.c\n)\ntarget_link_libraries(sdr_server sdr_serverLib)\n\nadd_executable(sdr_server_client\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/client/tcp_client.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/client/tcp_client_main.c\n)\n\nadd_library(sdr_spectrogramLib\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/spectrogram/spectrogram.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/spectrogram/png_util.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/spectrogram/iq_file.c\n)\n\npkg_check_modules(PC_FFTW REQUIRED fftw3f)\ninclude_directories(${PC_FFTW_INCLUDE_DIRS})\nlink_directories(${PC_FFTW_LIBRARY_DIRS})\ntarget_link_libraries(sdr_spectrogramLib m ${PC_FFTW_LIBRARIES})\n\nfind_package(PNG REQUIRED)\ninclude_directories(${PNG_INCLUDE_DIR})\ntarget_link_libraries(sdr_spectrogramLib ${PNG_LIBRARY})\ntarget_link_libraries(sdr_spectrogramLib ${PC_ZLIB_LIBRARIES})\n\nadd_executable(sdr_spectrogram\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/spectrogram/spectrogram_main.c\n)\ntarget_link_libraries(sdr_spectrogram sdr_spectrogramLib)\n\ninstall(TARGETS sdr_server DESTINATION /usr/bin/)\ninstall(TARGETS sdr_server_client DESTINATION /usr/bin/)\ninstall(TARGETS sdr_spectrogram DESTINATION /usr/bin/)\ninstall(FILES src/resources/config.conf DESTINATION /etc/sdr-server/)\ninstall(FILES debian/sdr-server.service DESTINATION /lib/systemd/system/)\n\nenable_testing()\n\nfile(GLOB TEST_RESOURCES test/resources/*)\nfile(COPY ${TEST_RESOURCES} DESTINATION \"${CMAKE_BINARY_DIR}\")\nfile(GLOB PERF_SOURCES test/perf_*.c)\n\ninclude_directories(${CMAKE_CURRENT_SOURCE_DIR}/test/unity-2.5.2/src/)\ninclude_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/spectrogram/)\n\n# speed up test compilation.\nadd_library(sdr_serverTestLib\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/test/rtlsdr_lib_mock.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/test/airspy_lib_mock.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/test/hackrf_lib_mock.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/src/client/tcp_client.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/test/utils.c\n\t\t${CMAKE_CURRENT_SOURCE_DIR}/test/unity-2.5.2/src/unity.c\n)\ntarget_link_libraries(sdr_serverTestLib ${PNG_LIBRARY})\n\nadd_test(NAME test_config COMMAND test_config)\nadd_executable(test_config ${CMAKE_CURRENT_SOURCE_DIR}/test/test_config.c)\ntarget_link_libraries(test_config sdr_serverLib sdr_serverTestLib)\n\nadd_test(NAME test_lpf COMMAND test_lpf)\nadd_executable(test_lpf ${CMAKE_CURRENT_SOURCE_DIR}/test/test_lpf.c)\ntarget_link_libraries(test_lpf sdr_serverLib sdr_serverTestLib)\n\nadd_test(NAME test_queue COMMAND test_queue)\nadd_executable(test_queue ${CMAKE_CURRENT_SOURCE_DIR}/test/test_queue.c)\ntarget_link_libraries(test_queue sdr_serverLib sdr_serverTestLib)\n\nadd_test(NAME test_tcp_server COMMAND test_tcp_server)\nadd_executable(test_tcp_server ${CMAKE_CURRENT_SOURCE_DIR}/test/test_tcp_server.c)\ntarget_link_libraries(test_tcp_server sdr_serverLib sdr_serverTestLib)\n\nadd_test(NAME test_xlating COMMAND test_xlating)\nadd_executable(test_xlating ${CMAKE_CURRENT_SOURCE_DIR}/test/test_xlating.c)\ntarget_link_libraries(test_xlating sdr_serverLib sdr_serverTestLib)\n\nadd_test(NAME test_spectrogram COMMAND test_spectrogram)\nadd_executable(test_spectrogram ${CMAKE_CURRENT_SOURCE_DIR}/test/test_spectrogram.c)\ntarget_link_libraries(test_spectrogram sdr_spectrogramLib sdr_serverTestLib)\n\nadd_executable(perf_xlating ${CMAKE_CURRENT_SOURCE_DIR}/test/perf_xlating.c)\ntarget_link_libraries(perf_xlating sdr_serverLib)\n\nif(CMAKE_BUILD_TYPE MATCHES Debug)\n\tadd_custom_target(\"coverage\")\n\tadd_custom_command(TARGET \"coverage\" COMMAND gcov ${CMAKE_BINARY_DIR}/CMakeFiles/sdr_serverLib.dir/src/*.c.o ${CMAKE_BINARY_DIR}/CMakeFiles/sdr_serverLib.dir/src/sdr/*.c.o)\nendif()\n\nset(CPACK_GENERATOR \"DEB\")\nset(CPACK_DEBIAN_PACKAGE_NAME \"sdr-server\")\nset(OS_CODENAME \"$ENV{VERSION_CODENAME}\")\nif (OS_CODENAME STREQUAL \"trixie\")\n\tset(CPACK_DEBIAN_PACKAGE_DEPENDS \"librtlsdr0 (>= 2.0.1), libconfig11, zlib1g, libfftw3-single3, libpng16-16t64\")\nelse ()\n\tset(CPACK_DEBIAN_PACKAGE_DEPENDS \"librtlsdr2 (>= 2.0.1), libconfig9, zlib1g, libfftw3-single3, libpng16-16\")\nendif()\nset(CPACK_DEBIAN_PACKAGE_MAINTAINER \"Andrey Rodionov <dernasherbrezon@gmail.com>\")\nset(CPACK_DEBIAN_PACKAGE_DESCRIPTION \"High performant TCP server for rtl-sdr\")\nset(CPACK_DEBIAN_PACKAGE_SECTION \"comm\")\nset(CPACK_DEBIAN_PACKAGE_HOMEPAGE \"https://github.com/dernasherbrezon/sdr-server\")\nset(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA \"${CMAKE_CURRENT_SOURCE_DIR}/debian/postinst;${CMAKE_CURRENT_SOURCE_DIR}/debian/prerm;${CMAKE_CURRENT_SOURCE_DIR}/debian/postrm;${CMAKE_CURRENT_SOURCE_DIR}/debian/conffiles\")\nset(CPACK_DEBIAN_DEBUGINFO_PACKAGE ON)\nset(CPACK_DEBIAN_FILE_NAME \"sdr-server_${CPACK_DEBIAN_PACKAGE_VERSION}_${CUSTOM_ARCHITECTURE}.deb\")\ninclude(CPack)\n",
+      "byteSize": 7473
+    }
+  }
+}

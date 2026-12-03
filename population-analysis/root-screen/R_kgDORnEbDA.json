@@ -1,0 +1,124 @@
+{
+  "repository": {
+    "id": "R_kgDORnEbDA",
+    "nameWithOwner": "EnriqueNeyra/aether",
+    "url": "https://github.com/EnriqueNeyra/aether",
+    "stargazerCount": 130,
+    "pushedAt": "2026-10-30T14:36:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "f7156e2ed51169377e61be74ac1594142bc9281a",
+        "tree": {
+          "oid": "fbb1f779ea162e01423dd5eeb1a1de0dbabb02e2"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8ea96698c6682e6ef412c2352ee15e45e851ecdf"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "525252a9774f4c79ebded047bbbaafacb2119f7e"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "5d301e087932beec3dfd3a05d718c39c8ff6d678"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f71e63b3b6880398b6af39264975e0739b519313"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "e52554b98867a18185792d9c1751893cb8ac1e68"
+        },
+        {
+          "name": "display-compatibility.md",
+          "type": "blob",
+          "oid": "179b4c4cc77002f032cc67059ff6ec1ee0c8374f"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b0422e50389bf97d975cff18e5228af5be84f5b8"
+        },
+        {
+          "name": "enclosure",
+          "type": "tree",
+          "oid": "52093b4329730799e848aac6c602f6bcb953da0e"
+        },
+        {
+          "name": "firmware",
+          "type": "tree",
+          "oid": "f7be154d576bda71f7cf464a7eb98fd2c9a603c1"
+        },
+        {
+          "name": "hardware",
+          "type": "tree",
+          "oid": "851f014ceae9ac0000901fbf61e6ac3df2f4cda0"
+        },
+        {
+          "name": "manifests",
+          "type": "tree",
+          "oid": "d3923329c5cd76241e301ce3eb4c853fa89e23ff"
+        },
+        {
+          "name": "www",
+          "type": "tree",
+          "oid": "8e5f3c4f96f9a578cffbeaadd7bf18c5f46f4659"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "465fc520ca4bd34bbd64923cddd3af4cbbe94b43",
+          "object": {
+            "text": "name: Build Firmware\n\n# Release builds always install the newest ESPHome, so an ESPHome release can\n# break main without any change here. This workflow compiles every PR and runs\n# weekly against the latest ESPHome so that shows up before a release does.\n# GitHub disables scheduled workflows after 60 days without repository\n# activity; re-enable it from the Actions tab if that happens.\n\non:\n  pull_request:\n  schedule:\n    - cron: \"0 9 * * 1\" # Mondays 09:00 UTC\n  workflow_dispatch:\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: build-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  compile:\n    name: ${{ matrix.name }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          # Gating: exactly what release.yml builds (the YAML's default\n          # toolchain). Make this the required status check on main.\n          - name: Release config (ESPHome stable)\n            esphome: stable\n            toolchain: \"\"\n            experimental: false\n          # Early warnings: they report problems as annotations without\n          # failing the check.\n          - name: esp-idf toolchain (ESPHome stable)\n            esphome: stable\n            toolchain: esp-idf\n            experimental: true\n          - name: Release config (ESPHome beta)\n            esphome: beta\n            toolchain: \"\"\n            experimental: true\n    env:\n      TOOLCHAIN_ARGS: ${{ matrix.toolchain && format('-s toolchain {0}', matrix.toolchain) || '' }}\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v7\n\n      - name: Set up Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: \"3.13\"\n\n      - name: Install ESPHome\n        run: |\n          python -m pip install --upgrade pip\n          if [ \"${{ matrix.esphome }}\" = \"beta\" ]; then\n            # Pin the newest release including pre-releases; `pip --pre` would\n            # also pull pre-release versions of every dependency.\n            python -m pip install packaging\n            VERSION=\"$(python - <<'PY'\n          import json\n          import urllib.request\n          from packaging.version import Version\n\n          with urllib.request.urlopen(\"https://pypi.org/pypi/esphome/json\") as resp:\n              releases = json.load(resp)[\"releases\"]\n          print(max(Version(v) for v, files in releases.items()\n                    if files and not all(f.get(\"yanked\") for f in files)))\n          PY\n            )\"\n            python -m pip install --upgrade \"esphome==${VERSION}\"\n          else\n            python -m pip install --upgrade esphome\n          fi\n          esphome version\n\n      - name: Validate configuration\n        working-directory: firmware\n        run: |\n          read -r -a args <<< \"${TOOLCHAIN_ARGS}\"\n          esphome \"${args[@]}\" config aether.yaml > /dev/null\n          esphome \"${args[@]}\" config aether-dev.yaml > /dev/null\n\n      - name: Compile\n        id: compile\n        continue-on-error: ${{ matrix.experimental }}\n        working-directory: firmware\n        run: |\n          set -o pipefail\n          read -r -a args <<< \"${TOOLCHAIN_ARGS}\"\n          esphome \"${args[@]}\" compile aether.yaml 2>&1 | tee build.log\n\n      - name: Report early-warning failure\n        if: steps.compile.outcome == 'failure'\n        run: |\n          echo \"::warning title=${{ matrix.name }}::Compile failed; see the Compile step log. This job does not gate merges.\"\n          echo \"### ${{ matrix.name }}: compile failed (non-gating)\" >> \"$GITHUB_STEP_SUMMARY\"\n\n      - name: Report ESPHome deprecations\n        if: always()\n        working-directory: firmware\n        run: |\n          # ESPHome names the release that removes each deprecated option or\n          # API, so surface them on every run instead of waiting for the break.\n          test -f build.log || exit 0\n          sed 's/\\x1b\\[[0-9;]*[mK]//g' build.log \\\n            | grep -E \"^WARNING .*(deprecated|[Rr]emoved in)|warning: .*deprecated\" \\\n            | sort -u > deprecations.txt || true\n          if [ -s deprecations.txt ]; then\n            {\n              echo \"### ESPHome deprecations (${{ matrix.name }})\"\n              echo\n              sed 's/^WARNING /- /' deprecations.txt\n            } >> \"$GITHUB_STEP_SUMMARY\"\n            while IFS= read -r line; do\n              echo \"::warning title=ESPHome deprecation::${line#WARNING }\"\n            done < deprecations.txt\n          fi\n",
+            "byteSize": 4433
+          }
+        },
+        {
+          "name": "pages.yml",
+          "type": "blob",
+          "oid": "c807f3ca89183ada391a03d8b8e3302ec6e20cca",
+          "object": {
+            "text": "name: Deploy Pages\n\non:\n  workflow_run:\n    workflows: [\"Release Firmware\"]\n    types:\n      - completed\n  # Site and manifest edits don't cut a firmware release, so deploy them here.\n  push:\n    branches:\n      - main\n    paths:\n      - \"www/**\"\n      - \"manifests/**\"\n      - \".github/workflows/pages.yml\"\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: true\n\njobs:\n  build:\n    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v7\n\n      - name: Configure Pages\n        uses: actions/configure-pages@v6\n\n      - name: Build Pages artifact\n        run: |\n          set -euo pipefail\n          mkdir -p site\n          cp -r www/* site/\n          cp manifests/manifest.json site/manifest.json\n          cp manifests/ota-manifest.json site/ota-manifest.json\n\n          # Serve the binaries for the exact version the manifests describe,\n          # not \"latest\", so a release landing mid-deploy can't mismatch them.\n          VERSION=\"$(python3 -c 'import json; print(json.load(open(\"manifests/manifest.json\"))[\"version\"])')\"\n          OTA_VERSION=\"$(python3 -c 'import json; print(json.load(open(\"manifests/ota-manifest.json\"))[\"version\"])')\"\n          test \"${VERSION}\" = \"${OTA_VERSION}\"\n          BASE=\"https://github.com/EnriqueNeyra/aether/releases/download/v${VERSION}\"\n\n          echo \"Downloading v${VERSION} binaries to bypass the GitHub Releases redirect...\"\n          curl -fsSL \"${BASE}/aether-ota.bin\" -o site/aether-ota.bin\n          curl -fsSL \"${BASE}/aether-factory.bin\" -o site/aether-factory.bin\n\n          # Devices reject an OTA image whose MD5 differs from the manifest, so\n          # never publish a pair that disagrees.\n          EXPECTED_MD5=\"$(python3 -c 'import json; print(json.load(open(\"manifests/ota-manifest.json\"))[\"builds\"][0][\"ota\"][\"md5\"])')\"\n          ACTUAL_MD5=\"$(md5sum site/aether-ota.bin | cut -d' ' -f1)\"\n          if [ \"${EXPECTED_MD5}\" != \"${ACTUAL_MD5}\" ]; then\n            echo \"::error::aether-ota.bin MD5 ${ACTUAL_MD5} does not match ota-manifest.json ${EXPECTED_MD5}\"\n            exit 1\n          fi\n\n          echo \"aether.syntropylabs.io\" > site/CNAME\n\n      - name: Upload Pages artifact\n        uses: actions/upload-pages-artifact@v5\n        with:\n          path: site\n\n  deploy:\n    runs-on: ubuntu-latest\n    needs: build\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - name: Deploy Pages site\n        id: deployment\n        uses: actions/deploy-pages@v5\n",
+            "byteSize": 2718
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "247faee90f60e1d6165a0d6f01ec074aef7ae886",
+          "object": {
+            "text": "name: Release Firmware\n\non:\n  push:\n    branches:\n      - main\n    # Every release bumps the version and is offered to every device, so only\n    # firmware changes cut one. Site/manifest changes deploy via pages.yml.\n    paths:\n      - \"firmware/**\"\n      - \".github/workflows/release.yml\"\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: release-${{ github.ref }}\n  cancel-in-progress: false\n\njobs:\n  release:\n    if: github.ref == 'refs/heads/main' && github.actor != 'github-actions[bot]' && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip release]'))\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n\n      - name: Set up Python\n        uses: actions/setup-python@v7\n        with:\n          python-version: \"3.13\"\n\n      # Deliberately unpinned: releases track the latest ESPHome. build.yml\n      # compiles PRs and runs weekly against it so breakage surfaces early.\n      - name: Install ESPHome\n        id: esphome\n        run: |\n          python -m pip install --upgrade pip \"esphome>=2026.10.0\"\n          echo \"version=$(python -c 'import esphome.const as c; print(c.__version__)')\" >> \"$GITHUB_OUTPUT\"\n\n      - name: Bump patch version\n        id: version\n        run: |\n          python - <<'PY'\n          import json\n          import os\n          import re\n          from pathlib import Path\n\n          yaml_path = Path(\"firmware/aether.yaml\")\n          text = yaml_path.read_text()\n          match = re.search(r'(^\\s*fw_version:\\s*\")(\\d+)\\.(\\d+)\\.(\\d+)(\")', text, re.MULTILINE)\n          if match is None:\n              raise SystemExit(\"Could not find fw_version in firmware/aether.yaml\")\n\n          major, minor, patch = map(int, match.groups()[1:4])\n          new_version = f\"{major}.{minor}.{patch + 1}\"\n          updated_text = re.sub(\n              r'(^\\s*fw_version:\\s*\")\\d+\\.\\d+\\.\\d+(\")',\n              rf'\\g<1>{new_version}\\2',\n              text,\n              count=1,\n              flags=re.MULTILINE,\n          )\n          yaml_path.write_text(updated_text)\n\n          for manifest_name in (\"manifests/manifest.json\", \"manifests/ota-manifest.json\"):\n              manifest_path = Path(manifest_name)\n              manifest = json.loads(manifest_path.read_text())\n              manifest[\"version\"] = new_version\n              manifest_path.write_text(json.dumps(manifest, indent=2) + \"\\n\")\n\n          with Path(os.environ[\"GITHUB_OUTPUT\"]).open(\"a\") as fh:\n              fh.write(f\"version={new_version}\\n\")\n              fh.write(f\"tag=v{new_version}\\n\")\n          PY\n\n      - name: Compile firmware\n        run: |\n          cd firmware\n          esphome compile aether.yaml\n\n      - name: Collect binaries and update OTA manifest\n        run: |\n          set -euo pipefail\n\n          # The output directory depends on the ESP32 toolchain\n          # (.pioenvs/aether/ for platformio, build/ for esp-idf), so search\n          # the whole build tree and insist on exactly one match.\n          mapfile -t FACTORY_BINS < <(find firmware/.esphome/build -name firmware.factory.bin)\n          mapfile -t OTA_BINS < <(find firmware/.esphome/build -name firmware.ota.bin)\n          test \"${#FACTORY_BINS[@]}\" -eq 1\n          test \"${#OTA_BINS[@]}\" -eq 1\n          FACTORY_BIN=\"${FACTORY_BINS[0]}\"\n          OTA_BIN=\"${OTA_BINS[0]}\"\n\n          mkdir -p release\n          cp \"${FACTORY_BIN}\" release/aether-factory.bin\n          cp \"${OTA_BIN}\" release/aether-ota.bin\n\n          python - <<'PY'\n          import hashlib\n          import json\n          from pathlib import Path\n\n          ota_path = Path(\"release/aether-ota.bin\")\n          manifest_path = Path(\"manifests/ota-manifest.json\")\n\n          manifest = json.loads(manifest_path.read_text())\n          manifest[\"builds\"][0][\"ota\"][\"md5\"] = hashlib.md5(ota_path.read_bytes()).hexdigest()\n          manifest_path.write_text(json.dumps(manifest, indent=2) + \"\\n\")\n          PY\n\n      - name: Commit release metadata\n        run: |\n          git config user.name \"github-actions[bot]\"\n          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"\n          git add firmware/aether.yaml manifests/manifest.json manifests/ota-manifest.json\n          git commit -m \"Release ${{ steps.version.outputs.tag }} [skip release]\"\n          # main may have moved while this release built (e.g. a docs merge).\n          # Rebase the metadata commit onto it instead of failing the push; a\n          # newer firmware change gets its own queued release run.\n          for _ in 1 2 3; do\n            if git push origin HEAD:main; then\n              exit 0\n            fi\n            git pull --rebase origin main\n          done\n          echo \"::error::Could not push release metadata to main after 3 attempts\"\n          exit 1\n\n      - name: Create tag\n        run: |\n          git tag -a \"${{ steps.version.outputs.tag }}\" -m \"Release ${{ steps.version.outputs.tag }}\"\n          git push origin \"${{ steps.version.outputs.tag }}\"\n\n      - name: Create GitHub release\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh release create \"${{ steps.version.outputs.tag }}\" \\\n            release/aether-factory.bin \\\n            release/aether-ota.bin \\\n            --title \"${{ steps.version.outputs.tag }}\" \\\n            --notes \"Automated firmware release for Aether ${{ steps.version.outputs.version }}. Built with ESPHome ${{ steps.esphome.outputs.version }}.\"\n",
+            "byteSize": 5532
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

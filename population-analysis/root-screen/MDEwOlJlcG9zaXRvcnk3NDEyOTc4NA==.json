@@ -1,0 +1,116 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk3NDEyOTc4NA==",
+    "nameWithOwner": "mjansson/rpmalloc",
+    "url": "https://github.com/mjansson/rpmalloc",
+    "stargazerCount": 2534,
+    "pushedAt": "2026-10-21T18:41:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "develop",
+      "target": {
+        "oid": "b8455bb84368ea58cc163c62e12b8fa8c4112e8b",
+        "tree": {
+          "oid": "cebaf92dc25b4111efa3c2c32db01c2077d8ed4c"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "46c9569bcbd57d1f27451df052917e4e3b40fae0"
+        },
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "a4c28bce4a15014ac0418b71cbbc85092be7e7f8"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "994062404a7d916fd1a763bf0452105ee44d59fe"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "68974194dbe9aea3107d6a662c28be1ec8f54077"
+        },
+        {
+          "name": "BENCHMARKS.md",
+          "type": "blob",
+          "oid": "18c108ef92e2d14c29f8d6d592fb09d90b838486"
+        },
+        {
+          "name": "CHANGELOG",
+          "type": "blob",
+          "oid": "2f6f11d7426e3928f0863150836499af35b4d39b"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "74f442e570032dd580d6621461e1c6e44910270f"
+        },
+        {
+          "name": "LICENSES",
+          "type": "tree",
+          "oid": "ab60dba3df9a44769a6f1d4c8d9aaf2cdfaa962a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a609909ce15cc1c21589373c782a10390e6b8e0e"
+        },
+        {
+          "name": "benchmark",
+          "type": "tree",
+          "oid": "2b820b8a4ee55d737686961f2344c5e556a706a4"
+        },
+        {
+          "name": "build",
+          "type": "tree",
+          "oid": "e309c8ceeb37da6f889a5c5285794dca5530cf8f"
+        },
+        {
+          "name": "configure.py",
+          "type": "blob",
+          "oid": "7ec91aced0b43df0dd597a9af219fb4bfe298c71"
+        },
+        {
+          "name": "rpmalloc",
+          "type": "tree",
+          "oid": "122e3439d2c41ac2542e0020564eaff37a341946"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "6bba50092c38f53182096a67726997630efe6ac5"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "b87e673de224e39567ae1a02a963d8384a1262c1",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [develop, main, ci-multiplatform]\n  pull_request:\n    branches: [develop, main]\n  workflow_dispatch:\n\n# Cancel superseded runs on the same ref\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n\n# Shared compile settings for the direct (non-ninja) builds used by the\n# sanitizer, Android and iOS jobs. The C-only source set (no main-override.cc)\n# builds the library without the libc override, so it never collides with the\n# sanitizer/runtime allocators, and runs the full first-class-heap / statistics\n# test suite.\nenv:\n  RP_SRC: rpmalloc/rpmalloc.c test/thread.c test/main.c\n  RP_INC: -Irpmalloc -Itest\n  RP_DEFS: -DENABLE_OVERRIDE=0 -DENABLE_ASSERTS=1 -DENABLE_STATISTICS=1 -DRPMALLOC_FIRST_CLASS_HEAPS=1\n\njobs:\n  # ---------------------------------------------------------------------------\n  # Linux native (x86-64 and ARM64), gcc + clang, build and run the ninja suite\n  # ---------------------------------------------------------------------------\n  linux:\n    name: linux-${{ matrix.arch }}-${{ matrix.toolchain }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { os: ubuntu-latest,     arch: x86-64, toolchain: gcc }\n          - { os: ubuntu-latest,     arch: x86-64, toolchain: clang }\n          - { os: ubuntu-24.04-arm,  arch: arm64,  toolchain: gcc }\n          - { os: ubuntu-24.04-arm,  arch: arm64,  toolchain: clang }\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v5\n      - name: Install ninja\n        run: sudo apt-get update && sudo apt-get install -y ninja-build\n      - name: Configure and build\n        run: |\n          python3 configure.py -c release -a ${{ matrix.arch }} --toolchain ${{ matrix.toolchain }}\n          ninja\n      - name: Run tests\n        run: |\n          set -eu\n          found=0\n          for b in $(find bin -type f -name 'rpmalloc-test*'); do\n            found=1; echo \"::group::$b\"; \"$b\"; echo \"::endgroup::\"\n          done\n          [ \"$found\" -eq 1 ] || { echo \"no test binaries found\"; exit 1; }\n\n  # ---------------------------------------------------------------------------\n  # Alpine Linux (musl libc), gcc + clang, build and run the ninja suite in a\n  # container (checkout on the host; build in the container via docker).\n  # ---------------------------------------------------------------------------\n  alpine-musl:\n    name: alpine-musl-${{ matrix.toolchain }}\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        toolchain: [gcc, clang]\n    steps:\n      - uses: actions/checkout@v5\n      - name: Build and run the ninja suite in Alpine (musl)\n        run: |\n          docker run --rm -v \"$PWD\":/work -w /work alpine:latest sh -euc '\n            apk add --no-cache build-base clang python3 samurai\n            ln -sf /usr/bin/samu /usr/local/bin/ninja\n            python3 configure.py -c release -a x86-64 --toolchain ${{ matrix.toolchain }}\n            ninja\n            found=0\n            for b in $(find bin -type f -name \"rpmalloc-test*\"); do\n              found=1; echo \"::group::$b\"; \"$b\"; echo \"::endgroup::\"\n            done\n            [ \"$found\" -eq 1 ] || { echo \"no test binaries found\"; exit 1; }\n          '\n\n  # ---------------------------------------------------------------------------\n  # Sanitizers on Linux x64 + arm64.\n  #   UBSAN (gating): the main test suite.\n  #   ASAN  (gating): the stress harness (ASAN-clean). The main suite trips an ASAN-internal\n  #                   stacktrace CHECK in glibc threading on Linux - not an rpmalloc bug; the\n  #                   same suite passes under ASAN on macOS. The harness is capped in size so\n  #                   ASAN shadow overhead on the huge band does not throttle the run.\n  # TSAN is intentionally not run in CI: it serializes badly on rpmalloc's atomic-dense /\n  # cross-thread free hot paths, so throughput is unusable. Use test/stress.sh for TSAN runs.\n  # ---------------------------------------------------------------------------\n  linux-sanitizers:\n    name: linux-${{ matrix.arch }}-${{ matrix.san }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { os: ubuntu-latest,    arch: x64,   san: ubsan, flags: \"-fsanitize=undefined -fno-sanitize-recover=all\", gating: true,  src: \"test/main.c\",   run: \"RPMALLOC_TEST_SCALE=50 ./san-bin\" }\n          - { os: ubuntu-latest,    arch: x64,   san: asan,  flags: \"-fsanitize=address,undefined\",                   gating: true,  src: \"test/stress.c\", run: \"RPMALLOC_STRESS_SECONDS=12 RPMALLOC_STRESS_THREADS=2 RPMALLOC_STRESS_MAX_SIZE=65536 ./san-bin && RPMALLOC_STRESS_SECONDS=12 RPMALLOC_STRESS_THREADS=4 RPMALLOC_STRESS_MAX_SIZE=65536 RPMALLOC_STRESS_HUGE=1 ./san-bin\" }\n          - { os: ubuntu-24.04-arm, arch: arm64, san: ubsan, flags: \"-fsanitize=undefined -fno-sanitize-recover=all\", gating: true,  src: \"test/main.c\",   run: \"RPMALLOC_TEST_SCALE=50 ./san-bin\" }\n          - { os: ubuntu-24.04-arm, arch: arm64, san: asan,  flags: \"-fsanitize=address,undefined\",                   gating: true,  src: \"test/stress.c\", run: \"RPMALLOC_STRESS_SECONDS=12 RPMALLOC_STRESS_THREADS=2 RPMALLOC_STRESS_MAX_SIZE=65536 ./san-bin && RPMALLOC_STRESS_SECONDS=12 RPMALLOC_STRESS_THREADS=4 RPMALLOC_STRESS_MAX_SIZE=65536 RPMALLOC_STRESS_HUGE=1 ./san-bin\" }\n    runs-on: ${{ matrix.os }}\n    continue-on-error: ${{ !matrix.gating }}\n    timeout-minutes: 15\n    env:\n      ASAN_OPTIONS: \"use_sigaltstack=0:detect_leaks=1\"\n      UBSAN_OPTIONS: \"print_stacktrace=1:halt_on_error=1\"\n    steps:\n      - uses: actions/checkout@v5\n      - name: Build (${{ matrix.san }})\n        run: |\n          clang -g -O1 -fno-omit-frame-pointer ${{ matrix.flags }} \\\n            -D_GNU_SOURCE $RP_DEFS $RP_INC rpmalloc/rpmalloc.c test/thread.c ${{ matrix.src }} -lpthread -o san-bin\n      - name: Run (${{ matrix.san }})\n        run: ${{ matrix.run }}\n\n  # ---------------------------------------------------------------------------\n  # macOS native (Apple Silicon + Intel), build and run\n  # ---------------------------------------------------------------------------\n  macos:\n    name: macos-${{ matrix.arch }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { os: macos-14, arch: arm64 }\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v5\n      - name: Install ninja\n        run: brew install ninja\n      - name: Configure and build\n        run: |\n          python3 configure.py -c release -a ${{ matrix.arch }} --toolchain clang\n          ninja\n      - name: Run tests\n        run: |\n          set -eu\n          found=0\n          for b in $(find bin -type f -name 'rpmalloc-test*'); do\n            found=1; echo \"::group::$b\"; \"$b\"; echo \"::endgroup::\"\n          done\n          [ \"$found\" -eq 1 ] || { echo \"no test binaries found\"; exit 1; }\n\n  # ---------------------------------------------------------------------------\n  # macOS sanitizers (ASAN+UBSAN)\n  # ---------------------------------------------------------------------------\n  macos-sanitizers:\n    name: macos-asan-ubsan\n    runs-on: macos-14\n    env:\n      RPMALLOC_TEST_SCALE: \"50\"\n      ASAN_OPTIONS: \"use_sigaltstack=0:detect_leaks=0\"\n    steps:\n      - uses: actions/checkout@v5\n      - name: Build (asan+ubsan)\n        run: |\n          clang -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined \\\n            $RP_DEFS $RP_INC $RP_SRC -o rpmalloc-test-asan\n      - name: Run\n        run: ./rpmalloc-test-asan\n\n  # ---------------------------------------------------------------------------\n  # Windows native (x64 + ARM64) via MSVC\n  # ---------------------------------------------------------------------------\n  windows:\n    name: windows-${{ matrix.arch }}\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - { os: windows-latest, arch: x86-64, msvc_arch: x64,   allow_failure: false }\n          - { os: windows-11-arm, arch: arm64,  msvc_arch: arm64, allow_failure: false }\n    runs-on: ${{ matrix.os }}\n    continue-on-error: ${{ matrix.allow_failure }}\n    steps:\n      - uses: actions/checkout@v5\n      - uses: actions/setup-python@v6\n        with:\n          python-version: '3.x'\n      - name: Install ninja\n        run: python -m pip install ninja\n      - name: Set up MSVC\n        uses: ilammy/msvc-dev-cmd@v1\n        with:\n          arch: ${{ matrix.msvc_arch }}\n      - name: Configure and build\n        shell: bash\n        run: |\n          python configure.py -c release -a ${{ matrix.arch }} --toolchain msvc\n          ninja\n      - name: Run tests\n        shell: bash\n        run: |\n          set -eu\n          found=0\n          for b in $(find bin -type f -name 'rpmalloc-test*.exe'); do\n            found=1; echo \"::group::$b\"; \"$b\"; echo \"::endgroup::\"\n          done\n          [ \"$found\" -eq 1 ] || { echo \"no test binaries found\"; exit 1; }\n\n  # ---------------------------------------------------------------------------\n  # Android: build with the modern unified NDK clang, run on an x86_64 emulator\n  # with reduced scaling so the emulator is not overwhelmed.\n  # ---------------------------------------------------------------------------\n  android:\n    name: android-x86_64-emulator\n    runs-on: ubuntu-latest\n    env:\n      ANDROID_API: \"29\"\n      ANDROID_ABI: x86_64\n    steps:\n      - uses: actions/checkout@v5\n      - name: Enable KVM\n        run: |\n          echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules\n          sudo udevadm control --reload-rules\n          sudo udevadm trigger --name-match=kvm\n      - name: Build Android test (NDK clang)\n        run: |\n          set -euo pipefail\n          NDK=\"${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}\"\n          TC=\"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin\"\n          \"$TC/x86_64-linux-android${ANDROID_API}-clang\" -O2 -D_GNU_SOURCE \\\n            $RP_DEFS $RP_INC $RP_SRC -o rpmalloc-test-android\n          file rpmalloc-test-android\n      - name: Run on emulator\n        uses: reactivecircus/android-emulator-runner@v2\n        with:\n          api-level: 29\n          arch: x86_64\n          target: default\n          force-avd-creation: false\n          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim\n          disable-animations: true\n          script: |\n            adb push rpmalloc-test-android /data/local/tmp/rpmalloc-test\n            adb shell chmod 755 /data/local/tmp/rpmalloc-test\n            adb shell \"RPMALLOC_TEST_THREADS=2 RPMALLOC_TEST_SCALE=10 /data/local/tmp/rpmalloc-test; echo RP_EXIT=\\$?\" | tee out.txt\n            grep -q \"RP_EXIT=0\" out.txt\n\n  # ---------------------------------------------------------------------------\n  # iOS: build for the simulator SDK and run in a booted simulator with reduced\n  # scaling. simctl propagates SIMCTL_CHILD_* env vars to the spawned process.\n  # ---------------------------------------------------------------------------\n  ios:\n    name: ios-simulator\n    runs-on: macos-14\n    steps:\n      - uses: actions/checkout@v5\n      - name: Build for iOS simulator\n        run: |\n          set -euo pipefail\n          xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=15.0 -O2 \\\n            -DRPMALLOC_TEST_FORCE_MAIN $RP_DEFS $RP_INC $RP_SRC -o rpmalloc-test-ios\n          file rpmalloc-test-ios\n      - name: Boot simulator and run\n        run: |\n          set -euo pipefail\n          # Use a pre-created, available iPhone simulator (guaranteed compatible\n          # device+runtime pair, unlike creating one from the newest device type).\n          UDID=$(xcrun simctl list devices available -j | python3 -c \"\n          import sys, json\n          for runtime, devices in json.load(sys.stdin)['devices'].items():\n              if 'iOS' not in runtime:\n                  continue\n              for dev in devices:\n                  if dev.get('isAvailable') and 'iPhone' in dev['name']:\n                      print(dev['udid']); sys.exit(0)\n          sys.exit('no available iPhone simulator found')\n          \")\n          echo \"Using simulator $UDID\"\n          xcrun simctl boot \"$UDID\"\n          SIMCTL_CHILD_RPMALLOC_TEST_THREADS=2 SIMCTL_CHILD_RPMALLOC_TEST_SCALE=10 \\\n            xcrun simctl spawn \"$UDID\" \"$PWD/rpmalloc-test-ios\"\n          xcrun simctl shutdown \"$UDID\" || true\n          xcrun simctl shutdown \"$UDID\" || true\n",
+            "byteSize": 12432
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

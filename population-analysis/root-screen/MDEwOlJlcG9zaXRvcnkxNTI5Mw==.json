@@ -1,0 +1,115 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNTI5Mw==",
+    "nameWithOwner": "bcrypt-ruby/bcrypt-ruby",
+    "url": "https://github.com/bcrypt-ruby/bcrypt-ruby",
+    "stargazerCount": 1993,
+    "pushedAt": "2026-06-19T18:33:31Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "deb496eaba56077e84bd95ac9bbcca40b6d5d685",
+        "tree": {
+          "oid": "e75843b82be9cbc5774fd86af3cad362935d8cba"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "6291318e0d43aab85cd234a90bba46a2d482266a"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "633ad7c2454cad85be2a456ddbf3bc212eba2bba"
+        },
+        {
+          "name": ".rspec",
+          "type": "blob",
+          "oid": "ff90c031c04f6b52f838c8ac89fe75e441b24de0"
+        },
+        {
+          "name": "CHANGELOG",
+          "type": "blob",
+          "oid": "a2c9982628598615c2c9bf1f31456892a3711d3f"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "8b4922d6ff4000824eb1a6ad2d14132b16034cf2"
+        },
+        {
+          "name": "Gemfile",
+          "type": "blob",
+          "oid": "851fabc21ddb79ce596b796c7ded25b2aa36edc6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "88598ad9fb7815521b949eaddab2005bfa388611"
+        },
+        {
+          "name": "Rakefile",
+          "type": "blob",
+          "oid": "95e22a5d8c72c880f83e6440146200b95dea59be"
+        },
+        {
+          "name": "bcrypt.gemspec",
+          "type": "blob",
+          "oid": "b848c01bb1967e03c34e127c5ef0979ab8ca1a62"
+        },
+        {
+          "name": "ext",
+          "type": "tree",
+          "oid": "0e761030c9c7b92b5f58abaeec543b2ef897b10e"
+        },
+        {
+          "name": "lib",
+          "type": "tree",
+          "oid": "cc111ae1040b636167e65cd256c53692d5de6c03"
+        },
+        {
+          "name": "spec",
+          "type": "tree",
+          "oid": "1774bde201545e9f7de35fbb55a53589ae0926a9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "1905ff862ce2faf3739a08239a8bb5b9e41cf44a",
+          "object": {
+            "text": "name: Publish gem to rubygems.org\n\non:\n  push:\n    tags:\n      - 'v*'\n\npermissions:\n  contents: read\n\njobs:\n  push:\n    if: github.repository == 'bcrypt-ruby/bcrypt-ruby'\n    runs-on: ubuntu-latest\n\n    environment:\n      name: rubygems.org\n      url: https://rubygems.org/gems/bcrypt\n\n    permissions:\n      contents: write\n      id-token: write\n\n    strategy:\n      matrix:\n        ruby: [\"ruby\", \"jruby\"]\n\n    steps:\n      - name: Harden Runner\n        uses: step-security/harden-runner@v2\n        with:\n          egress-policy: audit\n\n      - uses: actions/checkout@v6\n\n      - name: Set up Ruby\n        uses: ruby/setup-ruby@v1\n        with:\n          ruby-version: ${{ matrix.ruby }}\n\n        # https://github.com/rubygems/rubygems/issues/5882\n      - name: Install dependencies and build for JRuby\n        run: |\n          sudo apt install default-jdk maven\n          gem update --system\n          gem install ruby-maven rake-compiler --no-document\n        if: matrix.ruby == 'jruby'\n\n      - name: Install dependencies\n        run: bundle install --jobs 4 --retry 3\n\n      - name: Compile on JRuby\n        run: |\n          rake compile\n        if: matrix.ruby == 'jruby'\n\n      - name: Publish to RubyGems\n        uses: rubygems/release-gem@v1\n\n      - name: Create GitHub release\n        run: |\n          tag_name=\"$(git describe --tags --abbrev=0)\"\n          gh release create \"${tag_name}\" --verify-tag --generate-notes\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        if: matrix.ruby != 'jruby'\n",
+            "byteSize": 1531
+          }
+        },
+        {
+          "name": "ruby.yml",
+          "type": "blob",
+          "oid": "f0f2e10c3671d22bd77298f632e56524718e7ee2",
+          "object": {
+            "text": "name: Test Suite\n\n# Run against all commits and pull requests.\non: [ push, pull_request ]\n\nenv:\n  JAVA_OPTS: '-Xms60M -Xmx1G'\n\njobs:\n  ruby-versions:\n    uses: ruby/actions/.github/workflows/ruby_versions.yml@master\n    with:\n      engine: cruby\n      min_version: 3.1\n\n  test:\n    needs: ruby-versions\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        ruby: ${{ fromJson(needs.ruby-versions.outputs.versions) }}\n        os: [ ubuntu-latest, macos-latest, windows-latest ]\n        include:\n          - { os: windows-latest, ruby: jruby-head }\n          - { os: macos-latest, ruby: jruby-head }\n          - { os: ubuntu-latest, ruby: jruby-head }\n          - { os: windows-latest, ruby: ucrt }\n          - { os: windows-latest, ruby: mingw }\n          - { os: macos-latest, ruby: truffleruby }\n          - { os: ubuntu-latest, ruby: truffleruby }\n          - { os: macos-latest, ruby: truffleruby-head }\n          - { os: ubuntu-latest, ruby: truffleruby-head }\n\n    steps:\n      - uses: actions/checkout@v6\n\n      - name: Set up Ruby\n        uses: ruby/setup-ruby-pkgs@v1\n        with:\n          ruby-version: ${{ matrix.ruby }}\n          apt-get: \"haveged libyaml-dev\"\n          brew: libyaml\n          vcpkg: libyaml\n\n      - name: Set JRuby ENV vars\n        run: |\n          echo 'JAVA_OPTS=-Xmx1g' >> $GITHUB_ENV\n        if: ${{ ! startsWith(matrix.ruby, 'jruby') }}\n\n      - name: Install dependencies\n        run: bundle install --jobs 1\n\n      - name: Run tests\n        run: bundle exec rake\n        continue-on-error: ${{ matrix.ruby == 'jruby-head' }}\n",
+            "byteSize": 1600
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

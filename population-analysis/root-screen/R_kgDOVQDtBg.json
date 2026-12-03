@@ -1,0 +1,136 @@
+{
+  "repository": {
+    "id": "R_kgDOVQDtBg",
+    "nameWithOwner": "NoRain211/doa2u-re",
+    "url": "https://github.com/NoRain211/doa2u-re",
+    "stargazerCount": 116,
+    "pushedAt": "2026-11-12T02:11:43Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-3.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "78897cf1e8060c09330de096269dd6de5b28eabe",
+        "tree": {
+          "oid": "52c1e3f9a96804afaefdc3e0d5cd32fa31319c98"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".gitattributes",
+          "type": "blob",
+          "oid": "6313b56c57848efce05faa7aa7e901ccfc2886ea"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "eb0e14b28d21885d4098727b29005a3f67c11965"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "13a17303790845dfbb1debbb9c695e4d9faf80a6"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "0af4a939bb65fcf079becd86803d3f2fc754c793"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "3ffda8206dac4b21c5fc1a57afaa74c24c0cf213"
+        },
+        {
+          "name": "CONTEXT.md",
+          "type": "blob",
+          "oid": "fb24da03b80fa6ed16898ec6d229b4b701cb58f3"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "name": "NOTICE",
+          "type": "blob",
+          "oid": "7aa7f0463af5e282964f50f0aca6eb91596ca5d1"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ae9485024c0900f4a1f47114196eec8babead3f4"
+        },
+        {
+          "name": "build_game.sh",
+          "type": "blob",
+          "oid": "b8340d30bc12864c70ebd1ce24d2f3b971965f84"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "d62c1b73445a1cb4a9cb62ec05ebbc1b2bab0555"
+        },
+        {
+          "name": "launcher.sh",
+          "type": "blob",
+          "oid": "3d89222e99578ffbb25f3763fca6a0ca4ba90383"
+        },
+        {
+          "name": "private",
+          "type": "tree",
+          "oid": "9828f01d9c01bde3586ecc36b2762f25af2fdbb9"
+        },
+        {
+          "name": "public-export.json",
+          "type": "blob",
+          "oid": "c9453fc4656b35b6a2f2077f677cff5cb0cba543"
+        },
+        {
+          "name": "recomp-runtime",
+          "type": "tree",
+          "oid": "fbbac860d2477dba0802b10cd0dbdd304419a5c5"
+        },
+        {
+          "name": "run_game.sh",
+          "type": "blob",
+          "oid": "8a37da52d15214a02d1c482ce5585f028d7246f0"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "1ea133611bf848a03fd8b1c9f2b6211750315b62"
+        },
+        {
+          "name": "xbe",
+          "type": "tree",
+          "oid": "66b48766e0208af83b75d6db95dbe5d2fe9ec0ee"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "public-ci.yml",
+          "type": "blob",
+          "oid": "80d5bd77972bdf56323cd764dfa9624a306bb2d4",
+          "object": {
+            "text": "name: public-ci\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n\npermissions:\n  contents: read\n\njobs:\n  custody:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n      - run: python -m unittest discover -s tools -p 'test_*.py'\n      - run: python tools/public_export.py verify --require-public-tree\n\n  runtime-tests:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: cmake -S recomp-runtime -B build/recomp-runtime\n      - run: cmake --build build/recomp-runtime --config Debug\n      - run: ctest --test-dir build/recomp-runtime -C Debug --output-on-failure\n\n  runtime-tests-macos:\n    runs-on: macos-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install dependencies\n        run: brew install sdl3 ninja shaderc spirv-cross\n      - run: swiftc -typecheck tools/launcher_macos.swift\n      - run: cmake -S recomp-runtime -B build/recomp-runtime -G Ninja\n      - run: cmake --build build/recomp-runtime\n      - run: ctest --test-dir build/recomp-runtime --output-on-failure\n\n  runtime-tests-linux:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n      - name: Install dependencies\n        # Ubuntu 24.04 has no SDL3 package; the build fetches the pinned release.\n        # Lavapipe and shaderc run the SDL_GPU presenter test on Vulkan.\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y ninja-build mesa-vulkan-drivers libvulkan1 libshaderc1\n      - name: Configure public runtime tests\n        # The tests use SDL's offscreen driver, so SDL needs no X11 or Wayland.\n        run: >-\n          cmake -S recomp-runtime -B build/recomp-runtime -G Ninja\n          -DRECOMP_FETCH_SDL3=ON -DSDL_UNIX_CONSOLE_BUILD=ON\n      - run: cmake --build build/recomp-runtime\n      - name: Run public runtime tests\n        env:\n          SDL_VIDEO_DRIVER: offscreen\n          RECOMP_TEST_SOFTWARE_VULKAN: \"1\"\n        run: ctest --test-dir build/recomp-runtime --output-on-failure\n\n  runtime-tests-clang:\n    runs-on: windows-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n      - name: Install the pinned llvm-mingw the way the build does\n        working-directory: tools\n        run: python -c \"from pathlib import Path; import build_prerequisites as p; p.llvm_mingw(Path('..').resolve())\"\n      - name: Build and run public runtime tests with clang\n        shell: pwsh\n        run: |\n          $env:PATH = \"$PWD\\tools\\llvm-mingw\\bin;$env:PATH\"\n          cmake -S recomp-runtime -B build/clang -G \"MinGW Makefiles\" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++\n          if ($LASTEXITCODE) { exit $LASTEXITCODE }\n          cmake --build build/clang --parallel 4\n          if ($LASTEXITCODE) { exit $LASTEXITCODE }\n          ctest --test-dir build/clang --output-on-failure\n",
+            "byteSize": 3095
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMjg2MDQ2Mg==",
+    "nameWithOwner": "cpb-/spi-tools",
+    "url": "https://github.com/cpb-/spi-tools",
+    "stargazerCount": 211,
+    "pushedAt": "2026-10-31T23:37:18Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "GPL-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "57a950d2853aeac3e69c4f79873c0ab9930e4f7f",
+        "tree": {
+          "oid": "60d2c643fe37385a3337082ffbbb3d98888a90c9"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "fe66ed87c323b57ac88dbd5a50005f06d1518b9d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "cf307c1a3599f217f2456816fdd040ffa6201fee"
+        },
+        {
+          "name": "Android.bp",
+          "type": "blob",
+          "oid": "631700418c348aa76f804603575f6babc74259ef"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "f28bcd0bd06266271b43cf61f08e9ff6de5f93fc"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "22fbe5dbacbe58748f688cac277d917aebb467b4"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "b8c29b544a2d73c0a1d991bec470921b83e17e96"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "171ba3ec40f3b444fec90311edf2461b8662e639"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "26aaba0e86632e4d537006e45b0ec918d780b3b4"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "8118bcd2a6e15fdca0cebf9bae3e6184881851c2"
+        },
+        {
+          "name": "man",
+          "type": "tree",
+          "oid": "c6a9c71d3d4ae7074e9a9869afcbd46f1494a21b"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "da063dc73b3ff25ddc3df355f720cfb657293400"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "c1c8f1c447691e0feadf639ba75e793174030c7a"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "def885989ad0b1110409d670323e8ed7717eb44f",
+          "object": {
+            "text": "# SPDX-License-Identifier: GPL-2.0-only\nname: Build and test\non: [push, pull_request]\n\njobs:\n  linux:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v5\n      - name: Install build dependencies\n        run: sudo apt-get update && sudo apt-get install -y autoconf automake cmake gcc make python3\n      - name: Autotools debug build and regression tests\n        run: |\n          autoreconf -fi\n          mkdir build-autotools\n          cd build-autotools\n          ../configure --enable-debug\n          make -j2\n          make check\n          make distcheck\n      - name: CMake build and regression tests\n        run: |\n          cmake -S . -B build-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=\"-Wall -Wextra -Werror\"\n          cmake --build build-cmake --parallel 2\n          ctest --test-dir build-cmake --output-on-failure\n          DESTDIR=\"$RUNNER_TEMP/spi-tools-stage\" cmake --install build-cmake --prefix /opt/spi-tools\n          test -x \"$RUNNER_TEMP/spi-tools-stage/opt/spi-tools/bin/spi-pipe\"\n          test -f \"$RUNNER_TEMP/spi-tools-stage/opt/spi-tools/share/man/man1/spi-pipe.1\"\n",
+            "byteSize": 1115
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "#######################################################################\n# CMakeLists.txt for the spi-tools project.\n#\n# Copyright 2024  Christophe BLAESS (https://www.blaess.fr/christophe).\n#\n# SPDX-License-Identifier: GPL-2.0-only\n# License  GPLv2:  This is free software:  you are free to  change and\n# redistribute it. There is NO WARRANTY, to the extent permitted by law.\n#\n#######################################################################\n\ncmake_minimum_required(VERSION 3.10)\nfile(STRINGS \"${CMAKE_CURRENT_SOURCE_DIR}/VERSION\" SPI_TOOLS_VERSION LIMIT_COUNT 1)\nset_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/VERSION\")\nproject(SPI_TOOLS VERSION ${SPI_TOOLS_VERSION} LANGUAGES C)\n\ninclude(GNUInstallDirs)\nconfigure_file(src/config.h.cmake.in generated/config.h @ONLY)\n\nadd_executable(spi-config src/spi-config.c src/spi-tools.c src/spi-tools.h)\nadd_executable(spi-pipe src/spi-pipe.c src/spi-tools.c src/spi-tools.h)\n\nforeach(target spi-config spi-pipe)\n    target_include_directories(${target} BEFORE PRIVATE \"${CMAKE_CURRENT_BINARY_DIR}/generated\")\n    target_compile_definitions(${target} PRIVATE _POSIX_C_SOURCE=200809L)\n    set_target_properties(${target} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES)\nendforeach()\n\ninstall(TARGETS spi-config spi-pipe RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})\ninstall(FILES man/spi-config.1 man/spi-pipe.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)\n\ninclude(CTest)\nif(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)\n    find_program(SPI_TOOLS_PYTHON NAMES python3)\n    if(SPI_TOOLS_PYTHON)\n        add_test(NAME regression COMMAND \"${SPI_TOOLS_PYTHON}\"\n            \"${CMAKE_CURRENT_SOURCE_DIR}/tests/check.py\"\n            --source \"${CMAKE_CURRENT_SOURCE_DIR}\"\n            --bin-dir \"$<TARGET_FILE_DIR:spi-pipe>\")\n    endif()\nendif()\n",
+      "byteSize": 1829
+    }
+  }
+}

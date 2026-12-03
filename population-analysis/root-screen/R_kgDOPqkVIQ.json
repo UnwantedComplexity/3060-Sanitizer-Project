@@ -1,0 +1,95 @@
+{
+  "repository": {
+    "id": "R_kgDOPqkVIQ",
+    "nameWithOwner": "sueszli/autograd.c",
+    "url": "https://github.com/sueszli/autograd.c",
+    "stargazerCount": 134,
+    "pushedAt": "2026-06-25T23:06:12Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "e9af37e85eceef26e84979b23a47a86135fc755b",
+        "tree": {
+          "oid": "4e77f62557deb85c7438385609be46d5a87f9295"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".clang-format",
+          "type": "blob",
+          "oid": "434903a65fe565103ab811f565b91e81539a26d7"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "a3bec01c7c7e416845721b94fc9bceb27aef1563"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "60f1934b867e856d75d76adaa742598ea947da11"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "ddf14f09424d6790fa5f645317745c06e1acb01a"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "16cf9e93f8297f1e95e9cbdde7c178058318836b"
+        },
+        {
+          "name": "README",
+          "type": "blob",
+          "oid": "8d6bfe81cd5cfb30396f64da19529911643d9191"
+        },
+        {
+          "name": "cppcheck-suppressions.txt",
+          "type": "blob",
+          "oid": "ca32ce1031963514e4066596eb08aad49bb04425"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "452d8b81959b5a5a7467d8767e5618a08369e69b"
+        },
+        {
+          "name": "entitlements.plist",
+          "type": "blob",
+          "oid": "920ad6adba7daee875d358edfee2bfc5ccd409be"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "5258f9292d897bd1c642e4b59412fa777ecd2d66"
+        },
+        {
+          "name": "suppr.txt",
+          "type": "blob",
+          "oid": "a15f0abbd3c6e9633044044d457762b698ce6791"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "3ce9860fc3141bce916c8fa51d0a05ae0b40e357"
+        }
+      ]
+    },
+    "workflows": null,
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.27 FATAL_ERROR)\nproject(defer LANGUAGES C)\n\nset(CMAKE_C_STANDARD 23)\nset(CMAKE_C_STANDARD_REQUIRED ON)\n\nif(CMAKE_C_COMPILER_ID MATCHES \"GNU\" AND CMAKE_C_COMPILER_VERSION VERSION_LESS 13.0.0)\n  message(FATAL_ERROR \"GCC is outdated: ${CMAKE_C_COMPILER_VERSION}\")\nendif()\nif(CMAKE_C_COMPILER_ID MATCHES \"Clang\" AND CMAKE_C_COMPILER_VERSION VERSION_LESS 16.0.0)\n  message(FATAL_ERROR \"Clang is outdated: ${CMAKE_C_COMPILER_VERSION}\")\nendif()\n\n#\n# compiler hardening\n#\n# see: https://best.openssf.org/Compiler-Hardening-Guides/Compiler-Options-Hardening-Guide-for-C-and-C++\n#\n\nadd_compile_options(\n  -O2\n  -Wall\n  -Wextra\n  -Wformat\n  -Wformat=2\n  -Wconversion\n  -Wsign-conversion\n  -Wimplicit-fallthrough\n  -Werror=format-security\n  # more portable and explicit than -fhardened\n  -U_FORTIFY_SOURCE\n  -D_FORTIFY_SOURCE=3\n  -D_GLIBCXX_ASSERTIONS\n  -fstrict-flex-arrays=3\n  -fstack-protector-strong\n  # deprecated c calls\n  -Werror=implicit\n  -Werror=incompatible-pointer-types\n  -Werror=int-conversion\n  # multithreading with pthreads\n  -fexceptions\n  # for shared libraries use `-fPIC`\n  -fPIE\n)\n\nif(CMAKE_BUILD_TYPE STREQUAL \"Release\")\n  add_compile_options(-fno-delete-null-pointer-checks -fno-strict-overflow -fno-strict-aliasing -ftrivial-auto-var-init=zero)\nendif()\n\nif(CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n  add_compile_options(-fstack-clash-protection)\n  add_link_options(\n    -pie\n    -Wl,-z,nodlopen\n    -Wl,-z,noexecstack\n    -Wl,-z,relro\n    -Wl,-z,now\n    -Wl,--as-needed\n    -Wl,--no-copy-dt-needed-entries\n  )\nendif()\n\nif(CMAKE_C_COMPILER_ID MATCHES \"GNU\")\n  # add `-fzero-init-padding-bits=all` from gcc 15\n  add_compile_options(-Wtrampolines -Wbidi-chars=any)\nendif()\nif(CMAKE_C_COMPILER_ID MATCHES \"Clang\")\n  # nop\nendif()\n\nif(CMAKE_SYSTEM_PROCESSOR MATCHES \"x86_64|AMD64|i686|i386\")\n  add_compile_options(-fcf-protection=full)\nendif()\nif(CMAKE_SYSTEM_PROCESSOR MATCHES \"aarch64|arm64|ARM64\")\n  add_compile_options(-mbranch-protection=standard)\nendif()\n\n#\n# sanitizers\n#\n\nif(NOT DISABLE_ASAN)\n  # apple silicon requires clang from homebrew with paths set accordingly: `brew info llvm`\n  add_compile_options(-fsanitize=address -fsanitize-address-use-after-scope -fno-omit-frame-pointer -g)\n  add_link_options(-fsanitize=address)\nendif()\n\nif(NOT DISABLE_UBSAN)\n  add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer -g)\n  add_link_options(-fsanitize=undefined)\nendif()\n\n#\n# dependencies\n#\n\ninclude(FetchContent)\n\nif(BUILD_TESTS)\n  FetchContent_Declare(\n    unity\n    GIT_REPOSITORY https://github.com/ThrowTheSwitch/Unity.git\n    GIT_TAG v2.6.1\n    GIT_SHALLOW TRUE\n  )\n\n  set(BUILD_TESTING\n      OFF\n      CACHE BOOL \"\" FORCE\n  )\n  set(BUILD_SHARED_LIBS\n      OFF\n      CACHE BOOL \"\" FORCE\n  )\n  set(UNITY_EXTENSION_FIXTURE\n      OFF\n      CACHE BOOL \"\" FORCE\n  )\n  set(UNITY_EXTENSION_MEMORY\n      OFF\n      CACHE BOOL \"\" FORCE\n  )\n  set(UNITY_BUILD_TESTS\n      OFF\n      CACHE BOOL \"\" FORCE\n  )\n\n  FetchContent_MakeAvailable(unity)\nendif()\n\n#\n# sources\n#\n\nfile(GLOB_RECURSE SRCS src/*.c)\nlist(FILTER SRCS EXCLUDE REGEX \"src/main\\\\.c$\")\nadd_library(lib ${SRCS})\ntarget_include_directories(lib PUBLIC src)\nadd_executable(binary src/main.c)\ntarget_link_libraries(binary PRIVATE lib)\n\n#\n# tests\n#\n\nfile(GLOB_RECURSE TEST_FILES test/*.c)\n\nif(BUILD_TESTS)\n  enable_testing()\n\n  foreach(TEST_FILE ${TEST_FILES})\n    get_filename_component(TEST_NAME ${TEST_FILE} NAME_WE)\n    set(TEST_SOURCE \"test/${TEST_NAME}.c\")\n    set(TEST_EXECUTABLE \"${TEST_NAME}_binary\")\n\n    add_executable(${TEST_EXECUTABLE} ${TEST_SOURCE})\n    target_link_libraries(${TEST_EXECUTABLE} PRIVATE unity lib)\n    target_include_directories(${TEST_EXECUTABLE} PRIVATE ${unity_SOURCE_DIR}/src)\n\n    add_test(NAME ${TEST_NAME} COMMAND ${TEST_EXECUTABLE})\n  endforeach()\nendif()\n",
+      "byteSize": 3796
+    }
+  }
+}

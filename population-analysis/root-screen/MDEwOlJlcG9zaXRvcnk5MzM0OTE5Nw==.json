@@ -1,0 +1,88 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5MzM0OTE5Nw==",
+    "nameWithOwner": "devkitPro/3ds-hbmenu",
+    "url": "https://github.com/devkitPro/3ds-hbmenu",
+    "stargazerCount": 872,
+    "pushedAt": "2026-11-01T15:09:06Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "5a0110a6e8f790c1b6a621e91ed6c733ebfcefd7",
+        "tree": {
+          "oid": "3edd43325b7dfb41645fa518e5169cbf2c2b00fb"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "727f22c1d88325d9aad64aa0bb7027104287876c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "f076f23841cd8293fc7d85cd2d2c8503be1c9225"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "e622a6d92a42d5cef392a6756204a0afc08ea310"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "b6f1509a1e0082af28e0dc737d278982e2cfce56"
+        },
+        {
+          "name": "gfx",
+          "type": "tree",
+          "oid": "4effae5aea923e74dbebec27d6e2cdb0e6644ecc"
+        },
+        {
+          "name": "icon.png",
+          "type": "blob",
+          "oid": "70bb483ddbab58338c33b372eb7f9de13f775a07"
+        },
+        {
+          "name": "source",
+          "type": "tree",
+          "oid": "25b7cb6293a47420386f8c5ba63e3db5e110d967"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yaml",
+          "type": "blob",
+          "oid": "0d20fb8b12797146b7d70941c234a2bbb022b175",
+          "object": {
+            "text": "name: CI\n\non:\n  push: # Note: will run on tags push too\n  pull_request:\n  workflow_dispatch: # manual run\n  workflow_call:\n    outputs:\n      VERSTRING:\n        description: Version string\n        value: ${{ jobs.build.outputs.VERSTRING }}\n\njobs:\n  build:\n    name: Build boot.3dsx\n    runs-on: ubuntu-latest\n    outputs:\n      VERSTRING: ${{ steps.verstring.outputs.VERSTRING }}\n    container:\n      image: devkitpro/devkitarm\n      options: --user 1001 #\u00a0runner user, for git safedir\n    steps:\n    - name: Checkout repo\n      uses: actions/checkout@v4\n      with:\n        submodules: recursive # we currently don't use submodules, but just in case...\n        fetch-depth: 0 # deep clone (for git describe)\n        fetch-tags: true\n    - name: Set version string\n      id: verstring\n      run: |\n        VERSTRING=$(git describe --tags --match \"v[0-9]*\" --abbrev=7 | sed 's/-[0-9]*-g/-/')\n        echo \"VERSTRING=$VERSTRING\" | tee -a $GITHUB_OUTPUT\n    - name: Build\n      run: make -j$(nproc --all)\n    - name: Publish boot.3dsx (only on manual run or release)\n      if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'\n      uses: actions/upload-artifact@v4\n      with:\n        # This produces a zip with boot.3dsx inside for security reasons\n        # For publish_release this is presented as boot.3dsx however\n        name: 3ds-hbmenu-${{ steps.verstring.outputs.VERSTRING }}\n        path: boot.3dsx\n",
+            "byteSize": 1433
+          }
+        },
+        {
+          "name": "release.yaml",
+          "type": "blob",
+          "oid": "37a3815a56fc88f96443a5522e100b53dfcaabae",
+          "object": {
+            "text": "name: Release CI\n\non:\n  release:\n    types: [published]\n\njobs:\n  build:\n    name: Build boot.3dsx\n    uses: ./.github/workflows/build.yaml\n  publish_release:\n    name: Publish release archive\n    needs: build\n    runs-on: ubuntu-latest\n    env:\n      VERSTRING: ${{ needs.build.outputs.VERSTRING }}\n    steps:\n    - name: Download cacert.pem\n      run: mkdir -p config/ssl && curl -sSfL \"https://curl.se/ca/cacert.pem\" -o config/ssl/cacert.pem\n    - name: Download build artifact from previous job\n      uses: actions/download-artifact@v4\n      with:\n        name: 3ds-hbmenu-${{ env.VERSTRING }}\n    - name: Bundle release archive\n      run: zip \"3ds-hbmenu-$VERSTRING.zip\" -r config boot.3dsx\n    - name: Publish release archive\n      uses: softprops/action-gh-release@v1\n      if: startsWith(github.ref, 'refs/tags/')\n      with:\n        files: \"./3ds-hbmenu-${{ env.VERSTRING }}.zip\"\n      env:\n        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+            "byteSize": 949
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

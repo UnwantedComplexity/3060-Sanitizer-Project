@@ -1,0 +1,131 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTIwMTI0NDA=",
+    "nameWithOwner": "cnlohr/rawdrawandroid",
+    "url": "https://github.com/cnlohr/rawdrawandroid",
+    "stargazerCount": 4332,
+    "pushedAt": "2026-09-28T05:08:17Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "2220ef460442dece9bc85ec57e79b9ca103cbd8e",
+        "tree": {
+          "oid": "e708644d716be39fb8489f02f801d5f4953e0116"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1f2dc073333ea6edd0683eb818eb460e6898765e"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "ae799c1f85a8943e923c1df733a52a3e3646b40a"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "43265d12d8086c99d690ba1be7b07388aa520b25"
+        },
+        {
+          "name": "AndroidManifest.xml.template",
+          "type": "blob",
+          "oid": "8c1a2e4acf6f4cea5b9ebebeeff074054edf3fc6"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "eb1bef068771ef8c137cade6bd9238f402099731"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "4959fb976c9cabd87d5e27ac939bbca13a1d1add"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "ed28f3d3cc1908c021694f98e16e0b6544fee198"
+        },
+        {
+          "name": "Sources",
+          "type": "tree",
+          "oid": "83b921c5810862c134aaa380eb15b0520db2647a"
+        },
+        {
+          "name": "android_native_app_glue.c",
+          "type": "blob",
+          "oid": "8a6d8d5cc4fbeffb462bf7c6f8680324c15c7466"
+        },
+        {
+          "name": "android_native_app_glue.h",
+          "type": "blob",
+          "oid": "844319476f931eafeda86339727b47201abe4009"
+        },
+        {
+          "name": "android_usb_devices.c",
+          "type": "blob",
+          "oid": "846ca8a976abb2808d253914b31591349472591f"
+        },
+        {
+          "name": "android_usb_devices.h",
+          "type": "blob",
+          "oid": "05830013c0c27bb20b37f106acce4c2fff61e442"
+        },
+        {
+          "name": "cnfa",
+          "type": "commit",
+          "oid": "1eaa85bda69f01b29e8652c46c586ca46392387c"
+        },
+        {
+          "name": "docker",
+          "type": "tree",
+          "oid": "ff479183e24a2bfb825f92840ee64097f8a7b6ba"
+        },
+        {
+          "name": "rawdraw",
+          "type": "commit",
+          "oid": "94cdc3159874c68ddaee3498cd20f6adb1c5fe45"
+        },
+        {
+          "name": "test.c",
+          "type": "blob",
+          "oid": "796b398c8326e902b7d9dac8b70a2d2433760f0f"
+        },
+        {
+          "name": "webview_native_activity.h",
+          "type": "blob",
+          "oid": "b850540370332c3ceb72732835d94893f6f474e4"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "install.yml",
+          "type": "blob",
+          "oid": "a7ea7a4db6e09a8d8d31016beb5629e511bd7588",
+          "object": {
+            "text": "name: rawdrawandroid\non:\n  push:\n    branches:\n      - '**' # All branches for now\n  pull_request:\njobs:\n  build:\n    runs-on: ubuntu-latest\n    # Can we do this without a custom \"container:\"?\n    env:\n      ANDROID_HOME: /home/droid/android-sdk\n      SDKMANAGER: /home/droid/android-sdk/cmdline-tools/bin/sdkmanager\n      TMPFILE: /home/droid/temp.zip\n      URL_CLITOOLS: https://dl.google.com/android/repository/commandlinetools-linux-6858069_latest.zip\n    steps:\n    - uses: actions/checkout@v7\n      with:\n        submodules: recursive\n    - name: Install dependencies (apt)\n      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends\n            build-essential\n            openjdk-11-jdk-headless\n            unzip\n            wget\n            zip\n            git\n            vim\n            gettext-base\n      \n    - name: Download Android tooling\n      run: sudo mkdir -p ${ANDROID_HOME}\n            && sudo wget --quiet ${URL_CLITOOLS} -O ${TMPFILE}\n            && sudo unzip -d ${ANDROID_HOME} ${TMPFILE}\n            && sudo rm ${TMPFILE}\n                  \n    - name: Install Android tooling\n      run: yes | sudo $SDKMANAGER --sdk_root=${ANDROID_HOME} --licenses\n            && sudo $SDKMANAGER --sdk_root=${ANDROID_HOME}\n                    \"build-tools;29.0.3\"\n                    \"cmake;3.10.2.4988404\"\n                    \"ndk;22.1.7171670\"\n                    \"platform-tools\"\n                    \"platforms;android-30\"\n                    \"tools\"\n                    # This list can probably be reduced\n    - name: Build APK\n      run: make keystore && make\n    - name: Upload artifacts\n      uses: actions/upload-artifact@v7\n      with:\n        name: apk\n        path: ./*.apk\n\n    - name: Upload Libraries (*.so)\n      uses: actions/upload-artifact@v7\n      with:\n        name: lib\n        path: \"makecapk/lib\"\n",
+            "byteSize": 1855
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

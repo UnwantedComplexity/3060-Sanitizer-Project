@@ -1,0 +1,100 @@
+{
+  "repository": {
+    "id": "R_kgDORYIqtA",
+    "nameWithOwner": "holypolyfoundation/bs-p",
+    "url": "https://github.com/holypolyfoundation/bs-p",
+    "stargazerCount": 161,
+    "pushedAt": "2026-07-04T12:32:13Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "00525f5167ffd490d323c70ee3cef2bcaa2c936f",
+        "tree": {
+          "oid": "b18349a632a8371881e8784a49d100727113b0d0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "59fcf18622b6877debcd845a62a725a7d131c20c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3bee543a329724724ecf96267689fa1a495a36d6"
+        },
+        {
+          "name": "Cargo.lock",
+          "type": "blob",
+          "oid": "b0f075b8254fb6f39624603f992e421611acf57c"
+        },
+        {
+          "name": "Cargo.toml",
+          "type": "blob",
+          "oid": "03ba3ca2e8a80bc91a68cdffb44194385f7dec35"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "256eef3f50c128b82d135e2681b73c1c283e3812"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c48f39b52f9ec71524dbf77efb4c9afdbfe12f18"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "08e1d6945125fbdd3dea3e66722a20b21f568e4c"
+        },
+        {
+          "name": "packages",
+          "type": "tree",
+          "oid": "17aaa55a2c46fe7b7fc3af8324250650c3c21233"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "fe631bafe17971e2ec25dd28da4109cd14fea7d1"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "909f7cbe7a73976582277bf54c70eb95fff0e3bd",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\njobs:\n  detect:\n    runs-on: ubuntu-latest\n    outputs:\n      has_rust: ${{ steps.detect.outputs.has_rust }}\n      has_npm: ${{ steps.detect.outputs.has_npm }}\n      has_bun: ${{ steps.detect.outputs.has_bun }}\n      has_python: ${{ steps.detect.outputs.has_python }}\n    steps:\n      - uses: actions/checkout@v4\n      - id: detect\n        shell: bash\n        run: |\n          [[ -f packages/crates/Cargo.toml ]] && echo \"has_rust=true\" >> \"$GITHUB_OUTPUT\" || echo \"has_rust=false\" >> \"$GITHUB_OUTPUT\"\n          [[ -f packages/npm/package.json ]] && echo \"has_npm=true\" >> \"$GITHUB_OUTPUT\" || echo \"has_npm=false\" >> \"$GITHUB_OUTPUT\"\n          [[ -f packages/bun/package.json ]] && echo \"has_bun=true\" >> \"$GITHUB_OUTPUT\" || echo \"has_bun=false\" >> \"$GITHUB_OUTPUT\"\n          [[ -f packages/python/pyproject.toml || -f packages/python/setup.py ]] && echo \"has_python=true\" >> \"$GITHUB_OUTPUT\" || echo \"has_python=false\" >> \"$GITHUB_OUTPUT\"\n\n  rust-build:\n    needs: detect\n    if: needs.detect.outputs.has_rust == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: dtolnay/rust-toolchain@stable\n      - name: Build release\n        run: cargo build --release --manifest-path packages/crates/Cargo.toml\n      - name: Run tests\n        run: cargo test --all-targets --manifest-path packages/crates/Cargo.toml\n\n  npm-build:\n    needs: detect\n    if: needs.detect.outputs.has_npm == 'true'\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: packages/npm\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: '22'\n      - name: Install dependencies\n        shell: bash\n        run: |\n          if [[ -f package-lock.json ]]; then\n            npm ci\n          else\n            npm install\n          fi\n      - name: Build\n        run: npm run build --if-present\n      - name: Test\n        run: npm test --if-present\n\n  bun-build:\n    needs: detect\n    if: needs.detect.outputs.has_bun == 'true'\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: packages/bun\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: '22'\n      - uses: oven-sh/setup-bun@v2\n      - name: Install dependencies\n        shell: bash\n        run: |\n          if [[ -f bun.lock || -f bun.lockb ]]; then\n            bun install --frozen-lockfile\n          else\n            bun install\n          fi\n      - name: Build\n        run: bun run build --if-present\n      - name: Test\n        run: bun test\n\n  python-build:\n    needs: detect\n    if: needs.detect.outputs.has_python == 'true'\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: packages/python\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n      - name: Build sdist/wheel\n        run: |\n          python -m pip install --upgrade pip build\n          python -m build\n      - name: Verify Python bindings import\n        run: |\n          python -m pip install --force-reinstall dist/*.whl\n          python -c \"import bs_p; r=bs_p.calculate_quotes_logit([0.1],[0.0],[0.2],[0.08],[0.5],[1.2]); assert 'bid_p' in r and 'ask_p' in r\"\n",
+            "byteSize": 3348
+          }
+        },
+        {
+          "name": "publish.yml",
+          "type": "blob",
+          "oid": "9eef3a10841c36b6de532f5dc858f5a9b85d6d50",
+          "object": {
+            "text": "name: Publish Packages\n\non:\n  release:\n    types: [published]\n  workflow_dispatch:\n\njobs:\n  detect:\n    runs-on: ubuntu-latest\n    outputs:\n      has_rust: ${{ steps.detect.outputs.has_rust }}\n      has_npm: ${{ steps.detect.outputs.has_npm }}\n      has_bun: ${{ steps.detect.outputs.has_bun }}\n      has_python: ${{ steps.detect.outputs.has_python }}\n    steps:\n      - uses: actions/checkout@v4\n      - id: detect\n        shell: bash\n        run: |\n          [[ -f packages/crates/Cargo.toml ]] && echo \"has_rust=true\" >> \"$GITHUB_OUTPUT\" || echo \"has_rust=false\" >> \"$GITHUB_OUTPUT\"\n          [[ -f packages/npm/package.json ]] && echo \"has_npm=true\" >> \"$GITHUB_OUTPUT\" || echo \"has_npm=false\" >> \"$GITHUB_OUTPUT\"\n          [[ -f packages/bun/package.json ]] && echo \"has_bun=true\" >> \"$GITHUB_OUTPUT\" || echo \"has_bun=false\" >> \"$GITHUB_OUTPUT\"\n          [[ -f packages/python/pyproject.toml || -f packages/python/setup.py ]] && echo \"has_python=true\" >> \"$GITHUB_OUTPUT\" || echo \"has_python=false\" >> \"$GITHUB_OUTPUT\"\n\n  publish-crate:\n    needs: detect\n    if: needs.detect.outputs.has_rust == 'true'\n    runs-on: ubuntu-latest\n    environment: build\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n      - uses: dtolnay/rust-toolchain@stable\n      - name: Validate crates.io token\n        env:\n          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}\n        run: test -n \"${CARGO_REGISTRY_TOKEN:?Set CARGO_REGISTRY_TOKEN in repository secrets}\"\n      - name: Preflight\n        env:\n          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}\n        run: cargo publish --dry-run --manifest-path packages/crates/Cargo.toml\n      - name: Publish to crates.io\n        env:\n          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}\n        shell: bash\n        run: |\n          set +e\n          PUBLISH_OUTPUT=\"$(cargo publish --manifest-path packages/crates/Cargo.toml 2>&1)\"\n          PUBLISH_EXIT=$?\n          set -e\n\n          echo \"${PUBLISH_OUTPUT}\"\n\n          if [[ ${PUBLISH_EXIT} -eq 0 ]]; then\n            exit 0\n          fi\n\n          if echo \"${PUBLISH_OUTPUT}\" | grep -Fq \"already exists on crates.io index\"; then\n            echo \"Crate version already published, skipping.\"\n            exit 0\n          fi\n\n          exit ${PUBLISH_EXIT}\n\n  publish-npm:\n    needs: detect\n    if: needs.detect.outputs.has_npm == 'true'\n    runs-on: ubuntu-latest\n    environment: build\n    permissions:\n      contents: read\n      id-token: write\n    defaults:\n      run:\n        working-directory: packages/npm\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: '22'\n          registry-url: 'https://registry.npmjs.org'\n      - name: Validate npm token\n        env:\n          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}\n        run: test -n \"${NPM_TOKEN:?Set NPM_TOKEN in repository secrets}\"\n      - name: Install dependencies\n        shell: bash\n        run: |\n          if [[ -f package-lock.json ]]; then\n            npm ci\n          else\n            npm install\n          fi\n      - name: Check npm version\n        id: npm_exists\n        shell: bash\n        run: |\n          PKG_NAME=\"$(node -p \"require('./package.json').name\")\"\n          PKG_VERSION=\"$(node -p \"require('./package.json').version\")\"\n          if npm view \"${PKG_NAME}@${PKG_VERSION}\" version >/dev/null 2>&1; then\n            echo \"exists=true\" >> \"$GITHUB_OUTPUT\"\n            echo \"npm package ${PKG_NAME}@${PKG_VERSION} already exists, skipping.\"\n          else\n            echo \"exists=false\" >> \"$GITHUB_OUTPUT\"\n          fi\n      - name: Publish to npmjs\n        if: steps.npm_exists.outputs.exists != 'true'\n        env:\n          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}\n        run: npm publish --access public --provenance\n\n  publish-bun:\n    needs: detect\n    if: needs.detect.outputs.has_bun == 'true'\n    runs-on: ubuntu-latest\n    environment: build\n    permissions:\n      contents: read\n      id-token: write\n    defaults:\n      run:\n        working-directory: packages/bun\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: '22'\n      - uses: oven-sh/setup-bun@v2\n      - name: Validate npm token for Bun publish\n        env:\n          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}\n        run: test -n \"${NPM_TOKEN:?Set NPM_TOKEN in repository secrets}\"\n      - name: Install dependencies\n        shell: bash\n        run: |\n          if [[ -f bun.lock || -f bun.lockb ]]; then\n            bun install --frozen-lockfile\n          else\n            bun install\n          fi\n      - name: Check Bun package version\n        id: bun_exists\n        shell: bash\n        run: |\n          PKG_NAME=\"$(node -p \"require('./package.json').name\")\"\n          PKG_VERSION=\"$(node -p \"require('./package.json').version\")\"\n          if npm view \"${PKG_NAME}@${PKG_VERSION}\" version >/dev/null 2>&1; then\n            echo \"exists=true\" >> \"$GITHUB_OUTPUT\"\n            echo \"npm package ${PKG_NAME}@${PKG_VERSION} already exists, skipping.\"\n          else\n            echo \"exists=false\" >> \"$GITHUB_OUTPUT\"\n          fi\n      - name: Publish with Bun to npmjs\n        if: steps.bun_exists.outputs.exists != 'true'\n        env:\n          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}\n        run: bun publish --access public\n\n  publish-pypi:\n    needs: detect\n    if: needs.detect.outputs.has_python == 'true'\n    runs-on: ubuntu-latest\n    environment: build\n    permissions:\n      contents: read\n      id-token: write\n    defaults:\n      run:\n        working-directory: packages/python\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n      - name: Build package\n        run: |\n          python -m pip install --upgrade pip build\n          python -m build --sdist\n      - name: Publish to PyPI (Trusted Publishing)\n        uses: pypa/gh-action-pypi-publish@release/v1\n        with:\n          packages-dir: packages/python/dist/\n          skip-existing: true\n          verbose: true\n",
+            "byteSize": 6117
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

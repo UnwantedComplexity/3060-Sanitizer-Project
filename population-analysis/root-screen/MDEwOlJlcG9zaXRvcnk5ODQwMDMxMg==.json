@@ -1,0 +1,113 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk5ODQwMDMxMg==",
+    "nameWithOwner": "Crypto-toolbox/HFT-Orderbook",
+    "url": "https://github.com/Crypto-toolbox/HFT-Orderbook",
+    "stargazerCount": 1391,
+    "pushedAt": "2026-11-08T11:29:23Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "50b9583e2beb1856786fc8d674bd5ec72a92f65d",
+        "tree": {
+          "oid": "124cb18714576702f0dbf8a295c1b54e741ad0ad"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "cd5863ebbef729c243a00dd94ceffa1522533040"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "843eb58d92c619dccc1518eb50f5274cd9a44549"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "c95a8aa9c1e7f30a62ef76f209832cb0aa45492c"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "dec7ef416bcc1d1e24a33f935521f851c2a58e2a"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "5a2c0574eb71b7a6e19626e44b7921644332fc4f"
+        },
+        {
+          "name": "bench",
+          "type": "tree",
+          "oid": "c67f2b6580240fe7aeb47182c536736575ee204d"
+        },
+        {
+          "name": "examples",
+          "type": "tree",
+          "oid": "6ee7f8e7583c53ea7d7e22396fce4c27fc4cc660"
+        },
+        {
+          "name": "lob.py",
+          "type": "blob",
+          "oid": "157970ad09f1770268a92f45eb48babfc98fabe2"
+        },
+        {
+          "name": "orderbook_tests.py",
+          "type": "blob",
+          "oid": "9209d5279ae03ba5abbe60d3aeea95d7761426cc"
+        },
+        {
+          "name": "rust",
+          "type": "tree",
+          "oid": "b46935c74a670b2901275bb50e488e232a87d560"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "21a970d778f91d929536c182376f800d79f20349"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "4930a43b8515bee23d4a8dfee35f93102043ebed",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [master]\n  pull_request:\n\njobs:\n  c:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - name: Configure\n        run: cmake -S . -B build -DHFTLOB_SANITIZE=ON\n      - name: Build\n        run: cmake --build build\n      - name: Test\n        # The tests allocate dummy limits without freeing them; only report\n        # memory errors, not leaks.\n        env:\n          ASAN_OPTIONS: detect_leaks=0\n        run: ctest --test-dir build --output-on-failure\n\n  python:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        python-version: [\"3.9\", \"3.13\"]\n    steps:\n      - uses: actions/checkout@v6\n      - uses: actions/setup-python@v6\n        with:\n          python-version: ${{ matrix.python-version }}\n      - name: Test\n        run: python -m unittest -v orderbook_tests\n",
+            "byteSize": 843
+          }
+        },
+        {
+          "name": "rust.yml",
+          "type": "blob",
+          "oid": "b3f67135a037e281755b649dcb17d56b6efabbf9",
+          "object": {
+            "text": "name: Rust\n\non:\n  push:\n    branches: [master]\n    paths:\n      - \"rust/**\"\n      - \".github/workflows/rust.yml\"\n  pull_request:\n    paths:\n      - \"rust/**\"\n      - \".github/workflows/rust.yml\"\n\njobs:\n  rust:\n    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: rust\n    steps:\n      - uses: actions/checkout@v6\n      - name: Install toolchain\n        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable\n      - name: Format\n        run: cargo fmt --check\n      - name: Clippy\n        run: cargo clippy --all-targets -- -D warnings\n      - name: Test\n        run: cargo test\n      - name: Benchmark builds\n        run: cargo build --release --example bench\n",
+            "byteSize": 739
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.10)\nproject(HFT_Orderbook C)\n\nset(CMAKE_C_STANDARD 99)\nset(CMAKE_C_STANDARD_REQUIRED ON)\n\nif(NOT CMAKE_BUILD_TYPE)\n    set(CMAKE_BUILD_TYPE Debug)\nendif()\n\noption(HFTLOB_SANITIZE \"Build with AddressSanitizer and UBSan\" OFF)\nif(HFTLOB_SANITIZE)\n    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)\n    add_link_options(-fsanitize=address,undefined)\nendif()\n\n# The order book itself, as a static library.\nadd_library(hftlob STATIC\n        src/datastructs.c\n        src/limits.c\n        src/orders.c\n        src/bst.c\n        src/utils.c\n        src/hashmap.c\n        src/pool.c\n        src/book.c)\ntarget_include_directories(hftlob PUBLIC src)\ntarget_compile_options(hftlob PRIVATE -Wall -Wextra)\ntarget_link_libraries(hftlob PUBLIC m)\n\n# Test runner: `./HFT_Orderbook --test`\nadd_executable(HFT_Orderbook\n        src/main.c\n        src/CuTest.c\n        src/testCases.c)\ntarget_link_libraries(HFT_Orderbook PRIVATE hftlob)\n\nenable_testing()\nadd_test(NAME cutest COMMAND HFT_Orderbook --test)\n\n# Example program: `./hftlob_example`\nadd_executable(hftlob_example examples/basic.c)\ntarget_link_libraries(hftlob_example PRIVATE hftlob)\nadd_test(NAME example COMMAND hftlob_example)\n\n# Benchmark (not run by ctest): build with -DCMAKE_BUILD_TYPE=Release\nadd_executable(hftlob_bench bench/bench.c)\ntarget_link_libraries(hftlob_bench PRIVATE hftlob)\n",
+      "byteSize": 1399
+    }
+  }
+}

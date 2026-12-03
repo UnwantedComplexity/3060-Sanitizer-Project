@@ -1,0 +1,89 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkxNTgwMzg0OQ==",
+    "nameWithOwner": "sunsided/kalman-clib",
+    "url": "https://github.com/sunsided/kalman-clib",
+    "stargazerCount": 146,
+    "pushedAt": "2026-06-09T22:09:47Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "d975c52b3797e65834dcfa12b75b4b13518e9b72",
+        "tree": {
+          "oid": "78f21e72c0715b0f423dd6255bd3e8bbd1b0d77e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3c1e9ffbd339167d063fcf4467fc876f774e9f88"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "1e9290108a78e92b3b14a90d80df55e34c24baf7"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "1c97b822b5e413e6ad433f5d9baa70061c57df39"
+        },
+        {
+          "name": "LICENSE.md",
+          "type": "blob",
+          "oid": "9f2fc5967024fbc1fca392a901264c518f4f40d7"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6f80840e2c25408fa5409816b12e845371d41996"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "a80dcb0f10c8c3e952db3f56cdc570dd75cf115a"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "ec1795e305a1c5733e100224f6cf5959d0b71eb7"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "a48b92fd10e23941a7d119fc6620e6161f4e68d8"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "8cf2c5d8d3a278de891c930292838a55bfcb040d",
+          "object": {
+            "text": "name: CI\n\non:\n  push:\n    branches: [master, main]\n  pull_request:\n\njobs:\n  build:\n    strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest]\n    runs-on: ${{ matrix.os }}\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Configure (examples ON, Debug)\n        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug\n\n      - name: Build\n        run: cmake --build build\n\n      - name: Run tests (Debug)\n        run: ctest --test-dir build --output-on-failure\n\n      # Re-run the suite optimized but with assertions still enabled (Debug type so\n      # NDEBUG is not defined). This exercises the in-place matrix_sub aliasing path\n      # under -O2, where a stray `restrict` could otherwise miscompile.\n      - name: Configure (optimized, assertions on)\n        run: cmake -B build-opt -S . -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS=\"-O2\"\n\n      - name: Build (optimized)\n        run: cmake --build build-opt\n\n      - name: Run tests (optimized)\n        run: ctest --test-dir build-opt --output-on-failure\n\n      - name: Configure (library only, examples OFF)\n        run: cmake -B build-lib-only -S . -DKALMAN_CLIB_BUILD_EXAMPLES=OFF\n\n      - name: Build library only\n        run: cmake --build build-lib-only\n\n      - name: Install to scratch prefix\n        run: cmake --install build --prefix \"${{ github.workspace }}/install\"\n\n      - name: Verify install tree\n        shell: bash\n        run: |\n          set -euo pipefail\n          test -f install/lib/libkalman_clib.a\n          test -f install/include/kalman.h\n          test -f install/include/matrix.h\n          test -f install/lib/cmake/kalman_clib/kalman_clibConfig.cmake\n          test -f install/lib/cmake/kalman_clib/kalman_clibConfigVersion.cmake\n          test -f install/lib/cmake/kalman_clib/kalman_clibTargets.cmake\n          test -f install/share/doc/kalman_clib/LICENSE.md\n\n      - name: Set up consumer smoke test\n        shell: bash\n        run: |\n          mkdir -p consumer\n          cat > consumer/CMakeLists.txt <<'EOF'\n          cmake_minimum_required(VERSION 3.25)\n          project(kalman_consumer_test C)\n          find_package(kalman_clib 1.0 REQUIRED)\n          add_executable(consumer_check main.c)\n          target_link_libraries(consumer_check PRIVATE kalman_clib::kalman_clib)\n          EOF\n          cat > consumer/main.c <<'EOF'\n          #define EXTERN_INLINE_MATRIX static inline\n          #define EXTERN_INLINE_KALMAN static inline\n          #include <kalman.h>\n\n          int main(void) {\n              (void)sizeof(kalman_t);\n              (void)sizeof(kalman_measurement_t);\n              (void)sizeof(matrix_t);\n              return 0;\n          }\n          EOF\n\n      - name: Build and run consumer (find_package smoke test)\n        run: |\n          cmake -B consumer/build -S consumer -DCMAKE_PREFIX_PATH=\"${{ github.workspace }}/install\"\n          cmake --build consumer/build\n          ./consumer/build/consumer_check\n",
+            "byteSize": 2954
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "# SPDX-License-Identifier: MIT\n# SPDX-FileCopyrightText: Copyright (c) 2014-2024 Markus Mayer\n#\n# Part of kalman-clib \u2014 https://github.com/sunsided/kalman-clib\n# Licensed under the MIT License. See LICENSE.md in the project root for details.\n\ncmake_minimum_required(VERSION 3.25)\nproject(kalman_clib\n        VERSION 1.0.0\n        DESCRIPTION \"Microcontroller-targeted naive Kalman filter in pure C\"\n        HOMEPAGE_URL \"https://github.com/sunsided/kalman-clib\"\n        LANGUAGES C)\n\ninclude(GNUInstallDirs)\ninclude(CMakePackageConfigHelpers)\n\n# \u2500\u2500 Library \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\nadd_library(kalman_clib)\ntarget_sources(kalman_clib PRIVATE\n        src/cholesky.c\n        src/kalman.c\n        src/matrix.c)\ntarget_include_directories(kalman_clib PUBLIC\n        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>\n        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)\ntarget_compile_features(kalman_clib PRIVATE c_std_11)\ntarget_link_libraries(kalman_clib PUBLIC m)\n\nset_target_properties(kalman_clib PROPERTIES\n        SPDX_LICENSE_IDENTIFIER \"MIT\"\n        SPDX_COPYRIGHT_TEXT     \"Copyright (c) 2014-2024 Markus Mayer\"\n        PROJECT_URL             \"https://github.com/sunsided/kalman-clib\")\n\n# \u2500\u2500 Example (optional) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\noption(KALMAN_CLIB_BUILD_EXAMPLES \"Build example programs\" ON)\nif(KALMAN_CLIB_BUILD_EXAMPLES)\n    add_executable(example\n            src/kalman_example.c\n            src/kalman_example_gravity.c\n            src/kalman_unittests.c\n            src/main.c\n            src/matrix_unittests.c)\n    target_include_directories(example PRIVATE include src)\n    target_link_libraries(example PRIVATE kalman_clib m)\n    target_compile_features(example PRIVATE c_std_11)\n\n    set_target_properties(example PROPERTIES\n            SPDX_LICENSE_IDENTIFIER \"MIT\"\n            SPDX_COPYRIGHT_TEXT     \"Copyright (c) 2014-2024 Markus Mayer\"\n            PROJECT_URL             \"https://github.com/sunsided/kalman-clib\")\n\n    # The example binary doubles as the test suite (asserts must stay enabled).\n    enable_testing()\n    add_test(NAME kalman_clib_tests COMMAND example)\nendif()\n\n# \u2500\u2500 Install \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\ninstall(TARGETS kalman_clib\n        EXPORT kalman_clibTargets\n        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}\n        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}\n        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}\n        INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})\n\ninstall(DIRECTORY include/\n        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}\n        FILES_MATCHING PATTERN \"*.h\")\n\ninstall(FILES LICENSE.md\n        DESTINATION ${CMAKE_INSTALL_DOCDIR})\n\n# \u2500\u2500 CMake package config \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n\ninstall(EXPORT kalman_clibTargets\n        FILE kalman_clibTargets.cmake\n        NAMESPACE kalman_clib::\n        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/kalman_clib)\n\nconfigure_package_config_file(\n        cmake/kalman_clibConfig.cmake.in\n        ${CMAKE_CURRENT_BINARY_DIR}/kalman_clibConfig.cmake\n        INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/kalman_clib)\n\nwrite_basic_package_version_file(\n        ${CMAKE_CURRENT_BINARY_DIR}/kalman_clibConfigVersion.cmake\n        VERSION ${PROJECT_VERSION}\n        COMPATIBILITY SameMajorVersion)\n\ninstall(FILES\n        ${CMAKE_CURRENT_BINARY_DIR}/kalman_clibConfig.cmake\n        ${CMAKE_CURRENT_BINARY_DIR}/kalman_clibConfigVersion.cmake\n        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/kalman_clib)\n",
+      "byteSize": 4069
+    }
+  }
+}

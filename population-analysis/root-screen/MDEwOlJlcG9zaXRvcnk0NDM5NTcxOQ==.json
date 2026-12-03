@@ -1,0 +1,104 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk0NDM5NTcxOQ==",
+    "nameWithOwner": "smartnode/telebot",
+    "url": "https://github.com/smartnode/telebot",
+    "stargazerCount": 192,
+    "pushedAt": "2026-07-11T14:29:15Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "54bd6370ccf3ba461a90d0c223e710518ad91187",
+        "tree": {
+          "oid": "6fb0907a3805e2b6ccb9295da40f52562ca678a0"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "9e5dc0179db5d9ab945e1d24f0671488b7ba54b0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "480919d3d0b7b40dd6810cd31ff92b311baca5fa"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "26d8a1d9a7c3427d29a150b222aa3322f7f0c764"
+        },
+        {
+          "name": "Doxyconf",
+          "type": "blob",
+          "oid": "a5abe33433acc62d84eb879109ffa855c4432279"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "8f71f43fee3f78649d238238cbde51e6d7055c82"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "c6760370375c134962aba6eb6c8c3c92985f62d0"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "505acb1ecb25dc6fe19d642e54524065bbe43caa"
+        },
+        {
+          "name": "include",
+          "type": "tree",
+          "oid": "c1c59253b770f838fd8845a00ff737b747c986e2"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "b73e2d77977beba53b55a9649315b27a33f9b04c"
+        },
+        {
+          "name": "telebot.pc.in",
+          "type": "blob",
+          "oid": "bb58a78d879330a30c3c72d9bece4b07558072f2"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "c1e365f3c16f61a90c4151f5edc9bcb2c056b883"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "telebot.yml",
+          "type": "blob",
+          "oid": "57876c7b4d0416882c39072bf93b15b11cd7baa6",
+          "object": {
+            "text": "name: Build\n\non: [push]\n\njobs:\n  build:\n\n    runs-on: ubuntu-latest\n\n    steps:\n    - uses: actions/checkout@v3\n    - name: prepare\n      run: sudo apt update && sudo apt install -y pkg-config libcurl4-openssl-dev libjson-c-dev cmake binutils make\n    - name: cmake\n      run: mkdir -p build && cd build && cmake ..\n    - name: make\n      run: cd build && make\n",
+            "byteSize": 361
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "CMAKE_MINIMUM_REQUIRED(VERSION 3.10)\nPROJECT(telebot C)\n\nSET(PROJECT_DESCRIPTION \"Telegram Bot API\")\nSET(PREFIX ${CMAKE_INSTALL_PREFIX})\nSET(EXEC_PREFIX \"${PREFIX}/bin\")\nSET(INCLUDEDIR \"${PREFIX}/include/${PROJECT_NAME}\")\nSET(LIBDIR \"${PREFIX}/lib\")\nSET(VERSION 9.4)\n\nSET(CMAKE_MACOSX_RPATH 1)\n\nSET(SRCS\n    src/telebot-parser.c\n    src/telebot-core.c\n    src/telebot.c\n    src/telebot-inline.c\n    src/telebot-forums.c\n    src/telebot-payments.c\n    src/telebot-passport.c\n    src/telebot-games.c\n)\n\nINCLUDE_DIRECTORIES(${CMAKE_CURRENT_SOURCE_DIR}/include)\nSET(DEPENDENTS \"libcurl json-c\")\nINCLUDE(FindPkgConfig)\npkg_check_modules(PKGS REQUIRED ${DEPENDENTS})\n\nFOREACH(flag ${PKGS_CFLAGS})\n    SET(EXTRA_LIB_CFLAGS \"${EXTRA_LIB_CFLAGS} ${flag}\")\nENDFOREACH(flag)\nSET(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} ${EXTRA_LIB_CFLAGS} -Werror -Wall -Wno-unused-function\" )\n\n#Debug option\nIF(DEBUG)\n    MESSAGE(\"Build debug version\")\n    SET(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -g\")\n    ADD_DEFINITIONS(\"-DDEBUG\")\nELSE(DEBUG)\n    SET(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -O2\")\nENDIF(DEBUG)\n\n# libtelebot\nADD_LIBRARY(${PROJECT_NAME} SHARED ${SRCS})\nADD_LIBRARY(${PROJECT_NAME}_static STATIC ${SRCS})\nTARGET_LINK_LIBRARIES(${PROJECT_NAME} ${PKGS_LDFLAGS})\nSET_TARGET_PROPERTIES(${PROJECT_NAME} PROPERTIES VERSION ${VERSION})\n\n# package configuration\nCONFIGURE_FILE(telebot.pc.in telebot.pc @ONLY)\n\n# testbot (test)\nADD_SUBDIRECTORY(test)\n\n# CMake Policy (CMP0002)\n# The logical name of executable and library targets\n# does not have to correspond to the physical file name built.\nINSTALL(FILES ${CMAKE_CURRENT_BINARY_DIR}/telebot.pc DESTINATION lib/pkgconfig)\nINSTALL(TARGETS ${PROJECT_NAME} DESTINATION lib COMPONENT RuntimeLibraries)\nINSTALL(FILES\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot-common.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot-methods.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot-types.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot-core.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot-stickers.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot-inline.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot-forums.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot-payments.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot-passport.h\n    ${CMAKE_CURRENT_SOURCE_DIR}/include/telebot-games.h\n    DESTINATION include/telebot/)\n\n",
+      "byteSize": 2381
+    }
+  }
+}

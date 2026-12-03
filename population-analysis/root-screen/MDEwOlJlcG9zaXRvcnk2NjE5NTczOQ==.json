@@ -1,0 +1,101 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnk2NjE5NTczOQ==",
+    "nameWithOwner": "termux/proot",
+    "url": "https://github.com/termux/proot",
+    "stargazerCount": 1171,
+    "pushedAt": "2026-11-01T12:26:48Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "52d65a4dc140ca554d241a1438ddd4f6b00c9813",
+        "tree": {
+          "oid": "e844b7edf36e1d7e63d34c0eed301d2815a327ba"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "0e8e053554c9c64544db24e334966047bfe9dd4b"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "5396853f45592702740aa20af57a5c86a16ba6e1"
+        },
+        {
+          "name": ".travis.yml",
+          "type": "blob",
+          "oid": "5adcfd5ca3ddfd0ec23bcc7013b5f17502957411"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "5cb69643574403281a223cfdea087542c11e649c"
+        },
+        {
+          "name": "CLAUDE.md",
+          "type": "blob",
+          "oid": "47dc3e3d863cfb5727b87d785d09abf9743c0a72"
+        },
+        {
+          "name": "COPYING",
+          "type": "blob",
+          "oid": "1f127a038c147c8b6b7e4f63cf63f887ad2803ff"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "17f965856ab0d70d1dfd1606e5cea35f53dd107f"
+        },
+        {
+          "name": "SECURITY.md",
+          "type": "blob",
+          "oid": "479f15cb8161020829254f418b85b8f859d18a67"
+        },
+        {
+          "name": "doc",
+          "type": "tree",
+          "oid": "b223a86808556dda1e6ed0de777af1b61d735793"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "da99f4e2e3231c7ff50cf6bf79bf843cd3bd6df7"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "b40b3f6ed1f908eeac5557f572bb30440fcb8bdb"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "tests.yml",
+          "type": "blob",
+          "oid": "3c40b77786129d840c47ae40d7182c5cc28c5d78",
+          "object": {
+            "text": "name: Tests\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n\n# There is no concurrency group on purpose: each commit gets a run of\n# its own, which neither cancels the runs of the previous commits nor\n# waits for them to complete.\n\npermissions:\n  contents: read\n\njobs:\n  check:\n    name: make check (${{ matrix.arch }}, ${{ matrix.cc }})\n    runs-on: ${{ matrix.runner }}\n    timeout-minutes: 30\n\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n          - arch: amd64\n            runner: ubuntu-26.04\n            cc: gcc\n            # The 32-bit x86 loader and the -m32 programs of the suite.\n            packages: gcc-multilib\n          - arch: amd64\n            runner: ubuntu-26.04\n            # The compiler of Termux, which may optimize differently.\n            cc: clang\n            packages: gcc-multilib clang\n          - arch: arm64\n            runner: ubuntu-26.04-arm\n            # Unlike GCC, Clang builds the 32-bit ARM loader on arm64.\n            # Termux builds PRoot with Clang too.\n            cc: clang\n            packages: clang\n\n    # Unlike the implicit shell, this one runs with \"pipefail\": the\n    # status of \"make check\" isn't lost in the pipe to tee(1).\n    defaults:\n      run:\n        shell: bash\n\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          persist-credentials: false\n\n      - name: Install dependencies\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y --no-install-recommends \\\n            binutils gawk gcc libc6-dev libtalloc-dev make \\\n            busybox-static diffutils findutils gdb gettext hostname \\\n            libcap2-bin procps strace util-linux \\\n            ${{ matrix.packages }}\n\n      - name: Build\n        run: make -C src -j\"$(nproc)\" CC=${{ matrix.cc }}\n\n      - name: Run the test suite\n        run: make -C tests check 2>&1 | tee check.log\n\n      - name: Run the failed tests again, verbosely\n        if: failure() && hashFiles('check.log') != ''\n        run: |\n          sed -n 's/^  CHECK\\t\\(.*\\) FAILED$/\\1/p' check.log | sort -u |\n          while read -r name; do\n            for file in \"tests/${name}.sh\" \"tests/${name}.c\"; do\n              if [ -e \"${file}\" ]; then\n                echo \"::group::${file}\"\n                make -C tests V=1 \"check-${file#tests/}\" || true\n                echo \"::endgroup::\"\n              fi\n            done\n          done\n",
+            "byteSize": 2395
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

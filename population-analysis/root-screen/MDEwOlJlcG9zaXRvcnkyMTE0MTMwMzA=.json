@@ -1,0 +1,129 @@
+{
+  "repository": {
+    "id": "MDEwOlJlcG9zaXRvcnkyMTE0MTMwMzA=",
+    "nameWithOwner": "system76/ec",
+    "url": "https://github.com/system76/ec",
+    "stargazerCount": 380,
+    "pushedAt": "2026-10-22T18:42:04Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "8faf1c2c16e54dd1ea0b605de7bd5684f5e77931",
+        "tree": {
+          "oid": "bbd8b527f78c1acd3e7ac44ef5262faca37d289f"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".devcontainer",
+          "type": "tree",
+          "oid": "f9a0ca99f702c986316e17726ef251328a8b3e08"
+        },
+        {
+          "name": ".editorconfig",
+          "type": "blob",
+          "oid": "be8e99d11f1a70535bd4ae46386256240f93b9f6"
+        },
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "8a7702b7db6e4e956ed16a637c7be19d16edfb7d"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "4c99250530323958e98a312fa7c12661a81f52bf"
+        },
+        {
+          "name": ".gitmodules",
+          "type": "blob",
+          "oid": "64b913f48956b43960ec3af06a5c6ac24d18ae77"
+        },
+        {
+          "name": ".mailmap",
+          "type": "blob",
+          "oid": "ad24981846dd49cf278c80017438a07bb8c5e897"
+        },
+        {
+          "name": ".uncrustify.cfg",
+          "type": "blob",
+          "oid": "1f9e52f4bce24239a017793f32d0e0a823db1d32"
+        },
+        {
+          "name": "LICENSES",
+          "type": "tree",
+          "oid": "8377c7e0b5f98e378b9461928099b433e989a648"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "d89a050c95c04d2690d1ec62e65c893735bb6620"
+        },
+        {
+          "name": "POWER.txt",
+          "type": "blob",
+          "oid": "b9e983c978234cc3454aa2c9aab56ca500595f03"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "846203bd8a78974079fb4ff1be0313e6fd954e41"
+        },
+        {
+          "name": "REUSE.toml",
+          "type": "blob",
+          "oid": "b5c3c05ced11341b5f0e311cfce893a2d5b95534"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "b0077d44af9e40c1c95f352fa30d03cc246b93dd"
+        },
+        {
+          "name": "rust-toolchain.toml",
+          "type": "blob",
+          "oid": "abb3b58f6912436254b5a03e1b41185955c5f662"
+        },
+        {
+          "name": "scripts",
+          "type": "tree",
+          "oid": "b16cec17fe7f60c4e1cb8b3f0e47691bd87432ff"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "665db7fb04c5d19ef46059ab7db1e5f13c85fe06"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "aba44e4504f9443f4cfe13a54b12f87c5a264413"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "a074199f737c2617b89d0a4fab1b6067fa6f0860",
+          "object": {
+            "text": "# SPDX-License-Identifier: CC0-1.0\n# SPDX-FileCopyrightText: NONE\n\nname: CI\non:\n  push:\n    branches: [master]\n  pull_request:\n\njobs:\n  lint:\n    runs-on: ubuntu-26.04\n    timeout-minutes: 10\n    outputs:\n      boards: ${{ steps.board-matrix.outputs.boards }}\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install dependencies\n        run: ./scripts/deps.sh\n\n        # 24.04 only has reuse 2.1.0, so use the action for latest version\n      - name: Check REUSE compliance\n        uses: fsfe/reuse-action@v6\n\n      - name: Check formatting\n        run: ./scripts/lint/02-uncrustify.sh\n\n      - name: Check shell scripts\n        run: ./scripts/lint/03-shellcheck.sh\n\n      - name: Generate board matrix\n        id: board-matrix\n        run: echo \"boards=$(make list-boards | jq -sRc 'split(\"\\n\")[:-1]')\" >> $GITHUB_OUTPUT\n\n  mega2560:\n    runs-on: ubuntu-26.04\n    timeout-minutes: 10\n    steps:\n    - uses: actions/checkout@v7\n\n    - name: Install dependencies\n      run: |\n        sudo apt-get update\n        sudo apt-get install --yes --no-install-recommends avr-libc make gcc-avr\n\n    - name: Build firmware\n      run: make -C tools/mega2560 VERBOSE=1\n\n  tool:\n    strategy:\n      matrix:\n        include:\n          - features:\n          - features: --no-default-features --features=\"redox_hwio\"\n\n    runs-on: ubuntu-26.04\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install dependencies\n        run: ./scripts/deps.sh\n\n      - name: Build tool\n        run: cargo build ${{ matrix.features }} --release --manifest-path tools/system76_ectool/Cargo.toml\n\n  ec:\n    runs-on: ubuntu-26.04\n    timeout-minutes: 10\n    needs: lint\n    strategy:\n      matrix:\n        boards: ${{ fromJson(needs.lint.outputs.boards) }}\n        # TODO: Conditionally build based on files changed?\n\n    steps:\n      - uses: actions/checkout@v7\n\n      - name: Install dependencies\n        run: ./scripts/deps.sh\n\n      - name: Show config\n        run: make BOARD=${{ matrix.boards }} show-config\n\n      - name: Build firmware\n        run: make BOARD=${{ matrix.boards }} VERBOSE=1\n\n      - name: Show memory layout\n        run: cat build/ec.mem\n        continue-on-error: true\n",
+            "byteSize": 2205
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

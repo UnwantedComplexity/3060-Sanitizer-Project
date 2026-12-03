@@ -1,0 +1,108 @@
+{
+  "repository": {
+    "id": "R_kgDOVKEoww",
+    "nameWithOwner": "eladharels/ps5-60FPS",
+    "url": "https://github.com/eladharels/ps5-60FPS",
+    "stargazerCount": 150,
+    "pushedAt": "2026-10-16T05:37:57Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": null,
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "a93c43046d7e2f3307613b194779d1565bd4b2e7",
+        "tree": {
+          "oid": "77d96001a008fe7334809e7eeee97f836fef7bc6"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "b57550a8041b2f9a928d1bd8e4693a569919e4a8"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "3b589d773816ca113a6e9d0969b9967a9c06eadd"
+        },
+        {
+          "name": "CHANGELOG.md",
+          "type": "blob",
+          "oid": "4e3da8cc197df58fb7ef4d7a3c270d47b30099aa"
+        },
+        {
+          "name": "Makefile",
+          "type": "blob",
+          "oid": "316487deb8627c78d77faaef7f254b30b281cc80"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "a61a71e9369d95ef1a5f23bc8748c98f2b93c68e"
+        },
+        {
+          "name": "VERSION",
+          "type": "blob",
+          "oid": "3eefcb9dd5b38e2c1dc061052455dd97bcd51e6c"
+        },
+        {
+          "name": "common",
+          "type": "tree",
+          "oid": "f6c5e163bf432e0048b9525e9d9c709df05194d4"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "43d61e89020d155ca474ccf43f7a91039afdebf2"
+        },
+        {
+          "name": "fps60",
+          "type": "tree",
+          "oid": "ae5896b76ae51b6dfeb8e042b0e1291303a1b919"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "fb94c16853b90fd5390e5eb9fbdbc5ee7e44e6cb"
+        },
+        {
+          "name": "tools",
+          "type": "tree",
+          "oid": "12876d36ef15221dcef0352f7862cc5ccef360f9"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "build.yml",
+          "type": "blob",
+          "oid": "b000f94e8a504915513f786fc09f995776bacefd",
+          "object": {
+            "text": "name: ci\n\non:\n  push:\n  pull_request:\n  workflow_dispatch:\n    inputs:\n      payload:\n        description: Payload to send to the console\n        type: choice\n        options: [fps60.elf]\n        default: fps60.elf\n\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    env:\n      PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk\n      LLVM_CONFIG: /usr/bin/llvm-config-18\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Install toolchain\n        run: |\n          sudo apt-get update -qq\n          sudo apt-get install -y -qq clang-18 lld-18 llvm-18 wget unzip python3 git\n\n      - name: Install PS5 payload SDK\n        run: |\n          wget -q https://github.com/ps5-payload-dev/sdk/releases/download/v0.44/ps5-payload-sdk.zip\n          sudo unzip -q -d /opt ps5-payload-sdk.zip\n\n      - name: Build ELF files\n        run: make\n\n      - name: Host tests\n        run: make check\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: fps60\n          path: |\n            *.elf\n            build/patches.db\n\n  # Sends a payload to the console's ELF loader. Runs only when the repository\n  # variable PS5_HOST is set (Settings > Secrets and variables > Actions >\n  # Variables), and never for pull requests.\n  #\n  # GitHub's cloud runners cannot reach a console on a home network, so with\n  # the default runner this job reports the console as unreachable and skips\n  # the send. Set the PS5_RUNNER variable to the label of a self-hosted runner\n  # on the console's network to deploy for real.\n  deploy:\n    needs: build\n    if: github.event_name != 'pull_request' && vars.PS5_HOST != ''\n    runs-on: ${{ vars.PS5_RUNNER || 'ubuntu-24.04' }}\n    env:\n      PS5_HOST: ${{ vars.PS5_HOST }}\n      PS5_PORT: ${{ vars.PS5_PORT || '9021' }}\n      PAYLOAD: ${{ inputs.payload || 'fps60.elf' }}\n    steps:\n      - uses: actions/download-artifact@v4\n        with:\n          name: fps60\n\n      - name: Check the console is reachable\n        id: reach\n        run: |\n          if timeout 5 bash -c \"exec 3<>/dev/tcp/$PS5_HOST/$PS5_PORT\" 2>/dev/null; then\n            echo \"ok=true\" >> \"$GITHUB_OUTPUT\"\n          else\n            echo \"ok=false\" >> \"$GITHUB_OUTPUT\"\n            echo \"::warning::No ELF loader at $PS5_HOST:$PS5_PORT from this runner; skipping deploy. Cloud runners can't reach a home network.\"\n          fi\n\n      - name: Send ${{ env.PAYLOAD }} to the console\n        if: steps.reach.outputs.ok == 'true'\n        run: |\n          command -v socat >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq socat; }\n          # The loader streams the payload's output back. fps60 keeps running,\n          # so stop listening after a while; the payload is unaffected.\n          timeout 30 socat -t 20 - \"TCP:$PS5_HOST:$PS5_PORT\" < \"$PAYLOAD\" || [ $? -eq 124 ]\n",
+            "byteSize": 2781
+          }
+        },
+        {
+          "name": "release.yml",
+          "type": "blob",
+          "oid": "2dfc409478bdb971d999341dec268538997d6fb1",
+          "object": {
+            "text": "name: release\n\n# Publishes a release for the version in VERSION, with the tag v<VERSION>,\n# fps60.elf, a zip (ELF, README, changelog) and that version's CHANGELOG.md\n# section as the notes.\n#\n# It runs when a change to VERSION reaches main, or by hand (Actions >\n# release > Run workflow). If the release already exists it does nothing,\n# so a version is never published twice.\n\non:\n  push:\n    branches: [main]\n    paths: [VERSION]\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: release\n  cancel-in-progress: false\n\njobs:\n  release:\n    runs-on: ubuntu-24.04\n    env:\n      PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk\n      LLVM_CONFIG: /usr/bin/llvm-config-18\n      SDK_URL: https://github.com/ps5-payload-dev/sdk/releases/download/v0.44/ps5-payload-sdk.zip\n      GH_TOKEN: ${{ github.token }}\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: Read VERSION\n        id: version\n        run: |\n          version=\"$(tr -d '[:space:]' < VERSION)\"\n          if ! echo \"$version\" | grep -Eq '^[0-9]+\\.[0-9]+\\.[0-9]+$'; then\n            echo \"::error::VERSION must look like 1.2.3, not '$version'\"\n            exit 1\n          fi\n          echo \"VERSION=$version\" >> \"$GITHUB_ENV\"\n          if gh release view \"v$version\" >/dev/null 2>&1; then\n            echo \"::notice::Release v$version already exists; nothing to do\"\n            echo \"exists=true\" >> \"$GITHUB_OUTPUT\"\n          fi\n\n      - name: Extract release notes from CHANGELOG.md\n        if: steps.version.outputs.exists != 'true'\n        run: |\n          awk -v v=\"$VERSION\" '\n            $0 ~ \"^## \\\\[\" v \"\\\\]\" { on = 1; next }\n            on && /^## \\[/ { exit }\n            on { print }\n          ' CHANGELOG.md > notes.md\n          if ! grep -q '[^[:space:]]' notes.md; then\n            echo \"::error::CHANGELOG.md has no section for $VERSION\"\n            exit 1\n          fi\n          cat notes.md\n\n      - name: Install toolchain\n        if: steps.version.outputs.exists != 'true'\n        run: |\n          sudo apt-get update -qq\n          sudo apt-get install -y -qq clang-18 lld-18 llvm-18 wget unzip zip python3 git\n\n      - name: Install PS5 payload SDK\n        if: steps.version.outputs.exists != 'true'\n        run: |\n          wget -q \"$SDK_URL\"\n          sudo unzip -q -d /opt ps5-payload-sdk.zip\n\n      - name: Test, build and package\n        if: steps.version.outputs.exists != 'true'\n        run: |\n          make check\n          make dist\n\n      - name: Publish the release\n        if: steps.version.outputs.exists != 'true'\n        run: |\n          gh release create \"v$VERSION\" \\\n            --target \"$GITHUB_SHA\" \\\n            --title \"fps60 v$VERSION\" \\\n            --notes-file notes.md \\\n            fps60.elf \"build/fps60-v$VERSION.zip\"\n",
+            "byteSize": 2752
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

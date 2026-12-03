@@ -1,0 +1,208 @@
+{
+  "repository": {
+    "id": "R_kgDOL597eQ",
+    "nameWithOwner": "qualcomm/fastrpc",
+    "url": "https://github.com/qualcomm/fastrpc",
+    "stargazerCount": 123,
+    "pushedAt": "2026-11-09T10:18:29Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "NOASSERTION"
+    },
+    "defaultBranchRef": {
+      "name": "development",
+      "target": {
+        "oid": "8f5927397d1b7c87e6724cb1ddbde956a7f34cab",
+        "tree": {
+          "oid": "59589d97de07731a310bbae1919010ee2b93f917"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "1cb74d33f7491ce48151feb143da03b42780439c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "54e5984add6a9ea18d2523ad4dbc40988944bb34"
+        },
+        {
+          "name": "CODE-OF-CONDUCT.md",
+          "type": "blob",
+          "oid": "fbbd42ee67ea3e626ad68935bbbf94623d5a2c20"
+        },
+        {
+          "name": "CONTRIBUTING.md",
+          "type": "blob",
+          "oid": "0cf269351861c962eadf1472d3f5cdc30cf96666"
+        },
+        {
+          "name": "Docs",
+          "type": "tree",
+          "oid": "ef2f2c5842a7c6a821ea8f8d94b8130d66291bdc"
+        },
+        {
+          "name": "LICENSE.txt",
+          "type": "blob",
+          "oid": "4625a3c19e8dcfcdd60ae527dc11027f853306e0"
+        },
+        {
+          "name": "Makefile.am",
+          "type": "blob",
+          "oid": "ff186f3c8deede2542eba991213c91ef70ab712c"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "6b24fe94d1bc390db6cf0139e6d17b196ebe4a12"
+        },
+        {
+          "name": "autogen.sh",
+          "type": "blob",
+          "oid": "c512a474473c1295b2a4c52b562c2e6d3317cc18"
+        },
+        {
+          "name": "ci",
+          "type": "tree",
+          "oid": "3f29fd82b3e2cc136d7b2ad355f6d3457f01de30"
+        },
+        {
+          "name": "configure.ac",
+          "type": "blob",
+          "oid": "0fde11ec3bf12811c7cdd0b95c336df4157167eb"
+        },
+        {
+          "name": "files",
+          "type": "tree",
+          "oid": "6ee5aac66b875c843369f9698aecc2a7f1cd979a"
+        },
+        {
+          "name": "gitcompile",
+          "type": "blob",
+          "oid": "3fb6d76f2a0534bedf009ec5c53746f7de3495f3"
+        },
+        {
+          "name": "idl",
+          "type": "tree",
+          "oid": "a4d752f07d4c7b6fd81ebd839dddf73a8432d630"
+        },
+        {
+          "name": "inc",
+          "type": "tree",
+          "oid": "1066f223c01b48f274e140c8f3918cc1422097de"
+        },
+        {
+          "name": "public_headers",
+          "type": "tree",
+          "oid": "eac15a31419c373d6d255dbfbb8f58e66747d0b4"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "2f2ccab5acb54e4e02f9281331b54893187993c2"
+        },
+        {
+          "name": "test",
+          "type": "tree",
+          "oid": "48c6228d796b36743dd96e06472063283136f8d8"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "abi-compat.yml",
+          "type": "blob",
+          "oid": "9ac7020db6bc829dde40f6eea83cf7fb3187db84",
+          "object": {
+            "text": "# =============================================================================\n# ABI/API Compatibility Check Workflow\n# =============================================================================\n# Ensures that PR changes don't break binary compatibility for existing apps\n# by comparing shared library ABIs between PR and development branch versions\nname: ABI/API Compatibility Check\n\non:\n  pull_request:\n    branches: [development, main]\n\n# Cross-compilation environment for AArch64 (ARM64) architecture\nenv:\n  CC: aarch64-linux-gnu-gcc\n  CXX: aarch64-linux-gnu-g++\n  AS: aarch64-linux-gnu-as\n  LD: aarch64-linux-gnu-ld\n  RANLIB: aarch64-linux-gnu-ranlib\n  STRIP: aarch64-linux-gnu-strip\n  \n  # -fno-eliminate-unused-debug-types prevents GCC from optimizing away debug info\n  # that abi-dumper needs to extract complete type information from shared libraries\n  CFLAGS: \"-g -Og -fno-eliminate-unused-debug-types\"\n  CXXFLAGS: \"-g -Og -fno-eliminate-unused-debug-types\"\n\njobs:\n  abi:\n    runs-on: ubuntu-latest\n    steps:\n      # -------------------------------------------------------------------------\n      # Setup Phase: Prepare environment and install dependencies\n      # -------------------------------------------------------------------------\n      - name: Checkout PR (new)\n        uses: actions/checkout@v6\n        with:\n          # fetch-depth: 0 required for git worktree to access development branch\n          # without full history, worktree creation will fail\n          fetch-depth: 0\n\n      - name: Configure APT for amd64 + arm64 (ports) and update\n        shell: bash\n        run: |\n          set -euxo pipefail\n\n          # Detect Ubuntu codename\n          CODENAME=\"$(. /etc/os-release; echo \"${VERSION_CODENAME}\")\"\n          : \"${CODENAME:?Failed to read VERSION_CODENAME from /etc/os-release}\"\n          echo \"Detected Ubuntu codename: ${CODENAME}\"\n\n          # 1) Enable ARM64 multiarch\n          sudo dpkg --add-architecture arm64\n\n          # 2) Overwrite main sources to be amd64-only (archive + security)\n          sudo tee /etc/apt/sources.list > /dev/null <<EOF\n          deb [arch=amd64] http://archive.ubuntu.com/ubuntu ${CODENAME} main restricted universe multiverse\n          deb [arch=amd64] http://archive.ubuntu.com/ubuntu ${CODENAME}-updates main restricted universe multiverse\n          deb [arch=amd64] http://archive.ubuntu.com/ubuntu ${CODENAME}-backports main restricted universe multiverse\n          deb [arch=amd64] http://security.ubuntu.com/ubuntu ${CODENAME}-security main restricted universe multiverse\n          EOF\n\n          # 3) Add Ubuntu Ports for arm64 only\n          sudo tee /etc/apt/sources.list.d/arm64-ports.list > /dev/null <<EOF\n          deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME} main restricted universe multiverse\n          deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME}-updates main restricted universe multiverse\n          deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME}-backports main restricted universe multiverse\n          deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME}-security main restricted universe multiverse\n          EOF\n\n          # 4) Remove deb822 sources that may still request arm64 from security.ubuntu.com\n          sudo rm -f /etc/apt/sources.list.d/ubuntu.sources || true\n\n          # 5) Clean and update indices (amd64 from archive/security; arm64 from ports)\n          sudo apt-get clean\n          sudo apt-get update\n\n      - name: Install ABI tools & build dependencies (incl. ARM64 libyaml)\n        shell: bash\n        run: |\n          set -euxo pipefail\n          sudo apt-get install -y \\\n            abi-compliance-checker abi-dumper elfutils \\\n            automake autoconf libtool pkg-config \\\n            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu \\\n            libyaml-dev \\\n            libyaml-0-2:arm64 libyaml-dev:arm64 \\\n            libbsd-dev:arm64\n\n          # Sanity checks\n          abi-compliance-checker -version\n          abi-dumper -version\n\n          # ARM64 pkg-config file for yaml must exist\n          ls -l /usr/include/yaml.h\n          ls -l /usr/lib/aarch64-linux-gnu/pkgconfig/yaml-0.1.pc\n\n      # -------------------------------------------------------------------------\n      # Build Phase: Compile both PR and baseline versions\n      # -------------------------------------------------------------------------\n      - name: Build PR (AArch64, with debug info)\n        shell: bash\n        env:\n          PKG_CONFIG_PATH: /usr/lib/aarch64-linux-gnu/pkgconfig\n        run: |\n          ./gitcompile --host=aarch64-linux-gnu\n          ls -l src/.libs || true\n          \n      - name: Prepare baseline worktree (development)\n        run: |\n          git fetch origin development:refs/remotes/origin/development\n          git worktree add ../baseline origin/development\n          \n      - name: Build baseline (AArch64, with debug info)\n        working-directory: ../baseline\n        shell: bash\n        env:\n          PKG_CONFIG_PATH: /usr/lib/aarch64-linux-gnu/pkgconfig\n        run: |\n          ./gitcompile --host=aarch64-linux-gnu\n          ls -l src/.libs || true\n      # -------------------------------------------------------------------------\n      # Analysis Phase: Compare ABI compatibility between versions\n      # -------------------------------------------------------------------------\n      - name: Run ABI compatibility check\n        shell: bash\n        run: |\n          # Setup directory structure for analysis artifacts\n          mkdir -p abi/{dumps,reports,headers-{baseline,pr}}\n          \n          # Headers define the public API surface - abi-dumper uses these to filter\n          # which symbols are considered \"public\" vs internal implementation details\n          cp ../baseline/inc/{remote,rpcmem}.h abi/headers-baseline/\n          cp inc/{remote,rpcmem}.h abi/headers-pr/\n          \n          # These are the user-facing shared libraries - internal/test libraries excluded\n          # to focus ABI checking on what external applications actually link against\n          LIBS=(libadsprpc.so libcdsprpc.so libsdsprpc.so)\n          FAIL=0\n          \n          # Process each library for ABI compatibility\n          for lib in \"${LIBS[@]}\"; do\n            base_lib=\"../baseline/src/.libs/$lib\"\n            pr_lib=\"src/.libs/$lib\"\n            # Extract the base name of a shared library file, excluding its .so* version suffix\n            name=\"${lib%%.so*}\"\n            \n            if [[ -f \"$base_lib\" && -f \"$pr_lib\" ]]; then\n              echo \"::group::Processing $lib\"\n              \n              # Generate ABI dumps for both versions\n              abi-dumper \"$base_lib\" -o \"abi/dumps/${name}.base.dump\" -lver base -public-headers \"abi/headers-baseline\" || FAIL=1\n              abi-dumper \"$pr_lib\" -o \"abi/dumps/${name}.pr.dump\" -lver pr -public-headers \"abi/headers-pr\" || FAIL=1\n              \n              # Compare ABIs and generate compatibility report\n              abi-compliance-checker -l \"$name\" -old \"abi/dumps/${name}.base.dump\" -new \"abi/dumps/${name}.pr.dump\" -report-path \"abi/reports/${name}.html\" || FAIL=1\n              \n              echo \"::endgroup::\"\n            else\n              echo \"Skipping $lib (missing files)\"\n            fi\n          done\n          \n          # Fail the job only after processing all libraries to get complete picture\n          [[ $FAIL -eq 0 ]] || { echo \"ABI check failed\"; exit 1; }\n\n      # -------------------------------------------------------------------------\n      # Reporting Phase: Upload analysis results for review\n      # -------------------------------------------------------------------------\n      - name: Upload ABI reports\n        # if: always() ensures reports are uploaded even when ABI check fails\n        # - critical for debugging what specific ABI changes caused the failure\n        if: always()\n        uses: actions/upload-artifact@v7\n        with:\n          name: abi-compat-reports\n          path: abi/reports\n",
+            "byteSize": 8051
+          }
+        },
+        {
+          "name": "build_linux_android.yml",
+          "type": "blob",
+          "oid": "884d9a46bca7b00bf491b3497d4874a96a4630b2",
+          "object": {
+            "text": "name: CI - Linux Android Compilation\n\non:\n  push:\n    branches:\n    - 'main'\n    - 'development'\n  pull_request:\n    branches:\n    - 'main'\n    - 'development'\n  workflow_dispatch:\n\njobs:\n  build:\n\n    runs-on: ubuntu-latest\n\n    steps:\n    - name: Git checkout\n      uses: actions/checkout@v6\n\n    - name: Install auto tools\n      run: |\n        sudo apt-get install automake\n    \n    - name: Download Android NDK and unzip \n      run: |\n        wget -q https://dl.google.com/android/repository/android-ndk-r27-linux.zip\n        unzip -q android-ndk-r27-linux.zip\n\n    - name: Set Up Build Environment, compile code for Android platform\n      run: |\n        echo \"Set Up Build Environment\"\n        export ANDROID_NDK_HOME=\"$PWD/android-ndk-r27\" \n        export PATH=\"$PATH:$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/\"        \n        export CC=aarch64-linux-android34-clang\n        export CXX=aarch64-linux-android34-clang++\n        export AS=llvm-as\n        export LD=ld\n        export RANLIB=llvm-ranlib\n        export STRIP=llvm-strip\n\n        echo \"Compile the source code\"\n        make -v\n        ./gitcompile --host=aarch64-linux-android\n\n    - name: Verify the compiled binaries\n      run: |\n        echo \"Verify the compiled binaries\"\n        Files=(\"src/.libs/libadsp_default_listener.so\n          src/.libs/libadsprpc.so\n          src/.libs/libcdsp_default_listener.so\n          src/.libs/libcdsprpc.so\n          src/.libs/libsdsp_default_listener.so\n          src/.libs/libsdsprpc.so\n          src/adsprpcd\n          src/cdsprpcd\n          src/sdsprpcd\")\n        for File in $Files\n        do \n         if [ -f $File ] ; then echo $File \" - Exists\" ; else echo $File \" - Not Exists\" && exit -1 ; fi\n        done\n\n",
+            "byteSize": 1742
+          }
+        },
+        {
+          "name": "build_linux_arm64.yml",
+          "type": "blob",
+          "oid": "f080a6242ee7a45598c0e8a50ea2ded8a962d2e8",
+          "object": {
+            "text": "name: CI - Linux GNU Compilation / ARM64\n\non:\n  push:\n    branches:\n    - 'main'\n    - 'development'\n  pull_request:\n    branches:\n    - 'main'\n    - 'development'\n  workflow_dispatch:\n\njobs:\n  build:\n\n    runs-on: ubuntu-22.04\n\n    steps:\n    - name: Git checkout\n      uses: actions/checkout@v6\n\n    - name: Configure APT for amd64 + arm64 (ports) and update\n      shell: bash\n      run: |\n        set -euxo pipefail\n\n        # Detect Ubuntu codename\n        CODENAME=\"$(. /etc/os-release; echo \"${VERSION_CODENAME}\")\"\n        : \"${CODENAME:?Failed to read VERSION_CODENAME from /etc/os-release}\"\n        echo \"Detected Ubuntu codename: ${CODENAME}\"\n\n        # 1) Enable arm64 multiarch\n        sudo dpkg --add-architecture arm64\n\n        # 2) Overwrite main sources to be amd64-only (archive + security)\n        sudo tee /etc/apt/sources.list > /dev/null <<EOF\n        deb [arch=amd64] http://archive.ubuntu.com/ubuntu ${CODENAME} main restricted universe multiverse\n        deb [arch=amd64] http://archive.ubuntu.com/ubuntu ${CODENAME}-updates main restricted universe multiverse\n        deb [arch=amd64] http://archive.ubuntu.com/ubuntu ${CODENAME}-backports main restricted universe multiverse\n        deb [arch=amd64] http://security.ubuntu.com/ubuntu ${CODENAME}-security main restricted universe multiverse\n        EOF\n\n        # 3) Add Ubuntu Ports for arm64 only\n        sudo tee /etc/apt/sources.list.d/arm64-ports.list > /dev/null <<EOF\n        deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME} main restricted universe multiverse\n        deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME}-updates main restricted universe multiverse\n        deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME}-backports main restricted universe multiverse\n        deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME}-security main restricted universe multiverse\n        EOF\n\n        # 4) Remove deb822 sources that may still request arm64 from security.ubuntu.com\n        sudo rm -f /etc/apt/sources.list.d/ubuntu.sources || true\n\n        # 5) Clean and update indices (amd64 from archive/security; arm64 from ports)\n        sudo apt-get clean\n        sudo apt-get update\n\n    - name: Install auto tools and dependencies\n      run: |\n        set -euxo pipefail\n        sudo apt-get install -y --no-install-recommends \\\n          automake autoconf libtool pkg-config \\\n          gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu\\\n          libyaml-dev \\\n          libyaml-0-2:arm64 libyaml-dev:arm64 \\\n          libbsd-dev:arm64\n\n    - name: Sanity check libyaml (headers + ARM64 pc)\n      run: |\n        set -euxo pipefail\n        ls -l /usr/include/yaml.h\n        ls -l /usr/lib/aarch64-linux-gnu/pkgconfig/yaml-0.1.pc\n        PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig pkg-config --cflags --libs yaml-0.1\n\n    - name: Set Up Build Environment and compile code for LE platform\n      run: |\n        # Set Up Build Environment\n        export CC=aarch64-linux-gnu-gcc\n        export CXX=aarch64-linux-gnu-g++\n        export AS=aarch64-linux-gnu-as\n        export LD=aarch64-linux-gnu-ld\n        export RANLIB=aarch64-linux-gnu-ranlib\n        export STRIP=aarch64-linux-gnu-strip\n        export PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig\n\n        # Compile the source code\n        ./gitcompile --host=aarch64-linux-gnu\n\n    - name: Verify the compiled binaries\n      run: |\n        echo \"Verify the compiled binaries\"\n        Files=(\"src/.libs/libadsp_default_listener.so\n          src/.libs/libadsprpc.so\n          src/.libs/libcdsp_default_listener.so\n          src/.libs/libcdsprpc.so\n          src/.libs/libsdsp_default_listener.so\n          src/.libs/libsdsprpc.so\n          src/adsprpcd\n          src/cdsprpcd\n          src/sdsprpcd\")\n        for File in $Files\n        do \n         if [ -f $File ] ; then echo $File \" - Exists\" ; else echo $File \" - Not Exists\" && exit -1 ; fi\n        done\n",
+            "byteSize": 3991
+          }
+        },
+        {
+          "name": "build_linux_gnu.yml",
+          "type": "blob",
+          "oid": "9c3eac3bd83e98d31682e456eec67a15251e22ec",
+          "object": {
+            "text": "name: CI - Linux GNU Compilation\n\non:\n  push:\n    branches:\n    - 'main'\n    - 'development'\n  pull_request:\n    branches:\n    - 'main'\n    - 'development'\n  workflow_dispatch:\n\njobs:\n  build:\n\n    runs-on: ubuntu-24.04\n\n    steps:\n    - name: Git checkout\n      uses: actions/checkout@v6\n\n    - name: Install Autotools + dependencies\n      run: |\n        sudo apt-get update\n        sudo apt-get install -y \\\n          build-essential \\\n          autoconf automake libtool pkg-config \\\n          libyaml-dev libbsd-dev \\\n          tar gzip\n\n    - name: Compile code for LE platform\n      run: |\n        GITCOMPILE_NO_MAKE=true ./gitcompile --enable-stricter\n        make distcheck DISTCHECK_CONFIGURE_FLAGS=\"--with-systemdsystemunitdir='lib/systemd/system' --with-udevrulesdir='lib/udev/rules.d' --with-sysusersdir='lib/sysusers.d' --enable-stricter\"\n",
+            "byteSize": 852
+          }
+        },
+        {
+          "name": "codeql.yml",
+          "type": "blob",
+          "oid": "07ea37f5aeed81727494a3d86918219db1e0d512",
+          "object": {
+            "text": "name: \"CodeQL Advanced\"\n\non:\n  push:\n    branches: [ \"main\", \"development\" ]\n  pull_request:\n    branches: [ \"main\", \"development\" ]\n\njobs:\n  analyze:\n    name: Analyze (${{ matrix.language }})\n    runs-on: ubuntu-22.04\n\n    permissions:\n      # required for all workflows\n      security-events: write\n\n      # required to fetch internal or private CodeQL packs\n      packages: read\n\n      # only required for workflows in private repositories\n      actions: read\n      contents: read\n\n    strategy:\n      fail-fast: false\n      matrix:\n        include:\n        # Analyzes C and C++ code using the commands in `Build C and C++ code`\n        - language: c-cpp\n          build-mode: manual\n\n    steps:\n    - name: Checkout repository\n      uses: actions/checkout@v6\n\n    - name: Configure APT for amd64 + arm64 (ports) and update\n      shell: bash\n      run: |\n        set -euxo pipefail\n\n        # Detect Ubuntu codename\n        CODENAME=\"$(. /etc/os-release; echo \"${VERSION_CODENAME}\")\"\n        : \"${CODENAME:?Failed to read VERSION_CODENAME from /etc/os-release}\"\n        echo \"Detected Ubuntu codename: ${CODENAME}\"\n\n        # 1) Enable arm64 multiarch\n        sudo dpkg --add-architecture arm64\n\n        # 2) Overwrite main sources to be amd64-only (archive + security)\n        sudo tee /etc/apt/sources.list > /dev/null <<EOF\n        deb [arch=amd64] http://archive.ubuntu.com/ubuntu ${CODENAME} main restricted universe multiverse\n        deb [arch=amd64] http://archive.ubuntu.com/ubuntu ${CODENAME}-updates main restricted universe multiverse\n        deb [arch=amd64] http://archive.ubuntu.com/ubuntu ${CODENAME}-backports main restricted universe multiverse\n        deb [arch=amd64] http://security.ubuntu.com/ubuntu ${CODENAME}-security main restricted universe multiverse\n        EOF\n\n        # 3) Add Ubuntu Ports for arm64 only\n        sudo tee /etc/apt/sources.list.d/arm64-ports.list > /dev/null <<EOF\n        deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME} main restricted universe multiverse\n        deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME}-updates main restricted universe multiverse\n        deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME}-backports main restricted universe multiverse\n        deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports ${CODENAME}-security main restricted universe multiverse\n        EOF\n\n        # 4) Remove deb822 sources that may still request arm64 from security.ubuntu.com\n        sudo rm -f /etc/apt/sources.list.d/ubuntu.sources || true\n\n        # 5) Clean and update indices (amd64 from archive/security; arm64 from ports)\n        sudo apt-get clean\n        sudo apt-get update\n\n    - name: Install auto tools and dependencies\n      run: |\n        set -euxo pipefail\n        sudo apt-get install -y --no-install-recommends \\\n          automake autoconf libtool pkg-config \\\n          gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu\\\n          libyaml-dev \\\n          libyaml-0-2:arm64 libyaml-dev:arm64 \\\n          libbsd-dev:arm64\n    \n    # Initializes the CodeQL tools for scanning.\n    - name: Initialize CodeQL\n      uses: github/codeql-action/init@v4\n      with:\n        languages: ${{ matrix.language }}\n        build-mode: ${{ matrix.build-mode }}\n\n    - if: ${{ matrix.build-mode == 'manual' }}\n      shell: bash\n      name: Set Up Build Environment and compile code for LE platform\n      run: |\n        # Set Up Build Environment\n        export CC=aarch64-linux-gnu-gcc\n        export CXX=aarch64-linux-gnu-g++\n        export AS=aarch64-linux-gnu-as\n        export LD=aarch64-linux-gnu-ld\n        export RANLIB=aarch64-linux-gnu-ranlib\n        export STRIP=aarch64-linux-gnu-strip\n        export PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig\n        \n        # Compile the source code\n        chmod 777 gitcompile\n        ./gitcompile --host=aarch64-linux-gnu\n    \n    - name: Perform CodeQL Analysis\n      uses: github/codeql-action/analyze@v4\n      with:\n        category: \"/language:${{matrix.language}}\"\n",
+            "byteSize": 4064
+          }
+        },
+        {
+          "name": "pkg-build-pr-check.yml",
+          "type": "blob",
+          "oid": "da56b952e6712ea46fc545d88cbe1b026effb22e",
+          "object": {
+            "text": "\nname: Package Build PR Check\ndescription: |\n  This workflow will execute when a PR is open against the configured branch.\n  On top of whatever kind of CI/CD logic happens in this upstream repo, this \n  workflow will make sure that what is attempted to be merged in the main release\n  branch won't break the debian package. The variable PKG_REPO_GITHUB_NAME needs to\n  be set in the repo where this file reside. This variable hold the packaging repo \n  name on github associated to this upstream repo. What will happen is that the PR\n  triggering this workflow will go knock on the packaging repo's door and trigger\n  a full build of the package if it were to include these changes.\n\non:\n  pull_request:\n    branches: [ main, development ]\n    types:\n      - ready_for_review\n      - synchronize\n    paths-ignore:\n      - '.github/**'\n\npermissions:\n contents: read\n\nconcurrency:\n  group: pr-${{ github.event.pull_request.number }}\n  cancel-in-progress: true\n\njobs:\n  package-build-pr-check:\n    uses: qualcomm-linux/qcom-build-utils/.github/workflows/qcom-upstream-pr-pkg-build-reusable-workflow.yml@main\n    with:\n      qcom-build-utils-ref: main\n      upstream-repo: ${{ github.event.pull_request.head.repo.full_name }}\n      upstream-repo-ref: ${{ github.event.pull_request.head.ref }}\n      pkg-repo: ${{vars.PKG_REPO_GITHUB_NAME}}\n      pr-number: ${{github.event.pull_request.number}}\n",
+            "byteSize": 1391
+          }
+        },
+        {
+          "name": "pull_request_check.yml",
+          "type": "blob",
+          "oid": "34b7a5139c387a164dc68b5569e7ad742cc20764",
+          "object": {
+            "text": "name: Prevent pull request to main\non:\n  pull_request:\n    branches: [ main ]\n    types:\n      - opened\n      - reopened\n      - synchronize\n      - edited\n\njobs:\n  check-branches:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check branches\n        env:\n          GITHUB_HEAD_REF: ${{ github.head_ref }}\n          GITHUB_BASE_REF: ${{ github.base_ref }}\n        run: |\n          if [ \"$GITHUB_HEAD_REF\" != \"development\" ] && [ \"$GITHUB_BASE_REF\" == \"main\" ]; then\n            echo \"Create a pull request to quic/fastrpc:development branch\"\n            echo \"Pull requests to quic/fastrpc:main branch are only allowed from quic/fastrpc:development branch.\"\n            exit 1\n          fi\n",
+            "byteSize": 695
+          }
+        },
+        {
+          "name": "qcom-preflight-checks.yml",
+          "type": "blob",
+          "oid": "ac31b3d57e08506cafd688cc2bea1a1b39436e36",
+          "object": {
+            "text": "name: Qualcomm Preflight Checks\non:\n  pull_request:\n    branches: [ development ]\n  push:\n    branches: [ development ]\n  workflow_dispatch:\n\npermissions:\n contents: read\n security-events: write\n\njobs:\n  qcom-preflight-checks:\n    uses: qualcomm/qcom-reusable-workflows/.github/workflows/reusable-qcom-preflight-checks-orchestrator.yml@v2\n    with:\n        # \u2705 Preflight Checkers\n        enable-repolinter-check: true          # default: true\n        enable-semgrep-scan: true              # default: true\n        enable-copyright-license-check: true   # default: true\n        enable-commit-email-check: true        # default: true\n        enable-dependency-review: true         # default: true\n        enable-armor-checkers: true\n        armor-checker-options: '{\"build-script\":\"ci/build.sh\",\"runs-on\":{\"group\":\"GHA-fastrpc-Prd-SelfHosted-RG\",\"labels\":[\"self-hosted\",\"fastrpc-prd-u2404-x64-large-od-ephem\"]}}'\n",
+            "byteSize": 913
+          }
+        },
+        {
+          "name": "stale-issues.yaml",
+          "type": "blob",
+          "oid": "76f3db2cc7b8c799476cf7c0a2986febf394e0ed",
+          "object": {
+            "text": "name: 'Close stale issues and pull requests with no recent activity'\non:\n  schedule:\n  - cron: \"30 1 * * *\"\n\npermissions:\n  issues: write\n  pull-requests: write\n\njobs:\n  stale:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/stale@v10\n      with:\n        stale-issue-message: 'qualcomm/fastrpc.triage This issue has been marked as stale due to 30 days of inactivity.'\n        stale-pr-message: 'qualcomm/fastrpc.triage This pull request has been marked as stale due to 30 days of inactivity.'\n        exempt-issue-labels: bug,enhancement\n        exempt-pr-labels: bug,enhancement\n        days-before-stale: 30\n        days-before-close: -1\n        remove-stale-when-updated: true\n        remove-issue-stale-when-updated: true\n        remove-pr-stale-when-updated: true\n",
+            "byteSize": 779
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

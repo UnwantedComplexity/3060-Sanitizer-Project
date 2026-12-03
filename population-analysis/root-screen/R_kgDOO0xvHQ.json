@@ -1,0 +1,139 @@
+{
+  "repository": {
+    "id": "R_kgDOO0xvHQ",
+    "nameWithOwner": "neocanable/garlic",
+    "url": "https://github.com/neocanable/garlic",
+    "stargazerCount": 890,
+    "pushedAt": "2026-10-20T12:30:21Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "Apache-2.0"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "700a7f4ea650f5ba5162604987f5a414a2e27026",
+        "tree": {
+          "oid": "72fb524b7e16a5022c66305d653fb63b6a9d58e1"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a4f646d8fe84225ee586683879bebace93bd0fa0"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "0cdefa6554c1afaabdb0c30a24867ed8f4bfab44"
+        },
+        {
+          "name": "CMakeLists.txt",
+          "type": "blob",
+          "oid": "e98f21cbdb4f05880d74b5ad183773dbd355a2fa"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+        },
+        {
+          "name": "MCP-SERVER.CN.md",
+          "type": "blob",
+          "oid": "bb39b11209cb9be5cbf8beecc42378007aad91fe"
+        },
+        {
+          "name": "MCP-SERVER.md",
+          "type": "blob",
+          "oid": "6c39abcb9ee34becedb31bd6f9dc65346b472686"
+        },
+        {
+          "name": "README.CN.md",
+          "type": "blob",
+          "oid": "2b6f3c3e537ca85ddfbcf219f356591c426c0360"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "f48d4c3490803d47ca3a06fb9417ede70904a94d"
+        },
+        {
+          "name": "build.sh",
+          "type": "blob",
+          "oid": "7685b4a8f6de16d2d371b61edf4561a2cd2807cc"
+        },
+        {
+          "name": "build.zig",
+          "type": "blob",
+          "oid": "72b9f96acbc43dea6292eeea383bf63b91553db9"
+        },
+        {
+          "name": "build.zig.zon",
+          "type": "blob",
+          "oid": "d225d63f752dc8b113556fedcc10b026522437f6"
+        },
+        {
+          "name": "cmake",
+          "type": "tree",
+          "oid": "e12426f97b6a838f24af7e0ce0bda84ed7169c25"
+        },
+        {
+          "name": "docs",
+          "type": "tree",
+          "oid": "e32fa659d78207185d0c205abb8c9e2f4f1dd368"
+        },
+        {
+          "name": "libs",
+          "type": "tree",
+          "oid": "9cdd7ef8711d24b74fe6f27927115c4a61281865"
+        },
+        {
+          "name": "release.sh",
+          "type": "blob",
+          "oid": "0f3e08d2e956f8ad3950f846ede4da9ae9def49c"
+        },
+        {
+          "name": "shell",
+          "type": "tree",
+          "oid": "70515efd5af0ad84ad65ca576d0d1b1c68866791"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "4086f60856e32b4131fd2ac430cd90f42f7ae856"
+        },
+        {
+          "name": "toolchains",
+          "type": "tree",
+          "oid": "39f0e09d2475fbdf70c46de78c29690160ab9672"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "ci.yml",
+          "type": "blob",
+          "oid": "a047162e62ab183116e44bfd09869212e703fabc",
+          "object": {
+            "text": "name: ci\n\non:\n  push:\n    branches: [ main ]\n  pull_request:\n\njobs:\n  build-and-test:\n    name: build, fixtures, strict warnings (${{ matrix.os }})\n    runs-on: ${{ matrix.os }}\n    strategy:\n      fail-fast: false\n      matrix:\n        # both ship a pre-built librosemarylib that gets embedded in the binary\n        os: [ ubuntu-latest, macos-latest ]\n    steps:\n      - uses: actions/checkout@v4\n\n      - name: configure\n        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release\n\n      - name: build\n        run: cmake --build build -j\n\n      - name: fixtures\n        run: ctest --test-dir build --output-on-failure\n\n      # implicit declarations, pointer type mismatches and discarded qualifiers\n      # are hard errors on GCC 14+ and Clang 16+, so the tree has to stay clean\n      # of them even though the default build still suppresses the warnings\n      - name: build with those warnings as errors\n        run: |\n          cmake -S . -B build-strict -DCMAKE_BUILD_TYPE=Release \\\n                -DGARLIC_STRICT_WARNINGS=ON\n          cmake --build build-strict -j\n\n  fuzz:\n    name: differential fuzz (behaviour, not text)\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: '17'\n\n      - name: build\n        run: |\n          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release\n          cmake --build build -j\n\n      # a decompiler with known gaps cannot demand zero changed methods; the\n      # baseline records what is known and this fails when the number grows\n      - name: fuzz against the baseline\n        run: |\n          for shape in guard else call; do\n            python3 tests/fuzz.py --garlic build/garlic --cases 120 \\\n                    --mode jvm --shape \"$shape\" --seed 1 \\\n                    --baseline tests/fuzz-baseline.json\n          done\n",
+            "byteSize": 1893
+          }
+        }
+      ]
+    },
+    "cmake": {
+      "text": "cmake_minimum_required(VERSION 3.26)\n\nproject(garlic C)\n\nset(CMAKE_C_STANDARD 99)\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -fvisibility=hidden -Wall\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-unused-function\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-unused-parameter\")\n\noption(GARLIC_STRICT_WARNINGS \"Treat implicit declarations, pointer type mismatches and discarded qualifiers as errors\" OFF)\nif (GARLIC_STRICT_WARNINGS)\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Werror=implicit-function-declaration\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Werror=incompatible-pointer-types\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Werror=incompatible-function-pointer-types\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Werror=discarded-qualifiers\")\nelse ()\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-implicit-function-declaration\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-incompatible-pointer-types\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-discarded-qualifiers\")\nendif ()\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-misleading-indentation\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-format\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-missing-braces\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-parentheses\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-cpp\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-unused-but-set-variable\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-unknown-warning-option\")\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-unused-variable\")\n\nif (CMAKE_C_COMPILER_ID STREQUAL \"GNU\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -ffunction-sections -fdata-sections\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wl,--gc-sections\")\nendif ()\n\nset(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -O3\")\n\nif(NOT WIN32)\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wno-ignored-optimization-argument\")\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -flto\")\nelse()\n    # MinGW ld needs --enable-stdcall-fixup to resolve Win32 API calls\n    # (e.g. CreateDirectoryA -> CreateDirectoryA@8) without discarding\n    # the import-stub sections from libkernel32.a.\n    set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Wl,--enable-stdcall-fixup\")\nendif ()\n\nif (UNIX)\n    SET(CMAKE_C_FLAGS_RELEASE \"${CMAKE_C_FLAGS_RELEASE} -pthread\")\nendif ()\n\ninclude_directories(src/common)\ninclude_directories(src/libs/memory)\ninclude_directories(src/libs/hashmap)\ninclude_directories(src/libs/list)\ninclude_directories(src/libs/bitset)\ninclude_directories(src/libs/queue)\ninclude_directories(src/libs/str)\ninclude_directories(src/libs/zip)\ninclude_directories(src/libs/threadpool)\ninclude_directories(src/libs/cjson)\ninclude_directories(src/libs/md4c)\ninclude_directories(libs/include)\ninclude_directories(src/ai)\ninclude_directories(src/jar)\ninclude_directories(src/dalvik)\ninclude_directories(src/decompiler)\ninclude_directories(src/decompiler/transformer)\ninclude_directories(src)\n\naux_source_directory(src/common COMMON)\naux_source_directory(src/libs/list LIST)\naux_source_directory(src/libs/hashmap HASHMAP)\naux_source_directory(src/parser/class/ CLASS_PARSER)\naux_source_directory(src/parser/dex DEX_PARSER)\naux_source_directory(src/parser/pe PE_PARSER)\naux_source_directory(src/libs/queue DQUEUE)\naux_source_directory(src/libs/str STR)\naux_source_directory(src/libs/memory MEMORY_POOL)\naux_source_directory(src/libs/zip ZIP)\naux_source_directory(src/libs/threadpool THREADPOOL)\naux_source_directory(src/libs/bitset BITSET)\naux_source_directory(src/libs/cjson CJSON)\naux_source_directory(src/decompiler DECOMPILER)\naux_source_directory(src/decompiler/transformer TRANSFORMER)\naux_source_directory(src/jar JAR)\naux_source_directory(src/jvm JVM)\naux_source_directory(src/apk APK)\naux_source_directory(src/dalvik DEX)\naux_source_directory(src/libs/trie TRIE)\naux_source_directory(src/analyzer ANALYZER)\naux_source_directory(src/ai AI)\nset(MD4C\n    src/libs/md4c/md4c.c\n    src/libs/md4c/md4c-html.c\n    src/libs/md4c/entity.c\n)\n\nset(REPORT\n    src/report/report.c\n)\n\nset(HTTP_SERVER\n    src/ai/http_server.c\n)\n\nset(JAVA_DEC\n        ${COMMON}\n        ${MEMORY_POOL}\n        ${LIST}\n        ${HASHMAP}\n        ${BITSET}\n        ${DQUEUE}\n        ${STR}\n        ${TRIE}\n        ${DECOMPILER}\n        ${TRANSFORMER}\n        ${CLASS_PARSER}\n        ${DEX_PARSER}\n        ${JVM}\n        ${ZIP}\n        ${JAR}\n        ${APK}\n        ${DEX}\n        ${THREADPOOL}\n        ${CJSON}\n        ${AI}\n        ${ANALYZER}\n        ${MD4C}\n        ${REPORT}\n        ${HTTP_SERVER}\n)\n\n# ---------------------------------------------------------------------------\n# librosemarylib \u2014 locate the pre-built shared library for the target\n# platform, then embed it as a C data array so the garlic binary is\n# self-contained (extracted to temp + dlopen'd at runtime).\n# ---------------------------------------------------------------------------\n\nif(DEFINED PLATFORM_NAME)\n    # Cross-compilation: PLATFORM_NAME matches the lib subdirectory\n    # (linux-aarch64, macos-x64, win64, etc.)\n    if(PLATFORM_NAME MATCHES \"^win\")\n        set(ROSEMARYLIB_FILE \"${CMAKE_SOURCE_DIR}/libs/${PLATFORM_NAME}/librosemarylib.dll\")\n    elseif(PLATFORM_NAME MATCHES \"^macos\")\n        set(ROSEMARYLIB_FILE \"${CMAKE_SOURCE_DIR}/libs/${PLATFORM_NAME}/librosemarylib.dylib\")\n    else()\n        set(ROSEMARYLIB_FILE \"${CMAKE_SOURCE_DIR}/libs/${PLATFORM_NAME}/librosemarylib.so\")\n    endif()\nelseif(CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n    if(CMAKE_SYSTEM_PROCESSOR MATCHES \"aarch64\")\n        set(ROSEMARYLIB_FILE \"${CMAKE_SOURCE_DIR}/libs/linux-aarch64/librosemarylib.so\")\n    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES \"x86_64|amd64\")\n        set(ROSEMARYLIB_FILE \"${CMAKE_SOURCE_DIR}/libs/linux-x64/librosemarylib.so\")\n    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES \"i686|i386\")\n        set(ROSEMARYLIB_FILE \"${CMAKE_SOURCE_DIR}/libs/linux-i686/librosemarylib.so\")\n    else()\n        message(FATAL_ERROR \"Unsupported Linux architecture: ${CMAKE_SYSTEM_PROCESSOR}\")\n    endif()\nelseif(CMAKE_SYSTEM_NAME STREQUAL \"Darwin\")\n    if(CMAKE_SYSTEM_PROCESSOR MATCHES \"aarch64|arm64\")\n        set(ROSEMARYLIB_FILE \"${CMAKE_SOURCE_DIR}/libs/macos-aarch64/librosemarylib.dylib\")\n    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES \"x86_64\")\n        set(ROSEMARYLIB_FILE \"${CMAKE_SOURCE_DIR}/libs/macos-x64/librosemarylib.dylib\")\n    else()\n        message(FATAL_ERROR \"Unsupported macOS architecture: ${CMAKE_SYSTEM_PROCESSOR}\")\n    endif()\nelseif(CMAKE_SYSTEM_NAME STREQUAL \"Windows\")\n    if(CMAKE_SYSTEM_PROCESSOR MATCHES \"x86_64|AMD64\")\n        set(ROSEMARYLIB_FILE \"${CMAKE_SOURCE_DIR}/libs/win64/librosemarylib.dll\")\n    else()\n        set(ROSEMARYLIB_FILE \"${CMAKE_SOURCE_DIR}/libs/win32/librosemarylib.dll\")\n    endif()\nelse()\n    message(FATAL_ERROR \"Unsupported operating system: ${CMAKE_SYSTEM_NAME}\")\nendif()\n\nif(ROSEMARYLIB_FILE AND EXISTS \"${ROSEMARYLIB_FILE}\")\n    # Convert the shared library to a C source file using a pure-CMake\n    # script so that no external tool (xxd, Python, etc.) is needed.\n    set(EMBED_SRC ${CMAKE_BINARY_DIR}/rosemarylib_data.c)\n    add_custom_command(\n        OUTPUT ${EMBED_SRC}\n        COMMAND ${CMAKE_COMMAND}\n                -DINPUT=\"${ROSEMARYLIB_FILE}\"\n                -DOUTPUT=${EMBED_SRC}\n                -DVARNAME=rosemarylib_data\n                -P ${CMAKE_SOURCE_DIR}/cmake/bin2c.cmake\n        MAIN_DEPENDENCY \"${ROSEMARYLIB_FILE}\"\n        COMMENT \"Embedding ${ROSEMARYLIB_FILE} into garlic binary\"\n    )\n    add_compile_definitions(ROSEMARYLIB_EMBEDDED=1)\n    message(STATUS \"Embedding librosemarylib: ${ROSEMARYLIB_FILE}\")\nelse()\n    # Without a pre-built library the ELF-analysis (-n) feature is disabled\n    message(STATUS \"librosemarylib embedding disabled (library not found: ${ROSEMARYLIB_FILE})\")\nendif()\n\n# -------------------------------------------------------------------------\n\nadd_executable(garlic\n        ${JAVA_DEC}\n        src/garlic.c\n        src/rosemary/rosemary_embed.c\n)\n\nif(ROSEMARYLIB_FILE AND EXISTS \"${ROSEMARYLIB_FILE}\")\n    target_sources(garlic PRIVATE ${CMAKE_BINARY_DIR}/rosemarylib_data.c)\nendif()\n\n\nif (CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n  target_link_libraries(garlic pthread dl)\nelseif (CMAKE_SYSTEM_NAME STREQUAL \"Darwin\")\n  target_link_libraries(garlic pthread)\nelseif (CMAKE_SYSTEM_NAME STREQUAL \"Android\")\n  target_link_libraries(garlic dl)\nelseif (WIN32)\n  target_link_libraries(garlic ws2_32 advapi32)\nendif ()\n\n\nif (RELEASE)\n    if (DEFINED PLATFORM_NAME)\n    add_executable(garlic-${PLATFORM_NAME}\n            ${JAVA_DEC}\n            src/garlic.c\n            src/rosemary/rosemary_embed.c\n    )\n\n    if(ROSEMARYLIB_FILE AND EXISTS \"${ROSEMARYLIB_FILE}\")\n        target_sources(garlic-${PLATFORM_NAME} PRIVATE ${CMAKE_BINARY_DIR}/rosemarylib_data.c)\n    endif()\n    endif()\n\n\n    if (CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n        if(DEFINED PLATFORM_NAME)\n            target_link_libraries(garlic-${PLATFORM_NAME} pthread dl)\n        else()\n            target_link_libraries(garlic pthread dl)\n        endif()\n    elseif (CMAKE_SYSTEM_NAME STREQUAL \"Darwin\")\n        if(DEFINED PLATFORM_NAME)\n            target_link_libraries(garlic-${PLATFORM_NAME} pthread)\n        else()\n            target_link_libraries(garlic pthread)\n        endif()\n    elseif (CMAKE_SYSTEM_NAME STREQUAL \"Android\")\n        # pthread is part of bionic libc (no libpthread stub since NDK r27);\n        # libdl is only needed when the embedded ELF analyzer is present.\n        if(DEFINED PLATFORM_NAME)\n            target_link_libraries(garlic-${PLATFORM_NAME} dl)\n        else()\n            target_link_libraries(garlic dl)\n        endif()\n    elseif (WIN32)\n        if (DEFINED PLATFORM_NAME)\n            target_link_libraries(garlic-${PLATFORM_NAME} ws2_32 advapi32)\n        else()\n             target_link_libraries(garlic ws2_32 advapi32)\n        endif()\n    endif ()\n\n    if (DEFINED STRIP_COMMAND)\n        if (DEFINED PLATFORM_NAME)\n            add_custom_command(\n                    TARGET garlic-${PLATFORM_NAME} POST_BUILD\n                    COMMAND ${STRIP_COMMAND} $<TARGET_FILE:garlic-${PLATFORM_NAME}>\n            )\n        else()\n            add_custom_command(\n                    TARGET garlic POST_BUILD\n                    COMMAND ${STRIP_COMMAND} $<TARGET_FILE:garlic>\n            )\n        endif()\n    endif ()\n\nendif ()\n\n# ---- tests -----------------------------------------------------------------\n# `ctest --test-dir build` runs every fixture under tests/fixtures. Fixtures do\n# not need a toolchain: each carries a prebuilt input plus the exact output\n# garlic is expected to produce. See tests/README.md.\n#option(GARLIC_BUILD_TESTS \"Build the fixture test suite\" ON)\n#if (GARLIC_BUILD_TESTS\n#    AND NOT CMAKE_CROSSCOMPILING\n#    AND NOT DEFINED PLATFORM_NAME)\n#    enable_testing()\n#    add_subdirectory(tests)\n#endif()\n",
+      "byteSize": 10667
+    }
+  }
+}

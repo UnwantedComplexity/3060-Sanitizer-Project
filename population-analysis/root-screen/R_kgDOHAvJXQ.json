@@ -1,0 +1,125 @@
+{
+  "repository": {
+    "id": "R_kgDOHAvJXQ",
+    "nameWithOwner": "MiroKaku/Musa.Veil",
+    "url": "https://github.com/MiroKaku/Musa.Veil",
+    "stargazerCount": 371,
+    "pushedAt": "2026-09-19T06:17:09Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "MIT"
+    },
+    "defaultBranchRef": {
+      "name": "main",
+      "target": {
+        "oid": "491b3ebb86b615fff551763c1a32f57c48d4fbb5",
+        "tree": {
+          "oid": "ce83286a50d2971c020de0b90ad1415b6efa495e"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "a82ac617a766ea2813305ca8e23121796fc81864"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "2f1229f85dd8a369d89a4f6a8e477bb9d5ecec85"
+        },
+        {
+          "name": ".omp",
+          "type": "tree",
+          "oid": "265474f603e0726c24632cd44ab6740c4197cd07"
+        },
+        {
+          "name": "AGENTS.md",
+          "type": "blob",
+          "oid": "28f04ecf184b17c2ecffde06614511d1bf3780d8"
+        },
+        {
+          "name": "COPYRIGHT.md",
+          "type": "blob",
+          "oid": "6754a75268bfc4f80df75904f06ebeba4d470619"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "579176d00213c14daaaf0e56ad3d30d42d37f31b"
+        },
+        {
+          "name": "Library",
+          "type": "tree",
+          "oid": "153c2f4236338612d249658a123c332cb664f294"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "737524329c11ed26aade47a92ff7f2cd14c30afd"
+        },
+        {
+          "name": "README.zh-CN.md",
+          "type": "blob",
+          "oid": "49108fe4ececa44418c1d6825730a29e7d96903a"
+        },
+        {
+          "name": "VERSION_COMMIT",
+          "type": "blob",
+          "oid": "b2006a7ad71ae1f9db45faed55c6607179375180"
+        },
+        {
+          "name": "Veil.NuGet",
+          "type": "tree",
+          "oid": "5db5250091d6522b995d4c5bcee0a4afe5009372"
+        },
+        {
+          "name": "Veil.Test",
+          "type": "tree",
+          "oid": "ee34caea59d06ca68ab02591ae80f6ea204548ed"
+        },
+        {
+          "name": "Veil.h",
+          "type": "blob",
+          "oid": "74303da6dc08a0099d07e8c37577fbce16248f9b"
+        },
+        {
+          "name": "Veil",
+          "type": "tree",
+          "oid": "0cd730ab696a953f345b85f782590b69ad13606c"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "CI.yaml",
+          "type": "blob",
+          "oid": "d25caadedd237184bd77ae0d2186808ddc2d8c8f",
+          "object": {
+            "text": "# This is a basic workflow to help you get started with Actions\n\nname: CI\n\n# Controls when the action will run. Triggers the workflow on push or pull request\n# events but only for the main branch\non:\n  push:\n    branches:\n      - main\n    tags:\n      - v*\n  pull_request:\n    # The branches below must be a subset of the branches above\n    branches:\n      - main\n\n# A workflow run is made up of one or more jobs that can run sequentially or in parallel\njobs:\n  # This workflow contains a single job called \"build\"\n  build:\n    # The type of runner that the job will run on\n    runs-on: windows-latest\n\n    # contents: checkout and GitHub release; id-token: NuGet trusted publishing (OIDC)\n    permissions:\n      contents: write\n      id-token: write\n\n    # Any commit that contains [build] will now trigger these jobs, everything else will be skipped.\n    # if: \"contains(github.event.head_commit.message, '[build]')\"\n\n    # Steps represent a sequence of tasks that will be executed as part of the job\n    steps:\n      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          submodules: recursive\n\n      - name: Setup Version\n        if: startsWith(github.ref, 'refs/tags/v')\n        shell: pwsh\n        run: |\n          $BuildVersion = \"${{ github.ref_name }}\".Substring(1);\n          echo \"BuildVersion=$BuildVersion\" >> $env:GITHUB_ENV\n          echo $BuildVersion\n\n      - name: Build Test\n        shell: cmd\n        run: |\n          .\\Veil.Test\\BuildAllTargets.cmd\n\n      - name: Build NuGet\n        if: startsWith(github.ref, 'refs/tags/v')\n        shell: pwsh\n        run: |\n          # github\u7684\u5185\u7f6e\u7248\u672c\u6709Bug\uff0c\u6b64\u884c\u5fc5\u987b\u6dfb\u52a0\uff0c\u5426\u5219\u65e0\u6cd5\u83b7\u5f97\u5185\u5bb9\n          git fetch --depth=1 origin +refs/tags/*:refs/tags/*\n\n          $releaseNotes = & git tag -l --format='%(contents)' $env:GITHUB_REF.Remove(0, 10)\n          $content = [System.IO.File]::ReadAllText(\"Veil.NuGet\\Musa.Veil.nuspec\")\n\n          $releaseNotesToken = '$releaseNotes$'\n          $releaseNotesIndex = $content.IndexOf($releaseNotesToken)\n\n          if($releaseNotesIndex -ne -1)\n          {\n            echo $content.Substring(0, $releaseNotesIndex) | out-file \"Veil.NuGet\\Musa.Veil-New.nuspec\" -NoNewline\n            echo $releaseNotes | out-file \"Veil.NuGet\\Musa.Veil-New.nuspec\" -Append\n            echo $content.Remove(0, $releaseNotesIndex + $releaseNotesToken.Length) | out-file \"Veil.NuGet\\Musa.Veil-New.nuspec\" -NoNewline -Append\n          }\n\n      - name: Package\n        if: startsWith(github.ref, 'refs/tags/v')\n        shell: cmd\n        run: |\n          if \"${{ env.BuildVersion }}\" NEQ \"\" (\n              NuGet pack .\\Veil.NuGet\\Musa.Veil-New.nuspec -Properties version=${{ env.BuildVersion }};commit=%GITHUB_SHA%\n          )\n          if %ERRORLEVEL% NEQ 0 exit /B %ERRORLEVEL%\n\n      - name: NuGet login\n        if: startsWith(github.ref, 'refs/tags/v')\n        uses: NuGet/login@v1\n        id: login\n        with:\n          # nuget.org profile name, not the email address\n          user: ${{ secrets.NUGET_USER }}\n\n      - name: Publish NuGet\n        if: startsWith(github.ref, 'refs/tags/v')\n        shell: cmd\n        run: |\n          NuGet push Musa.Veil.${{ env.BuildVersion }}.nupkg -ApiKey ${{ steps.login.outputs.NUGET_API_KEY }} -Source https://api.nuget.org/v3/index.json\n          if %ERRORLEVEL% NEQ 0 exit /B %ERRORLEVEL%\n\n      - name: Publish\n        uses: softprops/action-gh-release@v2\n        if: startsWith(github.ref, 'refs/tags/v')\n        with:\n          files: |\n            *.nupkg",
+            "byteSize": 3612
+          }
+        },
+        {
+          "name": "EnableX86AndARM.ps1",
+          "type": "blob",
+          "oid": "e64ce1ef8545ea32cf62ebf0828939e18b9c7a80",
+          "object": {
+            "text": "$texts = @(\n    \" '`$(Platform)' is not a valid architecture for Kernel mode drivers or UMDF drivers\"\n    \" '`$(TargetVersion)' is not a supported OS Version\"\n)\n\n$paths  = Resolve-Path \"C:\\Program Files (x86)\\Windows Kits\\10\\build\\*\\WindowsDriver.common.targets\"\n\nforeach ( $path in $paths)\n{\n    [XML] $targets = Get-Content $path\n\n    Write-Host (\"[*] Loaded targets \"\"{0}\"\" into \"\"{1}\"\"\" -f $path, $targets)\n\n    [System.Xml.XmlNamespaceManager] $nsmgr = $targets.NameTable\n    $nsmgr.AddNamespace('ns', 'http://schemas.microsoft.com/developer/msbuild/2003')\n\n    foreach ( $text in $texts )\n    {\n        $XPath = [string]::Format('//ns:Error[@Text=\"{0}\"]', $text)\n        Write-Host (\"[+] XPath is \"\"{0}\"\"\" -f $XPath)\n\n        $node  = $targets.SelectSingleNode($XPath, $nsmgr)\n        if ($node)\n        {\n            Write-Host (\"[-] Removing node \"\"{0}\"\"\" -f $node.Text)\n            $node.ParentNode.RemoveChild($node);\n        }\n    }\n\n    $targets.Save($path)\n}\n",
+            "byteSize": 972
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}

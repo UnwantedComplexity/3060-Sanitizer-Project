@@ -1,0 +1,109 @@
+{
+  "repository": {
+    "id": "R_kgDOGPG-Fw",
+    "nameWithOwner": "phuslu/nginx-ssl-fingerprint",
+    "url": "https://github.com/phuslu/nginx-ssl-fingerprint",
+    "stargazerCount": 251,
+    "pushedAt": "2026-11-11T20:05:56Z",
+    "isArchived": false,
+    "isFork": false,
+    "primaryLanguage": {
+      "name": "C"
+    },
+    "licenseInfo": {
+      "spdxId": "BSD-2-Clause"
+    },
+    "defaultBranchRef": {
+      "name": "master",
+      "target": {
+        "oid": "07c1c608cb95178e43644240ca2a337a1f8f8f4e",
+        "tree": {
+          "oid": "4aeadd9c3dfee41b9d310442a088e1db23c4dfee"
+        }
+      }
+    }
+  },
+  "files": {
+    "root": {
+      "entries": [
+        {
+          "name": ".github",
+          "type": "tree",
+          "oid": "3b40e6d7f95037a87ae6edffac361e30718ab55c"
+        },
+        {
+          "name": ".gitignore",
+          "type": "blob",
+          "oid": "485dee64bcfb48793379b200a1afd14e85a8aaf4"
+        },
+        {
+          "name": "LICENSE",
+          "type": "blob",
+          "oid": "f138d8aa4d8957a153e830495a6179b3692180b6"
+        },
+        {
+          "name": "README.md",
+          "type": "blob",
+          "oid": "9a5ad1465bdcb5a2c95cdeda8367e922105b48ce"
+        },
+        {
+          "name": "config",
+          "type": "blob",
+          "oid": "a830aa10b8d05c20b0657020fabd443049cfd06a"
+        },
+        {
+          "name": "nginx.conf",
+          "type": "blob",
+          "oid": "204b3be6e02e31a27897352b4972a27103b84a5a"
+        },
+        {
+          "name": "patches",
+          "type": "tree",
+          "oid": "64a2e3eafb79b92cd5364223296397244d14beaa"
+        },
+        {
+          "name": "src",
+          "type": "tree",
+          "oid": "e0636f66001092e9b5c0fc601fd2827f3a0f21fe"
+        },
+        {
+          "name": "tests",
+          "type": "tree",
+          "oid": "ea4ec06c9feaf8bf69d4d2c77c0d3abd43138939"
+        }
+      ]
+    },
+    "workflows": {
+      "entries": [
+        {
+          "name": "nginx.yml",
+          "type": "blob",
+          "oid": "b6c8a620e2eb60c6ff45477507b144243eb6b2c2",
+          "object": {
+            "text": "name: nginx\n\non:\n  schedule:\n    - cron: '0 0 * * *'\n  push:\n    branches:\n      - master\n  pull_request:\n\njobs:\n  tests:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        openssl: [openssl-3.5.6, openssl-3.6.2]\n        nginx: [release-1.29.8, release-1.30.0, release-1.31.7]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          path: nginx-ssl-fingerprint\n      - name: Dependency\n        run: |\n          sudo apt update -y\n          sudo apt-get install -y libpcre2-dev\n      - name: Clone\n        run: |\n          git clone -b ${{ matrix.openssl }} --depth=1 https://github.com/openssl/openssl\n          git clone -b ${{ matrix.nginx }} --depth=1 https://github.com/nginx/nginx\n      - name: Patch\n        run: |\n          patch -p1 -d openssl < nginx-ssl-fingerprint/patches/${{ matrix.openssl }}.patch\n          patch -p1 -d nginx < nginx-ssl-fingerprint/patches/${{ matrix.nginx }}.patch\n      - name: Build\n        run: |\n          cd nginx\n          ASAN_OPTIONS=symbolize=1 ./auto/configure --with-openssl=$(pwd)/../openssl --add-module=$(pwd)/../nginx-ssl-fingerprint --with-http_ssl_module --with-stream_ssl_module --with-debug --with-stream --with-http_v2_module --with-cc-opt=\"-fsanitize=address -O -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC=1\" --with-ld-opt=\"-L/usr/local/lib -Wl,-E -lasan\"\n          make -j$(nproc)\n      - name: Test HTTP module\n        run: |\n          nohup nginx/objs/nginx -p . -c nginx-ssl-fingerprint/nginx.conf </dev/null &>nginx.log &\n          sleep 2\n          curl -kv https://127.0.0.1:4433\n          cat nginx.log\n      - name: Test Stream module\n        run: |\n          nohup nginx/objs/nginx -p . -c nginx-ssl-fingerprint/nginx.conf </dev/null &>nginx.log &\n          sleep 2\n          curl -kv https://127.0.0.1:4443\n          cat nginx.log\n      - name: Fuzzing\n        run: |\n          git clone https://github.com/tlsfuzzer/tlsfuzzer\n          cd tlsfuzzer\n          python3 -m venv venv\n          venv/bin/pip install --pre tlslite-ng\n          for file in scripts/*.py; do\n            PYTHONPATH=. venv/bin/python $file || true\n            pgrep nginx\n          done\n          curl -kv -sSf https://127.0.0.1:4433\n          curl -kv -sSf https://127.0.0.1:4443\n",
+            "byteSize": 2269
+          }
+        },
+        {
+          "name": "performance.yml",
+          "type": "blob",
+          "oid": "f50e6719484001a8f32ee048e4207f7d92167872",
+          "object": {
+            "text": "name: performance\n\non:\n  schedule:\n    - cron: '0 0 * * *'\n  push:\n    branches:\n      - master\n\njobs:\n  benchmark:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        openssl: [openssl-3.6.2]\n        nginx: [release-1.31.7]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          path: nginx-ssl-fingerprint\n      - name: Install packages\n        run: sudo apt update -y && sudo apt-get install -y wrk libpcre2-dev\n      - name: Config\n        run: |\n          cat <<EOF > nginx.conf\n          worker_processes auto;\n          pid nginx.pid;\n          error_log /dev/stdout error;\n          events {\n              worker_connections  4096;\n          }\n          http {\n              server {\n                  listen                 0.0.0.0:4433 ssl;\n                  http2                  on;\n                  access_log             /dev/null;\n                  ssl_certificate_key    \"data:-----BEGIN EC PARAMETERS-----\\nBggqhkjOPQMBBw==\\n-----END EC PARAMETERS-----\\n-----BEGIN EC PRIVATE KEY-----\\nMHcCAQEEIL02pwZutbzkmdIM0QpvD7W3pcL2dGaeWrbQ8pNCHPFeoAoGCCqGSM49\\nAwEHoUQDQgAE0Jektzpg3tJx3iPU05WwG4GweCwGWv87kkZQGB+6vG/kQQeOhnZ7\\n7TCroQgY4ZVnBRZTD0lvxSyR6rwt3lWQ4A==\\n-----END EC PRIVATE KEY-----\\n\";\n                  ssl_certificate        \"data:-----BEGIN CERTIFICATE-----\\nMIIBtjCCAV2gAwIBAgIUN/O0uv7B+18ohuf05ygsoC82liswCgYIKoZIzj0EAwIw\\nMTELMAkGA1UEBhMCVVMxDDAKBgNVBAsMA1dlYjEUMBIGA1UEAwwLZXhhbXBsZS5v\\ncmcwHhcNMjIwNzI4MTgzMzA2WhcNMjMwNzI5MTgzMzA2WjAxMQswCQYDVQQGEwJV\\nUzEMMAoGA1UECwwDV2ViMRQwEgYDVQQDDAtleGFtcGxlLm9yZzBZMBMGByqGSM49\\nAgEGCCqGSM49AwEHA0IABNCXpLc6YN7Scd4j1NOVsBuBsHgsBlr/O5JGUBgfurxv\\n5EEHjoZ2e+0wq6EIGOGVZwUWUw9Jb8Uskeq8Ld5VkOCjUzBRMB0GA1UdDgQWBBSH\\n9cc3JRcpyPh3nEa41Ux6RDGjLTAfBgNVHSMEGDAWgBSH9cc3JRcpyPh3nEa41Ux6\\nRDGjLTAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCIChRR5U7MMYQ\\ntMK0zhNnt2SqRy30VcPIm9qoEms5cNxdAiBb273P7vSkj/PmDd1WsFVkg9NymBaT\\n0nsIem2LKav60g==\\n-----END CERTIFICATE-----\\n\";\n                  default_type           \"application/json\";\n                  return                 200 \"#____________________________http2_fingerprint\\n#__________________________________________________________________________________________________________________________________________________________________________________________________________________________http_ssl_ja3\\nPADDING PADDING PADDING PADDINGPADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING PADDING\\n\";\n              }\n          }\n          EOF\n          cat nginx.conf\n      - name: Clone\n        run: |\n          git clone -b ${{ matrix.openssl }} --depth=1 https://github.com/openssl/openssl\n          git clone -b ${{ matrix.nginx }} --depth=1 https://github.com/nginx/nginx\n      - name: Baseline Build\n        run: |\n          cd nginx\n          ./auto/configure --with-openssl=$(pwd)/../openssl --with-http_ssl_module --with-stream_ssl_module --with-stream --with-http_v2_module\n          make -j$(nproc)\n      - name: Baseline Performance\n        run: |\n          nginx/objs/nginx -p . -c nginx.conf\n          sleep 1\n          curl -ksSf https://127.0.0.1:4433\n          wrk -c 2000 -d 30s -t 2 https://127.0.0.1:4433 | tee performance-baseline.txt\n      - name: Patch\n        run: |\n          patch -p1 -d openssl < nginx-ssl-fingerprint/patches/${{ matrix.openssl }}.patch\n          patch -p1 -d nginx < nginx-ssl-fingerprint/patches/${{ matrix.nginx }}.patch\n      - name: Build\n        run: |\n          cd nginx\n          ./auto/configure --with-openssl=$(pwd)/../openssl --add-module=$(pwd)/../nginx-ssl-fingerprint --with-http_ssl_module --with-stream_ssl_module --with-stream --with-http_v2_module\n          make -j$(nproc)\n      - name: Performance\n        run: |\n          kill -9 $(pgrep nginx)\n          sleep 1\n          sed -i -E 's/#_+http/$http/g' nginx.conf\n          nginx/objs/nginx -p . -c nginx.conf\n          sleep 1\n          curl -ksSf https://127.0.0.1:4433\n          wrk -c 2000 -d 30s -t 2 https://127.0.0.1:4433 | tee performance-fingerprint.txt\n      - name: Result\n        run: |\n          echo '------------- Nginx Baseline -------------'\n          cat performance-baseline.txt\n          echo '------------- Nginx With Fingerprint -------------'\n          cat performance-fingerprint.txt\n",
+            "byteSize": 4909
+          }
+        },
+        {
+          "name": "tests.yml",
+          "type": "blob",
+          "oid": "b63f4d4310037e493cf787fdaa70cb040709dd47",
+          "object": {
+            "text": "name: tests\n\non:\n  schedule:\n    - cron: '0 3 * * *'\n  push:\n    branches:\n      - master\n  pull_request:\n\njobs:\n  fingerprint-tests:\n    runs-on: ubuntu-latest\n    strategy:\n      fail-fast: false\n      matrix:\n        openssl: [openssl-3.6.2]\n        nginx: [release-1.29.8, release-1.30.0, release-1.31.7]\n    steps:\n      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          path: nginx-ssl-fingerprint\n      - name: Dependency\n        run: |\n          sudo apt update -y\n          sudo apt-get install -y zlib1g-dev\n      - name: Clone\n        run: |\n          git clone -b ${{ matrix.openssl }} --depth=1 https://github.com/openssl/openssl\n          git clone -b ${{ matrix.nginx }} --depth=1 https://github.com/nginx/nginx\n      - name: Patch\n        run: |\n          patch -p1 -d openssl < nginx-ssl-fingerprint/patches/${{ matrix.openssl }}.patch\n          patch -p1 -d nginx < nginx-ssl-fingerprint/patches/${{ matrix.nginx }}.patch\n      - name: Build\n        run: |\n          cd nginx\n          ./auto/configure --with-openssl=$(pwd)/../openssl --add-module=$(pwd)/../nginx-ssl-fingerprint --with-http_ssl_module --with-stream_ssl_module --with-debug --with-stream --with-http_v2_module --without-http_rewrite_module --with-cc-opt=\"-O\"\n          make -j$(nproc)\n      - name: Tests (base + fixed-issue regressions #84 #86 #92)\n        run: bash nginx-ssl-fingerprint/tests/run.sh\n        env:\n          NGINX_BIN: ${{ github.workspace }}/nginx/objs/nginx\n          TESTS: \"test_ja3.py test_ja4.py test_h2fp.py repro_86.py test_issue_84.py test_issue_92.py test_issue_56.py\"\n      # The h2 per-request fingerprint (#82) is still an open issue; this\n      # step is expected to fail until the fix lands and turns green by\n      # itself, without blocking the workflow.\n      - name: Open-issue repro (#82)\n        run: bash nginx-ssl-fingerprint/tests/run.sh\n        env:\n          NGINX_BIN: ${{ github.workspace }}/nginx/objs/nginx\n          TESTS: \"test_issue_82.py\"\n          STRICT: \"1\"\n        continue-on-error: true\n",
+            "byteSize": 2056
+          }
+        }
+      ]
+    },
+    "cmake": null
+  }
+}
